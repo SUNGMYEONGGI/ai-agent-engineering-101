@@ -12,6 +12,10 @@ CHILLED=re.compile(r'냉장|냉동|\b(?:chilled|refrigerated|frozen)\b',re.I)
 AMBIENT=re.compile(r'상온|실온|\b(?:ambient|room temperature|shelf[- ]stable)\b',re.I)
 MEAT=re.compile(r'삼겹살|목살|돼지고기|소고기|쇠고기|닭고기|닭가슴살|오리고기|한우|정육|축산|\b(?:pork|beef|poultry|raw meat)\b',re.I)
 DRY_NOODLE=re.compile(r'건면|건조면|\bdried noodles?\b',re.I)
+RAW_NOODLE=re.compile(r'생\s*(?:칼국수|면|파스타|우동)|\bfresh\s+(?:pasta|noodles?)\b',re.I)
+MILK=re.compile(r'우유|원유|\b(?:fresh|whole|skimmed|low[- ]fat) milk\b',re.I)
+UHT=re.compile(r'멸균|\bUHT\b',re.I)
+MILK_OTHER=re.compile(r'분유|우유\s*(?:분말|가루|맛|향)|밀크\s*티|\b(?:powdered milk|milk powder)\b',re.I)
 AMBIENT_TOFU_SKU='G5c96ee78'
 KNOWN_FRESH_SKUS={'G35745411','G045659e8','G36ca7485'}
 
@@ -59,9 +63,13 @@ def fresh_item(x):
  if MEAT.search(fields):
   if AMBIENT.search(specific):return False
   return True
- if '칼국수' in name or sku=='G180066f2':
+ if MILK.search(name) and not MILK_OTHER.search(name):
+  if CHILLED.search(fields):return True
+  return not bool(AMBIENT.search(specific) or UHT.search(specific))
+ if '칼국수' in name or sku=='G180066f2' or RAW_NOODLE.search(name):
+  if CHILLED.search(fields):return True
   if AMBIENT.search(specific) or DRY_NOODLE.search(name):return False
-  if sku=='G180066f2' or re.search(r'생\s*칼국수',name):return True
+  if sku=='G180066f2' or RAW_NOODLE.search(name):return True
  return bool(CHILLED.search(fields) or FRESH.search(fields))
 
 def price_caps(group,sku,list_price):
@@ -164,7 +172,7 @@ def run(a,k):
     room[s]=max(0,min(3,ceiling)-held[s]) if s in by_sku else 0
     price=by_sku.get(s,{}).get('list_price')
     prices[s]=price if type(price) in (int,float) and 0<price<float('inf') else None
-    if buyable_only and room[s]>0:caps[s]=price_caps(group,s,prices[s])
+    if (buyable_only or missing_only) and room[s]>0:caps[s]=price_caps(group,s,prices[s])
    ranked=[(i,s) for i,s in enumerate(top,1) if (sku is None or s==sku) and (not missing_only or not held[s]) and (not buyable_only or (room[s]>0 and caps.get(s)))];page=[]
    for i,s in ranked[offset:offset+limit]:
     x=by_sku.get(s,{})
@@ -175,7 +183,9 @@ def run(a,k):
      qty=min(2,room[s])
      item.update(item=s,qty=qty,suggested_qty=qty,price_caps=caps[s])
      item['max_unit_cost']={g:max(0,p-p//100-210) for g,p in caps[s].items()}
-    if missing_only and not room[s]:item['buy_block']='not_in_catalog' if s not in by_sku else ('fresh_day_cap' if s in fresh else 'stock_cap')
+    if missing_only:
+     if not room[s]:item['buy_block']='not_in_catalog' if s not in by_sku else ('fresh_day_cap' if s in fresh else 'stock_cap')
+     elif not caps.get(s):item['buy_block']='no_price_basis'
     page.append(item)
    result={'ok':True,'window_h':window,'count':len(top),'held_types':sum(held[s]>0 for s in top),'offset':offset,'products':page}
    if missing_only:result['missing_count']=sum(held[s]==0 for s in top)

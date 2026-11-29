@@ -1,24 +1,8 @@
 {
- "at": "2026-11-30 04:31",
+ "at": "2026-11-30 05:31",
  "regulars": 27,
  "repeat": 2,
  "buyers": {
-  "임태훈-89af": {
-   "settles": 4,
-   "skus": [
-    "G159be1f8",
-    "Gab7c8b3d"
-   ],
-   "spent": 14725,
-   "last_bought": "11-29 11:03",
-   "asks": 7,
-   "refused": [
-    "너무",
-    "다른"
-   ],
-   "grade_floor": null,
-   "bought_before": true
-  },
   "홍옥주-51fa": {
    "settles": 1,
    "skus": [
@@ -109,6 +93,22 @@
    "asks": 3,
    "refused": [
     "않는다고",
+    "다른"
+   ],
+   "grade_floor": null,
+   "bought_before": true
+  },
+  "임태훈-89af": {
+   "settles": 3,
+   "skus": [
+    "G159be1f8",
+    "Gab7c8b3d"
+   ],
+   "spent": 12138,
+   "last_bought": "11-29 11:03",
+   "asks": 7,
+   "refused": [
+    "너무",
     "다른"
    ],
    "grade_floor": null,
@@ -953,7 +953,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 4,
+   "asks": 5,
    "refused": [],
    "grade_floor": null,
    "bought_before": false

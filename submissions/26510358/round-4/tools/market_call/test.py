@@ -10,13 +10,22 @@ def test(run,k):
  def fixture(items,settles,units=()):
   return {'/api/catalog':{'items':items},'/api/inventory':{'units':list(units)},'/api/ledger?after=-5000':settles,'/api/ledger?after='+str(settles[-1]['seq']):[]}
  def top(f,**kw):return run(dict({'mode':'top15','now':now,'fixture':f},**kw),k)
+ def assortment(items):return fixture(items,[settle(i,100,x['sku'],'B',3033) for i,x in enumerate(items,1)])
+ def rooms(f):
+  result={};offset=0
+  while offset is not None:
+   r=top(f,missing_only=True,offset=offset,limit=15)
+   assert r['ok'],r
+   result.update((x['sku'],(x['stock_room'],x.get('buy_block'))) for x in r['products']);offset=r['next_offset']
+  return result
  f=fixture([{'sku':'R','name':'햅쌀','list_price':10000},{'sku':'T','name':'실큰두부'}],[settle(1,8.458,'T','A',4065),settle(2,100,'R','B',8500),settle(3,200,'R','B',9500,k.shop_url),settle(4,50000,'R','B',1,k.name),settle(5,150,'R','C',6000,'Other Shop'),settle(6,86400,'R','B',100,k.name)],[{'sku':'R'},{'sku':'R'},{'sku':'other'},{'sku':'T','expires_at':now},{'sku':'T','expires_at':datetime.fromtimestamp(now-1,timezone.utc).isoformat()},{'sku':'R','status':'sold'},{'sku':'T','sold_at':now-1},{'sku':'T','discarded_at':now-1}])
  for query,expected in [('쌀',{'B':[9000,2],'C':[6000,1]}),('두부',{'A':[4065,1]})]:
   r=run({'mode':'scan','query':query,'now':now,'fixture':f},k)
   assert r['ok'] and r['products'][0]['grades']==expected,r
- for mode in ('inventory','inventory_units','top15'):
+ for mode in ('inventory','inventory_units','top15','card','wholesale_card'):
   assert run({'mode':mode,'method':'POST','fixture':{}},k)=={'ok':False,'error':'read only'}
  assert not run({'path':'/api/supply','method':'POST','fixture':{}},k)['ok']
+ assert not run({'path':'/api/join','fixture':{}},k)['ok']
  for entity in ('wholesale','orders','clearing','forum','directory','board','bank','model'):
   path='/.well-known/agent-card.json' if entity=='directory' else '/entities/'+entity+'/.well-known/agent-card.json';card={'name':entity,'skills':[{'id':'example'}]};ff={path:card}
   expected={'ok':True,'entity':entity,'card':card}
@@ -32,7 +41,6 @@ def test(run,k):
   assert r['ok'] and r['truncated'] and len(json.dumps(r,ensure_ascii=False))<=1750,r
  for mode in ('card','wholesale_card'):
   assert run({'mode':mode,'path':'/api/inventory','fixture':{}},k)=={'ok':False,'error':'unknown card entity'}
-  assert run({'mode':mode,'method':'POST','fixture':{}},k)=={'ok':False,'error':'read only'}
  assert run({'path':'/entities/unlisted/.well-known/agent-card.json','fixture':{}},k)=={'ok':False,'error':'invalid path'}
  for entity in ('../wholesale',[],None):
   assert run({'mode':'card','entity':entity,'fixture':{}},k)=={'ok':False,'error':'unknown card entity'}
@@ -100,14 +108,6 @@ def test(run,k):
  assert r['ok'] and r['products'][0]['stock_room']==r['products'][0]['suggested_qty']==r['products'][0]['qty']==1,r
  for i in range(15,81):long['/api/ledger?after='+str(i-1)]=[settle(i,100,'R','B',8000)]
  assert top(long)=={'ok':False,'error':'ledger page limit'}
- def assortment(items):return fixture(items,[settle(i,100,x['sku'],'B',3033) for i,x in enumerate(items,1)])
- def rooms(f):
-  result={};offset=0
-  while offset is not None:
-   r=top(f,missing_only=True,offset=offset,limit=15)
-   assert r['ok'],r
-   result.update((x['sku'],(x['stock_room'],x.get('buy_block'))) for x in r['products']);offset=r['next_offset']
-  return result
  items=[{'sku':'G35745411','name':'국내산'},{'sku':'G045659e8','name':'손질 특대'},{'sku':'G36ca7485','name':'가정용 2kg'},{'sku':'F','name':'가정용 사과'},{'sku':'P','name':'발효종 빵','storage_conditions':'Keep frozen'},{'sku':'D','name':'디저트','category':'냉장식품'},{'sku':'K','name':'냉동 만두'},{'sku':'R','name':'햅쌀'}]
  cold=assortment(items)
  assert rooms(cold)=={x['sku']:(3,None) if x['sku']=='R' else (0,'fresh_day_cap') for x in items}
@@ -143,6 +143,13 @@ def test(run,k):
  for storage in ('냉동보관',None):
   noodles['/api/catalog']['items'][0]['storage_condition']=storage
   assert rooms(noodles)=={'DRY':(3,None),'G180066f2':(0,'fresh_day_cap'),'CAT':(0,'fresh_day_cap'),'RAW':(0,'fresh_day_cap')}
+ fresh_regression=assortment([{'sku':'M','name':'흰우유 1L'},{'sku':'U','name':'멸균우유 1L','storage':'상온보관'},{'sku':'C','name':'멸균우유 1L','category':'냉장식품'},{'sku':'S','name':'우유맛 과자'},{'sku':'P','name':'수제 생파스타'},{'sku':'D','name':'파스타 건면'}])
+ assert rooms(fresh_regression)=={'M':(0,'fresh_day_cap'),'U':(3,None),'C':(0,'fresh_day_cap'),'S':(3,None),'P':(0,'fresh_day_cap'),'D':(3,None)}
+ r=top(fresh_regression,sku='M',buyable_only=True)
+ assert r['ok'] and r['candidate_count']==0,r
+ fresh_regression['/api/ledger?after=-5000'][0]['data']['shop']=k.name
+ r=top(fresh_regression,sku='M',buyable_only=True)
+ assert r['ok'] and r['products'][0]['qty']==1,r
  prices=fixture([dict(known_row,list_price=4200),{'sku':'R','name':'쌀'},{'sku':'P','name':'소금','list_price':2000},{'sku':'NO','name':'휴지'}],[settle(1,10,known,'B',3033),settle(2,10,'R','A',4000),settle(3,10,'P',None,1800),settle(4,50000,known,'C',9000),settle(5,10,known,'A',float('inf')),settle(6,10,'NO',None,8000)])
  r=top(prices,window_h=24,buyable_only=True,missing_only=True)
  assert r['ok'] and r['candidate_count']==3 and r['missing_count']==4 and {x['sku']:x['price_caps'] for x in r['products']}=={known:{'A':3570,'B':2942,'C':2426},'R':{'A':3880},'P':{'A':1700,'B':1700,'C':1700}},r
@@ -151,7 +158,10 @@ def test(run,k):
  assert x['suggested_qty']==2,r
  assert {x['sku']:x['max_unit_cost'] for x in r['products']}=={known:{'A':3325,'B':2703,'C':2192},'R':{'A':3632},'P':{'A':1473,'B':1473,'C':1473}},r
  ordinary=top(prices,window_h=24)
- assert ordinary['ok'] and any(x['sku']=='NO' for x in ordinary['products']) and all(not ({'price_caps','max_unit_cost','item','qty'} & x.keys()) for x in ordinary['products']),ordinary
+ assert ordinary['ok'] and any(x['sku']=='NO' for x in ordinary['products']) and all(not ({'price_caps','max_unit_cost','item','qty','buy_block'} & x.keys()) for x in ordinary['products']),ordinary
+ assert rooms(prices)['NO']==(3,'no_price_basis')
+ assert rooms(prices)['P']==(3,None)
+ assert top(prices,sku='NO',buyable_only=True)['products']==[]
  low=fixture([{'sku':'S','name':'소금'}],[settle(1,10,'S','B',200)])
  assert top(low,buyable_only=True)['products'][0]['max_unit_cost']=={'B':0,'C':0}
  return {'ok':True}
