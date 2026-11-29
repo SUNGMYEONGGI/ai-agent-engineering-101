@@ -484,7 +484,29 @@ body{font-size:15.5px;line-height:1.62;letter-spacing:-.012em;font-feature-setti
 .t-stuck{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
 .cmeta{font-size:12px;color:var(--text-mute)}
 .clast{font-size:13px;color:var(--text-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#cbody .msgrow{margin-top:8px}.bub.same{outline:2px solid var(--warn);outline-offset:1px}.warnt{color:var(--warn)}
+#custbody .msgrow{margin-top:8px}.bub.same{outline:2px solid var(--warn);outline-offset:1px}.warnt{color:var(--warn)}
+/* Folded header while reading back: avatar and status on one line, the strip down to one summary line */
+.app header,#desk>*{transition:padding .2s var(--ease)}
+.mini{display:none}
+.app.compact header{flex-direction:row;justify-content:center;gap:8px;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:6px}
+.app.compact header .avatar{width:30px;height:30px;box-shadow:none;border:1px solid var(--line)}.app.compact header .avatar svg{width:20px;height:20px}
+.app.compact #desk{padding-top:4px;padding-bottom:8px}
+.app.compact #desk .funnel,.app.compact #desk .kpis{display:none}
+.app.compact .mini{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;border:0;background:none;padding:0;font-size:12.5px;color:var(--text-mute);cursor:pointer}
+.mini b{color:var(--text);font-variant-numeric:tabular-nums}.mini .bad{color:var(--fail);font-weight:600}
+/* Agent text: lists, bold, code, links */
+.bub ul,.bub ol{margin:2px 0;padding-left:20px;white-space:normal}.bub li+li{margin-top:2px}
+.bub code{font-family:var(--mono);font-size:.88em;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--text) 8%,transparent)}
+.bub a{color:var(--focus);overflow-wrap:anywhere}
+.custlink{border:0;background:none;padding:0;font:inherit;color:var(--focus);text-decoration:underline;text-underline-offset:3px}
+/* New messages while reading back, and quick replies */
+footer{position:relative}
+.newmsg{position:absolute;left:50%;top:-44px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;
+  border:1px solid var(--line);background:var(--raised);box-shadow:var(--shadow-2);font-size:13px;font-weight:600;z-index:2;animation:pop .15s var(--ease)}
+.quick{display:flex;gap:6px;overflow-x:auto;padding:0 2px 8px;scrollbar-width:none}.quick::-webkit-scrollbar{display:none}
+footer{min-width:0}.quick{max-width:100%}
+.qr{flex:none;white-space:nowrap;padding:7px 13px;border-radius:999px;border:1px solid var(--line-strong);background:var(--raised);font-size:13.5px;font-weight:500}
+.qr:active{transform:scale(.97)}
 </style>
 </head>
 <body>
@@ -499,6 +521,8 @@ body{font-size:15.5px;line-height:1.62;letter-spacing:-.012em;font-feature-setti
   <div id="desk"></div>
   <div id="scroll"><div id="log"></div></div>
   <footer>
+    <button type="button" class="newmsg" id="newmsg" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg><span></span></button>
+    <div class="quick" id="quick" hidden></div>
     <div class="replying" id="rp" hidden><span id="rpt"></span><button type="button" id="rpx" aria-label="답장 취소">✕</button></div>
     <form id="f">
       <textarea id="t" rows="1" placeholder="호가에게 말하기" enterkeyhint="send" autocomplete="off"></textarea>
@@ -541,11 +565,11 @@ body{font-size:15.5px;line-height:1.62;letter-spacing:-.012em;font-feature-setti
     <a href="https://github.com/Q00/meshkit" target="_blank" rel="noopener">MeshKit</a> and
     <a href="https://github.com/Q00/ouroboros" target="_blank" rel="noopener">Ouroboros</a></div>
 </div></div>
-<div class="shade" id="cust" hidden><div class="sheet hs" role="dialog" aria-modal="true" aria-labelledby="cname">
+<div class="shade" id="cust" hidden><div class="sheet hs" role="dialog" aria-modal="true" aria-labelledby="custname">
   <div class="grip"></div>
-  <h3 id="cname"></h3>
-  <p class="sub" id="cinfo"></p>
-  <div id="cbody"></div>
+  <h3 id="custname"></h3>
+  <p class="sub" id="custinfo"></p>
+  <div id="custbody"></div>
 </div></div>
 <div class="shade" id="harness" hidden><div class="sheet hs" role="dialog" aria-modal="true" aria-labelledby="htitle">
   <div class="grip"></div>
@@ -665,8 +689,13 @@ function drawDesk() {
     `<span><small>순위</small><b>${mk.rank ? num(mk.rank) : '-'}<i>/${num(mk.of)}</i>${d ? `<em class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</em>` : ''}</b></span>` +
     `<span class="tok${pct >= 80 ? ' hot' : ''}"><small>토큰 ${t.cap ? Math.round(pct) + '%' : ''}</small><b>${(t.today / 1e6 || 0).toFixed(1)}<i>/${(t.cap / 1e6 || 0).toFixed(0)}M</i></b><u><i style="width:${pct.toFixed(1)}%"></i></u></span>` +
     `<span><small>${end ? '라운드' : '정산당 토큰'}</small><b class="sm">${end ? esc(end.replace('종료까지 ', '')) + '<i> 남음</i>' : t.per_settle ? (t.per_settle / 1e6).toFixed(2) + '<i>M</i>' : '-'}</b></span></button>`;
+  const blocked = f && f.blocked ? desk.stages.find(x => x[0] === f.blocked) : null;
+  h += `<button type="button" class="mini" id="mini" aria-label="가게 현황 열기"><span>순위 <b>${mk.rank ? num(mk.rank) : '-'}</b></span>` +
+    (f ? `<span>정산 <b>${num(f.s)}</b></span>` : '') + (blocked ? `<span class="bad">${esc(blocked[1])}에서 막힘</span>` : '') +
+    `<span>토큰 <b>${Math.round(pct)}%</b></span>${end ? `<span>${esc(end)}</span>` : ''}</button>`;
   if (desk.stale) h += '<div class="meter">현황 서버에 닿지 못해 마지막 값을 보여 줍니다.</div>';
   $('desk').innerHTML = h;
+  $('mini').onclick = openDash;
   if ($('fun')) $('fun').onclick = openDash;
   $('kpis').onclick = openDash;
   if ($('stopband')) $('stopband').onclick = openSettings;
@@ -953,6 +982,21 @@ function split(items) {
 }
 let threadOpen = null, lastThread = null;
 const isMine = m => m.who === me || /^(owner|guest)-/.test(m.who);
+// The agent writes lists, **bold**, `code` and links; render those few, everything else stays text.
+function md(t) {
+  const inline = x => x.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+    .replace(/([가-힣]{2,4}-[0-9a-f]{4})(?![0-9a-z])/g, '<button type="button" class="custlink" data-w="$1">$1</button>');
+  let out = '', list = null;
+  for (const l of esc(t).split('\n')) {
+    const m = l.match(/^\s*(?:[-•*·]|(\d+)[.)])\s+(.*)$/);
+    if (m) { const tag = m[1] ? 'ol' : 'ul'; if (list !== tag) { if (list) out += `</${list}>`; out += `<${tag}>`; list = tag } out += `<li>${inline(m[2])}</li>`; continue }
+    if (list) { out += `</${list}>`; list = null }
+    out += inline(l) + '\n';
+  }
+  if (list) out += `</${list}>`;
+  return out.replace(/\n(<[uo]l>)/g, '$1').replace(/\n+$/, '');
+}
 const AV = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 9.5 6.5 6H13l3 3.5-3 3.5H6.5z"/><path d="M9 12.5 13.5 9H20l3 3.5-3 3.5h-6.5z" opacity=".85"/></svg>';
 const COPY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 function bubbleFor(m) {
@@ -1007,7 +1051,7 @@ function draw() {
   const all = allItems(), {main, threads} = split(all), items = main;
   const mine = view.chat.filter(m => m.who === me).length;
   pending = pending.filter(p => mine <= p.base);
-  const key = JSON.stringify([all.length, all.at(-1), pending, waiting, view.agent]);
+  const key = JSON.stringify([all.length, all.at(-1), pending, waiting, view.agent, waiting && view.moves && view.moves[0]]);
   if (key === drawn) return;
   drawn = key;
   drawThread();
@@ -1017,34 +1061,85 @@ function draw() {
       <p>Hermes Shop을 대신 운영하고 있어요.<br>궁금한 걸 물어보거나 아래에서 골라 주세요.</p>
       <div class="chips">${SUGGEST.map(([s, d]) => `<button class="chip" type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><span>${s}</span></button>`).join('')}</div></div>`;
     $('log').querySelectorAll('.chip').forEach(b => b.onclick = () => send(b.querySelector('span').textContent));
+    shown = [];
     return;
   }
-  let html = '', lastTs = 0;
+  const parts = [];                                 // [key, html]: each is one top-level element of #log
+  let lastTs = 0;
   const side = m => m.who === 'kit' ? 'kit' : m.text === BUSY ? 'busy' : isMine(m) ? 'me' : m.who === 'card' ? 'agent' : m.who;
   const near = (a, b) => a && b && side(a) === side(b) && Math.abs(b.ts - a.ts) < 300;
   items.forEach((m, i) => {
     const sep = m.ts - lastTs > 1800;                // a separator when the chat picks up again after half an hour
-    if (sep) html += `<div class="mk sep">${new Date(m.ts * 1000).toLocaleString('ko-KR', {month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit'})}</div>`;
+    if (sep) parts.push(['s' + m.ts, `<div class="mk sep">${new Date(m.ts * 1000).toLocaleString('ko-KR', {month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit'})}</div>`]);
     lastTs = m.ts;
     const k = esc(rootKey(m)), cont = !sep && near(items[i - 1], m), last = !near(m, items[i + 1]) || (items[i + 1].ts - lastTs > 1800);
     const foot = last ? `<div class="mfoot"><time>${hhmm(m.ts)}</time><button type="button" class="cp" aria-label="복사">${COPY}</button></div>` : '';
-    if (m.who === 'kit') { html += `<div class="mk">${esc(m.text)}</div>`; return }
-    if (m.text === BUSY) { html += bubbleFor(m); return }
-    if (isMine(m)) { html += `<div class="item mine msgrow me${cont ? ' cont' : ''}" data-text="${esc(m.text)}"><div class="mcol"><div class="bub">${esc(m.text)}</div>${foot}</div></div>`; return }
-    const other = m.who !== 'agent' && m.who !== 'card';
-    const body = m.who === 'card' ? cardHtml(m) : `<div class="bub">${esc(m.text)}</div>`;
-    html += `<div class="item msgrow ag${cont ? ' cont' : ''}" data-root="${k}">` + `<div class="mrow"><span class="av">${cont ? '' : AV}</span><div class="mcol">` +
-      (cont ? '' : `<div class="mname">${esc(other ? m.who : '호가')}</div>`) +
-      (m.first ? `<div class="mk first"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a6 6 0 0 0-6 6v4l-2 3v1h16v-1l-2-3V8a6 6 0 0 0-6-6zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z"/></svg>먼저 알림</div>` : '') +
-      body + foot + repliesLink(rootKey(m), threads) + '</div></div></div>';
+    let h;
+    if (m.who === 'kit') h = `<div class="mk">${esc(m.text)}</div>`;
+    else if (m.text === BUSY) {
+      const asked = items.slice(0, i).reverse().find(x => isMine(x));
+      h = bubbleFor(m).replace('class="again"', `class="again" data-ask="${esc(asked ? asked.text : '')}"`);
+    } else if (isMine(m)) h = `<div class="item mine msgrow me${cont ? ' cont' : ''}" data-text="${esc(m.text)}"><div class="mcol"><div class="bub">${esc(m.text)}</div>${foot}</div></div>`;
+    else {
+      const other = m.who !== 'agent' && m.who !== 'card';
+      const body = m.who === 'card' ? cardHtml(m) : `<div class="bub">${md(m.text)}</div>`;
+      h = `<div class="item msgrow ag${cont ? ' cont' : ''}" data-root="${k}" data-text="${esc(m.text || '')}">` + `<div class="mrow"><span class="av">${cont ? '' : AV}</span><div class="mcol">` +
+        (cont ? '' : `<div class="mname">${esc(other ? m.who : '호가')}</div>`) +
+        (m.first ? `<div class="mk first"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a6 6 0 0 0-6 6v4l-2 3v1h16v-1l-2-3V8a6 6 0 0 0-6-6zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z"/></svg>먼저 알림</div>` : '') +
+        body + foot + repliesLink(rootKey(m), threads) + '</div></div></div>';
+    }
+    parts.push([ckey(m), h]);
   });
-  for (const p of pending.filter(p => !p.thread)) html += `<div class="msgrow me pending"><div class="mcol"><div class="bub">${esc(p.text)}</div><div class="mfoot">보내는 중</div></div></div>`;
-  if (waiting > waitingThread) html += traceHtml();
-  $('log').innerHTML = html;
-  $('log').querySelectorAll('.thlink').forEach(b => b.onclick = () => openThread(b.dataset.root));
-  $('log').querySelectorAll('.cp').forEach(b => b.onclick = () => { const it = b.closest('.item'); navigator.clipboard && navigator.clipboard.writeText(it.dataset.text || it.querySelector('.bub,.card').innerText); b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 1200) });
-  wireAgain($('log'), items);
-  if (atEnd || pending.length) sc.scrollTop = sc.scrollHeight;
+  pending.filter(p => !p.thread).forEach((p, i) => parts.push(['p' + i + p.text, `<div class="msgrow me pending"><div class="mcol"><div class="bub">${esc(p.text)}</div><div class="mfoot">보내는 중</div></div></div>`]));
+  if (waiting > waitingThread) parts.push(['trace' + JSON.stringify(view.moves && view.moves[0]), traceHtml()]);
+  // keep the rows that did not change (selection, scroll and animations stay); rebuild from the first difference
+  const log = $('log');
+  if (log.firstElementChild && log.firstElementChild.classList.contains('empty')) { log.innerHTML = ''; shown = [] }
+  let at = 0;
+  while (at < parts.length && at < shown.length && parts[at][1] === shown[at][1]) at++;
+  while (log.children.length > at) log.lastElementChild.remove();
+  const tpl = document.createElement('template');
+  tpl.innerHTML = parts.slice(at).map(x => x[1]).join('');
+  log.append(tpl.content);
+  const fresh = parts.slice(at).filter(x => /class="item msgrow ag/.test(x[1]) && !shown.some(y => y[0] === x[0])).length;
+  const firstPaint = !shown.length;
+  shown = parts;
+  if (atEnd || pending.length || firstPaint) { sc.scrollTop = sc.scrollHeight; unread = 0 }
+  else unread += fresh;
+  showUnread(); quickReplies(items);
+}
+let shown = [], unread = 0;
+function showUnread() {
+  const b = $('newmsg');
+  b.hidden = !unread;
+  b.querySelector('span').textContent = unread ? `새 메시지 ${unread}` : '';
+}
+$('newmsg').onclick = () => { const sc = $('scroll'); sc.scrollTo({top: sc.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); unread = 0; showUnread() };
+// one delegated handler for the log: threads, copy, send again, a customer's name
+$('log').addEventListener('click', e => {
+  const t = e.target.closest('.thlink,.cp,.again,.custlink');
+  if (!t) return;
+  if (t.classList.contains('thlink')) openThread(t.dataset.root);
+  else if (t.classList.contains('again')) { if (t.dataset.ask) send(t.dataset.ask) }
+  else if (t.classList.contains('custlink')) openCustomer(t.dataset.w);
+  else { const it = t.closest('.item'); navigator.clipboard && navigator.clipboard.writeText(it.dataset.text || it.innerText); t.classList.add('done'); setTimeout(() => t.classList.remove('done'), 1200) }
+});
+// Quick replies: when the agent's last words ask the owner to pick, the choices become buttons above the box.
+function quickReplies(items) {
+  const q = $('quick'), last = items.at(-1);
+  let opts = [];
+  if (last && last.who === 'agent' && !pending.length && !waiting && /[?？]|까요|골라|선택/.test(last.text)) {
+    const pick = re => last.text.split('\n').map(l => l.match(re)).filter(Boolean).map(m => m[1].replace(/\*\*/g, '').trim());
+    let lines = pick(/^\s*(?:\d+[.)]|[A-C][.)])\s+(.{1,40})$/);   // numbered choices first; bullets only when there are none
+    if (lines.length < 2) lines = pick(/^\s*[-•*·]\s+(.{1,40})$/);
+    if (lines.length >= 2 && lines.length <= 5) opts = lines;
+    else if (/(할까요|될까요|괜찮을까요|좋을까요|진행할까요|바꿀까요|살까요|올릴까요|내릴까요)\??\s*$/.test(last.text.trim())) opts = ['네, 그렇게 해 주세요', '아니요, 하지 마세요'];
+  }
+  const key = JSON.stringify(opts);
+  if (q.dataset.k === key) return;
+  q.dataset.k = key; q.hidden = !opts.length;
+  q.innerHTML = opts.map(o => `<button type="button" class="qr">${esc(o)}</button>`).join('');
+  q.querySelectorAll('button').forEach(b => b.onclick = () => send(b.textContent));
 }
 
 const SUGGEST = [['오늘 장사 어때?', '<path d="M3 4v16h18"/><path d="m6 15 4-4 3 3 6-6"/><path d="M15 8h4v4"/>'],
@@ -1123,15 +1218,16 @@ async function drawCustomers() {
   const cl = $('afeed').querySelector('.clist'); if (cl) wireMore(cl);
 }
 async function openCustomer(who) {
+  if (!cdata) try { cdata = await deskCall('customers') } catch (e) { cdata = {summary: {}, list: []} }
   const r = cdata.list.find(x => x.who === who) || {};
-  $('cname').textContent = pname(who);
-  $('cinfo').textContent = `대화 ${r.convs}번, ${r.days}일, 처음 ${new Date(r.first * 1000).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}`;
-  $('cbody').innerHTML = '<p class="none">불러오는 중</p>';
+  $('custname').textContent = pname(who);
+  $('custinfo').textContent = `대화 ${r.convs}번, ${r.days}일, 처음 ${new Date(r.first * 1000).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}`;
+  $('custbody').innerHTML = '<p class="none">불러오는 중</p>';
   $('cust').hidden = false;
   let ms = [];
-  try { ms = (await deskCall('customers?who=' + encodeURIComponent(who))).messages } catch (e) { $('cbody').innerHTML = `<p class="none">${esc(e.message || e)}</p>`; return }
+  try { ms = (await deskCall('customers?who=' + encodeURIComponent(who))).messages } catch (e) { $('custbody').innerHTML = `<p class="none">${esc(e.message || e)}</p>`; return }
   let task = '', n = 0, prev = '';
-  $('cbody').innerHTML = ms.map(m => {
+  $('custbody').innerHTML = ms.map(m => {
     const head = m.task !== task ? `<div class="mk sep">대화 ${++n}, ${new Date(m.ts * 1000).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</div>` : '';
     const same = m.task === task && m.reply && m.reply === prev; task = m.task; prev = m.reply;
     return head + `<div class="msgrow ag"><div class="mrow"><span class="av cav">${esc(pname(who).slice(0, 1))}</span><div class="mcol"><div class="bub">${esc(m.text)}</div></div></div></div>` +
@@ -1349,6 +1445,13 @@ $('log').addEventListener('touchstart', e => { const it = e.target.closest('.ite
 document.addEventListener('pointerdown', e => { if (!menu.contains(e.target)) hideMenu() });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') hideMenu() });
 $('scroll').addEventListener('scroll', hideMenu, {passive: true});
+{ const app = document.querySelector('.app'), sc = $('scroll');
+  sc.addEventListener('scroll', () => {
+    const y = sc.scrollTop, end = sc.scrollHeight - y - sc.clientHeight < 40;
+    if (y > 80 && !app.classList.contains('compact')) app.classList.add('compact');
+    else if (y < 8 && app.classList.contains('compact')) app.classList.remove('compact');
+    if (end && unread) { unread = 0; showUnread() }
+  }, {passive: true}) }
 loadHist();
 loadDesk().then(() => { if (location.hash === '#dash') openDash(); else if (location.hash === '#settings') openSettings(); else if (location.hash === '#harness') $('hbtn').click(); });
 </script>
