@@ -252,6 +252,37 @@ def restock(now, ledger, catalog):
     return rows
 
 
+def shelf(now, ledger, catalog_items=None):
+    """Two checks the goal already asked for but the agent skipped (11-29): no restock for 16 h while verdicts said
+    buy (the shelf fell to 18 lines, leaders hold 40), and food near expiry left at full price (7 units expired in 24 h,
+    27,498 of cost, eggs three times; mackerel got its time sale 1.3 h before expiry). Times are compared on the
+    market's clock (clock_skew)."""
+    skew, mnow = clock_skew(), now - clock_skew()
+    last = max((e["ts"] for e in ledger if e.get("kind") == "supply" and (e.get("data") or {}).get("shop") == SHOP_NAME), default=0)
+    med = defaultdict(list)
+    for e in ledger:
+        d = e.get("data") or {}
+        if e.get("kind") == "settle" and d.get("sku") and mnow - e["ts"] <= 86400:
+            med[(d["sku"], d.get("grade"))].append(d.get("amount") or 0)
+    med = {k: statistics.median(v) for k, v in med.items() if len(v) >= 3}
+    items = catalog_items
+    if items is None:
+        try:
+            items = json.loads((R / "public/catalog.json").read_text(encoding="utf-8")).get("items", [])
+        except (OSError, ValueError):
+            items = []
+    full = []
+    for x in items:
+        ex, m = x.get("expires_at"), med.get((x.get("sku"), x.get("grade")))
+        if ex and 0 < ex - mnow <= 12 * 3600 and m and (x.get("price") or 0) > 0.9 * m + 1:
+            full.append({"name": str(x.get("name", ""))[:20], "grade": x.get("grade"), "price": x.get("price"),
+                         "sale_price": int(0.9 * m), "hours_left": round((ex - mnow) / 3600, 1)})
+    exp = [e for e in ledger if e.get("kind") == "expire" and (e.get("data") or {}).get("shop") == SHOP_NAME and mnow - e["ts"] <= 86400]
+    return {"hours_since_restock": round((mnow - last) / 3600, 1) if last else None,
+            "expiring_full_price": full, "expired_24h": sum(len(e["data"].get("units") or []) for e in exp),
+            "expired_cost_24h": sum(e["data"].get("cost") or 0 for e in exp)}
+
+
 def agent_limits_check(now):
     """The agent must keep agent_limits.json fresh (every REVIEW) and inside the owner's ceilings."""
     try:
@@ -303,7 +334,7 @@ def run(now=None, ledger=None, catalog=None):
     held = stocked_names(catalog) if catalog else []
     out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "replies": replies(now, ledger, held),
            "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog),
-           "tokens": tokens_today(now)}
+           "tokens": tokens_today(now), "shelf": shelf(now, ledger)}
     p = out["replies"]
     out["problems"] = [x for x in [
         p.get("checkout_for_gone_unit") and f"팔렸거나 상한 상품으로 결제서 {p['checkout_for_gone_unit']}건",
@@ -318,6 +349,12 @@ def run(now=None, ledger=None, catalog=None):
         out["tools"]["pay_outside_guard"] and "pay_guard 밖 송금 코드: " + ", ".join(out["tools"]["pay_outside_guard"]),
         out["memory"]["over_3000"] and f"notes.md {out['memory']['notes_chars']}자 (3,000자 넘으면 앞부분이 잘림)",
     ] if x] + agent_limits_check(now) + big_payments(now)
+    sh, buy = out["shelf"], [r["item"] for r in out["restock"] if r["verdict"].startswith(("매입", "시세 표본"))]
+    if buy and (sh["hours_since_restock"] is None or sh["hours_since_restock"] >= 6):
+        out["problems"].append(f"{sh['hours_since_restock']}시간째 매입 없음, 매입 판정 품목: {', '.join(buy[:4])} (다음 공급창에 pay_guard로)")
+    if sh["expiring_full_price"]:
+        out["problems"].append("12시간 안 만료인데 중간가 -10%가 아님: " + ", ".join(
+            f"{x['name']} {x['price']}→{x['sale_price']} ({x['hours_left']}h)" for x in sh["expiring_full_price"][:4]))
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 60:
         out["problems"].append(f"오늘 모델 토큰 {tk['used']:,} / 상한 {tk['cap']:,} ({tk['pct']}%): 작업 모드를 끝내고 1200 s 이상 잠들 것")
