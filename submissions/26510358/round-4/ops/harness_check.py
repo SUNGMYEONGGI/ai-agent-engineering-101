@@ -359,6 +359,10 @@ def persistence(problems, now):
 def memory_wipes(now):
     """memory calls in the last 3 h whose result left notes.md under 300 characters."""
     n = 0
+    try:     # only calls made by the current memory version count (v3 was forged 16:43 to fix this)
+        since = float(json.loads((R / "tools/memory/forge.json").read_text(encoding="utf-8")).get("forged_at") or 0)
+    except (OSError, ValueError):
+        since = 0
     try:
         rows = (R / "logs/react.jsonl").read_text(encoding="utf-8", errors="replace").splitlines()[-1500:]
     except OSError:
@@ -368,7 +372,7 @@ def memory_wipes(now):
             r = json.loads(raw)
         except ValueError:
             continue
-        if r.get("action") == "memory" and now - (r.get("ts") or 0) <= 10800:
+        if r.get("action") == "memory" and now - (r.get("ts") or 0) <= 10800 and (r.get("ts") or 0) > since:
             m = re.search(r'\\?"chars\\?": (\d+)', r.get("observation") or "")
             if m and int(m.group(1)) < 300:
                 n += 1
