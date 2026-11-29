@@ -1,15 +1,15 @@
 {
- "at": "2026-11-30 06:59",
+ "at": "2026-11-30 07:51",
  "replies": {
-  "inquiries": 16,
-  "no_checkout": 9,
+  "inquiries": 22,
+  "no_checkout": 15,
   "empty_reply": 0,
   "said_on_hold": 0,
   "posted_price_refused": 0,
   "checkout_for_gone_unit": 0,
   "examples": [],
   "before_forge": 0,
-  "clock_skew_s": 155,
+  "clock_skew_s": 154,
   "handler_forged": null
  },
  "tools": {
@@ -25,7 +25,7 @@
   }
  },
  "memory": {
-  "notes_chars": 2881,
+  "notes_chars": 2950,
   "over_3000": false
  },
  "restock": [
@@ -42,24 +42,12 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "감귤",
+   "item": "우유",
    "asks_24h": 4,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
-  },
-  {
-   "item": "빵",
-   "asks_24h": 4,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": 5892,
-   "net_margin": null,
+   "market_b_settles_12h": 3,
+   "median_b": 10527,
+   "unit_cost": 9594,
+   "net_margin": 618,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
@@ -90,11 +78,11 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "소금",
+   "item": "빵",
    "asks_24h": 3,
    "market_b_settles_12h": 0,
    "median_b": null,
-   "unit_cost": null,
+   "unit_cost": 5885,
    "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 0,
@@ -102,12 +90,12 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "우유",
+   "item": "감귤",
    "asks_24h": 3,
-   "market_b_settles_12h": 2,
-   "median_b": 10929,
-   "unit_cost": 9594,
-   "net_margin": 1016,
+   "market_b_settles_12h": 0,
+   "median_b": null,
+   "unit_cost": null,
+   "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
@@ -126,11 +114,23 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
+   "item": "계란",
+   "asks_24h": 3,
+   "market_b_settles_12h": 84,
+   "median_b": 7512,
+   "unit_cost": 6502,
+   "net_margin": 725,
+   "our_expired_24h": 2,
+   "held_now": 1,
+   "our_sold_24h": 0,
+   "verdict": "이윤은 있지만 폐기 이력: 하루 안에 팔 만큼(2~3개)"
+  },
+  {
    "item": "G35745411",
    "name": "국내산 시금치 1kg",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 6369.5,
+   "median_b": 6356,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -158,7 +158,7 @@
    "name": "[마녀바스켓] 군산 엄마손 칼국수 3",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 6200,
+   "median_b": 6200.0,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -169,29 +169,21 @@
   }
  ],
  "tokens": {
-  "used": 17574369,
+  "used": 19220151,
   "cap": 100000000,
-  "pct": 18
+  "pct": 19
  },
  "shelf": {
-  "hours_since_restock": 0.2,
-  "expiring_full_price": [
-   {
-    "name": "정식수입 사토노유키 실큰두부 300g",
-    "grade": "C",
-    "price": 1323,
-    "sale_price": 1274,
-    "hours_left": 4.0
-   }
-  ],
-  "expired_24h": 7,
-  "expired_cost_24h": 31831
+  "hours_since_restock": 1.0,
+  "expiring_full_price": [],
+  "expired_24h": 8,
+  "expired_cost_24h": 37227
  },
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2881,
-  "backup_chars": 2881
+  "chars": 2950,
+  "backup_chars": 2889
  },
  "learning": {
   "learned": 3,
@@ -201,16 +193,16 @@
   "count": 11,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 257,
-   "market_call": 414,
-   "memory": 519,
-   "pay_guard": 70,
-   "recall": 542,
-   "review_slice": 132,
+   "card_writer": 260,
+   "market_call": 411,
+   "memory": 530,
+   "pay_guard": 69,
+   "recall": 544,
+   "review_slice": 125,
    "settle_trace": 0,
-   "status": 255,
-   "stock_and_price": 210,
-   "wholesale_card": 2
+   "status": 259,
+   "stock_and_price": 224,
+   "wholesale_card": 0
   },
   "unused": [
    "settle_trace",
@@ -218,7 +210,7 @@
   ]
  },
  "problems": [
-  "12시간 안 만료인데 중간가 -10%가 아님: 정식수입 사토노유키 실큰두부 300g 1323→1274 (4.0h)",
-  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 settle_trace, wholesale_card는 합치거나 쓰지 말 것 [857분째 그대로: 같은 호출을 반복하지 말고 market_call를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 market_call의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]"
+  "시장 인기 15개 중 9개만 보유(상위권 12개): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2}로 매입 → 국내산 시금치 1kg G35745411 B중간가 6356, 손질 가자미 특대 4~ G045659e8 B중간가 9180, [마녀바스켓] 군산 엄 G180066f2 B중간가 6200",
+  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 settle_trace, wholesale_card는 합치거나 쓰지 말 것 [909분째 그대로: 같은 호출을 반복하지 말고 market_call를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 market_call의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]"
  ]
 }
