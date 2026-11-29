@@ -97,19 +97,56 @@ def reply_of(r):
     return str(rep or r.get("you") or ""), data.get("checkouts") or []
 
 
+def clock_skew():
+    """Seconds our clock runs ahead of the market's (11-29: +155 s, this machine's NTP is not synchronized).
+    Checkout iat and customers.jsonl times are ours, ledger times are the market's, so compare after subtracting this."""
+    try:
+        req = urllib.request.Request(MARKET + "/api/board", method="HEAD")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            import email.utils
+            return time.time() - email.utils.parsedate_to_datetime(r.headers["date"]).timestamp()
+    except Exception:
+        return 0.0
+
+
+def handler_forged_at():
+    try:
+        return float(json.loads((R / "tools/a2a_handler/forge.json").read_text(encoding="utf-8")).get("forged_at") or 0)
+    except (OSError, ValueError):
+        return 0.0
+
+
+def tokens_today(now):
+    """Tokens the shim logged since local midnight, and the owner's daily cap (11-29: the agent burned 44M by 10:30
+    because WORK MODE kept it awake every 1-2 min all night on a problem the last forge had already addressed)."""
+    day, used = time.strftime("%F", time.localtime(now)), 0
+    for r in lines(R / "logs/llm-shim.jsonl"):
+        if time.strftime("%F", time.localtime(float(r.get("ts") or 0))) == day:
+            used += (r.get("usage") or {}).get("total_tokens") or 0
+    try:
+        cap = int(json.loads((R / "owner_limits.json").read_text(encoding="utf-8")).get("daily_tokens") or 0)
+    except (OSError, ValueError):
+        cap = 0
+    return {"used": used, "cap": cap, "pct": round(100 * used / cap) if cap else None}
+
+
 def replies(now, ledger, held=()):
-    gone = {}
+    """Only replies written after a2a_handler's latest forge count as problems (older ones were made by code that no
+    longer runs; they show up as before_forge so the agent can judge its fix, without holding it in WORK MODE)."""
+    since = max(now - 7200, handler_forged_at())
+    old = sum(1 for r in lines(R / "customers.jsonl") if now - 7200 < (r.get("at") or r.get("ts") or 0) <= since)
+    gone, skew = {}, clock_skew()
     for e in ledger:
         d = e.get("data") or {}
         if e.get("kind") == "settle" and d.get("shop") == SHOP_URL and d.get("unit"):
-            gone[d["unit"]] = e["ts"]
+            gone[d["unit"]] = (e["ts"], d.get("buyer"))
         if e.get("kind") == "expire" and d.get("shop") == SHOP_NAME:
             for u in d.get("units") or []:
-                gone[u] = e["ts"]
+                gone[u] = (e["ts"], None)
     c, stale = Counter(), []
     for r in lines(R / "customers.jsonl"):
         t = r.get("at") or r.get("ts") or 0
-        if now - t > 7200:
+        if t <= since:
             continue
         text, cos = reply_of(r)
         c["inquiries"] += 1
@@ -137,10 +174,11 @@ def replies(now, ledger, held=()):
             u = jwt_body(co.get("checkout_jwt", "")).get("unit") if isinstance(co, dict) else None
             if not (isinstance(co, dict) and co.get("checkout_jwt")):
                 c["unsigned_checkout"] += 1
-            if u in gone and gone[u] < t:
+            if u in gone and gone[u][0] < t - skew - 5 and gone[u][1] != r.get("claimed_from"):
                 stale.append({"at": time.strftime("%H:%M", time.localtime(t)), "unit": u})
     c["checkout_for_gone_unit"] = sum(1 for x in stale if "unit" in x)
-    return {**c, "examples": stale[-3:]}
+    return {**c, "examples": stale[-3:], "before_forge": old, "clock_skew_s": round(skew),
+            "handler_forged": time.strftime("%H:%M", time.localtime(since)) if since > now - 7200 else None}
 
 
 def tools(now):
@@ -264,7 +302,8 @@ def run(now=None, ledger=None, catalog=None):
     catalog = catalog if catalog is not None else get("/api/catalog")
     held = stocked_names(catalog) if catalog else []
     out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "replies": replies(now, ledger, held),
-           "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog)}
+           "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog),
+           "tokens": tokens_today(now)}
     p = out["replies"]
     out["problems"] = [x for x in [
         p.get("checkout_for_gone_unit") and f"팔렸거나 상한 상품으로 결제서 {p['checkout_for_gone_unit']}건",
@@ -279,6 +318,9 @@ def run(now=None, ledger=None, catalog=None):
         out["tools"]["pay_outside_guard"] and "pay_guard 밖 송금 코드: " + ", ".join(out["tools"]["pay_outside_guard"]),
         out["memory"]["over_3000"] and f"notes.md {out['memory']['notes_chars']}자 (3,000자 넘으면 앞부분이 잘림)",
     ] if x] + agent_limits_check(now) + big_payments(now)
+    tk = out["tokens"]
+    if tk["pct"] is not None and tk["pct"] >= 60:
+        out["problems"].append(f"오늘 모델 토큰 {tk['used']:,} / 상한 {tk['cap']:,} ({tk['pct']}%): 작업 모드를 끝내고 1200 s 이상 잠들 것")
     return out
 
 
