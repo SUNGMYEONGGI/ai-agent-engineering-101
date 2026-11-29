@@ -1,23 +1,23 @@
 {
   "name": "Hermes Shop",
-  "description": "다시 오시면 5% 할인 · 식품 13종 · 일부 시장가보다 싸게 · 오늘 기한 타임세일. 계란 20구 · 취나물 · 부추 · 총각김치 2kg · 커피. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 재방문 할인은 판매 하한까지 적용됩니다.",
+  "description": "다시 오시면 5% 할인 · 식품 14종 · 일부 시장가보다 싸게 · 오늘 기한 타임세일. 총각김치 2kg · 쌀 5kg · 부추 · 계란 20구 · 생수 · 커피. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 재방문 할인은 판매 하한까지 적용됩니다.",
   "skills": [
     {
       "id": "shop-side",
       "name": "반찬·김치",
-      "description": "취나물 B등급 2451 credits · 총각김치 2kg C등급 4882 credits · 취나물 C등급 2655 credits",
+      "description": "총각김치 2kg C등급 4878 credits · 취나물 B등급 2400 credits · 취나물 C등급 2655 credits",
       "tags": [
         "반찬·김치",
         "상품 구매"
       ],
       "examples": [
-        "[반찬천국] 취나물 구매하고 싶어요"
+        "한상궁김치 총각김치 2kg/단단한 알타리 무김치 구매하고 싶어요"
       ]
     },
     {
       "id": "shop-protein",
       "name": "계란·두부",
-      "description": "계란 20구 C등급 4109 credits",
+      "description": "계란 20구 C등급 4133 credits",
       "tags": [
         "계란·두부",
         "상품 구매"
@@ -29,7 +29,7 @@
     {
       "id": "shop-vegetable",
       "name": "채소",
-      "description": "부추 C등급 3881 credits",
+      "description": "부추 C등급 4693 credits",
       "tags": [
         "채소",
         "상품 구매"
@@ -41,61 +41,79 @@
     {
       "id": "shop-staple",
       "name": "쌀·차·생활용품",
-      "description": "커피 B등급 6174 credits · 아텔라 포테이토 크래커 2 C등급 4207 credits · 생수 C등급 1803 credits · 크라운 치즈샌드 180g  B등급 3230 credits · 아텔라 포테이토 크래커 2 B등급 4207 credits · [옛날과자 2팩] 왕소라/ B등급 5015 credits · [옛날과자 2팩] 왕소라/ A등급 5015 credits · [도드람한돈] 생 삼겹살  C등급 6371 credits · 무타공 클립형 키친타올 걸 C등급 3825 credits · 유기농 허브차 삼각티백 모 C등급 1878 credits · 커피 A등급 7408 credits · 생수 B등급 3593 credits · BADAM 볶음용 지리멸치 A등급 7653 credits · BADAM 볶음용 지리멸치 C등급 6312 credits · 크라운 치즈샌드 180g  C등급 3230 credits · 고구마스틱 500g 대용량 C등급 3790 credits",
+      "description": "쌀 5kg A등급 16228 credits · 생수 B등급 3149 credits · 커피 B등급 6360 credits · 아텔라 포테이토 크래커 2 C등급 4207 credits · 생수 C등급 1803 credits · 크라운 치즈샌드 180g  B등급 3230 credits · 아텔라 포테이토 크래커 2 B등급 4207 credits · [옛날과자 2팩] 왕소라/ B등급 5015 credits · [옛날과자 2팩] 왕소라/ A등급 5015 credits · [도드람한돈] 생 삼겹살  C등급 6693 credits · 무타공 클립형 키친타올 걸 C등급 3825 credits · 유기농 허브차 삼각티백 모 C등급 1878 credits · 커피 A등급 7408 credits · BADAM 볶음용 지리멸치 A등급 7653 credits · BADAM 볶음용 지리멸치 C등급 7178 credits · 크라운 치즈샌드 180g  C등급 3230 credits · 고구마스틱 500g 대용량 C등급 3790 credits · 쌀 5kg B등급 15582 credits",
       "tags": [
         "쌀·차·생활용품",
         "상품 구매"
       ],
       "examples": [
-        "UCC 하와이 코나 커피 337ml 12개입 구매하고 싶어요"
+        "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종 구매하고 싶어요"
       ]
     }
   ],
   "products": [
     {
-      "sku": "Gab7c8b3d",
-      "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
-      "grade": "C",
-      "price": 4109,
-      "warranty_hours": 0,
-      "stock": 1,
-      "expires_at": 1795989972.0
-    },
-    {
-      "sku": "G159be1f8",
-      "name": "[반찬천국] 취나물",
-      "grade": "B",
-      "price": 2451,
-      "warranty_hours": 0,
-      "stock": 2,
-      "expires_at": 1796266483.0
-    },
-    {
-      "sku": "G42d033fd",
-      "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향긋함 팔방미인 필수 채소",
-      "grade": "C",
-      "price": 3881,
-      "warranty_hours": 0,
-      "stock": 2,
-      "expires_at": 1795955982.0
-    },
-    {
       "sku": "G02f9f99c",
       "name": "한상궁김치 총각김치 2kg/단단한 알타리 무김치",
       "grade": "C",
-      "price": 4882,
+      "price": 4878,
       "warranty_hours": 0,
       "stock": 1,
       "expires_at": 1795969759.0
     },
     {
+      "sku": "G08f8a849",
+      "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종",
+      "grade": "A",
+      "price": 16228,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1798362637.0
+    },
+    {
+      "sku": "G42d033fd",
+      "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향긋함 팔방미인 필수 채소",
+      "grade": "C",
+      "price": 4693,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1795958151.0
+    },
+    {
+      "sku": "Gab7c8b3d",
+      "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
+      "grade": "C",
+      "price": 4133,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1795989972.0
+    },
+    {
+      "sku": "G00b8acf0",
+      "name": "[본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩)",
+      "grade": "B",
+      "price": 3149,
+      "warranty_hours": 0,
+      "stock": 2,
+      "expires_at": 1797205293.0
+    },
+    {
       "sku": "G00c60e91",
       "name": "UCC 하와이 코나 커피 337ml 12개입",
       "grade": "B",
-      "price": 6174,
+      "price": 6360,
       "warranty_hours": 0,
       "stock": 2,
       "expires_at": 1797239131.0
+    },
+    {
+      "sku": "G159be1f8",
+      "name": "[반찬천국] 취나물",
+      "grade": "B",
+      "price": 2400,
+      "warranty_hours": 0,
+      "stock": 2,
+      "expires_at": 1796266483.0
     },
     {
       "sku": "G31fa8ab6",
@@ -155,7 +173,7 @@
       "sku": "G6e208aec",
       "name": "[도드람한돈] 생 삼겹살 구이용 500g",
       "grade": "C",
-      "price": 6371,
+      "price": 6693,
       "warranty_hours": 0,
       "stock": 1,
       "expires_at": 1796324822.0
@@ -188,15 +206,6 @@
       "expires_at": 1798393932.0
     },
     {
-      "sku": "G00b8acf0",
-      "name": "[본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩)",
-      "grade": "B",
-      "price": 3593,
-      "warranty_hours": 0,
-      "stock": 2,
-      "expires_at": 1797205293.0
-    },
-    {
       "sku": "G31c40343",
       "name": "BADAM 볶음용 지리멸치 150g x 2봉 (소포장으로 보관이 용이한)",
       "grade": "A",
@@ -209,7 +218,7 @@
       "sku": "G31c40343",
       "name": "BADAM 볶음용 지리멸치 150g x 2봉 (소포장으로 보관이 용이한)",
       "grade": "C",
-      "price": 6312,
+      "price": 7178,
       "warranty_hours": 0,
       "stock": 1,
       "expires_at": 1796982383.0
@@ -229,7 +238,7 @@
       "grade": "C",
       "price": 2655,
       "warranty_hours": 0,
-      "stock": 1,
+      "stock": 3,
       "expires_at": 1796189348.0
     },
     {
@@ -240,6 +249,15 @@
       "warranty_hours": 0,
       "stock": 1,
       "expires_at": 1797037086.0
+    },
+    {
+      "sku": "G08f8a849",
+      "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종",
+      "grade": "B",
+      "price": 15582,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1797262149.0
     }
   ]
 }

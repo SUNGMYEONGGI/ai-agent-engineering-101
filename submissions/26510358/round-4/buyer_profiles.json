@@ -1,20 +1,8 @@
 {
- "at": "2026-11-29 20:47",
- "regulars": 33,
+ "at": "2026-11-29 21:32",
+ "regulars": 32,
  "repeat": 4,
  "buyers": {
-  "홍한결-2466": {
-   "settles": 1,
-   "skus": [
-    "G11a4a7fe"
-   ],
-   "spent": 1670,
-   "last_bought": "11-27 16:36",
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "bought_before": true
-  },
   "강순남-8b46": {
    "settles": 1,
    "skus": [
@@ -997,6 +985,16 @@
    "grade_floor": null,
    "bought_before": false
   },
+  "홍한결-2466": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": false
+  },
   "김현주-9d2c": {
    "settles": 0,
    "skus": [],
@@ -1394,7 +1392,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -2161,6 +2159,26 @@
    "spent": 0,
    "last_bought": null,
    "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "박현욱-8b2e": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "전한진-f07b": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
