@@ -1,5 +1,5 @@
 {
- "at": "2026-11-30 01:59",
+ "at": "2026-11-30 02:29",
  "regulars": 30,
  "repeat": 4,
  "buyers": {
@@ -1348,7 +1348,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "bought_before": false

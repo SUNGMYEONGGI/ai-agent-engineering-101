@@ -3,12 +3,36 @@ from collections import Counter,defaultdict
 from datetime import datetime
 import httpx
 
-CARD_PATHS={e:'/entities/'+e+'/.well-known/agent-card.json' for e in ('clearing','orders','wholesale','forum')}
+CARD_PATHS={e:'/entities/'+e+'/.well-known/agent-card.json' for e in ('clearing','orders','wholesale','forum','board','bank','model')}
+CARD_PATHS['directory']='/.well-known/agent-card.json'
 CARD_ENTITIES={p:e for e,p in CARD_PATHS.items()}
 FRESH=re.compile(r'계란|달걀|채소|야채|시금치|취나물|부추|깻잎|상추|대파|양파|당근|감자|오이|양배추|토마토|콩나물|버섯|과일|사과|감귤|바나나|딸기|오렌지|수박|수산|생선|가자미|고등어|갈치|오징어|김치|신선|fresh|seafood|vegetable|fruit|eggs?|kimchi',re.I)
+TOFU=re.compile(r'두부|\btofu\b',re.I)
+CHILLED=re.compile(r'냉장|냉동|\b(?:chilled|refrigerated|frozen)\b',re.I)
+AMBIENT=re.compile(r'상온|실온|\b(?:ambient|room temperature|shelf[- ]stable)\b',re.I)
+MEAT=re.compile(r'삼겹살|목살|돼지고기|소고기|쇠고기|닭고기|닭가슴살|오리고기|한우|정육|축산|\b(?:pork|beef|poultry|raw meat)\b',re.I)
+DRY_NOODLE=re.compile(r'건면|건조면|\bdried noodles?\b',re.I)
+AMBIENT_TOFU_SKU='G5c96ee78'
 
 def fresh_item(x):
+ name=str(x.get('name') or '')
  fields=' '.join(str(x.get(f) or '') for f in ('name','category','kind'))
+ storage=' '.join(str(x.get(f) or '') for f in ('storage','storage_type','storage_condition','storage_conditions'))
+ specific=name+' '+storage
+ if TOFU.search(name) or x.get('sku')==AMBIENT_TOFU_SKU:
+  if CHILLED.search(specific):return True
+  if AMBIENT.search(specific):return False
+  if CHILLED.search(fields):return True
+  if AMBIENT.search(fields):return False
+  return x.get('sku')!=AMBIENT_TOFU_SKU
+ if MEAT.search(fields):
+  if CHILLED.search(specific):return True
+  if AMBIENT.search(specific):return False
+  return True
+ if '칼국수' in name or x.get('sku')=='G180066f2':
+  if CHILLED.search(specific):return True
+  if AMBIENT.search(specific) or DRY_NOODLE.search(name):return False
+  if CHILLED.search(fields) or x.get('sku')=='G180066f2':return True
  return bool(FRESH.search(fields))
 
 def run(a,k):
@@ -72,8 +96,10 @@ def run(a,k):
    try:offset=int(a.get('offset',0));limit=int(a.get('limit',5))
    except (TypeError,ValueError,OverflowError):raise ValueError('invalid page')
    if not 0<=offset<=15 or not 1<=limit<=15:raise ValueError('invalid page')
-   missing_only=a.get('missing_only',False)
+   missing_only=a.get('missing_only',False);buyable_only=a.get('buyable_only',False);window=a.get('window_h',12)
    if type(missing_only) is not bool:raise ValueError('missing_only must be boolean')
+   if type(buyable_only) is not bool:raise ValueError('buyable_only must be boolean')
+   if type(window) is not int or window not in (2,12,24):raise ValueError('window_h must be 2, 12 or 24')
   if not mode and p.split('?')[0]!='/api/catalog':
    j=get(p,a.get('auth') in (True,'shop'));r=rows(j,'units','items','entries','ledger','shops','agents','posts','data');return out(count=len(r),fields=list(j) if isinstance(j,dict) else [],summary={key:v for key,v in j.items() if v is None or isinstance(v,(bool,int,float))} if isinstance(j,dict) else {},rows=r[:10])
   if not mode or q or sku or mode=='top15':
@@ -96,18 +122,28 @@ def run(a,k):
   if mode=='top15':
    by_sku={x.get('sku'):x for x in products}
    held=Counter(x.get('sku') for x in rows(get('/api/inventory',True),'units') if live(x,now))
-   sold=Counter(data(x)['sku'] for x in ss if isinstance(data(x).get('sku'),str) and data(x)['sku'])
+   sold=Counter(data(x)['sku'] for x in day if now-ts(x)<window*3600 and isinstance(data(x).get('sku'),str) and data(x)['sku'])
    own_sold=Counter(data(x)['sku'] for x in day if isinstance(data(x).get('sku'),str) and data(x)['sku'] and own(x))
    top=sorted(sold,key=lambda s:(-sold[s],s))[:15]
-   ranked=[(i,s) for i,s in enumerate(top,1) if not missing_only or not held[s]];page=[]
+   fresh={s for s in top if s in by_sku and fresh_item(dict(by_sku[s],sku=s))}
+   cap={s:max(0,own_sold[s]-held[s]) for s in fresh}
+   room={}
+   for s in top:
+    ceiling=own_sold[s] if s in fresh else (2*own_sold[s] if own_sold[s]>0 else 3)
+    room[s]=max(0,min(3,ceiling)-held[s]) if s in by_sku else 0
+   ranked=[(i,s) for i,s in enumerate(top,1) if (not missing_only or not held[s]) and (not buyable_only or room[s]>0)];page=[]
    for i,s in ranked[offset:offset+limit]:
     x=by_sku.get(s,{})
     price=x.get('list_price');price=price if type(price) in (int,float) and 0<price<float('inf') else None
     item={'rank':i,'sku':s,'name':str(x.get('name') or s)[:56],'kind':str(x.get('kind') or '')[:20],'category':str(x.get('category') or '')[:24],'settles':sold[s],'held':held[s],'median_b':statistics.median(group[s,'B']) if group.get((s,'B')) else None,'list_price':price,'our_sold_24h':own_sold[s]}
-    if fresh_item(x):item['fresh_cap']=max(0,own_sold[s]-held[s])
+    if s in fresh:item['fresh_cap']=cap[s]
+    if buyable_only or missing_only:item['stock_room']=room[s]
+    if buyable_only:item['suggested_qty']=min(2,room[s])
+    if missing_only and not room[s]:item['buy_block']='not_in_catalog' if s not in by_sku else ('fresh_day_cap' if s in fresh else 'stock_cap')
     page.append(item)
-   result={'ok':True,'window_h':12,'count':len(top),'held_types':sum(held[s]>0 for s in top),'offset':offset,'products':page}
-   if missing_only:result['missing_count']=len(ranked)
+   result={'ok':True,'window_h':window,'count':len(top),'held_types':sum(held[s]>0 for s in top),'offset':offset,'products':page}
+   if missing_only:result['missing_count']=sum(held[s]==0 for s in top)
+   if buyable_only:result['candidate_count']=len(ranked)
    while True:
     end=offset+len(page);result['next_offset']=end if end<len(ranked) else None
     if len(json.dumps(result,ensure_ascii=False))<=1750:return result

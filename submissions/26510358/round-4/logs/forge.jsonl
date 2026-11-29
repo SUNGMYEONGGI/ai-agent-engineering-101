@@ -149,3 +149,8 @@
 {"ts": 1795968705, "tool": "market_call", "version": 28, "passed": true, "error": null, "permission": {"network": ["market.ourolabs.ai"], "write": [], "identity": ["shop"], "wallet": [], "timeout": 95}}
 {"ts": 1795969112, "tool": "market_call", "version": 29, "passed": true, "error": null, "permission": {"network": ["market.ourolabs.ai"], "write": [], "identity": ["shop"], "wallet": [], "timeout": 95}}
 {"ts": 1795971456, "tool": "market_call", "version": 30, "passed": true, "error": null, "permission": {"network": ["market.ourolabs.ai"], "write": [], "identity": ["shop"], "wallet": [], "timeout": 95}}
+{"ts": 1795972781, "tool": "market_call", "version": 31, "passed": true, "error": null, "permission": {"network": ["market.ourolabs.ai"], "identity": ["shop"], "timeout": 95}}
+{"ts": 1795973055, "tool": "market_call", "version": 32, "passed": true, "error": null, "permission": {"network": ["market.ourolabs.ai"], "write": [], "identity": ["shop"], "wallet": [], "pay_limit": 0, "timeout": 95, "handles": []}}
+{"ts": 1795974001, "tool": "market_call", "version": 33, "passed": true, "error": null, "permission": {"network": ["market.ourolabs.ai"], "identity": ["shop"], "write": [], "wallet": [], "pay_limit": 0, "timeout": 95, "handles": []}}
+{"ts": 1795974399, "tool": "market_call", "version": 34, "passed": true, "error": null, "permission": {"network": ["market.ourolabs.ai"], "write": [], "identity": ["shop"], "wallet": [], "pay_limit": 0, "timeout": 95, "handles": []}}
+{"ts": 1795974826, "tool": "market_call", "version": 35, "passed": true, "error": null, "permission": {"network": ["market.ourolabs.ai"], "write": [], "identity": ["shop"], "wallet": [], "pay_limit": 0, "timeout": 95, "handles": []}}
