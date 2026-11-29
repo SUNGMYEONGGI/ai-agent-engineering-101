@@ -328,6 +328,53 @@ def tool_use():
             "unused": [n for n in names if used.get(n, 0) <= 5 and n != "a2a_handler"]}   # the kit calls a2a_handler for customers
 
 
+HINT = (("결제서", "a2a_handler"), ("타임세일", "stock_and_price"), ("중간가 -10%", "stock_and_price"),
+        ("notes.md", "memory"), ("memory", "memory"), ("LEARNED", "memory"), ("인기 15개", "pay_guard/market_call"),
+        ("매입 없음", "pay_guard/market_call"), ("도구 ", "market_call"))
+
+
+def persistence(problems, now):
+    """11-29 16:40: the agent kept calling the same tool on an open problem (memory mode=patch wiped notes.md three
+    times; stock_and_price ran four times without the time sale) instead of re-forging it. Remember when each problem
+    was first seen; after 60 min say which tool to re-forge."""
+    sp = R / "ops" / "harness_state.json"
+    try:
+        seen = json.loads(sp.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}
+    keep, out = {}, []
+    for pr in problems:
+        k = re.sub(r"[\d,.→()]+", "", pr.split(":")[0])[:40]
+        first = seen.get(k, now)
+        keep[k] = first
+        mins = int((now - first) / 60)
+        tool = next((t for w, t in HINT if w in pr), None)
+        if mins >= 60 and tool and "토큰" not in pr:
+            pr += f" [{mins}분째 그대로: 같은 호출을 반복하지 말고 {tool}를 다시 forge할 것]"
+        out.append(pr)
+    sp.write_text(json.dumps(keep, ensure_ascii=False), encoding="utf-8")
+    return out
+
+
+def memory_wipes(now):
+    """memory calls in the last 3 h whose result left notes.md under 300 characters."""
+    n = 0
+    try:
+        rows = (R / "logs/react.jsonl").read_text(encoding="utf-8", errors="replace").splitlines()[-1500:]
+    except OSError:
+        return 0
+    for raw in rows:
+        try:
+            r = json.loads(raw)
+        except ValueError:
+            continue
+        if r.get("action") == "memory" and now - (r.get("ts") or 0) <= 10800:
+            m = re.search(r'\\?"chars\\?": (\d+)', r.get("observation") or "")
+            if m and int(m.group(1)) < 300:
+                n += 1
+    return n
+
+
 def agent_limits_check(now):
     """The agent must keep agent_limits.json fresh (every REVIEW) and inside the owner's ceilings."""
     try:
@@ -413,10 +460,14 @@ def run(now=None, ledger=None, catalog=None):
     nh, lg, tu = out["notes"], out["learning"], out["tool_use"]
     if nh["missing_sections"] or nh["shrunk"]:
         out["problems"].append(f"notes.md 손상(빠진 섹션 {nh['missing_sections'] or '없음'}, {nh['chars']}자 / 백업 {nh['backup_chars']}자): ops/notes.backup.md에서 되살릴 것")
+    w = memory_wipes(now)
+    if w:
+        out["problems"].append(f"memory 도구가 3시간 안에 notes.md를 {w}번 300자 미만으로 지움(mode patch를 지원하지 않음): memory를 섹션 patch 지원으로 다시 forge할 것")
     if lg["kept_without_learned"]:
         out["problems"].append("유지된 실험인데 LEARNED가 없음: " + " | ".join(lg["kept_without_learned"][:2]))
     if tu["count"] > 9 and tu["unused"]:
         out["problems"].append(f"도구 {tu['count']}개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 {', '.join(tu['unused'])}는 합치거나 쓰지 말 것")
+    out["problems"] = persistence(out["problems"], now)
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 60:
         out["problems"].append(f"오늘 모델 토큰 {tk['used']:,} / 상한 {tk['cap']:,} ({tk['pct']}%): 작업 모드를 끝내고 1200 s 이상 잠들 것")
