@@ -50,6 +50,10 @@ def run(now=None):
             continue
         p, text = b[who], str(r.get("text") or "")
         p["asks"] += 1
+        at = r.get("at") or r.get("ts") or 0
+        cos = (r.get("response_data") or {}).get("checkouts") if isinstance(r.get("response_data"), dict) else None
+        if isinstance(at, (int, float)) and now - at <= 48 * 3600 and not cos:
+            p["missed"] = p.get("missed", 0) + 1      # asked us and left without a checkout
         for w in REFUSE.findall(text):
             if w not in p["refused"]:
                 p["refused"].append(w)
@@ -57,10 +61,15 @@ def run(now=None):
         if f:
             p["grade_floor"] = f.group(1)
     for p in b.values():
-        p["bought_before"] = p["settles"] > 0
+        # 11-30 재방문 이벤트: the card promises "다시 오시면 5% 할인". Buyers who came in the last 48 h and left without a
+        # checkout (the 11-29/30 time-sale and wrong-item bugs) count as returning, so the handler's own 5% discount (never
+        # below its floor) welcomes them back. welcome_back marks who got it without a past purchase.
+        p["welcome_back"] = p["settles"] == 0 and p.get("missed", 0) > 0
+        p["bought_before"] = p["settles"] > 0 or p["welcome_back"]
         p["refused"] = p["refused"][-6:]
     out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "regulars": sum(1 for p in b.values() if p["settles"]),
-           "repeat": sum(1 for p in b.values() if p["settles"] >= 2), "buyers": dict(b)}
+           "repeat": sum(1 for p in b.values() if p["settles"] >= 2),
+           "welcome_back": sum(1 for p in b.values() if p.get("welcome_back")), "buyers": dict(b)}
     tmp = R / "buyer_profiles.json.tmp"
     tmp.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(R / "buyer_profiles.json")

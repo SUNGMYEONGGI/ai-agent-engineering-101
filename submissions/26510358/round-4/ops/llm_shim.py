@@ -37,6 +37,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -192,12 +193,12 @@ def current_tool_files(name):
 
 
 def overdue_forge(name):
-    """True when harness_check.json has carried "<name>를 다시 forge할 것" for 60+ minutes (persistence hint)."""
+    """True when harness_check.json asks "<name>를 다시 forge할 것" (any age since 11-30 08:55)."""
     try:
         probs = json.loads((ROOT / "harness_check.json").read_text(encoding="utf-8")).get("problems") or []
     except (OSError, ValueError):
         return False
-    return bool(name) and any(f"{name}를 다시 forge" in str(p) and "분째 그대로" in str(p) for p in probs)
+    return bool(name) and any(f"{name}를 다시 forge" in str(p) for p in probs)   # 11-30: a fresh problem too (08:52 gave up on a truncated read)
 
 
 def guard_forge(out, name, files):
@@ -207,10 +208,22 @@ def guard_forge(out, name, files):
     if not files or not mv or mv.get("action") != "forge_tool":
         return out
     logic = str((mv.get("args") or {}).get("logic") or "")
-    if len(logic) >= 0.6 * len(files.get("logic.py", "")):
+    why = None
+    if len(logic) < 0.6 * len(files.get("logic.py", "")):
+        why = (f"forge of {name} blocked by the harness: new logic.py {len(logic)} chars vs current "
+               f"{len(files.get('logic.py', ''))}; the forge model did not return the full file. Retry forge_tool next run.")
+    elif name == "a2a_handler":      # 11-30: the shop must never lose a sellable item to a re-forge
+        try:
+            sys.path.insert(0, str(ROOT / "ops"))
+            import shelf_probe
+            lost = shelf_probe.regressions(logic)
+        except Exception as e:
+            lost = [f"shelf probe could not load the new logic.py: {type(e).__name__}: {e}"[:200]]
+        if lost:
+            why = ("forge of a2a_handler blocked by the harness shelf probe (ops/shelf_probe.py): the new logic.py stops "
+                   "checkouts that the live one gives: " + " | ".join(lost[:4]) + ". Fix these and forge again next run.")
+    if not why:
         return out
-    why = (f"forge of {name} blocked by the harness: new logic.py {len(logic)} chars vs current "
-           f"{len(files.get('logic.py', ''))}; the forge model did not return the full file. Retry forge_tool next run.")
     body = json.loads(out)
     body["choices"][0]["message"]["content"] = json.dumps(
         {"thought": why, "action": "sleep", "args": {"seconds": 30, "why": why}}, ensure_ascii=False)

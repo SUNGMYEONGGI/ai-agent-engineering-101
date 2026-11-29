@@ -543,6 +543,30 @@ def run(now=None, ledger=None, catalog=None):
         out["problems"].append(f"타임세일 진열 {len(tb)}개를 결제서로 못 팖({', '.join(tb[:4])}): a2a_handler를 다시 forge할 것. time_sale_losses.json 키는 "
                                "'u-xxx:가격'인데 a2a_handler의 time_sale_entries()가 'u-'로 시작하고 유닛 id와 정확히 같지 않은 키를 버림 → is_time_sale False → "
                                "'판매가를 확인 중'. 값의 unit 필드를 쓰거나 키를 ':' 앞까지 비교할 것, test.py에 'u-xxx:가격' 키 사례 추가 (지금은 desk의 ops/time_sale_bridge.py가 loss_reservations.json에 임시로 옮겨 적고 있음)")
+    try:     # ops/shelf_probe.py (desk, every minute): the live handler's own answer for each listed item and past bad cases
+        pr = json.loads((R / "ops" / "shelf_probe.json").read_text(encoding="utf-8"))
+        out["shelf_probe"] = {"at": pr.get("at"), "ok": len(pr.get("ok") or []), "fail": pr.get("fail") or [],
+                              "cases": pr.get("cases") or []}
+        if pr.get("fail"):
+            out["problems"].append(f"진열품 {len(pr['fail'])}개가 결제서를 못 냄(상품명 그대로 문의해도): "
+                                   + " | ".join(f"{f['item']} → {f['why']}" for f in pr["fail"][:4])
+                                   + ". a2a_handler를 다시 forge할 것, 이 상품들이 test.py에서 결제서를 받게")
+        if pr.get("cases"):
+            out["problems"].append(f"손님이 묻지 않은 상품으로 결제서 발급 {len(pr['cases'])}건(재현됨): "
+                                   + " | ".join(f"{c['at']} {c['why']} → {', '.join(c['sent'])}" for c in pr["cases"][:3])
+                                   + ". a2a_handler를 다시 forge할 것: 품목은 손님이 사려는 것만(곁들임·설명·다른 상품명 속 단어는 품목 아님), "
+                                   "'타 먹을/봉지/스틱/믹스' 커피에는 캔·병 음료 금지, 맞는 상품이 없으면 결제서 없이 '없음'. 세 문장을 test.py 회귀 사례로 넣을 것 (ops/shelf_probe.py CASES)")
+    except (OSError, ValueError):
+        pass
+    try:     # 11-30 재방문 이벤트 (owner): buyer_profiles marks 48 h no-checkout buyers welcome_back -> handler's 5% applies
+        card = json.loads((R / "card.json").read_text(encoding="utf-8"))
+        bp = json.loads((R / "buyer_profiles.json").read_text(encoding="utf-8"))
+        if bp.get("welcome_back") and now < 1796050800 and "재방문 이벤트" not in str(card.get("description") or ""):
+            out["problems"].append(f"소유자 재방문 이벤트(11-30~12-01 00시): 어젯밤 결제서를 못 받은 손님 {bp['welcome_back']}명은 다시 문의하면 "
+                                   "a2a_handler가 이미 5% 할인(하한 이하 없음)을 줌. card_writer로 카드 설명 맨 앞에 '재방문 이벤트: 어젯밤 계란·두부 결제서 "
+                                   "오류 사과, 지금 정상 판매 · 다시 문의하시면 5% 할인'을 넣고, 포럼 글 첫 줄에도 같은 문장을 쓸 것")
+    except (OSError, ValueError):
+        pass
     out["problems"] = persistence(out["problems"], now)
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 90:   # 60 put the shop to sleep 17:26-21:00 on 11-29 with 39M left

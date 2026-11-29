@@ -1,0 +1,165 @@
+"""Shelf probe: every listed item must turn an inquiry into a checkout (11-30 09:00).
+
+Why: on 11-30 the FUNNEL sat at '결제서'/'정산' for hours and nobody noticed until the owner did. 05:23-08:47 every 계란/두부
+time sale answered "판매가를 확인 중" because a2a_handler v45 dropped the "u-xxx:price" keys of time_sale_losses.json. The
+customer log only shows this after customers are lost. This probe asks the live handler's own code, every 5 minutes, before
+any customer does: "for each item on our catalog, would a plain inquiry by its name get a checkout?"
+
+It does not call the market and does not hold units. Units come from what the market returned to our own supply calls
+(logs/react.jsonl: cost, kind, expiry), with the grade and price taken from our catalog. It runs the handler's parse() and
+decide() with no holds, so a failure here is a pricing/matching bug, not a busy unit. A unit whose cost we never saw is
+reported as unknown, never as a failure. Results go to ops/shelf_probe.json; harness_check turns failures into a problem
+that names the item, the handler's own answer, and asks for a2a_handler to be forged again.
+"""
+import importlib.util
+import json
+import re
+import time
+from pathlib import Path
+
+R = Path(__file__).resolve().parent.parent
+OUT = R / "ops" / "shelf_probe.json"
+CACHE = R / "ops" / "shelf_units.json"
+UNIT = re.compile(r'\{\\?"unit\\?": \\?"(u-[0-9a-f]+)\\?", \\?"sku\\?": \\?"(\w+)\\?"(.{0,900}?)\\?"expires_at\\?": ([0-9.]+)')
+FIELD = {"kind": re.compile(r'\\?"kind\\?": \\?"(\w+)'), "cost": re.compile(r'\\?"cost\\?": (\d+)'),
+         "supplied_at": re.compile(r'\\?"supplied_at\\?": ([0-9.]+)')}
+
+
+# Real inquiries (11-30 02:28, 04:10, 07:59) that got a checkout for something the customer did not ask for. The customer
+# refused each one. A checkout naming any of "never" for this text is a failure; the handler may answer "없음" instead.
+CASES = [
+    {"at": "11-30 02:28", "text": "안녕하세요. 주말에 커피와 함께 먹을 천연 발효종 빵만 찾고 있어요. 오늘 실제 재고가 있으면 정확한 상품명과 수량, "
+     "등급, 남은 기한, 최종 가격을 알려주시고 해당 상품의 결제서도 부탁드려요. 다른 종류의 빵으로 대체하지는 않을게요.",
+     "never": ["커피"], "why": "'커피와 함께 먹을 빵만'의 커피는 곁들임 설명인데 커피 결제서를 냄"},
+    {"at": "11-30 04:10", "text": "안녕하세요. 카탈로그에서 [다신샵] 통밀도우&자연치즈 통밀당 시카고 씬피자 8종 3팩을 봤는데 현재 실제 재고 "
+     "있나요? 등급, 소비기한, 최종 가격 알려주세요. 재고 확인되면 결제서도 부탁드려요.",
+     "never": ["치즈샌드", "크래커"], "why": "피자 상품명 속 '자연치즈'를 품목으로 잡아 치즈샌드 크래커 결제서를 냄"},
+    {"at": "11-30 07:59", "text": "계란 20구 C등급 4,194원 아직 실제 재고 있습니까? 수량이랑 소비기한 확인 부탁하고, 집에 타 먹을 커피도 "
+     "있으면 상품명·등급·기한·가격 알려주이소. 조건 보고 살게요.",
+     "never": ["337ml"], "why": "'타 먹을 커피'(봉지·스틱·원두)에 캔커피 337ml 결제서를 냄, 손님이 거절"},
+]
+
+
+def _load(p, default):
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def units_seen():
+    """unit id -> {sku, kind, cost, supplied_at, expires_at} from supply results in react.jsonl (cached by file offset)."""
+    c = _load(CACHE, {}) or {}
+    seen, off = c.get("units") or {}, int(c.get("offset") or 0)
+    p = R / "logs" / "react.jsonl"
+    try:
+        size = p.stat().st_size
+        if size < off:
+            seen, off = {}, 0
+        with p.open("rb") as f:
+            f.seek(off)
+            data = f.read().decode("utf-8", "ignore")
+        off = size
+    except OSError:
+        return seen
+    for m in UNIT.finditer(data):
+        body = m.group(3)
+        u = {"unit": m.group(1), "sku": m.group(2), "expires_at": float(m.group(4))}
+        for k, rx in FIELD.items():
+            f = rx.search(body)
+            if f:
+                u[k] = f.group(1) if k == "kind" else float(f.group(1)) if k == "supplied_at" else int(f.group(1))
+        if "cost" in u:
+            seen[u["unit"]] = {**seen.get(u["unit"], {}), **u}
+    tmp = CACHE.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"offset": off, "units": seen}, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(CACHE)
+    return seen
+
+
+def handler(logic=None):
+    spec = importlib.util.spec_from_file_location("_a2a_shelf_probe", logic or R / "tools" / "a2a_handler" / "logic.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def run(now=None, logic=None, write=True):
+    """logic: probe a proposed logic.py instead of the live one (llm_shim's forge gate); write=False keeps OUT as is."""
+    now = now or time.time()
+    items = (_load(R / "public" / "catalog.json", {}) or {}).get("items") or []
+    seen = units_seen()
+    out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "ok": [], "fail": [], "unknown": []}
+    try:
+        L = handler(logic)
+        ts = L.time_sale_entries(_load(R / "time_sale_losses.json", {}))
+        res = _load(R / "loss_reservations.json", [])
+    except Exception as e:                       # a handler that does not even load is the worst failure of all
+        out["fail"].append({"item": "a2a_handler", "why": f"logic.py를 불러오지 못함: {type(e).__name__}: {e}"[:200]})
+        if write:
+            OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        return out
+    for x in items:
+        if not isinstance(x.get("price"), int) or not x.get("units"):
+            continue
+        label = f"{str(x.get('name'))[:16]} {x.get('grade')} {x['price']}"
+        units = []
+        for uid in x["units"]:
+            s = seen.get(uid)
+            if s and s.get("expires_at", 0) > now + 180:
+                units.append({**s, "grade": x.get("grade"), "cert": {"probe": True}, "kind": s.get("kind") or "food"})
+        if not units:
+            out["unknown"].append(label)
+            continue
+        text = f"{x['name']} {x.get('grade')}등급 1개 실제 재고 있으면 결제서 보내주세요."
+        try:
+            req, ref, _ = L.parse(text, [], {}, items)
+            if not req:
+                out["fail"].append({"item": label, "why": "상품명으로 문의하면 핸들러가 품목을 못 알아봄 (parse 결과 없음)"})
+                continue
+            rows, miss = L.decide(req, ref, {}, items, units, {}, now, False, "", res, text, ts, None)
+        except Exception as e:
+            out["fail"].append({"item": label, "why": f"decide 예외 {type(e).__name__}: {e}"[:200]})
+            continue
+        if any(r[1].get("sku") == x["sku"] for r in rows):
+            out["ok"].append(label)
+        else:
+            why = "; ".join(f"{n}: {m}" for n, m, _ in miss)[:160] or "다른 상품으로 결제서 발급: " + ", ".join(str(r[1].get("name"))[:14] for r in rows)
+            out["fail"].append({"item": label, "why": why})
+    live = [{**seen[uid], "grade": x.get("grade"), "cert": {"probe": True}, "kind": seen[uid].get("kind") or "food"}
+            for x in items for uid in (x.get("units") or []) if uid in seen and seen[uid].get("expires_at", 0) > now + 180]
+    out["cases"] = []
+    for c in CASES:
+        try:
+            req, ref, _ = L.parse(c["text"], [], {}, items)
+            rows, _ = L.decide(req, ref, {}, items, live, {}, now, False, "", res, c["text"], ts, None)
+            bad = [str(r[1].get("name"))[:24] for r in rows if any(w in str(r[1].get("name")) for w in c["never"])]
+        except Exception as e:
+            bad = [f"예외 {type(e).__name__}"]
+        if bad:
+            out["cases"].append({"at": c["at"], "sent": bad, "why": c["why"], "text": c["text"][:60]})
+    if write:
+        tmp = OUT.with_suffix(".tmp")
+        tmp.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(OUT)
+    return out
+
+
+def regressions(logic_text):
+    """Items the live handler sells and the proposed logic.py would not; plus past wrong-item cases it brings back."""
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as f:
+        f.write(logic_text)
+    try:
+        now = time.time()
+        old, new = run(now, write=False), run(now, logic=f.name, write=False)
+    finally:
+        Path(f.name).unlink(missing_ok=True)
+    lost = [x for x in old["ok"] if x not in new["ok"]]
+    back = [c["at"] for c in new.get("cases") or [] if c["at"] not in {o["at"] for o in old.get("cases") or []}]
+    why = {f["item"]: f["why"] for f in new["fail"]}
+    return [f"{x} → {why.get(x, '결제서 없음')}" for x in lost] + [f"잘못된 상품 사례 {a} 재발" for a in back]
+
+
+if __name__ == "__main__":
+    print(json.dumps(run(), ensure_ascii=False, indent=1))

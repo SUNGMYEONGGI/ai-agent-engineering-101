@@ -775,6 +775,15 @@ def tick():
                 print(f"[desk] time_sale_bridge: {got}", flush=True)
         except Exception as e:
             print(f"[desk] time_sale_bridge: {type(e).__name__}: {e}", flush=True)
+        try:                                              # every listed item must get a checkout (11-30 09:00)
+            import shelf_probe
+            pr = shelf_probe.run()
+            bad = len(pr["fail"]) + len(pr.get("cases") or [])
+            if bad != _chk.get("probe_bad", 0):           # a new failure reaches the agent now, not in 10 minutes
+                _chk["probe_bad"], _chk["at"] = bad, 0
+                print(f"[desk] shelf_probe: {len(pr['fail'])} unsellable, {len(pr.get('cases') or [])} wrong-item cases", flush=True)
+        except Exception as e:
+            print(f"[desk] shelf_probe: {type(e).__name__}: {e}", flush=True)
         try:
             dash()
             track_changes(time.time())
