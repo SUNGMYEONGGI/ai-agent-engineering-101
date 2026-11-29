@@ -152,7 +152,7 @@ def replies(now, ledger, held=()):
         c["inquiries"] += 1
         c["no_checkout"] += not cos
         c["empty_reply"] += any(x in text for x in EMPTY)
-        c["said_on_hold"] += "보류 중이거나 판매가를 확인 중" in text
+        c["said_on_hold"] += "판매가를 확인 중" in text   # v45 dropped "보류 중이거나" (11-30)
         c["posted_price_refused"] += "최저 판매가는" in text
         q = str(r.get("text") or "")
         floor = re.search(r"([AB])\s?등급\s?이상", q)
@@ -470,11 +470,8 @@ def time_sale_blocked(now):
         res = json.loads((R / "loss_reservations.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    try:      # a2a_handler v44 (11-29 22:58) reads time_sale_losses.json itself: nothing is blocked any more
-        if "time_sale_losses.json" in (R / "tools" / "a2a_handler" / "logic.py").read_text(encoding="utf-8"):
-            return []
-    except OSError:
-        pass
+    sys.path.insert(0, str(R / "ops"))
+    from time_sale_bridge import handler_sees   # 11-30: grep said "v45 reads it"; its parser dropped "u-xxx:price" keys
     day = time.strftime("%Y-%m-%d", time.gmtime(now + 32400))
     out = []
     for x in items:
@@ -485,7 +482,7 @@ def time_sale_blocked(now):
                         and (v.get("loss") or 0) > 0 for k, v in ts.items())
             ok = any(isinstance(r, dict) and r.get("unit") == u and r.get("active") is True and r.get("day") == day
                      and r.get("price") == x.get("price") and r.get("by") != "ops/time_sale_bridge" for r in res)
-            if lossy and not ok:
+            if lossy and not ok and not handler_sees(u, x, ts, now):
                 out.append(f"{str(x.get('name'))[:14]} {x.get('price')}")
     return out
 
@@ -543,8 +540,9 @@ def run(now=None, ledger=None, catalog=None):
         out["problems"].append(f"도구 {tu['count']}개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 {', '.join(tu['unused'])}는 합치거나 쓰지 말 것")
     tb = time_sale_blocked(now)
     if tb:
-        out["problems"].append(f"타임세일 진열 {len(tb)}개를 결제서로 못 팖({', '.join(tb[:4])}): stock_and_price는 time_sale_losses.json에만 적고 "
-                               "a2a_handler는 loss_reservations.json의 오늘 예약만 봄. 두 도구가 같은 기록을 보도록 다시 forge할 것 (지금은 desk의 ops/time_sale_bridge.py가 임시로 옮겨 적고 있음)")
+        out["problems"].append(f"타임세일 진열 {len(tb)}개를 결제서로 못 팖({', '.join(tb[:4])}): a2a_handler를 다시 forge할 것. time_sale_losses.json 키는 "
+                               "'u-xxx:가격'인데 a2a_handler의 time_sale_entries()가 'u-'로 시작하고 유닛 id와 정확히 같지 않은 키를 버림 → is_time_sale False → "
+                               "'판매가를 확인 중'. 값의 unit 필드를 쓰거나 키를 ':' 앞까지 비교할 것, test.py에 'u-xxx:가격' 키 사례 추가 (지금은 desk의 ops/time_sale_bridge.py가 loss_reservations.json에 임시로 옮겨 적고 있음)")
     out["problems"] = persistence(out["problems"], now)
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 90:   # 60 put the shop to sleep 17:26-21:00 on 11-29 with 39M left

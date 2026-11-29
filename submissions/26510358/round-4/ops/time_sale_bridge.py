@@ -37,13 +37,26 @@ def _handler_floor(c):                 # a2a_handler floor() for a unit of cost 
     return math.ceil((c + 210) * 100 / 99) + math.ceil(c * .005)
 
 
+def handler_sees(u, x, logs, now):
+    """Does the live a2a_handler itself treat unit u as a time sale at x['price']?
+
+    11-30 08:40: the bridge retired itself at 22:58 because a2a_handler v44/v45 mention time_sale_losses.json. But
+    stock_and_price keys that file "u-xxx:price", and the handler's time_sale_entries() drops every key that starts
+    with "u-" but is not exactly the unit id. So from 05:23 to 08:40 every 계란/두부 time sale answered "판매가를 확인
+    중" (about 25 inquiries, 0 checkouts). Ask the handler's own code instead of grepping it."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_a2a_probe", R / "tools" / "a2a_handler" / "logic.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        stub = {"unit": u, "sku": x.get("sku"), "grade": x.get("grade"), "kind": "food", "expires_at": x.get("expires_at")}
+        return bool(m.is_time_sale(stub, x, m.time_sale_entries(logs), now))
+    except Exception:
+        return False
+
+
 def run(now=None):
     now = now or time.time()
-    try:      # retired once a2a_handler reads the agent's own time-sale book (v44, 11-29 22:58)
-        if "time_sale_losses.json" in (R / "tools" / "a2a_handler" / "logic.py").read_text(encoding="utf-8"):
-            return []
-    except OSError:
-        pass
     day = time.strftime("%Y-%m-%d", time.gmtime(now + 32400))
     items = (_load("public/catalog.json", {}) or {}).get("items") or []
     logs = _load("time_sale_losses.json", {}) or {}
@@ -62,6 +75,8 @@ def run(now=None):
                         and v.get("price") == p and v.get("time_sale", True)), None)
             if not rec or int(rec.get("loss") or 0) <= 0:
                 continue                   # at or above cost: the handler's floor already allows it
+            if handler_sees(u, x, logs, now):
+                continue                   # the handler reads this record itself
             cost = int(rec["loss"]) + _proceeds(p)
             need = max(0, _handler_floor(cost) - p)
             if any(isinstance(r, dict) and r.get("unit") == u and r.get("active") is True and r.get("day") == day
