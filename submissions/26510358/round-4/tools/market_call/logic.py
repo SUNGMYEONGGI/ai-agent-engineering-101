@@ -2,6 +2,8 @@ import json,re,time,statistics
 from collections import Counter,defaultdict
 import httpx
 
+CARD_PATHS={e:'/entities/'+e+'/.well-known/agent-card.json' for e in ('clearing','orders','wholesale','forum')}
+
 def run(a,k):
  def out(**x):
   d={'ok':True,**x}
@@ -23,6 +25,18 @@ def run(a,k):
  def norm(s):return str(s or '').strip().rstrip('/').casefold()
  try:
   mode=a.get('mode');now=float(a.get('now',time.time())) if k.testing else time.time()-155
+  if mode=='card' or (not mode and 'entity' in a and not a.get('path')):
+   if a.get('method','GET')!='GET':raise ValueError('read only')
+   entity=a.get('entity');path=CARD_PATHS.get(entity)
+   if not path:raise ValueError('unknown card entity')
+   if k.testing:j=a['fixture'][path]
+   else:
+    r=httpx.get(k.market.rstrip('/')+path,timeout=6,follow_redirects=False);r.raise_for_status();j=r.json()
+   if not isinstance(j,dict):raise ValueError('invalid agent card')
+   full={'ok':True,'entity':entity,'card':j}
+   if len(json.dumps(full,ensure_ascii=False))<=1750:return full
+   skills=[{f:str(x.get(f) or '')[:160] for f in ('id','name','description')} for x in rows(j,'skills') if isinstance(x,dict)]
+   return out(entity=entity,name=str(j.get('name') or '')[:100],url=str(j.get('url') or '')[:250],description=str(j.get('description') or '')[:450],truncated=True,skills=skills)
   if mode in ('inventory','inventory_units'):
    j=get('/api/inventory',True);u=rows(j,'units');selected=[{f:x[f] for f in ('sku','unit','name','grade','cost','expires_at') if f in x} for x in u if not a.get('sku') or x.get('sku')==a['sku']]
    return out(balance=j.get('balance') if isinstance(j,dict) else None,count=len(u),lines=len({x.get('sku') for x in u}),units=selected if mode=='inventory_units' else [])

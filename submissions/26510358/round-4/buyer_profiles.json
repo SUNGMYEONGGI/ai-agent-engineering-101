@@ -1,20 +1,8 @@
 {
- "at": "2026-11-29 22:43",
- "regulars": 31,
+ "at": "2026-11-29 23:57",
+ "regulars": 30,
  "repeat": 4,
  "buyers": {
-  "최기순-9973": {
-   "settles": 1,
-   "skus": [
-    "G0746760c"
-   ],
-   "spent": 2894,
-   "last_bought": "11-27 20:00",
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "bought_before": true
-  },
   "백정균-4445": {
    "settles": 1,
    "skus": [
@@ -590,7 +578,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -1089,6 +1077,16 @@
    "spent": 0,
    "last_bought": null,
    "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "최기순-9973": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -2206,6 +2204,16 @@
    "bought_before": false
   },
   "박지성-590d": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "김희정-d6fb": {
    "settles": 0,
    "skus": [],
    "spent": 0,

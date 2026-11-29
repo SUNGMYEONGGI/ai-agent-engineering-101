@@ -1,3 +1,5 @@
+import json
+
 def test(run,k):
  now=1795925300
  def settle(seq,ago,sku,grade,amount):
@@ -7,4 +9,14 @@ def test(run,k):
   r=run({'mode':'scan','query':query,'now':now,'fixture':f},k)
   assert r['ok'] and r['products'][0]['grades']==expected,r
  assert not run({'path':'/api/supply','method':'POST','fixture':{}},k)['ok']
+ for entity in ('wholesale','orders','clearing','forum'):
+  path='/entities/'+entity+'/.well-known/agent-card.json';card={'name':entity,'skills':[{'id':'example'}]}
+  ff={path:card}
+  assert run({'mode':'card','entity':entity,'fixture':ff},k)=={'ok':True,'entity':entity,'card':card}
+  assert run({'entity':entity,'fixture':ff},k)['card']==card
+  ff[path]={'name':entity,'description':'가'*3000,'skills':[{'id':'s','description':'긴'*1000}]*20}
+  r=run({'mode':'card','entity':entity,'fixture':ff},k)
+  assert r['ok'] and r['truncated'] and len(json.dumps(r,ensure_ascii=False))<=1750,r
+ assert run({'mode':'card','entity':'../wholesale','fixture':{}},k)=={'ok':False,'error':'unknown card entity'}
+ assert run({'mode':'card','entity':'wholesale','method':'POST','fixture':{}},k)=={'ok':False,'error':'read only'}
  return {'ok':True}

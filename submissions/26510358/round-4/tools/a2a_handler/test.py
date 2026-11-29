@@ -27,7 +27,7 @@ def test(run,k):
  call('두부하고 시금치 주세요.',['G004'],history=[{'text':'두부는 안 살게요.'}])
  assert '보유 등급: C' in call('계란 B등급 이상',[],fresh_inventory_fixture={'units':[units[8]]})['reply']
  call('계란 C등급 제외',['G001']);call('계란 B등급 결제서 주세요',[],fresh_inventory_fixture={'units':units[1:]});call('계란 B등급',[],fresh_inventory_fixture={'units':[dict(units[0],sold_at=now)]})
- h=str(root/'repeat.json');r=call('계란 B등급',['G001'],holds_path=h);call('계란 B등급',[],holds_path=h)
+ h=str(root/'repeat.json');r=call('계란 B등급',['G001'],holds_path=h);assert '보류 중' in call('계란 B등급',[],holds_path=h)['reply']
  assert '7340' in call('계란 B등급 결제서를 발급하지 마세요',[])['reply']
  assert call('계란 B등급',['G001'],profile_fixture={'bought_before':True})['data']['price']==6973
  call('계란 C등급',[],profile_fixture={'grade_floor':'B'});call('계란 B등급',[],profile_fixture={'refused_words':['계란']})
@@ -38,13 +38,26 @@ def test(run,k):
  sale={'excluded':{'sku':'G001','grade':'B','new_price':7340}};assert call('계란 B등급',['G001'],fresh_inventory_fixture={'units':[bad]},time_sale_fixture=sale,profile_fixture={'bought_before':True})['data']['price']==7340
  for u in (dict(bad,kind='goods'),dict(bad,expires_at=now+45000),dict(bad,expires_at=now-1),dict(bad,held=True),dict(bad,sold=True)):
   call('계란 B등급',[],fresh_inventory_fixture={'units':[u]},time_sale_fixture=sale)
- call('계란 B등급',[],fresh_inventory_fixture={'units':[bad]},time_sale_fixture={'excluded':{'new_price':7339}})
- call('계란 B등급',[],fresh_inventory_fixture={'units':[bad]},time_sale_fixture={'excluded':{'new_price':7340,'grade':'C'}})
- assert '포장 중량 미확인' in call('포장 중량이 얼마인가요?',['G005'],context_id='c1',history=[{'role':'user','context_id':'c1','text':'취나물 B등급 재고가 있나요?'}])['reply']
- call('포장 중량이 얼마인가요?',[],context_id='c1',history=[{'role':'user','context_id':'c2','text':'취나물 B등급 재고가 있나요?'}])
- call('서명 검증이 거절됐습니다. 같은 결제서 다시 보내주세요. 문제가 된다면?',['G005'],context_id='c1',history=[{'role':'user','context_id':'c1','text':'취나물 B등급 결제서 주세요.'}])
+ for doc in ({'excluded':{'new_price':7339}},{'excluded':{'new_price':7340,'grade':'C'}},{'G001':{'price':7340}},{'u-other':7340},{'G001:B':{'price':7340,'active':False}}):
+  call('계란 B등급',[],fresh_inventory_fixture={'units':[bad]},time_sale_fixture=doc)
+ items[0]['price']=4109;items[14]['floor_price']=6100;save()
+ sale={'entries':{'G001:B':{'new':4109,'unit_ids':['u-G001']},'u-G015':{'new_price':'4693'}}}
+ z=call('계란 B등급과 부추 결제서 주세요.',['G001','G015'],time_sale_fixture=sale,profile_fixture={'bought_before':True});assert sorted(c['price'] for c in z['data']['checkouts'])==[4109,4693]
+ call('계란 B등급',[],time_sale_fixture={'entries':{'G001:B':{'new':4109,'unit_ids':['u-other']}}})
+ items[0]['price']=7340;items[14]['floor_price']=4193;save()
+ hist=[{'role':'user','context_id':'c1','parts':[{'text':'취나물 B등급 재고가 있나요?'}]}]
+ assert '포장 중량 미확인' in call('포장 중량이 얼마인가요?',['G005'],context_id='c1',history=hist)['reply']
+ call('포장 중량이 얼마인가요?',[],context_id='c2',history=hist)
+ call('서명 검증이 거절됐습니다. 라면은 오류 예시입니다. 같은 결제서 다시 보내주세요.',['G005'],context_id='c1',history=hist)
+ call('서명 오류가 났어요. 대신 라면 주세요.',['G014'],context_id='c1',history=hist)
+ hh=str(root/'context.json');first=call('취나물 B등급 결제서 주세요.',['G005'],holds_path=hh,context_id='c1',claimed_from='buyer')
+ follow='포장 중량이 얼마인가요?';same=call(follow,['G005'],holds_path=hh,context_id='c1',claimed_from='buyer',history=hist)
+ assert first['data']['checkout_jwt']==same['data']['checkout_jwt'] and first['data']['hold_until']==same['data']['hold_until']
+ call(follow,[],holds_path=hh,context_id='c1',claimed_from='other',history=hist)
+ call(follow,[],holds_path=hh,context_id='c1',claimed_from='buyer',history=hist,fresh_inventory_fixture={'units':[dict(units[4],sold=True)]})
  call('쌈채소 1kg은 필요 없어요.',[]);z=call('쌈채소 600g 있나요? 1kg은 필요 없어요.',[])['reply'];assert '부추' not in z
  call('라면 5입은 필요 없고 다른 포장 있나요?',[])
+ call('다른 포장인가요? 5입은 필요 없어요.',[],context_id='c1',history=[{'context_id':'c1','text':'라면 있나요?'}])
  z=call('섬유유연제와 커피, 우유 재고와 결제서 부탁합니다.',['G013','G016'])['reply'];assert '우유:' in z
  call('계란과 커피 결제서 주세요.',['G001','G016'])
  call('보성 녹차 티백이나 잎차 있습니까? 실제 재고 상품명, 등급, 남은 기한, 가격을 알려주세요. 있으면 그 조건 확인하고 결제서 부탁합니다.',[],decision_fixture={'answers':[{'choice':'G010:C','probability':.99}]})
