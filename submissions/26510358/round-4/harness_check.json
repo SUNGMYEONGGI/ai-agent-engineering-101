@@ -1,24 +1,11 @@
 {
- "at": "2026-11-29 17:57",
+ "at": "2026-11-29 18:49",
  "replies": {
-  "inquiries": 15,
-  "no_checkout": 7,
+  "inquiries": 5,
+  "no_checkout": 4,
   "empty_reply": 0,
-  "refused_item_sent": 1,
-  "below_asked_grade": 2,
   "checkout_for_gone_unit": 0,
-  "examples": [
-   {
-    "at": "16:25",
-    "asked": "B등급 이상",
-    "sent": "C"
-   },
-   {
-    "at": "16:25",
-    "asked": "B등급 이상",
-    "sent": "C"
-   }
-  ],
+  "examples": [],
   "before_forge": 0,
   "clock_skew_s": 155,
   "handler_forged": null
@@ -36,7 +23,7 @@
   }
  },
  "memory": {
-  "notes_chars": 2674,
+  "notes_chars": 2877,
   "over_3000": false
  },
  "restock": [
@@ -55,10 +42,10 @@
   {
    "item": "쌀",
    "asks_24h": 3,
-   "market_b_settles_12h": 84,
+   "market_b_settles_12h": 88,
    "median_b": 13786,
-   "unit_cost": 10421,
-   "net_margin": 3018,
+   "unit_cost": 10402,
+   "net_margin": 3037,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 2,
@@ -77,12 +64,24 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
+   "item": "라면",
+   "asks_24h": 3,
+   "market_b_settles_12h": 0,
+   "median_b": null,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
+  },
+  {
    "item": "우유",
    "asks_24h": 2,
    "market_b_settles_12h": 2,
    "median_b": 9355,
-   "unit_cost": 9594,
-   "net_margin": -542,
+   "unit_cost": 9971,
+   "net_margin": -919,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
@@ -92,9 +91,9 @@
    "item": "커피",
    "asks_24h": 2,
    "market_b_settles_12h": 11,
-   "median_b": 6486,
-   "unit_cost": 4712,
-   "net_margin": 1500,
+   "median_b": 6490,
+   "unit_cost": 4979,
+   "net_margin": 1237,
    "our_expired_24h": 0,
    "held_now": 3,
    "our_sold_24h": 3,
@@ -105,8 +104,8 @@
    "asks_24h": 2,
    "market_b_settles_12h": 25,
    "median_b": 3129,
-   "unit_cost": 2531,
-   "net_margin": 357,
+   "unit_cost": 2557,
+   "net_margin": 331,
    "our_expired_24h": 2,
    "held_now": 0,
    "our_sold_24h": 0,
@@ -123,27 +122,15 @@
    "held_now": 0,
    "our_sold_24h": 0,
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
-  },
-  {
-   "item": "빵",
-   "asks_24h": 2,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": 6517,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   }
  ],
  "tokens": {
-  "used": 59729255,
+  "used": 59999767,
   "cap": 100000000,
   "pct": 60
  },
  "shelf": {
-  "hours_since_restock": 0.8,
+  "hours_since_restock": 1.7,
   "expiring_full_price": [],
   "expired_24h": 10,
   "expired_cost_24h": 40965
@@ -151,8 +138,8 @@
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2674,
-  "backup_chars": 2675
+  "chars": 2877,
+  "backup_chars": 2877
  },
  "learning": {
   "learned": 3,
@@ -162,15 +149,15 @@
   "count": 11,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 198,
-   "market_call": 208,
-   "memory": 246,
-   "pay_guard": 18,
-   "recall": 386,
-   "review_slice": 967,
-   "settle_trace": 73,
+   "card_writer": 196,
+   "market_call": 207,
+   "memory": 248,
+   "pay_guard": 19,
+   "recall": 389,
+   "review_slice": 966,
+   "settle_trace": 71,
    "status": 186,
-   "stock_and_price": 35,
+   "stock_and_price": 36,
    "wholesale_card": 5
   },
   "unused": [
@@ -178,10 +165,9 @@
   ]
  },
  "problems": [
-  "손님이 원한 등급보다 낮은 결제서 2건 [75분째 그대로: 같은 호출을 반복하지 말고 a2a_handler를 다시 forge할 것]",
-  "손님이 안 산다고 한 상품의 결제서 1건 [75분째 그대로: 같은 호출을 반복하지 말고 a2a_handler를 다시 forge할 것]",
-  "시장 인기 15개 중 5개만 보유(상위권 12개): 다음 공급창에 2~3개씩 매입 → 동서 둥굴레차 50T  B중간가 3110, 독도사랑 새청무 쌀 5 B중간가 15900, Fresh 노르웨이산  B중간가 5901, 국내산 시금치 1kg B중간가 6335, 2026년 햅쌀 국산  B중간가 4774 [75분째 그대로: 같은 호출을 반복하지 말고 pay_guard/market_call를 다시 forge할 것]",
-  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 wholesale_card는 합치거나 쓰지 말 것 [75분째 그대로: 같은 호출을 반복하지 말고 market_call를 다시 forge할 것]",
-  "오늘 모델 토큰 59,729,255 / 상한 100,000,000 (60%): 작업 모드를 끝내고 1200 s 이상 잠들 것"
+  "최근 2시간 문의 5건 중 4건에 결제서 없음",
+  "시장 인기 15개 중 5개만 보유(상위권 12개): 다음 공급창에 2~3개씩 매입 → 동서 둥굴레차 50T  B중간가 3095, 독도사랑 새청무 쌀 5 B중간가 15900, Fresh 노르웨이산  B중간가 6008, 2026년 햅쌀 국산  B중간가 4722, 국내산 시금치 1kg B중간가 6339 [127분째 그대로: 같은 호출을 반복하지 말고 pay_guard/market_call를 다시 forge할 것]",
+  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 wholesale_card는 합치거나 쓰지 말 것 [127분째 그대로: 같은 호출을 반복하지 말고 market_call를 다시 forge할 것]",
+  "오늘 모델 토큰 59,999,767 / 상한 100,000,000 (60%): 작업 모드를 끝내고 1200 s 이상 잠들 것"
  ]
 }

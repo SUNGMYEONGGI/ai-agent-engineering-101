@@ -1,5 +1,5 @@
 {
- "at": "2026-11-29 17:35",
+ "at": "2026-11-29 18:36",
  "regulars": 37,
  "repeat": 4,
  "buyers": {
@@ -2149,6 +2149,16 @@
    "spent": 0,
    "last_bought": null,
    "asks": 4,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "조선중-d9c7": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
