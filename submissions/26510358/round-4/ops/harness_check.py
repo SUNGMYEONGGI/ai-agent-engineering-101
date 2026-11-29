@@ -352,7 +352,7 @@ def persistence(problems, now):
         mins = int((now - first) / 60)
         tool = next((t for w, t in HINT if w in pr), None)
         if mins >= 60 and tool and "토큰" not in pr:
-            pr += f" [{mins}분째 그대로: 같은 호출을 반복하지 말고 {tool}를 다시 forge할 것]"
+            pr += f" [{mins}분째 그대로: 같은 호출을 반복하지 말고 {tool}를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 {tool}의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]"
         out.append(pr)
     sp.write_text(json.dumps(keep, ensure_ascii=False), encoding="utf-8")
     return out
