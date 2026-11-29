@@ -355,6 +355,15 @@ def run(now=None, ledger=None, catalog=None):
     if sh["expiring_full_price"]:
         out["problems"].append("12시간 안 만료인데 중간가 -10%가 아님: " + ", ".join(
             f"{x['name']} {x['price']}→{x['sale_price']} ({x['hours_left']}h)" for x in sh["expiring_full_price"][:4]))
+    try:      # benchmark.json (ops/benchmark.py, every 30 min): leaders hold 12 of the market's top 15 SKUs, we held 5 (11-29 15:41);
+              # the one top-15 item we bought (rice, 9,943) sold 10 minutes later for 15,582
+        top = json.loads((R / "benchmark.json").read_text(encoding="utf-8")).get("top15") or []
+        miss = [t for t in top if not t.get("we_hold")]
+        if top and len(top) - len(miss) < 10:
+            out["problems"].append(f"시장 인기 15개 중 {len(top) - len(miss)}개만 보유(상위권 12개): 다음 공급창에 2~3개씩 매입 → " + ", ".join(
+                f"{t['name'][:12]}" + (f" B중간가 {int(t['median_b'])}" if t.get("median_b") else "") for t in miss[:5]))
+    except (OSError, ValueError):
+        pass
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 60:
         out["problems"].append(f"오늘 모델 토큰 {tk['used']:,} / 상한 {tk['cap']:,} ({tk['pct']}%): 작업 모드를 끝내고 1200 s 이상 잠들 것")
