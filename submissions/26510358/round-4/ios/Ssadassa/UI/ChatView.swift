@@ -24,7 +24,10 @@ struct ChatView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                             if model.timeline.isEmpty { hero }
-                            ForEach(model.timeline) { item in row(item).id(item.id) }
+                            let tl = model.timeline
+                            ForEach(Array(tl.enumerated()), id: \.element.id) { i, item in
+                                row(item, cont: i > 0 && sameSide(tl[i - 1], item), last: i == tl.count - 1 || !sameSide(item, tl[i + 1])).id(item.id)
+                            }
                             if !model.sending.isEmpty { thinking.id("thinking") }
                             // Requests wait at the bottom, next to the input, until the owner answers them.
                             if let c = model.consent { ConsentCard(call: c).id("consent-\(c.id)") }
@@ -134,15 +137,30 @@ struct ChatView: View {
 
     // MARK: rows
 
+    /// Same sender within five minutes: one group (name and avatar once, time under the last).
+    private func sameSide(_ a: TimelineItem, _ b: TimelineItem) -> Bool {
+        func side(_ x: TimelineItem) -> String {
+            switch x { case .message(let m): return m.who == model.user ? "me" : m.who == "kit" ? "kit" : m.who == "agent" ? "agent" : m.who
+                       case .card: return "agent"; case .sending: return "me" }
+        }
+        return side(a) == side(b) && abs(b.ts - a.ts) < 300
+    }
+
+    private func time(_ ts: Double) -> some View {
+        Text(Date(timeIntervalSince1970: ts), format: .dateTime.hour().minute())
+            .font(Theme.rounded(.caption2)).foregroundStyle(Theme.mute).padding(.horizontal, 6)
+    }
+
     @ViewBuilder
-    private func row(_ item: TimelineItem) -> some View {
+    private func row(_ item: TimelineItem, cont: Bool, last: Bool) -> some View {
         switch item {
         case .message(let m) where m.who == "kit":
             Text(m.text).font(Theme.rounded(.caption)).foregroundStyle(Theme.mute).frame(maxWidth: .infinity)
         case .message(let m) where m.who == model.user:
-            mine(m.text)
+            VStack(alignment: .trailing, spacing: 3) { mine(m.text); if last { time(m.ts) } }
+                .frame(maxWidth: .infinity, alignment: .trailing).padding(.top, cont ? -10 : 0)
         case .message(let m) where m.who == "agent":
-            agent(m.text)
+            agent(m.text, ts: m.ts, cont: cont, last: last)
         case .message(let m):
             VStack(alignment: .leading, spacing: 4) {
                 Text(m.who).font(Theme.rounded(.caption, .semibold)).foregroundStyle(Theme.mute)
@@ -151,7 +169,7 @@ struct ChatView: View {
             }
         case .card(let c):
             HStack(alignment: .top, spacing: 10) {
-                CharacterBadge(character: model.character, size: 30)
+                if cont { Color.clear.frame(width: 30, height: 1) } else { CharacterBadge(character: model.character, size: 30) }
                 SoftCard {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(c.title).font(Theme.rounded(.subheadline, .bold))
@@ -188,26 +206,58 @@ struct ChatView: View {
         }
     }
 
-    /// The agent speaks as plain text beside its character, not in a bubble.
-    private func agent(_ text: String) -> some View {
+    /// The agent in a bubble beside its character (shadcn Message shape): name and avatar on the first message of a
+    /// group, time under the last; **bold**, `code` and links render.
+    private func agent(_ text: String, ts: Double, cont: Bool, last: Bool) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            CharacterBadge(character: model.character, size: 30)
-            Text(text)
-                .font(Theme.rounded(.body))
-                .foregroundStyle(Theme.ink)
-                .lineSpacing(3)
-                .textSelection(.enabled)
-                .padding(.top, 4)
+            if cont { Color.clear.frame(width: 30, height: 1) } else { CharacterBadge(character: model.character, size: 30) }
+            VStack(alignment: .leading, spacing: 4) {
+                if !cont { Text(model.character.name).font(Theme.rounded(.caption, .bold)).padding(.leading, 4) }
+                Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
+                    .font(Theme.rounded(.body))
+                    .foregroundStyle(Theme.ink)
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(Theme.soft, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .contextMenu { Button { UIPasteboard.general.string = text } label: { Label("복사", systemImage: "doc.on.doc") } }
+                if last { time(ts) }
+            }
             Spacer(minLength: 24)
+        }
+        .padding(.top, cont ? -10 : 0)
+    }
+
+    /// While the agent works: its last three moves as a trace, the newest one running.
+    private var thinking: some View {
+        HStack(alignment: .top, spacing: 10) {
+            CharacterBadge(character: model.character, size: 30, trigger: model.sending.count)
+            VStack(alignment: .leading, spacing: 6) {
+                let moves = Array(model.state.moves.prefix(3).reversed())
+                if moves.isEmpty {
+                    HStack(spacing: 8) { ThinkingDots(); Text("생각하는 중").font(Theme.rounded(.footnote)).foregroundStyle(Theme.mute) }
+                }
+                ForEach(Array(moves.enumerated()), id: \.offset) { i, m in
+                    HStack(spacing: 8) {
+                        if i == moves.count - 1 { ProgressView().controlSize(.mini) } else { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.mute) }
+                        Text(m.label).font(Theme.rounded(.footnote, .semibold))
+                        Text(m.thought).font(Theme.rounded(.footnote)).foregroundStyle(Theme.mute).lineLimit(1)
+                    }
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .frame(maxWidth: 300, alignment: .leading)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.line, lineWidth: 0.5))
+            .accessibilityElement(children: .combine).accessibilityLabel("작업 중")
+            Spacer(minLength: 0)
         }
     }
 
-    private var thinking: some View {
-        HStack(spacing: 10) {
-            CharacterBadge(character: model.character, size: 30, trigger: model.sending.count)
-            ThinkingDots()
-            Text("생각하는 중").font(Theme.rounded(.footnote)).foregroundStyle(Theme.mute)
-        }
+    /// Numbered choices in the agent's last question, as buttons above the input.
+    private var quickReplies: [String] {
+        guard model.sending.isEmpty, case .message(let m)? = model.timeline.last, m.who == "agent" else { return [] }
+        return QuickReplies.from(m.text)
     }
 
     // MARK: composer
@@ -223,6 +273,20 @@ struct ChatView: View {
                 }
                 .font(Theme.rounded(.caption, .semibold)).foregroundStyle(Theme.mute)
                 .padding(.horizontal, 26).padding(.top, 6)
+            }
+            if !quickReplies.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(quickReplies, id: \.self) { q in
+                            Button(q) { model.send(q) }
+                                .font(Theme.rounded(.subheadline, .medium)).foregroundStyle(Theme.ink)
+                                .padding(.horizontal, 13).padding(.vertical, 8)
+                                .background(Theme.surface, in: Capsule()).overlay(Capsule().stroke(Theme.line, lineWidth: 1))
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .padding(.top, 6)
             }
             input
         }

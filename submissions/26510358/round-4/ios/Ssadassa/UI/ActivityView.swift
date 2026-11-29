@@ -5,12 +5,15 @@ import UIKit
 /// matches it (호가 for replies, 들창 for stock, 맞표 for payments, 되감 for memory, ...).
 struct ActivityView: View {
     @EnvironmentObject var model: AppModel
+    @State private var customers: Customers?
+    @State private var showCustomers = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text("활동").font(Theme.rounded(.largeTitle, .bold)).padding(.top, 8)
                 tiles
+                customerSection
                 if model.pendingCount > 0 {
                     VStack(spacing: 10) {
                         SectionTitle(text: "확인 필요")
@@ -58,6 +61,8 @@ struct ActivityView: View {
             }
             .padding(.horizontal, 18).padding(.bottom, 110)   // clear of the floating tab bar
         }
+        .task { customers = await model.customers() }
+        .sheet(isPresented: $showCustomers) { CustomersView(data: customers).environmentObject(model) }
         .background(Theme.paper.ignoresSafeArea())
     }
 
@@ -109,6 +114,153 @@ struct ActivityView: View {
 }
 
 /// One move on a vertical thread, with the character for that kind of move.
+extension ActivityView {
+    /// 손님: who came, who came back, who got a checkout; the list opens grouped by buyer.
+    @ViewBuilder var customerSection: some View {
+        if let c = customers {
+            VStack(spacing: 10) {
+                SectionTitle(text: "손님")
+                Button { showCustomers = true } label: {
+                    HStack(spacing: 0) {
+                        stat("\(c.summary.customers)", "손님")
+                        stat(pct(c.summary.returning, c.summary.customers), "다시 온 손님")
+                        stat(pct(c.summary.bought, c.summary.customers), "결제서 받음")
+                        stat("\(c.summary.repeats)", "같은 답 반복", warn: c.summary.repeats > 0)
+                    }
+                    .padding(.vertical, 12)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("손님별로 보기")
+            }
+        }
+    }
+
+    private func pct(_ n: Int, _ of: Int) -> String { of > 0 ? "\(Int((100 * Double(n) / Double(of)).rounded()))%" : "-" }
+
+    private func stat(_ v: String, _ label: String, warn: Bool = false) -> some View {
+        VStack(spacing: 2) {
+            Text(v).font(Theme.rounded(.headline, .bold)).monospacedDigit().foregroundStyle(warn ? Theme.warn : Theme.ink)
+            Text(label).font(Theme.rounded(.caption2)).foregroundStyle(Theme.mute)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Customers grouped by buyer, with the same sort chips and tags as the web app; a row opens that buyer's conversation.
+struct CustomersView: View {
+    @EnvironmentObject var model: AppModel
+    let data: Customers?
+    @State private var sort = "recent"
+    private let sorts = [("recent", "최근"), ("loyal", "다시 온 손님"), ("lost", "결제 못 한 손님"), ("stuck", "같은 답 반복")]
+
+    private var rows: [Customers.Row] {
+        let all = data?.list ?? []
+        switch sort {
+        case "loyal": return all.filter { $0.convs > 1 }.sorted { ($0.convs, $0.days) > ($1.convs, $1.days) }
+        case "lost": return all.filter { $0.checkouts == 0 && $0.msgs > 1 }
+        case "stuck": return all.filter { $0.repeats > 0 }.sorted { $0.repeats > $1.repeats }
+        default: return all
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(sorts, id: \.0) { k, l in
+                            Button(l) { sort = k }
+                                .font(Theme.rounded(.footnote, .semibold))
+                                .foregroundStyle(sort == k ? Theme.inkOn : Theme.ink)
+                                .padding(.horizontal, 12).padding(.vertical, 7)
+                                .background(sort == k ? Theme.ink : Theme.soft, in: Capsule())
+                                .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .listRowSeparator(.hidden)
+                ForEach(rows) { r in
+                    NavigationLink { CustomerChat(row: r).environmentObject(model) } label: { CustomerRow(row: r) }
+                }
+                if rows.isEmpty { Text("해당하는 손님이 없어요.").foregroundStyle(Theme.mute) }
+            }
+            .listStyle(.plain)
+            .navigationTitle("손님")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+struct CustomerRow: View {
+    let row: Customers.Row
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(String(row.name.prefix(1))).font(Theme.rounded(.subheadline, .bold)).foregroundStyle(.blue)
+                .frame(width: 34, height: 34).background(Color.blue.opacity(0.14), in: Circle())
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Text(row.name).font(Theme.rounded(.subheadline, .bold))
+                    if row.isRegular { tag("단골", .purple) }
+                    if row.checkouts > 0 { tag("결제서 \(row.checkouts)", Theme.ok) }
+                    if row.repeats > 0 { tag("같은 답 \(row.repeats)번", Theme.warn) }
+                    Spacer(minLength: 0)
+                    Text(Date(timeIntervalSince1970: row.last), style: .relative).font(Theme.rounded(.caption2)).foregroundStyle(Theme.mute)
+                }
+                Text("대화 \(row.convs)번, \(row.days)일, 메시지 \(row.msgs)개").font(Theme.rounded(.caption)).foregroundStyle(Theme.mute)
+                Text(row.lastText).font(Theme.rounded(.footnote)).foregroundStyle(Theme.ink).lineLimit(1)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func tag(_ t: String, _ c: Color) -> some View {
+        Text(t).font(Theme.rounded(.caption2, .semibold)).foregroundStyle(c)
+            .padding(.horizontal, 6).padding(.vertical, 2).background(c.opacity(0.14), in: Capsule())
+    }
+}
+
+/// One buyer's whole conversation: their words on the left, the shop's replies on the right, one block per conversation.
+struct CustomerChat: View {
+    @EnvironmentObject var model: AppModel
+    let row: Customers.Row
+    @State private var messages: [Customers.Message]?
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                if messages == nil { ProgressView().frame(maxWidth: .infinity).padding(.top, 40) }
+                let ms = messages ?? []
+                ForEach(Array(ms.enumerated()), id: \.offset) { i, m in
+                    if i == 0 || ms[i - 1].task != m.task {
+                        Text(Date(timeIntervalSince1970: m.ts), format: .dateTime.month().day().hour().minute())
+                            .font(Theme.rounded(.caption)).foregroundStyle(Theme.mute).frame(maxWidth: .infinity).padding(.top, 10)
+                    }
+                    Text(m.text).font(Theme.rounded(.subheadline)).padding(12)
+                        .background(Theme.soft, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .frame(maxWidth: 300, alignment: .leading)
+                    if !m.reply.isEmpty {
+                        let same = i > 0 && ms[i - 1].task == m.task && ms[i - 1].reply == m.reply
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Text(m.reply).font(Theme.rounded(.subheadline)).foregroundStyle(Theme.inkOn).padding(12)
+                                .background(Theme.ink, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(same ? Theme.warn : .clear, lineWidth: 2))
+                            if m.checkouts > 0 || same {
+                                Text([m.checkouts > 0 ? "결제서 \(m.checkouts)장" : nil, same ? "바로 앞과 같은 답" : nil].compactMap { $0 }.joined(separator: ", "))
+                                    .font(Theme.rounded(.caption2)).foregroundStyle(same ? Theme.warn : Theme.mute)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .navigationTitle(row.name)
+        .task { messages = await model.conversation(of: row.who) }
+    }
+}
+
 struct MoveRow: View {
     let move: Move
     let first: Bool

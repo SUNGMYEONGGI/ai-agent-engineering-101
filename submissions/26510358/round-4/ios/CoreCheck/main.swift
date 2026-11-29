@@ -27,6 +27,12 @@ let dashJSON = #"{"funnel":null,"stages":[],"experiments":[],"winners":[],"token
 let dz = try Dash.decode(Data(dashJSON.utf8))
 check("dash: agent limits, checks, market", dz.agentLimits?.value("max_pay_per_day") == 72944 && dz.checks?.problems?.first == "5만 넘는 송금 2건" && dz.market?.rank == 18)
 
+let custJSON = #"{"summary":{"customers":2,"returning":1,"multi_day":1,"bought":1,"repeats":1,"today":2},"list":[{"who":"이은주-2819","msgs":2,"convs":2,"days":2,"first":1,"last":2,"checkouts":0,"repeats":1,"last_text":"쌀","last_reply":"없음"}]}"#
+let cust = try Customers.decode(Data(custJSON.utf8))
+check("customers decode, name, regular", cust.summary.returning == 1 && cust.list[0].name == "이은주" && cust.list[0].isRegular)
+check("quick replies from numbered choices", QuickReplies.from("어떻게 할까요?\n1. 20개 더 매입\n2. **지금** 재고만") == ["20개 더 매입", "지금 재고만"]
+      && QuickReplies.from("가격을 올릴까요?").count == 2 && QuickReplies.from("재고 4개입니다.").isEmpty)
+
 let demo = DemoData.state()
 check("demo data", demo.chat.count == 4 && demo.moves.count == 6 && DemoData.consent().argPairs.count == 2
       && DemoData.question.options.count == 3)

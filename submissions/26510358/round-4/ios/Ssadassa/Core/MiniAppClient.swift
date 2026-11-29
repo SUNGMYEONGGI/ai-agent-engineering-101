@@ -96,6 +96,15 @@ public final class MiniAppClient: @unchecked Sendable {
         try Dash.decode(try await send("GET", "/owner/dash"))
     }
 
+    public func customers() async throws -> Customers {
+        try Customers.decode(try await send("GET", "/owner/customers"))
+    }
+
+    public func conversation(of who: String) async throws -> [Customers.Message] {
+        let q = who.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=+"))) ?? who
+        return try Customers.conversation(try await send("GET", "/owner/customers?who=" + q))
+    }
+
     /// Saves the owner's limits on the server and returns what it stored.
     public func saveLimits(_ limits: OwnerLimits) async throws -> OwnerLimits {
         let e = JSONEncoder()
@@ -129,7 +138,10 @@ public final class MiniAppClient: @unchecked Sendable {
     public func resetPageToken() { pageToken = nil }
 
     private func send(_ method: String, _ path: String, body: Data? = nil, page: Bool = false) async throws -> Data {
-        var req = URLRequest(url: link.base.appendingPathComponent(String(path.dropFirst())))
+        let parts = path.split(separator: "?", maxSplits: 1).map(String.init)
+        var url = link.base.appendingPathComponent(String(parts[0].dropFirst()))
+        if parts.count > 1, var c = URLComponents(url: url, resolvingAgainstBaseURL: false) { c.percentEncodedQuery = parts[1]; url = c.url ?? url }
+        var req = URLRequest(url: url)
         req.httpMethod = method
         if let code = link.accessCode { req.setValue("miniapp_access=\(code)", forHTTPHeaderField: "Cookie") }
         if let body {

@@ -96,3 +96,34 @@ public struct Dash: Decodable, Sendable {
         return min > 0 ? "판정까지 \(min)분" : "판정 시각 \(judge.prefix(5)) 지남"
     }
 }
+
+/// GET /owner/customers: customers.jsonl grouped by buyer.
+public struct Customers: Decodable, Sendable {
+    public struct Summary: Decodable, Sendable {
+        public let customers, returning, multiDay, bought, repeats, today: Int
+    }
+    public struct Row: Decodable, Hashable, Identifiable, Sendable {
+        public let who: String
+        public let msgs, convs, days, checkouts, repeats: Int
+        public let first, last: Double
+        public let lastText, lastReply: String
+        public var id: String { who }
+        /// The name without the "-1a2b" suffix the market adds.
+        public var name: String { who.replacingOccurrences(of: #"-[0-9a-fA-F]{4}$"#, with: "", options: .regularExpression) }
+        public var isRegular: Bool { (convs > 1 && days > 1) || convs >= 3 }
+    }
+    public struct Message: Decodable, Hashable, Sendable {
+        public let ts: Double
+        public let text, reply, task: String
+        public let checkouts: Int
+    }
+    public let summary: Summary
+    public let list: [Row]
+
+    static var decoder: JSONDecoder { let d = JSONDecoder(); d.keyDecodingStrategy = .convertFromSnakeCase; return d }
+    public static func decode(_ data: Data) throws -> Customers { try decoder.decode(Customers.self, from: data) }
+    public static func conversation(_ data: Data) throws -> [Message] {
+        struct W: Decodable { let messages: [Message] }
+        return try decoder.decode(W.self, from: data).messages
+    }
+}

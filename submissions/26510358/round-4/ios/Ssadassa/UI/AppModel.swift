@@ -264,6 +264,9 @@ final class AppModel: ObservableObject {
         send(OwnerTools.answerMessage(q, t))
     }
 
+    func customers() async -> Customers? { try? await session?.client.customers() }
+    func conversation(of who: String) async -> [Customers.Message] { (try? await session?.client.conversation(of: who)) ?? [] }
+
     /// Saves on the server (the agent and the shim read it from there); false when the desk did not take it.
     @discardableResult
     func save(limits new: OwnerLimits) async -> Bool {

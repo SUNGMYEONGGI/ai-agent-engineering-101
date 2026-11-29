@@ -58,6 +58,32 @@ public struct Move: Decodable, Hashable, Sendable {
     public let thought: String
 }
 
+extension Move {
+    /// The same Korean names the web app uses for the agent's moves.
+    public static let labels = ["market_call": "시장 조회", "a2a_handler": "손님 응대", "reply": "답장", "card_writer": "카드 게시",
+        "stock_and_price": "진열·가격", "pay_guard": "송금 검사", "memory": "메모 정리", "write_note": "메모", "recall": "기록 검색",
+        "read_tool": "도구 읽기", "forge_tool": "도구 제작", "sleep": "대기", "wholesale_card": "도매 카드", "app_say": "먼저 말하기",
+        "app_show_card": "카드 보내기", "app_owner_limits": "한도 확인", "app_ask_owner": "주인에게 질문"]
+    public var label: String { Move.labels[action] ?? action }
+}
+
+/// Numbered choices at the end of the agent's question ("1. ...", "2. ..."), shown as quick-reply buttons.
+public enum QuickReplies {
+    public static func from(_ text: String) -> [String] {
+        guard text.contains("?") || text.contains("까요") else { return [] }
+        let re = try! NSRegularExpression(pattern: #"^\s*(?:\d+[.)]|[A-C][.)])\s+(.{1,40})$"#)
+        let lines = text.components(separatedBy: "\n").compactMap { l -> String? in
+            let ns = l as NSString
+            guard let m = re.firstMatch(in: l, range: NSRange(location: 0, length: ns.length)) else { return nil }
+            return ns.substring(with: m.range(at: 1)).replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespaces)
+        }
+        if (2...5).contains(lines.count) { return lines }
+        let yes = ["할까요", "될까요", "괜찮을까요", "좋을까요", "진행할까요", "바꿀까요", "살까요", "올릴까요", "내릴까요"]
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "?", with: "")
+        return yes.contains(where: t.hasSuffix) ? ["네, 그렇게 해 주세요", "아니요, 하지 마세요"] : []
+    }
+}
+
 public struct ChatReply: Decodable, Sendable {
     public let reply: String?
     public let state: String?
