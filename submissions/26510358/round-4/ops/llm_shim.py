@@ -191,6 +191,15 @@ def current_tool_files(name):
     return {f: (d / f).read_text(encoding="utf-8") for f in ("permission.yml", "logic.py", "test.py") if (d / f).exists()}
 
 
+def overdue_forge(name):
+    """True when harness_check.json has carried "<name>를 다시 forge할 것" for 60+ minutes (persistence hint)."""
+    try:
+        probs = json.loads((ROOT / "harness_check.json").read_text(encoding="utf-8")).get("problems") or []
+    except (OSError, ValueError):
+        return False
+    return bool(name) and any(f"{name}를 다시 forge" in str(p) and "분째 그대로" in str(p) for p in probs)
+
+
 def guard_forge(out, name, files):
     """A forge that would replace a working tool with much shorter code (a placeholder, or a draft written without the
     full source) is turned into a short sleep, so the kit never swaps a2a_handler for a stub."""
@@ -259,12 +268,19 @@ class Handler(BaseHTTPRequestHandler):
         tag = f" (claude fallback: {LAST_CLAUDE_ERROR['why']})" if fell_back else ""
         self.log_usage(body.get("model") + tag, status, t, usage_of(status, out))
         forge_model = os.environ.get("SHIM_FORGE_MODEL", "gpt-6.2-sol")
-        if status == 200 and forge_model and forge_model != body.get("model") and move_action(out) == "forge_tool":
+        first = move_of(out) or {} if status == 200 else {}
+        rname = (first.get("args") or {}).get("name") if first.get("action") == "read_tool" else None
+        push = bool(rname) and overdue_forge(rname) and current_tool_files(rname) is not None
+        # FORGE ON INTENT (11-29 22:55): terra opened a2a_handler with read_tool 5 times in 50 min, saw it cut at 6,000
+        # chars and wrote FAILED instead of forging, while 9 of 10 buyers got no checkout. When harness_check has asked
+        # for that tool's re-forge for 60+ min, the read_tool step goes to the forge model with the full files instead.
+        if push:
+            first = {"action": "forge_tool", "args": {"name": rname}}
+        if status == 200 and forge_model and forge_model != body.get("model") and (move_action(out) == "forge_tool" or push):
             left = float(os.environ.get("SHIM_FORGE_DEADLINE", "165")) - (time.time() - t)
             if left > 8:
                 t2 = time.time()
                 b2 = dict(body, model=forge_model, reasoning_effort=os.environ.get("SHIM_FORGE_EFFORT", "medium"))
-                first = move_of(out) or {}
                 fname = (first.get("args") or {}).get("name")
                 files = current_tool_files(fname)
                 if files:
@@ -272,7 +288,9 @@ class Handler(BaseHTTPRequestHandler):
                         f"HARNESS: the full current files of tool {fname} (the kit cut your read_tool view at 6,000 chars). "
                         "Answer with forge_tool for this tool whose logic and test are COMPLETE files: start from this code, "
                         "keep every behavior that works (signing, 180 s holds, settle forwarding, ledger checks), and change "
-                        "only what your draft's thought and the harness_check problems ask for. Add a test case for each fix.\n\n"
+                        "only what your draft's thought and the harness_check problems ask for. Add a test case for each fix."
+                        + (" You asked to read this tool because harness_check has asked for its re-forge for over an hour: "
+                           "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
                         + json.dumps(files, ensure_ascii=False))}]
                 s2, o2 = openai_post("/chat/completions", b2, left)
                 ok = s2 == 200 and move_action(o2) is not None
