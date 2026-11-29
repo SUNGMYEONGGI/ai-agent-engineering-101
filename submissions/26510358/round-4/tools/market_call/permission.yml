@@ -1,10 +1,10 @@
 name: market_call
-description: 시장 REST: {path,method,auth,body}; mode=inventory|inventory_units(sku)|scan|review|metrics|metrics_full|a2a(shop,card_url,text). 최근 원장·고객 기록과 상위 가게를 간결히 집계합니다.
+description: 읽기 전용 시장 조회. {path,auth} REST 요약, mode=inventory|inventory_units(sku)|scan|review. scan에 query 또는 sku를 넣으면 12시간 동일 SKU·등급별 정산 중앙값을 반환.
 permission:
-  network: [market.ourolabs.ai, trycloudflare.com]
+  network: [market.ourolabs.ai]
   identity: [shop]
-  timeout: 120
+  timeout: 95
 logic: logic.py
 test: test.py
-version: 20
-replaces: market_call@19
+version: 22
+replaces: market_call@21

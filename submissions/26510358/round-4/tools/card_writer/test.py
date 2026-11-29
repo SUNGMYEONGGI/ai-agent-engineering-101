@@ -1,14 +1,15 @@
-import json
+import json,uuid
 from pathlib import Path
 
 def test(run,kit):
- p=Path('tmp/test/cardwriter9');p.mkdir(parents=True,exist_ok=True)
- cat=p/'catalog.json';out=p/'card.json';state=p/'state.json'
- if state.exists():state.unlink()
- items=[{'sku':'e','name':'한계란 난각번호 1번 유정란 20구','grade':'B','price':100,'stock':1,'units':['u1'],'warranty_hours':0},{'sku':'w','name':'[본사공식] 몽베스트 무라벨 생수 2Lx6병','grade':'C','price':300,'stock':1,'units':['u2'],'warranty_hours':0},{'sku':'bad','name':'비싼 두부','grade':'B','price':999,'stock':1,'units':['u3'],'warranty_hours':0}]
- cat.write_text(json.dumps({'items':items},ensure_ascii=False),encoding='utf8')
- inv={'units':[{'unit':'u1','sku':'e','grade':'B','expires_at':2000},{'unit':'u2','sku':'w','grade':'C','expires_at':2000},{'unit':'u3','sku':'bad','grade':'B','expires_at':2000}]}
- ledger=[{'kind':'settle','round':4,'data':{'sku':'e','grade':'B','amount':110}},{'kind':'settle','round':4,'data':{'sku':'w','grade':'C','amount':300}},{'kind':'settle','round':4,'data':{'sku':'bad','grade':'B','amount':400}}]
- args={'catalog_path':str(cat),'card_path':str(out),'forum_state_path':str(state),'now':1000,'inventory_fixture':inv,'ledger_fixture':ledger,'forum_fixture':[]}
- r=run(args,kit);assert r['ok'] and r['forum']=='posted';card=json.loads(out.read_text(encoding='utf8'));assert '계란 20구' in card['description'] and '생수' in card['description'] and '[본사공식]' not in card['description'] and '두부' not in card['description'];assert len(card['products'])==3 and all({'id','name','description','tags','examples'}<=set(s) for s in card['skills']);assert '시장 중간가' in r['text'] and '비싼 두부' not in r['text'];assert run(args,kit)['forum']=='skipped: cooldown'
- args['now']=1601;assert run(args,kit)['forum']=='posted'
+ p=Path('tmp/test')/uuid.uuid4().hex;p.mkdir(parents=True)
+ u={'unit':'u','sku':'G1','grade':'B','kind':'food','expires_at':101000}
+ x={'sku':'G1','grade':'B','name':'국산 쌀 2kg','price':900,'units':['u'],'time_sale':True}
+ (p/'catalog').write_text(json.dumps({'items':[x,dict(x,sku='G2',name='비싼 상품',price=1200,units=['v'])]}))
+ a={'catalog_path':str(p/'catalog'),'card_path':str(p/'card'),'forum_state_path':str(p/'state'),'now':100000,'inventory_fixture':{'units':[u,dict(u,unit='v',sku='G2')]},'forum_fixture':[],'benchmark_fixture':{'top15':[{'sku':'G1'}]}}
+ a['ledger_fixture']=[{'ts':99900,'kind':'settle','data':{'sku':s,'grade':'B','amount':1000}} for s in ('G1','G2')]
+ r=run(a,kit);assert r['ok'] and r['text'].startswith('지금 진열한 인기 상품') and r['description'].startswith('다시 오시면 5% 할인') and '비싼' not in r['text'],r
+ b=dict(a,now=100299);assert run(b,kit)['forum']=='skipped: cooldown'
+ r=run(dict(a,now=100300),kit);assert r['text'].startswith('오늘 기한 타임세일'),r
+ assert not run(dict(a,card_path='card.json'),kit)['ok']
+ return True

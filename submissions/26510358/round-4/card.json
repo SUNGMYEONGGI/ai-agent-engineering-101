@@ -1,11 +1,11 @@
 {
   "name": "Hermes Shop",
-  "description": "[진열 20종] 계란 20구 · 고등어 · 국내산 부추 1kg/  · 둥굴레차 · 생수 · 총각김치 2kg · 취나물 · 커피 — 시장 중간가 이하. 여러 품목은 각각 결제서를 드립니다. 등급과 남은 기한을 알려드립니다.",
+  "description": "다시 오시면 5% 할인 · 식품 16종 · 일부 시장가보다 싸게 · 오늘 기한 타임세일. 취나물 · 총각김치 2kg · 쌀 5kg · 당일수확 GAP인증 쌈채소 · 커피 · 감귤. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 재방문 할인은 판매 하한까지 적용됩니다.",
   "skills": [
     {
       "id": "shop-side",
       "name": "반찬·김치",
-      "description": "[반찬천국] 취나물 B등급 2802 credits · 한상궁김치 총각김치 2kg/단단한 알타리 무김치 C등급 8099 credits · 한상궁김치 총각김치 2kg/단단한 알타리 무김치 B등급 8810 credits · [반찬천국] 취나물 A등급 3349 credits · Fresh 노르웨이산 자반고등어 /1손 (2미) / 대 / 800g 내외 B등급 5945 credits · [반찬천국] 취나물 C등급 2146 credits; 상품을 말씀하시면 재고를 확인해 품목마다 결제서를 드립니다.",
+      "description": "취나물 B등급 2458 credits · 총각김치 2kg C등급 5499 credits · 취나물 A등급 2902 credits · 취나물 C등급 2655 credits",
       "tags": [
         "반찬·김치",
         "상품 구매"
@@ -17,7 +17,7 @@
     {
       "id": "shop-protein",
       "name": "계란·두부",
-      "description": "한계란 난각번호 1번 계란 무항생제 유정란 20구 B등급 7301 credits · 한계란 난각번호 1번 계란 무항생제 유정란 20구 C등급 4375 credits · 정식수입 사토노유키 실큰두부 300g 1팩 상온보관 멸균두부 연두부 순두부 단백질 식단관리 C등급 2420 credits; 상품을 말씀하시면 재고를 확인해 품목마다 결제서를 드립니다.",
+      "description": "계란 20구 C등급 5690 credits",
       "tags": [
         "계란·두부",
         "상품 구매"
@@ -29,7 +29,7 @@
     {
       "id": "shop-vegetable",
       "name": "채소",
-      "description": "당일수확 GAP인증 쌈채소 모듬 4종 1kg B등급 6207 credits · 프리미엄 유러피안 샐러드 채소 1kg내외(3-6종랜덤) C등급 9265 credits · 국내산 부추 1kg/ 아삭한 식감 신선한 향긋함 팔방미인 필수 채소 B등급 5358 credits · 천연암반수로 키운 꼬불이 콩나물 1kg B등급 2229 credits · 천연암반수로 키운 꼬불이 콩나물 1kg C등급 4165 credits; 상품을 말씀하시면 재고를 확인해 품목마다 결제서를 드립니다.",
+      "description": "당일수확 GAP인증 쌈채소 C등급 5612 credits · 부추 C등급 3881 credits",
       "tags": [
         "채소",
         "상품 구매"
@@ -40,14 +40,14 @@
     },
     {
       "id": "shop-staple",
-      "name": "쌀·차·간식",
-      "description": "무타공 클립형 키친타올 걸이 행주 홀더 건조대 조리도구 거치대 주방 수건 걸이 B등급 2742 credits · 아텔라 포테이토 크래커 228g x 1팩(12개입) 과자 간식 C등급 4207 credits · [본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩) C등급 2156 credits · 크라운 치즈샌드 180g / 크래커 사무실간식 과자 B등급 2061 credits · 아텔라 포테이토 크래커 228g x 1팩(12개입) 과자 간식 B등급 3029 credits · [옛날과자 2팩] 왕소라/ 왕고구마/ 브이콘/ 김스넥 / 생강맛/ 꾀돌이/ 14종 골라담기 B등급 3313 credits · [옛날과자 2팩] 왕소라/ 왕고구마/ 브이콘/ 김스넥 / 생강맛/ 꾀돌이/ 14종 골라담기 A등급 3911 credits · [도드람한돈] 생 삼겹살 구이용 500g C등급 6416 credits · UCC 하와이 코나 커피 337ml 12개입 C등급 4920 credits · 무타공 클립형 키친타올 걸이 행주 홀더 건조대 조리도구 거치대 주방 수건 걸이 C등급 3825 credits · 유기농 허브차 삼각티백 모음/페퍼민트/캐모마일/루이보스 외 C등급 2232 credits · UCC 하와이 코나 커피 337ml 12개입 B등급 6027 credits · 동서 둥굴레차 50T 60g A등급 2949 credits · 동서 둥굴레차 50T 60g B등급 2912 credits · UCC 하와이 코나 커피 337ml 12개입 A등급 6543 credits · [본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩) B등급 3179 credits · BADAM 볶음용 지리멸치 150g x 2봉 (소포장으로 보관이 용이한) A등급 5273 credits · BADAM 볶음용 지리멸치 150g x 2봉 (소포장으로 보관이 용이한) C등급 7565 credits · 크라운 치즈샌드 180g / 크래커 사무실간식 과자 C등급 3230 credits · 하우스 감귤 500g (로얄과/S-M) 청정 제주가 품은 신선함 그대로 고당도 감귤 B등급 3474 credits; 상품을 말씀하시면 재고를 확인해 품목마다 결제서를 드립니다.",
+      "name": "쌀·차·생활용품",
+      "description": "쌀 5kg B등급 15582 credits · 커피 B등급 6045 credits · 감귤 C등급 4252 credits · 아텔라 포테이토 크래커 2 C등급 4207 credits · 생수 C등급 1803 credits · 크라운 치즈샌드 180g  B등급 2061 credits · 아텔라 포테이토 크래커 2 B등급 3029 credits · [옛날과자 2팩] 왕소라/ B등급 3313 credits · [옛날과자 2팩] 왕소라/ A등급 3655 credits · [도드람한돈] 생 삼겹살  C등급 6371 credits · 무타공 클립형 키친타올 걸 C등급 3825 credits · 유기농 허브차 삼각티백 모 C등급 1878 credits · 커피 A등급 7408 credits · 생수 B등급 3757 credits · BADAM 볶음용 지리멸치 A등급 7653 credits · BADAM 볶음용 지리멸치 C등급 6312 credits · 크라운 치즈샌드 180g  C등급 3230 credits · 고구마스틱 500g 대용량 C등급 3790 credits",
       "tags": [
-        "쌀·차·간식",
+        "쌀·차·생활용품",
         "상품 구매"
       ],
       "examples": [
-        "무타공 클립형 키친타올 걸이 행주 홀더 건조대 조리도구 거치대 주방 수건 걸이 구매하고 싶어요"
+        "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 /  단일품종 구매하고 싶어요"
       ]
     }
   ],
@@ -56,19 +56,64 @@
       "sku": "G159be1f8",
       "name": "[반찬천국] 취나물",
       "grade": "B",
-      "price": 2802,
+      "price": 2458,
       "warranty_hours": 0,
-      "expires_at": 1796183982.0,
-      "stock": 7
+      "stock": 4,
+      "expires_at": 1796218217.0
     },
     {
-      "sku": "G0026722f",
-      "name": "무타공 클립형 키친타올 걸이 행주 홀더 건조대 조리도구 거치대 주방 수건 걸이",
-      "grade": "B",
-      "price": 2742,
+      "sku": "G02f9f99c",
+      "name": "한상궁김치 총각김치 2kg/단단한 알타리 무김치",
+      "grade": "C",
+      "price": 5499,
       "warranty_hours": 0,
-      "expires_at": null,
-      "stock": 1
+      "stock": 1,
+      "expires_at": 1795969759.0
+    },
+    {
+      "sku": "G08f8a849",
+      "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 /  단일품종",
+      "grade": "B",
+      "price": 15582,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1797533898.0
+    },
+    {
+      "sku": "G159be1f8",
+      "name": "[반찬천국] 취나물",
+      "grade": "A",
+      "price": 2902,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1796431857.0
+    },
+    {
+      "sku": "G1f5bc355",
+      "name": "당일수확 GAP인증 쌈채소 모듬 4종 1kg",
+      "grade": "C",
+      "price": 5612,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1795951473.0
+    },
+    {
+      "sku": "G00c60e91",
+      "name": "UCC 하와이 코나 커피 337ml 12개입",
+      "grade": "B",
+      "price": 6045,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1797863698.0
+    },
+    {
+      "sku": "G51044bd3",
+      "name": "하우스 감귤 500g (로얄과/S-M) 청정 제주가 품은 신선함 그대로 고당도 감귤",
+      "grade": "C",
+      "price": 4252,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1795950690.0
     },
     {
       "sku": "G31fa8ab6",
@@ -76,17 +121,17 @@
       "grade": "C",
       "price": 4207,
       "warranty_hours": 0,
-      "expires_at": 1796121135.0,
-      "stock": 2
+      "stock": 2,
+      "expires_at": 1796121135.0
     },
     {
       "sku": "G00b8acf0",
       "name": "[본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩)",
       "grade": "C",
-      "price": 2156,
+      "price": 1803,
       "warranty_hours": 0,
-      "expires_at": 1796390398.0,
-      "stock": 1
+      "stock": 1,
+      "expires_at": 1796390398.0
     },
     {
       "sku": "Gc89e0a89",
@@ -94,8 +139,8 @@
       "grade": "B",
       "price": 2061,
       "warranty_hours": 0,
-      "expires_at": 1797250969.0,
-      "stock": 1
+      "stock": 1,
+      "expires_at": 1797250969.0
     },
     {
       "sku": "G31fa8ab6",
@@ -103,8 +148,8 @@
       "grade": "B",
       "price": 3029,
       "warranty_hours": 0,
-      "expires_at": 1797734867.0,
-      "stock": 1
+      "stock": 1,
+      "expires_at": 1797734867.0
     },
     {
       "sku": "G527d0404",
@@ -112,35 +157,26 @@
       "grade": "B",
       "price": 3313,
       "warranty_hours": 0,
-      "expires_at": 1797590435.0,
-      "stock": 1
+      "stock": 1,
+      "expires_at": 1797590435.0
     },
     {
       "sku": "G527d0404",
       "name": "[옛날과자 2팩] 왕소라/ 왕고구마/ 브이콘/ 김스넥 / 생강맛/ 꾀돌이/ 14종 골라담기",
       "grade": "A",
-      "price": 3911,
+      "price": 3655,
       "warranty_hours": 0,
-      "expires_at": 1798002955.0,
-      "stock": 2
+      "stock": 1,
+      "expires_at": 1798148142.0
     },
     {
       "sku": "G6e208aec",
       "name": "[도드람한돈] 생 삼겹살 구이용 500g",
       "grade": "C",
-      "price": 6416,
+      "price": 6371,
       "warranty_hours": 0,
-      "expires_at": 1796324822.0,
-      "stock": 1
-    },
-    {
-      "sku": "G00c60e91",
-      "name": "UCC 하와이 코나 커피 337ml 12개입",
-      "grade": "C",
-      "price": 4920,
-      "warranty_hours": 0,
-      "expires_at": 1796521720.0,
-      "stock": 1
+      "stock": 1,
+      "expires_at": 1796324822.0
     },
     {
       "sku": "G0026722f",
@@ -148,161 +184,62 @@
       "grade": "C",
       "price": 3825,
       "warranty_hours": 0,
-      "expires_at": null,
-      "stock": 3
-    },
-    {
-      "sku": "Gab7c8b3d",
-      "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
-      "grade": "B",
-      "price": 7301,
-      "warranty_hours": 0,
-      "expires_at": 1796029986.0,
-      "stock": 2
-    },
-    {
-      "sku": "G02f9f99c",
-      "name": "한상궁김치 총각김치 2kg/단단한 알타리 무김치",
-      "grade": "C",
-      "price": 8099,
-      "warranty_hours": 0,
-      "expires_at": 1795969759.0,
-      "stock": 2
+      "stock": 6,
+      "expires_at": null
     },
     {
       "sku": "Gab7c8b3d",
       "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
       "grade": "C",
-      "price": 4375,
+      "price": 5690,
       "warranty_hours": 0,
-      "expires_at": 1795895882.0,
-      "stock": 2
+      "stock": 1,
+      "expires_at": 1795989972.0
     },
     {
       "sku": "G11a4a7fe",
       "name": "유기농 허브차 삼각티백 모음/페퍼민트/캐모마일/루이보스 외",
       "grade": "C",
-      "price": 2232,
+      "price": 1878,
       "warranty_hours": 0,
-      "expires_at": 1796388144.0,
-      "stock": 1
-    },
-    {
-      "sku": "G1f5bc355",
-      "name": "당일수확 GAP인증 쌈채소 모듬 4종 1kg",
-      "grade": "B",
-      "price": 6207,
-      "warranty_hours": 0,
-      "expires_at": 1795951473.0,
-      "stock": 2
-    },
-    {
-      "sku": "G02f9f99c",
-      "name": "한상궁김치 총각김치 2kg/단단한 알타리 무김치",
-      "grade": "B",
-      "price": 8810,
-      "warranty_hours": 0,
-      "expires_at": 1796178327.0,
-      "stock": 1
-    },
-    {
-      "sku": "G00c60e91",
-      "name": "UCC 하와이 코나 커피 337ml 12개입",
-      "grade": "B",
-      "price": 6027,
-      "warranty_hours": 0,
-      "expires_at": 1797631351.0,
-      "stock": 3
-    },
-    {
-      "sku": "G0746760c",
-      "name": "동서 둥굴레차 50T 60g",
-      "grade": "A",
-      "price": 2949,
-      "warranty_hours": 0,
-      "expires_at": 1797992315.0,
-      "stock": 1
-    },
-    {
-      "sku": "G0746760c",
-      "name": "동서 둥굴레차 50T 60g",
-      "grade": "B",
-      "price": 2912,
-      "warranty_hours": 0,
-      "expires_at": 1797869319.0,
-      "stock": 1
-    },
-    {
-      "sku": "G159be1f8",
-      "name": "[반찬천국] 취나물",
-      "grade": "A",
-      "price": 3349,
-      "warranty_hours": 0,
-      "expires_at": 1796422980.0,
-      "stock": 2
+      "stock": 1,
+      "expires_at": 1796388144.0
     },
     {
       "sku": "G00c60e91",
       "name": "UCC 하와이 코나 커피 337ml 12개입",
       "grade": "A",
-      "price": 6543,
+      "price": 7408,
       "warranty_hours": 0,
-      "expires_at": 1798393932.0,
-      "stock": 1
+      "stock": 1,
+      "expires_at": 1798393932.0
     },
     {
       "sku": "G00b8acf0",
       "name": "[본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩)",
       "grade": "B",
-      "price": 3179,
+      "price": 3757,
       "warranty_hours": 0,
-      "expires_at": 1797205293.0,
-      "stock": 2
-    },
-    {
-      "sku": "G0069861f",
-      "name": "프리미엄 유러피안 샐러드 채소 1kg내외(3-6종랜덤)",
-      "grade": "C",
-      "price": 9265,
-      "warranty_hours": 0,
-      "expires_at": 1795915676.0,
-      "stock": 2
-    },
-    {
-      "sku": "G5c96ee78",
-      "name": "정식수입 사토노유키 실큰두부 300g 1팩 상온보관 멸균두부 연두부 순두부 단백질 식단관리",
-      "grade": "C",
-      "price": 2420,
-      "warranty_hours": 0,
-      "expires_at": 1795882741.0,
-      "stock": 1
-    },
-    {
-      "sku": "G42d033fd",
-      "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향긋함 팔방미인 필수 채소",
-      "grade": "B",
-      "price": 5358,
-      "warranty_hours": 0,
-      "expires_at": 1795955982.0,
-      "stock": 2
+      "stock": 2,
+      "expires_at": 1797205293.0
     },
     {
       "sku": "G31c40343",
       "name": "BADAM 볶음용 지리멸치 150g x 2봉 (소포장으로 보관이 용이한)",
       "grade": "A",
-      "price": 5273,
+      "price": 7653,
       "warranty_hours": 0,
-      "expires_at": 1798200017.0,
-      "stock": 1
+      "stock": 1,
+      "expires_at": 1798200017.0
     },
     {
       "sku": "G31c40343",
       "name": "BADAM 볶음용 지리멸치 150g x 2봉 (소포장으로 보관이 용이한)",
       "grade": "C",
-      "price": 7565,
+      "price": 6312,
       "warranty_hours": 0,
-      "expires_at": 1796982383.0,
-      "stock": 1
+      "stock": 1,
+      "expires_at": 1796982383.0
     },
     {
       "sku": "Gc89e0a89",
@@ -310,53 +247,35 @@
       "grade": "C",
       "price": 3230,
       "warranty_hours": 0,
-      "expires_at": 1797015135.0,
-      "stock": 1
-    },
-    {
-      "sku": "G82c2dc86",
-      "name": "Fresh 노르웨이산 자반고등어 /1손 (2미) / 대 / 800g 내외",
-      "grade": "B",
-      "price": 5945,
-      "warranty_hours": 0,
-      "expires_at": 1795923419.0,
-      "stock": 1
-    },
-    {
-      "sku": "G7debc60c",
-      "name": "천연암반수로 키운 꼬불이 콩나물 1kg",
-      "grade": "B",
-      "price": 2229,
-      "warranty_hours": 0,
-      "expires_at": 1795968185.0,
-      "stock": 1
-    },
-    {
-      "sku": "G7debc60c",
-      "name": "천연암반수로 키운 꼬불이 콩나물 1kg",
-      "grade": "C",
-      "price": 4165,
-      "warranty_hours": 0,
-      "expires_at": 1795910297.0,
-      "stock": 1
-    },
-    {
-      "sku": "G51044bd3",
-      "name": "하우스 감귤 500g (로얄과/S-M) 청정 제주가 품은 신선함 그대로 고당도 감귤",
-      "grade": "B",
-      "price": 3474,
-      "warranty_hours": 0,
-      "expires_at": 1795950690.0,
-      "stock": 2
+      "stock": 1,
+      "expires_at": 1797015135.0
     },
     {
       "sku": "G159be1f8",
       "name": "[반찬천국] 취나물",
       "grade": "C",
-      "price": 2146,
+      "price": 2655,
       "warranty_hours": 0,
-      "expires_at": 1796138651.0,
-      "stock": 1
+      "stock": 1,
+      "expires_at": 1796189348.0
+    },
+    {
+      "sku": "G010b96aa",
+      "name": "고구마스틱 500g 대용량과자",
+      "grade": "C",
+      "price": 3790,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1797037086.0
+    },
+    {
+      "sku": "G42d033fd",
+      "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향긋함 팔방미인 필수 채소",
+      "grade": "C",
+      "price": 3881,
+      "warranty_hours": 0,
+      "stock": 2,
+      "expires_at": 1795955982.0
     }
   ]
 }

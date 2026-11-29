@@ -1,5 +1,5 @@
 {
- "at": "2026-11-29 16:20",
+ "at": "2026-11-29 16:42",
  "regulars": 37,
  "repeat": 4,
  "buyers": {
@@ -336,9 +336,9 @@
    ],
    "spent": 7458,
    "last_bought": "11-29 05:36",
-   "asks": 2,
+   "asks": 3,
    "refused": [],
-   "grade_floor": null,
+   "grade_floor": "B",
    "bought_before": true
   },
   "안정란-8b9a": {
@@ -1759,7 +1759,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -1851,7 +1851,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -2057,7 +2057,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -2090,7 +2090,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -2138,6 +2138,16 @@
    "refused": [
     "생수"
    ],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "김창준-8a09": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
    "grade_floor": null,
    "bought_before": false
   }

@@ -1,42 +1,47 @@
 {
- "at": "2026-11-28 22:27",
+ "at": "2026-11-29 16:53",
  "replies": {
-  "inquiries": 6,
+  "inquiries": 11,
   "no_checkout": 4,
-  "empty_reply": 1,
+  "empty_reply": 0,
+  "refused_item_sent": 1,
+  "below_asked_grade": 2,
   "checkout_for_gone_unit": 0,
-  "examples": []
+  "examples": [
+   {
+    "at": "16:25",
+    "asked": "B등급 이상",
+    "sent": "C"
+   },
+   {
+    "at": "16:25",
+    "asked": "B등급 이상",
+    "sent": "C"
+   }
+  ],
+  "before_forge": 0,
+  "clock_skew_s": 155,
+  "handler_forged": null
  },
  "tools": {
   "chains": [],
   "pay_outside_guard": [],
   "forges_24h": {
-   "stock_and_price": 1,
-   "market_call": 1,
-   "a2a_handler": 1,
-   "memory": 1,
-   "pay_guard": 1
+   "a2a_handler": 5,
+   "pay_guard": 3,
+   "review_slice": 3,
+   "memory": 2,
+   "card_writer": 2,
+   "settle_trace": 2
   }
  },
  "memory": {
-  "notes_chars": 2075,
+  "notes_chars": 2107,
   "over_3000": false
  },
  "restock": [
   {
-   "item": "두부",
-   "asks_24h": 8,
-   "market_b_settles_12h": 12,
-   "median_b": 3122,
-   "unit_cost": 2517,
-   "net_margin": 364,
-   "our_expired_24h": 0,
-   "held_now": 2,
-   "our_sold_24h": 0,
-   "verdict": "보유 2개가 우리 하루 판매(0개)의 2배 이상: 매입 중지, 먼저 팔기"
-  },
-  {
-   "item": "두유",
+   "item": "세제",
    "asks_24h": 4,
    "market_b_settles_12h": 0,
    "median_b": null,
@@ -48,32 +53,20 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "요거트",
+   "item": "쌀",
    "asks_24h": 3,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": null,
-   "net_margin": null,
+   "market_b_settles_12h": 86,
+   "median_b": 14695,
+   "unit_cost": 10415,
+   "net_margin": 3924,
    "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
+   "held_now": 1,
+   "our_sold_24h": 1,
+   "verdict": "매입: 보유가 하루 판매(1개)만큼 될 때까지, 한 번에 2~3개"
   },
   {
-   "item": "생선",
-   "asks_24h": 2,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
-  },
-  {
-   "item": "둥굴레차",
-   "asks_24h": 2,
+   "item": "감귤",
+   "asks_24h": 3,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -87,40 +80,120 @@
    "item": "우유",
    "asks_24h": 2,
    "market_b_settles_12h": 2,
-   "median_b": 12995,
-   "unit_cost": 9653,
-   "net_margin": 3003,
+   "median_b": 9355,
+   "unit_cost": 9594,
+   "net_margin": -542,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "쌀",
+   "item": "커피",
    "asks_24h": 2,
-   "market_b_settles_12h": 57,
-   "median_b": 15208,
-   "unit_cost": 9760,
-   "net_margin": 5086,
+   "market_b_settles_12h": 12,
+   "median_b": 6232,
+   "unit_cost": 4776,
+   "net_margin": 1184,
    "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 4,
-   "verdict": "매입: 보유가 하루 판매(4개)만큼 될 때까지, 한 번에 2~3개"
+   "held_now": 2,
+   "our_sold_24h": 3,
+   "verdict": "매입: 보유가 하루 판매(3개)만큼 될 때까지, 한 번에 2~3개"
   },
   {
-   "item": "커피",
-   "asks_24h": 1,
-   "market_b_settles_12h": 20,
-   "median_b": 5817,
-   "unit_cost": 4865,
-   "net_margin": 684,
-   "our_expired_24h": 0,
-   "held_now": 5,
+   "item": "두부",
+   "asks_24h": 2,
+   "market_b_settles_12h": 27,
+   "median_b": 3102,
+   "unit_cost": 2491,
+   "net_margin": 370,
+   "our_expired_24h": 2,
+   "held_now": 0,
    "our_sold_24h": 0,
-   "verdict": "보유 5개가 우리 하루 판매(0개)의 2배 이상: 매입 중지, 먼저 팔기"
+   "verdict": "이윤은 있지만 폐기 이력: 하루 안에 팔 만큼(2~3개)"
+  },
+  {
+   "item": "소금",
+   "asks_24h": 2,
+   "market_b_settles_12h": 0,
+   "median_b": null,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
+  },
+  {
+   "item": "빵",
+   "asks_24h": 2,
+   "market_b_settles_12h": 0,
+   "median_b": null,
+   "unit_cost": 6517,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   }
  ],
+ "tokens": {
+  "used": 57860619,
+  "cap": 100000000,
+  "pct": 58
+ },
+ "shelf": {
+  "hours_since_restock": 0.8,
+  "expiring_full_price": [
+   {
+    "name": "한상궁김치 총각김치 2kg/단단한 알",
+    "grade": "C",
+    "price": 5873,
+    "sale_price": 5499,
+    "hours_left": 8.6
+   }
+  ],
+  "expired_24h": 10,
+  "expired_cost_24h": 40965
+ },
+ "notes": {
+  "missing_sections": [],
+  "shrunk": false,
+  "chars": 2107,
+  "backup_chars": 1667
+ },
+ "learning": {
+  "learned": 1,
+  "kept_without_learned": [
+   "EXP 2026-11-29 13:25 stage=문의 diff=SUNGJINHO 인기품 진열 change=쌀 B 1개 매입·17종 확대 judge=14:25 re"
+  ]
+ },
+ "tool_use": {
+  "count": 11,
+  "calls": {
+   "a2a_handler": 0,
+   "card_writer": 193,
+   "market_call": 187,
+   "memory": 227,
+   "pay_guard": 15,
+   "recall": 376,
+   "review_slice": 1032,
+   "settle_trace": 82,
+   "status": 182,
+   "stock_and_price": 24,
+   "wholesale_card": 5
+  },
+  "unused": [
+   "wholesale_card"
+  ]
+ },
  "problems": [
-  "빈 답('상품명을 알려 주세요'/'요청을 정확히 확인하지 못했습니다') 1건"
+  "손님이 원한 등급보다 낮은 결제서 2건",
+  "손님이 안 산다고 한 상품의 결제서 1건",
+  "12시간 안 만료인데 중간가 -10%가 아님: 한상궁김치 총각김치 2kg/단단한 알 5873→5499 (8.6h)",
+  "시장 인기 15개 중 6개만 보유(상위권 12개): 다음 공급창에 2~3개씩 매입 → 동서 둥굴레차 50T  B중간가 3100, Fresh 노르웨이산  B중간가 6037, 국내산 시금치 1kg B중간가 6335, 2026년 햅쌀 국산  B중간가 4774, 정식수입 사토노유키 실 B중간가 3101",
+  "memory 도구가 3시간 안에 notes.md를 4번 300자 미만으로 지움(mode patch를 지원하지 않음): memory를 섹션 patch 지원으로 다시 forge할 것",
+  "유지된 실험인데 LEARNED가 없음: EXP 2026-11-29 13:25 stage=문의 diff=SUNGJINHO 인기품 진열 change=쌀 B 1개 매입·17종 확대 judge=14:25 re",
+  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 wholesale_card는 합치거나 쓰지 말 것"
  ]
 }

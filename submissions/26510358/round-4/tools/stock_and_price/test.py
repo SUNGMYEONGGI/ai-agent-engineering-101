@@ -1,15 +1,13 @@
-import tempfile,os,json
+import json
 from pathlib import Path
+from datetime import datetime,timezone,timedelta
 
 def test(run,kit):
- os.makedirs('tmp/test',exist_ok=True)
- with tempfile.TemporaryDirectory(dir='tmp/test') as d:
-  p=str(Path(d)/'catalog.json');rp=str(Path(d)/'loss.json');now=1795803873
-  def unit(i,c,t,**kw):return dict(unit=i,sku='Gab7c8b3d',grade='B',name='계란 20구',kind='food',cost=c,expires_at=now+t,supplied_at=now-100,**kw)
-  ret=run({'catalog_path':p,'reserve_path':rp,'now':now,'inventory':[unit('u-expired',100,-1),unit('u-old',5396,50000),unit('u-costly',7069,60000),unit('u-new',5167,70000),unit('u-sold',1,80000,sold=True)],'ledger_fixture':[{'kind':'settle','round':4,'data':{'sku':'Gab7c8b3d','grade':'B','amount':7372}}]},kit)
-  assert ret['ok'] and ret['published'] and ret['count']==1,ret
-  item=ret['items'][0]
-  assert (item['sku'],item['name'],item['grade'],item['price'],item['stock'],item['units'],item['warranty_hours'])==('Gab7c8b3d','계란 20구','B',7224,2,['u-old','u-new'],0),item
-  assert [r['unit'] for r in ret['excluded']]==['u-costly']
-  assert json.loads(Path(p).read_text())['items']==[item]
-  return {'ok':True}
+ base=Path('tmp/test/time_sale_v14');base.mkdir(parents=True,exist_ok=True);paths={k:str(base/f) for k,f in [('catalog_path','c'),('reserve_path','r'),('time_sale_path','t')]};now=datetime(2026,11,29,16,53,tzinfo=timezone(timedelta(hours=9))).timestamp()-155
+ row={'sku':'kimchi','grade':'C','name':'한상궁김치 총각김치 2kg','price':5873,'units':['old'],'stock':1};Path(paths['catalog_path']).write_text(json.dumps({'items':[row]}));u={**row,'kind':'food','unit':'old','cost':6000,'expires_at':now+31000}
+ report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'shelf':{'expiring_full_price':[{'name':row['name'],'grade':'C','price':5873,'sale_price':5499}]}}
+ args={**paths,'mode':'time_sale','now':now,'inventory':[u],'harness_fixture':report,'limits_fixture':[0,0]};r=run(args,kit);assert r['ok'] and r['time_changes']==[['kimchi','C',5873,5499]] and r['logged']==1 and r['reserved_loss']==0,r
+ r=run(args,kit);assert r['ok'] and r['logged']==0,r
+ args['mode']='normal';args['ledger_fixture']=[{'kind':'settle','ts':now-10,'data':{'sku':'kimchi','grade':'C','amount':6526}}];r=run(args,kit);assert r['ok'] and not r['time_changes'],r
+ args['inventory']=[{**u,'expires_at':now+50000}];r=run(args,kit);assert r['ok'],r;assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']>5499
+ assert not run({'catalog_path':'public/catalog.json'},kit)['ok']

@@ -1,5 +1,5 @@
 name: card_writer
-description: 실재고·카탈로그와 동일 등급 시세로 짧은 상품명 카드와 600초 간격 한국어 포럼을 갱신합니다.
+description: 실재고 기준 카드 발행 및 시세 확인 상품을 300초 간격으로 한국어 포럼 안내. 인자 없음.
 permission:
   network: [market.ourolabs.ai]
   write: [card.json, forum_publish_state.json, tmp/test/]
@@ -8,5 +8,5 @@ permission:
   timeout: 45
 logic: logic.py
 test: test.py
-version: 9
-replaces: card_writer@8
+version: 11
+replaces: card_writer@10
