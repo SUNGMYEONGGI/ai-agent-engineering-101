@@ -1,22 +1,8 @@
 {
- "at": "2026-11-29 23:57",
+ "at": "2026-11-30 00:58",
  "regulars": 30,
  "repeat": 4,
  "buyers": {
-  "백정균-4445": {
-   "settles": 1,
-   "skus": [
-    "G00c60e91"
-   ],
-   "spent": 5645,
-   "last_bought": "11-27 21:46",
-   "asks": 2,
-   "refused": [
-    "등급은"
-   ],
-   "grade_floor": null,
-   "bought_before": true
-  },
   "이전아-7bf5": {
    "settles": 1,
    "skus": [
@@ -389,6 +375,20 @@
    "grade_floor": null,
    "bought_before": true
   },
+  "김원옥-5580": {
+   "settles": 1,
+   "skus": [
+    "G02f9f99c"
+   ],
+   "spent": 4878,
+   "last_bought": "11-30 00:14",
+   "asks": 4,
+   "refused": [
+    "확인이"
+   ],
+   "grade_floor": null,
+   "bought_before": true
+  },
   "11im": {
    "settles": 0,
    "skus": [],
@@ -528,7 +528,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -569,16 +569,6 @@
    "spent": 0,
    "last_bought": null,
    "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "bought_before": false
-  },
-  "김원옥-5580": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -1086,7 +1076,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 3,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -1576,6 +1566,18 @@
    "asks": 2,
    "refused": [
     "확인"
+   ],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "백정균-4445": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [
+    "등급은"
    ],
    "grade_floor": null,
    "bought_before": false
@@ -2219,6 +2221,16 @@
    "spent": 0,
    "last_bought": null,
    "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "이관용-7893": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "bought_before": false

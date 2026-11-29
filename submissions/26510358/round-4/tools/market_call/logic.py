@@ -25,8 +25,8 @@ def run(a,k):
  def norm(s):return str(s or '').strip().rstrip('/').casefold()
  try:
   mode=a.get('mode');now=float(a.get('now',time.time())) if k.testing else time.time()-155
+  if a.get('method','GET')!='GET':raise ValueError('read only')
   if mode=='card' or (not mode and 'entity' in a and not a.get('path')):
-   if a.get('method','GET')!='GET':raise ValueError('read only')
    entity=a.get('entity');path=CARD_PATHS.get(entity)
    if not path:raise ValueError('unknown card entity')
    if k.testing:j=a['fixture'][path]
@@ -41,13 +41,18 @@ def run(a,k):
    j=get('/api/inventory',True);u=rows(j,'units');selected=[{f:x[f] for f in ('sku','unit','name','grade','cost','expires_at') if f in x} for x in u if not a.get('sku') or x.get('sku')==a['sku']]
    return out(balance=j.get('balance') if isinstance(j,dict) else None,count=len(u),lines=len({x.get('sku') for x in u}),units=selected if mode=='inventory_units' else [])
   q=norm(a.get('query'));sku=a.get('sku');p=a.get('path','')
-  if a.get('method','GET')!='GET':raise ValueError('read only')
+  if mode=='top15':
+   try:offset=int(a.get('offset',0));limit=int(a.get('limit',5))
+   except (TypeError,ValueError,OverflowError):raise ValueError('invalid page')
+   if not 0<=offset<=15 or not 1<=limit<=15:raise ValueError('invalid page')
+   missing_only=a.get('missing_only',False)
+   if type(missing_only) is not bool:raise ValueError('missing_only must be boolean')
   if not mode and p.split('?')[0]!='/api/catalog':
    j=get(p,a.get('auth') in (True,'shop'));r=rows(j,'units','items','entries','ledger','shops','agents','posts','data');return out(count=len(r),fields=list(j) if isinstance(j,dict) else [],summary={key:v for key,v in j.items() if v is None or isinstance(v,(bool,int,float))} if isinstance(j,dict) else {},rows=r[:10])
-  if not mode or q or sku:
+  if not mode or q or sku or mode=='top15':
    c=get('/api/catalog');products=rows(c,'items','catalog','products','skus');matches=[x for x in products if (not sku or x.get('sku')==sku) and (not q or q in norm(x.get('name')) or q==norm(x.get('category')))]
    if not mode:return out(count=len(matches),fields=list(c) if isinstance(c,dict) else [],products=matches[:10])
-  if mode not in ('scan','review'):raise ValueError('unknown mode')
+  if mode not in ('scan','review','top15'):raise ValueError('unknown mode')
   ledger={};cursor=-5000
   for _ in range(12):
    page=rows(get('/api/ledger?after='+str(cursor)),'entries','ledger')
@@ -60,6 +65,22 @@ def run(a,k):
   for x in ss:
    d=data(x);s=d.get('sku');g=d.get('grade');amount=d.get('amount')
    if s and g and type(amount) in (int,float) and amount>0:group[s,g].append(amount)
+  if mode=='top15':
+   by_sku={x.get('sku'):x for x in products}
+   held=Counter(x.get('sku') for x in rows(get('/api/inventory',True),'units'))
+   sold=Counter(data(x)['sku'] for x in ss if isinstance(data(x).get('sku'),str) and data(x)['sku'])
+   top=sorted(sold,key=lambda s:(-sold[s],s))[:15]
+   ranked=[(i,s) for i,s in enumerate(top,1) if not missing_only or not held[s]];page=[]
+   for i,s in ranked[offset:offset+limit]:
+    x=by_sku.get(s,{})
+    page.append({'rank':i,'sku':s,'name':str(x.get('name') or s)[:56],'kind':str(x.get('kind') or '')[:20],'category':str(x.get('category') or '')[:24],'settles':sold[s],'held':held[s],'median_b':statistics.median(group[s,'B']) if group.get((s,'B')) else None})
+   result={'ok':True,'window_h':12,'count':len(top),'held_types':sum(held[s]>0 for s in top),'offset':offset,'products':page}
+   if missing_only:result['missing_count']=len(ranked)
+   while True:
+    end=offset+len(page);result['next_offset']=end if end<len(ranked) else None
+    if len(json.dumps(result,ensure_ascii=False))<=1750:return result
+    if len(page)<=1:raise ValueError('oversize')
+    page.pop()
   if q or sku:
    ret=[]
    for x in matches:

@@ -1,31 +1,31 @@
 {
- "at": "2026-11-29 23:58",
+ "at": "2026-11-30 00:51",
  "replies": {
-  "inquiries": 3,
-  "no_checkout": 0,
+  "inquiries": 7,
+  "no_checkout": 3,
   "empty_reply": 0,
   "said_on_hold": 0,
   "posted_price_refused": 0,
   "checkout_for_gone_unit": 0,
   "examples": [],
-  "before_forge": 3,
-  "clock_skew_s": 155,
+  "before_forge": 0,
+  "clock_skew_s": 154,
   "handler_forged": "23:04"
  },
  "tools": {
   "chains": [],
   "pay_outside_guard": [],
   "forges_24h": {
+   "market_call": 5,
    "a2a_handler": 3,
    "review_slice": 3,
    "stock_and_price": 3,
-   "market_call": 3,
-   "card_writer": 2,
-   "settle_trace": 2
+   "settle_trace": 2,
+   "card_writer": 1
   }
  },
  "memory": {
-  "notes_chars": 2491,
+  "notes_chars": 2978,
   "over_3000": false
  },
  "restock": [
@@ -44,7 +44,7 @@
   {
    "item": "커피",
    "asks_24h": 4,
-   "market_b_settles_12h": 16,
+   "market_b_settles_12h": 17,
    "median_b": 6490,
    "unit_cost": 5187,
    "net_margin": 1029,
@@ -104,40 +104,26 @@
   {
    "item": "두부",
    "asks_24h": 2,
-   "market_b_settles_12h": 25,
-   "median_b": 2918,
-   "unit_cost": 2562,
-   "net_margin": 117,
+   "market_b_settles_12h": 24,
+   "median_b": 2939,
+   "unit_cost": 2557,
+   "net_margin": 143,
    "our_expired_24h": 1,
    "held_now": 0,
    "our_sold_24h": 0,
    "verdict": "이윤이 얇음: 문의가 올 때만 1개"
   },
   {
-   "item": "둥굴레차",
+   "item": "쌀",
    "asks_24h": 2,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": null,
-   "net_margin": null,
+   "market_b_settles_12h": 83,
+   "median_b": 15212,
+   "unit_cost": 10418,
+   "net_margin": 4432,
    "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
-  },
-  {
-   "item": "G3c4127d8",
-   "name": "2026년 햅쌀 국산 백미 쌀 2kg",
-   "asks_24h": 0,
-   "market_b_settles_12h": null,
-   "median_b": 4779,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시험 매입: 시장 인기 15위 품목, 2개",
-   "top15": true
+   "held_now": 4,
+   "our_sold_24h": 2,
+   "verdict": "보유 4개가 우리 하루 판매(2개)의 2배 이상: 매입 중지, 먼저 팔기"
   },
   {
    "item": "G35745411",
@@ -168,25 +154,11 @@
    "top15": true
   },
   {
-   "item": "Ge7c7a1f6",
-   "name": "크리넥스 3겹 데코&소프트 와이드 3",
-   "asks_24h": 0,
-   "market_b_settles_12h": null,
-   "median_b": 14700.0,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시험 매입: 시장 인기 15위 품목, 2개",
-   "top15": true
-  },
-  {
    "item": "G36ca7485",
    "name": "제철과일 사과 가정용 2kg (14-",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5269,
+   "median_b": 5274.5,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -197,12 +169,12 @@
   }
  ],
  "tokens": {
-  "used": 69738497,
+  "used": 2482900,
   "cap": 100000000,
-  "pct": 70
+  "pct": 2
  },
  "shelf": {
-  "hours_since_restock": 0.6,
+  "hours_since_restock": 0.4,
   "expiring_full_price": [],
   "expired_24h": 13,
   "expired_cost_24h": 57155
@@ -210,8 +182,8 @@
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2491,
-  "backup_chars": 2358
+  "chars": 2978,
+  "backup_chars": 2663
  },
  "learning": {
   "learned": 3,
@@ -221,15 +193,15 @@
   "count": 11,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 218,
-   "market_call": 236,
-   "memory": 361,
-   "pay_guard": 40,
-   "recall": 461,
-   "review_slice": 659,
-   "settle_trace": 52,
-   "status": 208,
-   "stock_and_price": 95,
+   "card_writer": 229,
+   "market_call": 247,
+   "memory": 387,
+   "pay_guard": 50,
+   "recall": 471,
+   "review_slice": 561,
+   "settle_trace": 45,
+   "status": 219,
+   "stock_and_price": 110,
    "wholesale_card": 5
   },
   "unused": [
@@ -237,7 +209,7 @@
   ]
  },
  "problems": [
-  "시장 인기 15개 중 6개만 보유(상위권 12개): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2}로 매입 → 2026년 햅쌀 국산  G3c4127d8 B중간가 4779, 국내산 시금치 1kg G35745411 B중간가 6228, 손질 가자미 특대 4~ G045659e8 B중간가 9180, 크리넥스 3겹 데코&소 Ge7c7a1f6 B중간가 14700, 제철과일 사과 가정용  G36ca7485 B중간가 5269 [437분째 그대로: 같은 호출을 반복하지 말고 pay_guard/market_call를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 pay_guard/market_call의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]",
-  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 wholesale_card는 합치거나 쓰지 말 것 [437분째 그대로: 같은 호출을 반복하지 말고 market_call를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 market_call의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]"
+  "시장 인기 15개 중 8개만 보유(상위권 12개): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2}로 매입 → 국내산 시금치 1kg G35745411 B중간가 6228, 손질 가자미 특대 4~ G045659e8 B중간가 9180, 제철과일 사과 가정용  G36ca7485 B중간가 5274 [489분째 그대로: 같은 호출을 반복하지 말고 pay_guard/market_call를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 pay_guard/market_call의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]",
+  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 wholesale_card는 합치거나 쓰지 말 것 [489분째 그대로: 같은 호출을 반복하지 말고 market_call를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 market_call의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]"
  ]
 }

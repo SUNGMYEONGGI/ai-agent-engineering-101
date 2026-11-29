@@ -9,6 +9,8 @@ def test(run,k):
   r=run({'mode':'scan','query':query,'now':now,'fixture':f},k)
   assert r['ok'] and r['products'][0]['grades']==expected,r
  assert not run({'path':'/api/supply','method':'POST','fixture':{}},k)['ok']
+ for mode in ('inventory','inventory_units'):
+  assert run({'mode':mode,'method':'POST','fixture':{}},k)=={'ok':False,'error':'read only'}
  for entity in ('wholesale','orders','clearing','forum'):
   path='/entities/'+entity+'/.well-known/agent-card.json';card={'name':entity,'skills':[{'id':'example'}]}
   ff={path:card}
@@ -19,4 +21,35 @@ def test(run,k):
   assert r['ok'] and r['truncated'] and len(json.dumps(r,ensure_ascii=False))<=1750,r
  assert run({'mode':'card','entity':'../wholesale','fixture':{}},k)=={'ok':False,'error':'unknown card entity'}
  assert run({'mode':'card','entity':'wholesale','method':'POST','fixture':{}},k)=={'ok':False,'error':'read only'}
+ f['/api/inventory']={'units':[{'sku':'R'},{'sku':'R'},{'sku':'other'}]}
+ args={'mode':'top15','now':now,'fixture':f}
+ r=run(args,k)
+ assert r['ok'] and r['held_types']==1 and r['next_offset'] is None and [(x['sku'],x['settles'],x['held'],x['median_b']) for x in r['products']]==[('R',3,2,9000),('G5c96ee78',1,0,None)],r
+ r=run(dict(args,offset=0,limit=1),k)
+ assert r['ok'] and r['next_offset']==1 and len(r['products'])==1,r
+ r=run(dict(args,offset=1,limit=1),k)
+ assert r['ok'] and r['next_offset'] is None and r['products'][0]['rank']==2 and len(r['products'])==1,r
+ r=run(dict(args,missing_only=True,limit=1),k)
+ assert r['ok'] and r['count']==2 and r['held_types']==1 and r['missing_count']==1 and r['next_offset'] is None,r
+ assert [(x['rank'],x['sku'],x['held'],x['median_b']) for x in r['products']]==[(2,'G5c96ee78',0,None)],r
+ full=dict(f);full['/api/inventory']={'units':[{'sku':'R'},{'sku':'G5c96ee78'}]}
+ r=run(dict(args,missing_only=True,fixture=full),k)
+ assert r['ok'] and r['missing_count']==0 and r['products']==[] and r['next_offset'] is None,r
+ assert run(dict(args,missing_only='false'),k)=={'ok':False,'error':'missing_only must be boolean'}
+ assert run(dict(args,limit=16),k)=={'ok':False,'error':'invalid page'}
+ assert not run(dict(args,method='POST'),k)['ok']
+ skus=['S%02d'%i for i in range(15)]
+ f2={'/api/catalog':{'items':[{'sku':s,'name':'쌀'*56,'kind':'장'*20,'category':'보'*24} for s in skus]},'/api/inventory':{'units':[{'sku':skus[0]}]},'/api/ledger?after=-5000':[settle(i+1,10,s,'B',8000) for i,s in enumerate(skus)],'/api/ledger?after=15':[]}
+ for missing_only in (False,True):
+  ranks=[];offset=0
+  for _ in range(15):
+   r=run(dict(args,offset=offset,limit=15,missing_only=missing_only,fixture=f2),k)
+   assert r['ok'] and len(json.dumps(r,ensure_ascii=False))<=1750 and r['count']==15 and r['held_types']==1 and r['products'],r
+   ranks.extend(x['rank'] for x in r['products'])
+   if missing_only:assert r['missing_count']==14 and all(x['held']==0 and x['median_b']==8000 for x in r['products']),r
+   if offset==0:assert 0<r['next_offset']<15,r
+   offset=r['next_offset']
+   if offset is None:break
+   assert offset==len(ranks),r
+  assert ranks==list(range(2 if missing_only else 1,16)) and offset is None,ranks
  return {'ok':True}
