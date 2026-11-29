@@ -1,20 +1,8 @@
 {
- "at": "2026-11-29 16:42",
+ "at": "2026-11-29 17:35",
  "regulars": 37,
  "repeat": 4,
  "buyers": {
-  "최다희-fd14": {
-   "settles": 1,
-   "skus": [
-    "G5c96ee78"
-   ],
-   "spent": 2793,
-   "last_bought": "11-27 11:23",
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "bought_before": true
-  },
   "이계숙-615c": {
    "settles": 1,
    "skus": [
@@ -473,6 +461,18 @@
    "spent": 2902,
    "last_bought": "11-29 16:01",
    "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": true
+  },
+  "송석재-ed28": {
+   "settles": 1,
+   "skus": [
+    "G08f8a849"
+   ],
+   "spent": 15582,
+   "last_bought": "11-29 17:15",
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "bought_before": true
@@ -1305,6 +1305,16 @@
    "grade_floor": null,
    "bought_before": false
   },
+  "최다희-fd14": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": false
+  },
   "전웅수-a438": {
    "settles": 0,
    "skus": [],
@@ -1836,16 +1846,6 @@
    "grade_floor": null,
    "bought_before": false
   },
-  "송석재-ed28": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "bought_before": false
-  },
   "정상돈-7ea3": {
    "settles": 0,
    "skus": [],
@@ -2057,8 +2057,10 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 2,
-   "refused": [],
+   "asks": 3,
+   "refused": [
+    "오늘은"
+   ],
    "grade_floor": null,
    "bought_before": false
   },
@@ -2146,7 +2148,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
