@@ -1,9 +1,11 @@
 {
- "at": "2026-11-29 19:52",
+ "at": "2026-11-29 20:59",
  "replies": {
   "inquiries": 4,
   "no_checkout": 4,
   "empty_reply": 0,
+  "said_on_hold": 0,
+  "posted_price_refused": 0,
   "checkout_for_gone_unit": 0,
   "examples": [],
   "before_forge": 0,
@@ -23,13 +25,13 @@
   }
  },
  "memory": {
-  "notes_chars": 2976,
+  "notes_chars": 2052,
   "over_3000": false
  },
  "restock": [
   {
    "item": "세제",
-   "asks_24h": 4,
+   "asks_24h": 5,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -42,14 +44,26 @@
   {
    "item": "쌀",
    "asks_24h": 3,
-   "market_b_settles_12h": 89,
-   "median_b": 14391,
-   "unit_cost": 10402,
-   "net_margin": 3636,
+   "market_b_settles_12h": 88,
+   "median_b": 14125,
+   "unit_cost": 10350,
+   "net_margin": 3424,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 2,
    "verdict": "매입: 보유가 하루 판매(2개)만큼 될 때까지, 한 번에 2~3개"
+  },
+  {
+   "item": "커피",
+   "asks_24h": 3,
+   "market_b_settles_12h": 16,
+   "median_b": 6490,
+   "unit_cost": 5110,
+   "net_margin": 1106,
+   "our_expired_24h": 0,
+   "held_now": 3,
+   "our_sold_24h": 3,
+   "verdict": "매입: 보유가 하루 판매(3개)만큼 될 때까지, 한 번에 2~3개"
   },
   {
    "item": "감귤",
@@ -78,34 +92,22 @@
   {
    "item": "우유",
    "asks_24h": 2,
-   "market_b_settles_12h": 2,
-   "median_b": 9355,
-   "unit_cost": 9971,
-   "net_margin": -919,
+   "market_b_settles_12h": 1,
+   "median_b": 9850,
+   "unit_cost": 9782,
+   "net_margin": -240,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "커피",
-   "asks_24h": 2,
-   "market_b_settles_12h": 13,
-   "median_b": 6490,
-   "unit_cost": 5110,
-   "net_margin": 1106,
-   "our_expired_24h": 0,
-   "held_now": 3,
-   "our_sold_24h": 3,
-   "verdict": "매입: 보유가 하루 판매(3개)만큼 될 때까지, 한 번에 2~3개"
-  },
-  {
    "item": "두부",
    "asks_24h": 2,
    "market_b_settles_12h": 26,
-   "median_b": 3134,
-   "unit_cost": 2556,
-   "net_margin": 337,
+   "median_b": 3115,
+   "unit_cost": 2548,
+   "net_margin": 326,
    "our_expired_24h": 2,
    "held_now": 0,
    "our_sold_24h": 0,
@@ -125,36 +127,21 @@
   }
  ],
  "tokens": {
-  "used": 60524551,
+  "used": 61075276,
   "cap": 100000000,
   "pct": 61
  },
  "shelf": {
-  "hours_since_restock": 2.8,
-  "expiring_full_price": [
-   {
-    "name": "한상궁김치 총각김치 2kg/단단한 알",
-    "grade": "C",
-    "price": 5192,
-    "sale_price": 4886,
-    "hours_left": 5.7
-   },
-   {
-    "name": "한계란 난각번호 1번 계란 무항생제 ",
-    "grade": "C",
-    "price": 4133,
-    "sale_price": 4109,
-    "hours_left": 11.3
-   }
-  ],
-  "expired_24h": 10,
-  "expired_cost_24h": 40965
+  "hours_since_restock": 3.9,
+  "expiring_full_price": [],
+  "expired_24h": 12,
+  "expired_cost_24h": 50082
  },
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2976,
-  "backup_chars": 2904
+  "chars": 2052,
+  "backup_chars": 2060
  },
  "learning": {
   "learned": 3,
@@ -165,14 +152,14 @@
   "calls": {
    "a2a_handler": 0,
    "card_writer": 197,
-   "market_call": 209,
-   "memory": 259,
-   "pay_guard": 19,
+   "market_call": 213,
+   "memory": 269,
+   "pay_guard": 21,
    "recall": 392,
-   "review_slice": 949,
+   "review_slice": 926,
    "settle_trace": 71,
-   "status": 186,
-   "stock_and_price": 39,
+   "status": 187,
+   "stock_and_price": 43,
    "wholesale_card": 5
   },
   "unused": [
@@ -180,10 +167,9 @@
   ]
  },
  "problems": [
-  "에이전트 운영 한도를 3시간째 갱신하지 않음",
-  "12시간 안 만료인데 중간가 -10%가 아님: 한상궁김치 총각김치 2kg/단단한 알 5192→4886 (5.7h), 한계란 난각번호 1번 계란 무항생제  4133→4109 (11.3h)",
-  "시장 인기 15개 중 5개만 보유(상위권 12개): 다음 공급창에 2~3개씩 매입 → 동서 둥굴레차 50T  B중간가 3110, 독도사랑 새청무 쌀 5 B중간가 15900, Fresh 노르웨이산  B중간가 6067, 2026년 햅쌀 국산  B중간가 4670, 국내산 시금치 1kg B중간가 6305 [190분째 그대로: 같은 호출을 반복하지 말고 pay_guard/market_call를 다시 forge할 것]",
-  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 wholesale_card는 합치거나 쓰지 말 것 [190분째 그대로: 같은 호출을 반복하지 말고 market_call를 다시 forge할 것]",
-  "오늘 모델 토큰 60,524,551 / 상한 100,000,000 (61%): 작업 모드를 끝내고 1200 s 이상 잠들 것"
+  "시장 인기 15개 중 5개만 보유(상위권 12개): 다음 공급창에 2~3개씩 매입 → 동서 둥굴레차 50T  B중간가 3110, 독도사랑 새청무 쌀 5 B중간가 15900, Fresh 노르웨이산  B중간가 6067, 2026년 햅쌀 국산  B중간가 4722, 국내산 시금치 1kg B중간가 6171 [257분째 그대로: 같은 호출을 반복하지 말고 pay_guard/market_call를 다시 forge할 것]",
+  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 wholesale_card는 합치거나 쓰지 말 것 [257분째 그대로: 같은 호출을 반복하지 말고 market_call를 다시 forge할 것]",
+  "타임세일 진열 4개를 결제서로 못 팖(한계란 난각번호 1번 계란 4109, 당일수확 GAP인증 쌈채소 5614, 국내산 부추 1kg/ 아삭 3881, 국내산 부추 1kg/ 아삭 3881): stock_and_price는 time_sale_losses.json에만 적고 a2a_handler는 loss_reservations.json의 오늘 예약만 봄. 두 도구가 같은 기록을 보도록 다시 forge할 것",
+  "오늘 모델 토큰 61,075,276 / 상한 100,000,000 (61%): 작업 모드를 끝내고 1200 s 이상 잠들 것"
  ]
 }
