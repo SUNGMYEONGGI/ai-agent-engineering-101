@@ -1,23 +1,8 @@
 {
- "at": "2026-11-30 05:31",
- "regulars": 27,
+ "at": "2026-11-30 06:32",
+ "regulars": 26,
  "repeat": 2,
  "buyers": {
-  "홍옥주-51fa": {
-   "settles": 1,
-   "skus": [
-    "G31fa8ab6"
-   ],
-   "spent": 2292,
-   "last_bought": "11-28 04:16",
-   "asks": 6,
-   "refused": [
-    "크래커랑",
-    "상품으로"
-   ],
-   "grade_floor": null,
-   "bought_before": true
-  },
   "김진자-7fe0": {
    "settles": 1,
    "skus": [
@@ -188,7 +173,7 @@
    ],
    "spent": 6399,
    "last_bought": "11-28 23:30",
-   "asks": 1,
+   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "bought_before": true
@@ -212,7 +197,7 @@
    ],
    "spent": 4843,
    "last_bought": "11-29 04:08",
-   "asks": 1,
+   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "bought_before": true
@@ -400,7 +385,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -1130,6 +1115,19 @@
    "grade_floor": null,
    "bought_before": false
   },
+  "홍옥주-51fa": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 6,
+   "refused": [
+    "크래커랑",
+    "상품으로"
+   ],
+   "grade_floor": null,
+   "bought_before": false
+  },
   "이종관-fdce": {
    "settles": 0,
    "skus": [],
@@ -1488,7 +1486,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -1940,7 +1938,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -2283,6 +2281,16 @@
    "bought_before": false
   },
   "박순주-be49": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "장세종-5c41": {
    "settles": 0,
    "skus": [],
    "spent": 0,

@@ -53,6 +53,18 @@ def test(run,k):
   assert r==run({'mode':'wholesale_card','fixture':ff},k),r
   assert r['ok'] and r['truncated'] and r['url']==alternate['url'] and r['protocolVersion']=='0.3.0' and r['preferredTransport']=='JSONRPC' and r['interfaces']==[alternate] and len(json.dumps(r,ensure_ascii=False))<=1750,r
  assert run({'mode':'card','fixture':{wholesale:[]}},k)=={'ok':False,'error':'invalid agent card'}
+ schema={'type':'object','required':['sku','qty']}
+ quote={'id':'quote','description':'도매 견적','path':'/api/supply','method':'POST','inputSchema':schema}
+ ff={wholesale:{'url':alternate['url'],'skills':[{'id':'filler','description':'가'*2000}]*20+[quote]}}
+ for opts in ({'mode':'card'},{'mode':'wholesale_card'},{'path':wholesale}):
+  r=run(dict(opts,skill='quote',fixture=ff),k)
+  assert r=={'ok':True,'entity':'wholesale','url':alternate['url'],'skill':quote},r
+ ff[wholesale]['skills'][-1]=dict(quote,description='가'*3000,examples=['예'*2000])
+ r=run({'mode':'card','skill':'quote','fixture':ff},k)
+ assert r['ok'] and r['truncated'] and r['skill']['inputSchema']==schema and r['skill']['method']=='POST' and r['skill']['path']=='/api/supply' and 'examples' not in r['skill'] and len(json.dumps(r,ensure_ascii=False))<=1750,r
+ assert run({'mode':'card','skill':'absent','fixture':ff},k)=={'ok':False,'error':'unknown skill id'}
+ for skill in ('',None,[], 'x'*161):
+  assert run({'mode':'card','skill':skill,'fixture':{}},k)=={'ok':False,'error':'invalid skill id'}
  for window,count in ((2,3),(12,3),(24,4)):
   r=top(f,window_h=window)
   assert r['ok'] and r['window_h']==window and r['held_types']==1 and r['next_offset'] is None,r

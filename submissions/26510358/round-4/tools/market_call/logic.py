@@ -29,8 +29,22 @@ def read_agent_card(a,p,get,out):
  entity=a.get('entity',default_entity)
  path=CARD_PATHS.get(entity) if isinstance(entity,str) else None
  if not path or (p and p!=path):raise ValueError('unknown card entity')
+ skill=a.get('skill')
+ if 'skill' in a and (not isinstance(skill,str) or not skill.strip() or len(skill)>160):raise ValueError('invalid skill id')
  j=get(path)
  if not isinstance(j,dict):raise ValueError('invalid agent card')
+ if skill is not None:
+  match=next((x for x in rows(j,'skills') if isinstance(x,dict) and x.get('id')==skill),None)
+  if match is None:raise ValueError('unknown skill id')
+  full={'ok':True,'entity':entity,'url':j.get('url'),'skill':match}
+  if len(json.dumps(full,ensure_ascii=False))<=1750:return full
+  brief={'id':skill,'name':str(match.get('name') or '')[:90],'description':str(match.get('description') or '')[:350]}
+  full={'ok':True,'entity':entity,'url':str(j.get('url') or '')[:250],'skill':brief,'truncated':True}
+  for field in ('method','path','url','inputModes','outputModes','inputSchema','outputSchema','examples','tags'):
+   if field not in match:continue
+   brief[field]=match[field]
+   if len(json.dumps(full,ensure_ascii=False))>1750:brief.pop(field)
+  return full
  full={'ok':True,'entity':entity,'card':j}
  if len(json.dumps(full,ensure_ascii=False))<=1750:return full
  skills=[{f:str(x.get(f) or '')[:160] for f in ('id','name','description')} for x in rows(j,'skills') if isinstance(x,dict)]
