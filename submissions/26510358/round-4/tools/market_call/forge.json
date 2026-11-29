@@ -1,11 +1,11 @@
 {
  "tool": "market_call",
- "version": 40,
- "forged_at": 1795978465,
+ "version": 43,
+ "forged_at": 1795982372,
  "kit": "v5.2",
  "sha256": {
-  "permission.yml": "446a005e1af30e7ad7b3fe3408793c001d3b566b756a86676f5e37e645fa5104",
-  "logic.py": "cb3b542baed8eba4a1090d8eb1b67df151ecea04b54460435aed13ba59a0e641",
-  "test.py": "b0efee3d151894e1a6bb4f67f801ac50300a05e2d31722dc0bfa33d3bb2c0f4b"
+  "permission.yml": "c86d7d355df24bb65298f0550799289729d648b28e9b172e9f4087906eb09b7b",
+  "logic.py": "f3a317ee40a16a3e2f0776bce34bfde32fd234a412e27ecb004f86dbb70520de",
+  "test.py": "14ec1617e15d5f428187b44a4badd9fac0927e25190158875bee125c6b2a13c5"
  }
 }

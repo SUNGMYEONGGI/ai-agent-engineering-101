@@ -15,6 +15,35 @@ DRY_NOODLE=re.compile(r'건면|건조면|\bdried noodles?\b',re.I)
 AMBIENT_TOFU_SKU='G5c96ee78'
 KNOWN_FRESH_SKUS={'G35745411','G045659e8','G36ca7485'}
 
+def rows(j,*keys):
+ if isinstance(j,list):return j
+ if not isinstance(j,dict):return []
+ return next((j[x] for x in keys if isinstance(j.get(x),list)),[])
+
+def read_agent_card(a,p,get,out):
+ default_entity=CARD_ENTITIES.get(p) if p else 'wholesale'
+ entity=a.get('entity',default_entity)
+ path=CARD_PATHS.get(entity) if isinstance(entity,str) else None
+ if not path or (p and p!=path):raise ValueError('unknown card entity')
+ j=get(path)
+ if not isinstance(j,dict):raise ValueError('invalid agent card')
+ full={'ok':True,'entity':entity,'card':j}
+ if len(json.dumps(full,ensure_ascii=False))<=1750:return full
+ skills=[{f:str(x.get(f) or '')[:160] for f in ('id','name','description')} for x in rows(j,'skills') if isinstance(x,dict)]
+ fields={'entity':entity,'name':str(j.get('name') or '')[:100],'url':str(j.get('url') or '')[:250],'description':str(j.get('description') or '')[:450],'truncated':True}
+ for f in ('protocolVersion','preferredTransport'):
+  if isinstance(j.get(f),str) and len(j[f])<=50:fields[f]=j[f]
+ interfaces=[]
+ for x in rows(j,'additionalInterfaces','supportedInterfaces'):
+  if not isinstance(x,dict) or not isinstance(x.get('url'),str) or len(x['url'])>250:continue
+  interfaces.append({f:x[f] for f in ('url','transport','protocolBinding','protocolVersion') if isinstance(x.get(f),str) and (f=='url' or len(x[f])<=50)})
+  if len(interfaces)==2:break
+ if interfaces:
+  fields['interfaces']=interfaces
+  while len(json.dumps({'ok':True,**fields,'skills':[]},ensure_ascii=False))>1750 and fields['description']:
+   fields['description']=fields['description'][:len(fields['description'])//2]
+ return out(**fields,skills=skills)
+
 def fresh_item(x):
  name=str(x.get('name') or '')
  fields=' '.join(str(x.get(f) or '') for f in ('name','category','kind'))
@@ -55,7 +84,8 @@ def run(a,k):
   while len(json.dumps(d,ensure_ascii=False))>1750:
    lists=[v for v in d.values() if isinstance(v,list) and v]
    if not lists:return {'ok':False,'error':'oversize'}
-   max(lists,key=lambda v:len(json.dumps(v,ensure_ascii=False))).pop()
+   if d.get('truncated') and d.get('skills'):d['skills'].pop()
+   else:max(lists,key=lambda v:len(json.dumps(v,ensure_ascii=False))).pop()
   return d
  def get(p,auth=False):
   nonlocal client
@@ -66,10 +96,6 @@ def run(a,k):
   if left<=0:raise ValueError('read deadline')
   if client is None:client=httpx.Client(follow_redirects=False)
   r=client.get(k.market.rstrip('/')+p,headers={'Authorization':'Bearer '+k.token('shop')} if auth and not is_card else {},timeout=min(6,left));r.raise_for_status();return r.json()
- def rows(j,*keys):
-  if isinstance(j,list):return j
-  if not isinstance(j,dict):return []
-  return next((j[x] for x in keys if isinstance(j.get(x),list)),[])
  def data(x):return x.get('data') or {}
  def ts(x):return float(x.get('ts',x.get('at',0)))
  def norm(s):return str(s or '').strip().rstrip('/').casefold()
@@ -91,21 +117,13 @@ def run(a,k):
   if a.get('method','GET')!='GET':raise ValueError('read only')
   p=a.get('path','')
   if mode in ('card','wholesale_card') or (not mode and (p in CARD_ENTITIES or ('entity' in a and not p))):
-   default_entity='wholesale' if mode=='wholesale_card' and not p else CARD_ENTITIES.get(p)
-   entity=a.get('entity',default_entity)
-   path=CARD_PATHS.get(entity)
-   if not path or (p and p!=path):raise ValueError('unknown card entity')
-   j=get(path)
-   if not isinstance(j,dict):raise ValueError('invalid agent card')
-   full={'ok':True,'entity':entity,'card':j}
-   if len(json.dumps(full,ensure_ascii=False))<=1750:return full
-   skills=[{f:str(x.get(f) or '')[:160] for f in ('id','name','description')} for x in rows(j,'skills') if isinstance(x,dict)]
-   return out(entity=entity,name=str(j.get('name') or '')[:100],url=str(j.get('url') or '')[:250],description=str(j.get('description') or '')[:450],truncated=True,skills=skills)
+   return read_agent_card(a,p,get,out)
   if mode in ('inventory','inventory_units'):
    j=get('/api/inventory',True);u=rows(j,'units');selected=[{f:x[f] for f in ('sku','unit','name','grade','cost','expires_at') if f in x} for x in u if not a.get('sku') or x.get('sku')==a['sku']]
    return out(balance=j.get('balance') if isinstance(j,dict) else None,count=len(u),lines=len({x.get('sku') for x in u}),units=selected if mode=='inventory_units' else [])
   q=norm(a.get('query'));sku=a.get('sku')
   if mode=='top15':
+   if sku is not None and (not isinstance(sku,str) or not sku.strip()):raise ValueError('invalid sku')
    try:offset=int(a.get('offset',0));limit=int(a.get('limit',5))
    except (TypeError,ValueError,OverflowError):raise ValueError('invalid page')
    if not 0<=offset<=15 or not 1<=limit<=15:raise ValueError('invalid page')
@@ -147,15 +165,15 @@ def run(a,k):
     price=by_sku.get(s,{}).get('list_price')
     prices[s]=price if type(price) in (int,float) and 0<price<float('inf') else None
     if buyable_only and room[s]>0:caps[s]=price_caps(group,s,prices[s])
-   ranked=[(i,s) for i,s in enumerate(top,1) if (not missing_only or not held[s]) and (not buyable_only or (room[s]>0 and caps.get(s)))];page=[]
+   ranked=[(i,s) for i,s in enumerate(top,1) if (sku is None or s==sku) and (not missing_only or not held[s]) and (not buyable_only or (room[s]>0 and caps.get(s)))];page=[]
    for i,s in ranked[offset:offset+limit]:
     x=by_sku.get(s,{})
     item={'rank':i,'sku':s,'name':str(x.get('name') or s)[:56],'kind':str(x.get('kind') or '')[:20],'category':str(x.get('category') or '')[:24],'settles':sold[s],'held':held[s],'median_b':statistics.median(group[s,'B']) if group.get((s,'B')) else None,'list_price':prices[s],'our_sold_24h':own_sold[s]}
     if s in fresh:item['fresh_cap']=cap[s]
     if buyable_only or missing_only:item['stock_room']=room[s]
     if buyable_only:
-     item['suggested_qty']=min(2,room[s])
-     item['price_caps']=caps[s]
+     qty=min(2,room[s])
+     item.update(item=s,qty=qty,suggested_qty=qty,price_caps=caps[s])
      item['max_unit_cost']={g:max(0,p-p//100-210) for g,p in caps[s].items()}
     if missing_only and not room[s]:item['buy_block']='not_in_catalog' if s not in by_sku else ('fresh_day_cap' if s in fresh else 'stock_cap')
     page.append(item)

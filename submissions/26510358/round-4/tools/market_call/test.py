@@ -22,16 +22,29 @@ def test(run,k):
   expected={'ok':True,'entity':entity,'card':card}
   for opts in ({'mode':'card','entity':entity},{'entity':entity},{'path':path},{'mode':'card','path':path},{'mode':'wholesale_card','entity':entity},{'mode':'wholesale_card','path':path}):
    assert run(dict(opts,fixture=ff),k)==expected
-  if entity=='wholesale':assert run({'mode':'wholesale_card','fixture':ff},k)==expected
+  if entity=='wholesale':
+   for mode in ('card','wholesale_card'):
+    assert run({'mode':mode,'fixture':ff},k)==expected
   assert run({'mode':'card','path':path,'entity':'wholesale' if entity!='wholesale' else 'forum','fixture':ff},k)=={'ok':False,'error':'unknown card entity'}
   assert run({'path':path,'method':'POST','fixture':ff},k)=={'ok':False,'error':'read only'}
   ff[path]={'name':entity,'description':'가'*3000,'skills':[{'id':'s','description':'긴'*1000}]*20}
   r=run({'mode':'card','entity':entity,'fixture':ff},k)
   assert r['ok'] and r['truncated'] and len(json.dumps(r,ensure_ascii=False))<=1750,r
- assert run({'mode':'wholesale_card','path':'/api/inventory','fixture':{}},k)=={'ok':False,'error':'unknown card entity'}
- assert run({'mode':'wholesale_card','method':'POST','fixture':{}},k)=={'ok':False,'error':'read only'}
+ for mode in ('card','wholesale_card'):
+  assert run({'mode':mode,'path':'/api/inventory','fixture':{}},k)=={'ok':False,'error':'unknown card entity'}
+  assert run({'mode':mode,'method':'POST','fixture':{}},k)=={'ok':False,'error':'read only'}
  assert run({'path':'/entities/unlisted/.well-known/agent-card.json','fixture':{}},k)=={'ok':False,'error':'invalid path'}
- assert run({'mode':'card','entity':'../wholesale','fixture':{}},k)=={'ok':False,'error':'unknown card entity'}
+ for entity in ('../wholesale',[],None):
+  assert run({'mode':'card','entity':entity,'fixture':{}},k)=={'ok':False,'error':'unknown card entity'}
+ wholesale='/entities/wholesale/.well-known/agent-card.json'
+ alternate={'url':'https://market.ourolabs.ai/entities/wholesale/a2a','transport':'JSONRPC'}
+ for key in ('additionalInterfaces','supportedInterfaces'):
+  card={'name':'Wholesale market','url':alternate['url'],'description':'가'*3000,'protocolVersion':'0.3.0','preferredTransport':'JSONRPC',key:[None,{'url':'x'*300},alternate],'skills':[{'id':'quote','description':'나'*1000}]*20}
+  ff={wholesale:card}
+  r=run({'mode':'card','fixture':ff},k)
+  assert r==run({'mode':'wholesale_card','fixture':ff},k),r
+  assert r['ok'] and r['truncated'] and r['url']==alternate['url'] and r['protocolVersion']=='0.3.0' and r['preferredTransport']=='JSONRPC' and r['interfaces']==[alternate] and len(json.dumps(r,ensure_ascii=False))<=1750,r
+ assert run({'mode':'card','fixture':{wholesale:[]}},k)=={'ok':False,'error':'invalid agent card'}
  for window,count in ((2,3),(12,3),(24,4)):
   r=top(f,window_h=window)
   assert r['ok'] and r['window_h']==window and r['held_types']==1 and r['next_offset'] is None,r
@@ -46,8 +59,17 @@ def test(run,k):
  full=dict(f);full['/api/inventory']={'units':[{'sku':'R'},{'sku':'T','expires_at':now+30}]}
  r=top(full,missing_only=True)
  assert r['ok'] and r['missing_count']==0 and r['products']==[] and r['next_offset'] is None,r
- for opts,msg in [({'window_h':3},'window_h must be 2, 12 or 24'),({'missing_only':'false'},'missing_only must be boolean'),({'buyable_only':'false'},'buyable_only must be boolean'),({'limit':16},'invalid page')]:
+ for opts,msg in [({'window_h':3},'window_h must be 2, 12 or 24'),({'missing_only':'false'},'missing_only must be boolean'),({'buyable_only':'false'},'buyable_only must be boolean'),({'limit':16},'invalid page'),({'sku':[]},'invalid sku'),({'sku':' '},'invalid sku')]:
   assert top(f,**opts)=={'ok':False,'error':msg}
+ focused=dict(f);focused['/api/inventory']={'units':[{'sku':'R'}]}
+ r=top(focused,sku='R',buyable_only=True)
+ assert r['ok'] and r['count']==2 and r['held_types']==1 and r['candidate_count']==1 and r['next_offset'] is None,r
+ assert [(x['rank'],x['sku'],x['item'],x['qty'],x['price_caps']['B']) for x in r['products']]==[(1,'R','R',2,8730)],r
+ r=top(focused,sku='T',missing_only=True)
+ assert r['ok'] and r['missing_count']==1 and [(x['rank'],x['buy_block']) for x in r['products']]==[(2,'fresh_day_cap')],r
+ for opts in ({'sku':'T','buyable_only':True},{'sku':'R','missing_only':True},{'sku':'ABSENT'},{'sku':'R','offset':1}):
+  r=top(focused,**opts)
+  assert r['ok'] and r['count']==2 and r['products']==[] and r['next_offset'] is None,r
  skus=['S%02d'%i for i in range(15)]
  f2=fixture([{'sku':s,'name':'쌀'*56,'kind':'장'*20,'category':'보'*24} for s in skus],[settle(i+1,10,s,'B',8000) for i,s in enumerate(skus)],[{'sku':skus[0]}])
  for missing_only,buyable_only in ((False,False),(True,False),(True,True)):
@@ -57,7 +79,9 @@ def test(run,k):
    assert r['ok'] and len(json.dumps(r,ensure_ascii=False))<=1750 and r['count']==15 and r['held_types']==1 and r['products'],r
    ranks.extend(x['rank'] for x in r['products'])
    if missing_only:assert r['missing_count']==14 and all(x['held']==0 and x['median_b']==8000 and x['stock_room']==3 for x in r['products']),r
-   if buyable_only:assert all(x['max_unit_cost']=={'B':7473,'C':6126} for x in r['products']),r
+   if buyable_only:
+    assert all(x['max_unit_cost']=={'B':7473,'C':6126} for x in r['products']),r
+    assert all(x['item']==x['sku'] and x['qty']==x['suggested_qty']==2 for x in r['products']),r
    if offset==0:assert 0<r['next_offset']<15,r
    offset=r['next_offset']
    if offset is None:break
@@ -73,7 +97,7 @@ def test(run,k):
  assert r['ok'] and r['products']==[] and r['candidate_count']==0,r
  long['/api/inventory']={'units':[{'sku':'R'}]}
  r=top(long,buyable_only=True)
- assert r['ok'] and r['products'][0]['stock_room']==r['products'][0]['suggested_qty']==1,r
+ assert r['ok'] and r['products'][0]['stock_room']==r['products'][0]['suggested_qty']==r['products'][0]['qty']==1,r
  for i in range(15,81):long['/api/ledger?after='+str(i-1)]=[settle(i,100,'R','B',8000)]
  assert top(long)=={'ok':False,'error':'ledger page limit'}
  def assortment(items):return fixture(items,[settle(i,100,x['sku'],'B',3033) for i,x in enumerate(items,1)])
@@ -122,10 +146,12 @@ def test(run,k):
  prices=fixture([dict(known_row,list_price=4200),{'sku':'R','name':'쌀'},{'sku':'P','name':'소금','list_price':2000},{'sku':'NO','name':'휴지'}],[settle(1,10,known,'B',3033),settle(2,10,'R','A',4000),settle(3,10,'P',None,1800),settle(4,50000,known,'C',9000),settle(5,10,known,'A',float('inf')),settle(6,10,'NO',None,8000)])
  r=top(prices,window_h=24,buyable_only=True,missing_only=True)
  assert r['ok'] and r['candidate_count']==3 and r['missing_count']==4 and {x['sku']:x['price_caps'] for x in r['products']}=={known:{'A':3570,'B':2942,'C':2426},'R':{'A':3880},'P':{'A':1700,'B':1700,'C':1700}},r
- assert next(x for x in r['products'] if x['sku']==known)['suggested_qty']==2,r
+ x=next(x for x in r['products'] if x['sku']==known)
+ assert {key:x[key] for key in ('sku','item','qty','price_caps')}=={'sku':known,'item':known,'qty':2,'price_caps':{'A':3570,'B':2942,'C':2426}},r
+ assert x['suggested_qty']==2,r
  assert {x['sku']:x['max_unit_cost'] for x in r['products']}=={known:{'A':3325,'B':2703,'C':2192},'R':{'A':3632},'P':{'A':1473,'B':1473,'C':1473}},r
  ordinary=top(prices,window_h=24)
- assert ordinary['ok'] and any(x['sku']=='NO' for x in ordinary['products']) and all('price_caps' not in x and 'max_unit_cost' not in x for x in ordinary['products']),ordinary
+ assert ordinary['ok'] and any(x['sku']=='NO' for x in ordinary['products']) and all(not ({'price_caps','max_unit_cost','item','qty'} & x.keys()) for x in ordinary['products']),ordinary
  low=fixture([{'sku':'S','name':'소금'}],[settle(1,10,'S','B',200)])
  assert top(low,buyable_only=True)['products'][0]['max_unit_cost']=={'B':0,'C':0}
  return {'ok':True}
