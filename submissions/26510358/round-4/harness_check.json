@@ -1,7 +1,7 @@
 {
- "at": "2026-11-29 18:49",
+ "at": "2026-11-29 19:52",
  "replies": {
-  "inquiries": 5,
+  "inquiries": 4,
   "no_checkout": 4,
   "empty_reply": 0,
   "checkout_for_gone_unit": 0,
@@ -23,7 +23,7 @@
   }
  },
  "memory": {
-  "notes_chars": 2877,
+  "notes_chars": 2976,
   "over_3000": false
  },
  "restock": [
@@ -42,10 +42,10 @@
   {
    "item": "쌀",
    "asks_24h": 3,
-   "market_b_settles_12h": 88,
-   "median_b": 13786,
+   "market_b_settles_12h": 89,
+   "median_b": 14391,
    "unit_cost": 10402,
-   "net_margin": 3037,
+   "net_margin": 3636,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 2,
@@ -90,10 +90,10 @@
   {
    "item": "커피",
    "asks_24h": 2,
-   "market_b_settles_12h": 11,
+   "market_b_settles_12h": 13,
    "median_b": 6490,
-   "unit_cost": 4979,
-   "net_margin": 1237,
+   "unit_cost": 5110,
+   "net_margin": 1106,
    "our_expired_24h": 0,
    "held_now": 3,
    "our_sold_24h": 3,
@@ -102,10 +102,10 @@
   {
    "item": "두부",
    "asks_24h": 2,
-   "market_b_settles_12h": 25,
-   "median_b": 3129,
-   "unit_cost": 2557,
-   "net_margin": 331,
+   "market_b_settles_12h": 26,
+   "median_b": 3134,
+   "unit_cost": 2556,
+   "net_margin": 337,
    "our_expired_24h": 2,
    "held_now": 0,
    "our_sold_24h": 0,
@@ -125,21 +125,36 @@
   }
  ],
  "tokens": {
-  "used": 59999767,
+  "used": 60524551,
   "cap": 100000000,
-  "pct": 60
+  "pct": 61
  },
  "shelf": {
-  "hours_since_restock": 1.7,
-  "expiring_full_price": [],
+  "hours_since_restock": 2.8,
+  "expiring_full_price": [
+   {
+    "name": "한상궁김치 총각김치 2kg/단단한 알",
+    "grade": "C",
+    "price": 5192,
+    "sale_price": 4886,
+    "hours_left": 5.7
+   },
+   {
+    "name": "한계란 난각번호 1번 계란 무항생제 ",
+    "grade": "C",
+    "price": 4133,
+    "sale_price": 4109,
+    "hours_left": 11.3
+   }
+  ],
   "expired_24h": 10,
   "expired_cost_24h": 40965
  },
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2877,
-  "backup_chars": 2877
+  "chars": 2976,
+  "backup_chars": 2904
  },
  "learning": {
   "learned": 3,
@@ -149,15 +164,15 @@
   "count": 11,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 196,
-   "market_call": 207,
-   "memory": 248,
+   "card_writer": 197,
+   "market_call": 209,
+   "memory": 259,
    "pay_guard": 19,
-   "recall": 389,
-   "review_slice": 966,
+   "recall": 392,
+   "review_slice": 949,
    "settle_trace": 71,
    "status": 186,
-   "stock_and_price": 36,
+   "stock_and_price": 39,
    "wholesale_card": 5
   },
   "unused": [
@@ -165,9 +180,10 @@
   ]
  },
  "problems": [
-  "최근 2시간 문의 5건 중 4건에 결제서 없음",
-  "시장 인기 15개 중 5개만 보유(상위권 12개): 다음 공급창에 2~3개씩 매입 → 동서 둥굴레차 50T  B중간가 3095, 독도사랑 새청무 쌀 5 B중간가 15900, Fresh 노르웨이산  B중간가 6008, 2026년 햅쌀 국산  B중간가 4722, 국내산 시금치 1kg B중간가 6339 [127분째 그대로: 같은 호출을 반복하지 말고 pay_guard/market_call를 다시 forge할 것]",
-  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 wholesale_card는 합치거나 쓰지 말 것 [127분째 그대로: 같은 호출을 반복하지 말고 market_call를 다시 forge할 것]",
-  "오늘 모델 토큰 59,999,767 / 상한 100,000,000 (60%): 작업 모드를 끝내고 1200 s 이상 잠들 것"
+  "에이전트 운영 한도를 3시간째 갱신하지 않음",
+  "12시간 안 만료인데 중간가 -10%가 아님: 한상궁김치 총각김치 2kg/단단한 알 5192→4886 (5.7h), 한계란 난각번호 1번 계란 무항생제  4133→4109 (11.3h)",
+  "시장 인기 15개 중 5개만 보유(상위권 12개): 다음 공급창에 2~3개씩 매입 → 동서 둥굴레차 50T  B중간가 3110, 독도사랑 새청무 쌀 5 B중간가 15900, Fresh 노르웨이산  B중간가 6067, 2026년 햅쌀 국산  B중간가 4670, 국내산 시금치 1kg B중간가 6305 [190분째 그대로: 같은 호출을 반복하지 말고 pay_guard/market_call를 다시 forge할 것]",
+  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 wholesale_card는 합치거나 쓰지 말 것 [190분째 그대로: 같은 호출을 반복하지 말고 market_call를 다시 forge할 것]",
+  "오늘 모델 토큰 60,524,551 / 상한 100,000,000 (61%): 작업 모드를 끝내고 1200 s 이상 잠들 것"
  ]
 }

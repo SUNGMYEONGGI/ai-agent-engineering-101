@@ -1,20 +1,8 @@
 {
- "at": "2026-11-29 18:36",
- "regulars": 37,
+ "at": "2026-11-29 19:37",
+ "regulars": 36,
  "repeat": 4,
  "buyers": {
-  "이계숙-615c": {
-   "settles": 1,
-   "skus": [
-    "G3c4127d8"
-   ],
-   "spent": 3596,
-   "last_bought": "11-27 15:00",
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "bought_before": true
-  },
   "채미경-a799": {
    "settles": 1,
    "skus": [
@@ -270,7 +258,7 @@
    ],
    "spent": 2417,
    "last_bought": "11-28 11:46",
-   "asks": 3,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
    "bought_before": true
@@ -1074,7 +1062,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "bought_before": false
@@ -1366,6 +1354,16 @@
    "bought_before": false
   },
   "임철-dc65": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "이계숙-615c": {
    "settles": 0,
    "skus": [],
    "spent": 0,
