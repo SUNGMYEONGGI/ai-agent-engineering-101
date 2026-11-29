@@ -1,5 +1,5 @@
 {
- "at": "2026-11-30 00:58",
+ "at": "2026-11-30 01:59",
  "regulars": 30,
  "repeat": 4,
  "buyers": {
@@ -2226,6 +2226,28 @@
    "bought_before": false
   },
   "이관용-7893": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "이창규-bb6a": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [
+    "않는다고"
+   ],
+   "grade_floor": null,
+   "bought_before": false
+  },
+  "박석연-8273": {
    "settles": 0,
    "skus": [],
    "spent": 0,
