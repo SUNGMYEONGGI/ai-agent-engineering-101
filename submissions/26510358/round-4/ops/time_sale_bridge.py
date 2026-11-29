@@ -39,6 +39,11 @@ def _handler_floor(c):                 # a2a_handler floor() for a unit of cost 
 
 def run(now=None):
     now = now or time.time()
+    try:      # retired once a2a_handler reads the agent's own time-sale book (v44, 11-29 22:58)
+        if "time_sale_losses.json" in (R / "tools" / "a2a_handler" / "logic.py").read_text(encoding="utf-8"):
+            return []
+    except OSError:
+        pass
     day = time.strftime("%Y-%m-%d", time.gmtime(now + 32400))
     items = (_load("public/catalog.json", {}) or {}).get("items") or []
     logs = _load("time_sale_losses.json", {}) or {}

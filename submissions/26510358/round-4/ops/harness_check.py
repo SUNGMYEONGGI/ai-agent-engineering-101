@@ -251,6 +251,41 @@ def restock(now, ledger, catalog):
         rows.append({"item": k, "asks_24h": n, "market_b_settles_12h": len(price.get(k, [])), "median_b": p,
                      "unit_cost": c, "net_margin": net, "our_expired_24h": ours_exp.get(k, 0),
                      "held_now": held[k], "our_sold_24h": ours_sold[k], "verdict": verdict})
+    # TOP 15 (11-29 23:10): the problem line told the agent to buy the market's top-15 SKUs we lack, but pay_guard only
+    # buys an "item" listed here, and this list came from buyers' asks alone, so every top-15 buy (둥굴레차 since 17:02)
+    # ended in restock_verdict. Each top-15 SKU now gets a row keyed by its SKU (pay_guard {item: <sku>}): a 2-unit trial
+    # when we hold none, a restock up to our 24 h sales when we sold more than we hold, nothing when we lost one to expiry.
+    try:
+        top = json.loads((R / "benchmark.json").read_text(encoding="utf-8")).get("top15") or []
+    except (OSError, ValueError):
+        top = []
+    stock = {}
+    try:
+        stock = (me.get("stock") or {})
+    except NameError:
+        pass
+    sold_sku, exp_sku = Counter(), Counter()
+    for e in ledger:
+        d = e.get("data") or {}
+        if e.get("kind") == "settle" and d.get("shop") == SHOP_URL and now - e["ts"] <= 86400:
+            sold_sku[d.get("sku")] += 1
+        if e.get("kind") == "expire" and d.get("shop") == SHOP_NAME and now - e["ts"] <= 86400:
+            for s in d.get("skus") or []:
+                exp_sku[s] += 1
+    for t in top:
+        sku = t.get("sku")
+        if not sku or exp_sku.get(sku):
+            continue
+        h, sd = int(stock.get(sku, 0) or 0), sold_sku.get(sku, 0)
+        if sd > h:
+            verdict = f"매입: 시장 인기 15위 품목, 보유가 하루 판매({sd}개)만큼 될 때까지, 한 번에 2~3개"
+        elif h == 0:
+            verdict = "시험 매입: 시장 인기 15위 품목, 2개"
+        else:
+            continue
+        rows.append({"item": sku, "name": str(t.get("name"))[:20], "asks_24h": 0, "market_b_settles_12h": None,
+                     "median_b": t.get("median_b"), "unit_cost": None, "net_margin": None, "our_expired_24h": 0,
+                     "held_now": h, "our_sold_24h": sd, "verdict": verdict, "top15": True})
     return rows
 
 
@@ -435,10 +470,15 @@ def time_sale_blocked(now):
         res = json.loads((R / "loss_reservations.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
+    try:      # a2a_handler v44 (11-29 22:58) reads time_sale_losses.json itself: nothing is blocked any more
+        if "time_sale_losses.json" in (R / "tools" / "a2a_handler" / "logic.py").read_text(encoding="utf-8"):
+            return []
+    except OSError:
+        pass
     day = time.strftime("%Y-%m-%d", time.gmtime(now + 32400))
     out = []
     for x in items:
-        if not x.get("time_sale"):
+        if not x.get("time_sale") or (x.get("expires_at") and float(x["expires_at"]) < now):
             continue
         for u in x.get("units") or []:
             lossy = any(isinstance(v, dict) and (v.get("unit") or k.split(":")[0]) == u and v.get("price") == x.get("price")
@@ -486,8 +526,9 @@ def run(now=None, ledger=None, catalog=None):
         top = json.loads((R / "benchmark.json").read_text(encoding="utf-8")).get("top15") or []
         miss = [t for t in top if not t.get("we_hold")]
         if top and len(top) - len(miss) < 10:
-            out["problems"].append(f"시장 인기 15개 중 {len(top) - len(miss)}개만 보유(상위권 12개): 다음 공급창에 2~3개씩 매입 → " + ", ".join(
-                f"{t['name'][:12]}" + (f" B중간가 {int(t['median_b'])}" if t.get("median_b") else "") for t in miss[:5]))
+            buyable = [r for r in out["restock"] if r.get("top15")]
+            out["problems"].append(f"시장 인기 15개 중 {len(top) - len(miss)}개만 보유(상위권 12개): 다음 공급창에 pay_guard {{mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2}}로 매입 → " + ", ".join(
+                f"{r['name'][:12]} {r['item']}" + (f" B중간가 {int(r['median_b'])}" if r.get("median_b") else "") for r in buyable[:6]))
     except (OSError, ValueError):
         pass
     nh, lg, tu = out["notes"], out["learning"], out["tool_use"]
