@@ -13,27 +13,39 @@ AMBIENT=re.compile(r'상온|실온|\b(?:ambient|room temperature|shelf[- ]stable
 MEAT=re.compile(r'삼겹살|목살|돼지고기|소고기|쇠고기|닭고기|닭가슴살|오리고기|한우|정육|축산|\b(?:pork|beef|poultry|raw meat)\b',re.I)
 DRY_NOODLE=re.compile(r'건면|건조면|\bdried noodles?\b',re.I)
 AMBIENT_TOFU_SKU='G5c96ee78'
+KNOWN_FRESH_SKUS={'G35745411','G045659e8','G36ca7485'}
 
 def fresh_item(x):
  name=str(x.get('name') or '')
  fields=' '.join(str(x.get(f) or '') for f in ('name','category','kind'))
  storage=' '.join(str(x.get(f) or '') for f in ('storage','storage_type','storage_condition','storage_conditions'))
  specific=name+' '+storage
- if TOFU.search(name) or x.get('sku')==AMBIENT_TOFU_SKU:
-  if CHILLED.search(specific):return True
+ sku=x.get('sku')
+ if sku in KNOWN_FRESH_SKUS or CHILLED.search(specific):return True
+ if TOFU.search(name) or sku==AMBIENT_TOFU_SKU:
   if AMBIENT.search(specific):return False
   if CHILLED.search(fields):return True
   if AMBIENT.search(fields):return False
-  return x.get('sku')!=AMBIENT_TOFU_SKU
+  return sku!=AMBIENT_TOFU_SKU
  if MEAT.search(fields):
-  if CHILLED.search(specific):return True
   if AMBIENT.search(specific):return False
   return True
- if '칼국수' in name or x.get('sku')=='G180066f2':
-  if CHILLED.search(specific):return True
+ if '칼국수' in name or sku=='G180066f2':
   if AMBIENT.search(specific) or DRY_NOODLE.search(name):return False
-  if CHILLED.search(fields) or x.get('sku')=='G180066f2':return True
- return bool(FRESH.search(fields))
+  if sku=='G180066f2' or re.search(r'생\s*칼국수',name):return True
+ return bool(CHILLED.search(fields) or FRESH.search(fields))
+
+def price_caps(group,sku,list_price):
+ caps={}
+ b=group.get((sku,'B'))
+ for grade in ('A','B','C'):
+  values=group.get((sku,grade))
+  if values: cap=int(statistics.median(values)*97//100)
+  elif grade=='C' and b: cap=int(statistics.median(b)*80//100)
+  elif list_price is not None: cap=int(list_price*85//100)
+  else:continue
+  if cap>0:caps[grade]=cap
+ return caps
 
 def run(a,k):
  client=None
@@ -78,8 +90,9 @@ def run(a,k):
   mode=a.get('mode');now=float(a.get('now',time.time())) if k.testing else time.time()-155
   if a.get('method','GET')!='GET':raise ValueError('read only')
   p=a.get('path','')
-  if mode=='card' or (not mode and (p in CARD_ENTITIES or ('entity' in a and not p))):
-   entity=a.get('entity') if 'entity' in a else CARD_ENTITIES.get(p)
+  if mode in ('card','wholesale_card') or (not mode and (p in CARD_ENTITIES or ('entity' in a and not p))):
+   default_entity='wholesale' if mode=='wholesale_card' and not p else CARD_ENTITIES.get(p)
+   entity=a.get('entity',default_entity)
    path=CARD_PATHS.get(entity)
    if not path or (p and p!=path):raise ValueError('unknown card entity')
    j=get(path)
@@ -118,7 +131,7 @@ def run(a,k):
   ss=[x for x in day if now-ts(x)<43200];group=defaultdict(list)
   for x in ss:
    d=data(x);s=d.get('sku');g=d.get('grade');amount=d.get('amount')
-   if s and g and type(amount) in (int,float) and amount>0:group[s,g].append(amount)
+   if s and g and type(amount) in (int,float) and 0<amount<float('inf'):group[s,g].append(amount)
   if mode=='top15':
    by_sku={x.get('sku'):x for x in products}
    held=Counter(x.get('sku') for x in rows(get('/api/inventory',True),'units') if live(x,now))
@@ -127,18 +140,23 @@ def run(a,k):
    top=sorted(sold,key=lambda s:(-sold[s],s))[:15]
    fresh={s for s in top if s in by_sku and fresh_item(dict(by_sku[s],sku=s))}
    cap={s:max(0,own_sold[s]-held[s]) for s in fresh}
-   room={}
+   room={};prices={};caps={}
    for s in top:
     ceiling=own_sold[s] if s in fresh else (2*own_sold[s] if own_sold[s]>0 else 3)
     room[s]=max(0,min(3,ceiling)-held[s]) if s in by_sku else 0
-   ranked=[(i,s) for i,s in enumerate(top,1) if (not missing_only or not held[s]) and (not buyable_only or room[s]>0)];page=[]
+    price=by_sku.get(s,{}).get('list_price')
+    prices[s]=price if type(price) in (int,float) and 0<price<float('inf') else None
+    if buyable_only and room[s]>0:caps[s]=price_caps(group,s,prices[s])
+   ranked=[(i,s) for i,s in enumerate(top,1) if (not missing_only or not held[s]) and (not buyable_only or (room[s]>0 and caps.get(s)))];page=[]
    for i,s in ranked[offset:offset+limit]:
     x=by_sku.get(s,{})
-    price=x.get('list_price');price=price if type(price) in (int,float) and 0<price<float('inf') else None
-    item={'rank':i,'sku':s,'name':str(x.get('name') or s)[:56],'kind':str(x.get('kind') or '')[:20],'category':str(x.get('category') or '')[:24],'settles':sold[s],'held':held[s],'median_b':statistics.median(group[s,'B']) if group.get((s,'B')) else None,'list_price':price,'our_sold_24h':own_sold[s]}
+    item={'rank':i,'sku':s,'name':str(x.get('name') or s)[:56],'kind':str(x.get('kind') or '')[:20],'category':str(x.get('category') or '')[:24],'settles':sold[s],'held':held[s],'median_b':statistics.median(group[s,'B']) if group.get((s,'B')) else None,'list_price':prices[s],'our_sold_24h':own_sold[s]}
     if s in fresh:item['fresh_cap']=cap[s]
     if buyable_only or missing_only:item['stock_room']=room[s]
-    if buyable_only:item['suggested_qty']=min(2,room[s])
+    if buyable_only:
+     item['suggested_qty']=min(2,room[s])
+     item['price_caps']=caps[s]
+     item['max_unit_cost']={g:max(0,p-p//100-210) for g,p in caps[s].items()}
     if missing_only and not room[s]:item['buy_block']='not_in_catalog' if s not in by_sku else ('fresh_day_cap' if s in fresh else 'stock_cap')
     page.append(item)
    result={'ok':True,'window_h':window,'count':len(top),'held_types':sum(held[s]>0 for s in top),'offset':offset,'products':page}
