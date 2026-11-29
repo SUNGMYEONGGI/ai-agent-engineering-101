@@ -506,7 +506,7 @@ def run(now=None, ledger=None, catalog=None):
                                "a2a_handler는 loss_reservations.json의 오늘 예약만 봄. 두 도구가 같은 기록을 보도록 다시 forge할 것")
     out["problems"] = persistence(out["problems"], now)
     tk = out["tokens"]
-    if tk["pct"] is not None and tk["pct"] >= 60:
+    if tk["pct"] is not None and tk["pct"] >= 90:   # 60 put the shop to sleep 17:26-21:00 on 11-29 with 39M left
         out["problems"].append(f"오늘 모델 토큰 {tk['used']:,} / 상한 {tk['cap']:,} ({tk['pct']}%): 작업 모드를 끝내고 1200 s 이상 잠들 것")
     return out
 
