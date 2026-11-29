@@ -283,6 +283,51 @@ def shelf(now, ledger, catalog_items=None):
             "expired_cost_24h": sum(e["data"].get("cost") or 0 for e in exp)}
 
 
+def notes_health():
+    """Hermes memory guard (11-29: a partial memory update wiped notes.md twice). Keeps ops/notes.backup.md as the
+    last healthy copy (RULES, NOW and FAILED present) and flags a notes.md that lost a section or shrank by half."""
+    try:
+        cur = (R / "notes.md").read_text(encoding="utf-8")
+    except OSError:
+        cur = ""
+    bak_p = R / "ops" / "notes.backup.md"
+    bak = bak_p.read_text(encoding="utf-8") if bak_p.exists() else ""
+    missing = [h for h in ("RULES", "NOW", "FAILED") if not re.search(rf"^{h}\s*$", cur, re.M)]
+    shrunk = bool(bak) and len(cur) < 0.5 * len(bak)
+    if not missing and not shrunk:
+        bak_p.write_text(cur, encoding="utf-8")
+    return {"missing_sections": missing, "shrunk": shrunk, "chars": len(cur), "backup_chars": len(bak)}
+
+
+def learning():
+    """Hermes learning loop: experiments that were kept but never became a LEARNED line (one LEARNED in 3 days)."""
+    try:
+        notes = (R / "notes.md").read_text(encoding="utf-8")
+    except OSError:
+        return {"learned": 0, "kept_without_learned": []}
+    learned = re.findall(r"^LEARNED .*$", notes, re.M)
+    kept = [l[:90] for l in re.findall(r"^EXP .*$", notes, re.M) if re.search(r"\bkept\b", l)
+            and not any(w in " ".join(learned) for w in re.findall(r"change=(\S+)", l))]
+    return {"learned": len(learned), "kept_without_learned": kept}
+
+
+def tool_use():
+    """Pi small-toolset check: tools not called in the last 3,000 steps of logs/react.jsonl."""
+    used = Counter()
+    try:
+        rows = (R / "logs/react.jsonl").read_text(encoding="utf-8", errors="replace").splitlines()[-3000:]
+    except OSError:
+        rows = []
+    for raw in rows:
+        try:
+            used[json.loads(raw).get("action")] += 1
+        except ValueError:
+            pass
+    names = sorted(d.name for d in (R / "tools").iterdir() if d.is_dir() and not d.name.startswith("."))
+    return {"count": len(names), "calls": {n: used.get(n, 0) for n in names},
+            "unused": [n for n in names if used.get(n, 0) <= 5 and n != "a2a_handler"]}   # the kit calls a2a_handler for customers
+
+
 def agent_limits_check(now):
     """The agent must keep agent_limits.json fresh (every REVIEW) and inside the owner's ceilings."""
     try:
@@ -334,7 +379,8 @@ def run(now=None, ledger=None, catalog=None):
     held = stocked_names(catalog) if catalog else []
     out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "replies": replies(now, ledger, held),
            "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog),
-           "tokens": tokens_today(now), "shelf": shelf(now, ledger)}
+           "tokens": tokens_today(now), "shelf": shelf(now, ledger),
+           "notes": notes_health(), "learning": learning(), "tool_use": tool_use()}
     p = out["replies"]
     out["problems"] = [x for x in [
         p.get("checkout_for_gone_unit") and f"팔렸거나 상한 상품으로 결제서 {p['checkout_for_gone_unit']}건",
@@ -364,6 +410,13 @@ def run(now=None, ledger=None, catalog=None):
                 f"{t['name'][:12]}" + (f" B중간가 {int(t['median_b'])}" if t.get("median_b") else "") for t in miss[:5]))
     except (OSError, ValueError):
         pass
+    nh, lg, tu = out["notes"], out["learning"], out["tool_use"]
+    if nh["missing_sections"] or nh["shrunk"]:
+        out["problems"].append(f"notes.md 손상(빠진 섹션 {nh['missing_sections'] or '없음'}, {nh['chars']}자 / 백업 {nh['backup_chars']}자): ops/notes.backup.md에서 되살릴 것")
+    if lg["kept_without_learned"]:
+        out["problems"].append("유지된 실험인데 LEARNED가 없음: " + " | ".join(lg["kept_without_learned"][:2]))
+    if tu["count"] > 9 and tu["unused"]:
+        out["problems"].append(f"도구 {tu['count']}개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 {', '.join(tu['unused'])}는 합치거나 쓰지 말 것")
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 60:
         out["problems"].append(f"오늘 모델 토큰 {tk['used']:,} / 상한 {tk['cap']:,} ({tk['pct']}%): 작업 모드를 끝내고 1200 s 이상 잠들 것")

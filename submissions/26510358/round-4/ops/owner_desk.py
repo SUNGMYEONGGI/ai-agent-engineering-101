@@ -755,6 +755,8 @@ def tick():
                 sys.path.insert(0, str(Path(__file__).resolve().parent))
                 import benchmark as bm
                 bm.write()
+                import buyer_profiles      # regulars for a2a_handler (11-29: the agent never built it)
+                buyer_profiles.write()
             except Exception as e:
                 print(f"[desk] benchmark: {type(e).__name__}: {e}", flush=True)
         if time.time() - _chk["at"] >= 600:                # code-run harness checks for the agent's REVIEW and the app
