@@ -767,6 +767,14 @@ def tick():
                 harness_check.write()
             except Exception as e:
                 print(f"[desk] harness_check: {type(e).__name__}: {e}", flush=True)
+        try:                                              # time-sale units a2a_handler would refuse (11-29 22:20)
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import time_sale_bridge
+            got = time_sale_bridge.run()
+            if got:
+                print(f"[desk] time_sale_bridge: {got}", flush=True)
+        except Exception as e:
+            print(f"[desk] time_sale_bridge: {type(e).__name__}: {e}", flush=True)
         try:
             dash()
             track_changes(time.time())

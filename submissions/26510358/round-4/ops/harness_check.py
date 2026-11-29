@@ -444,7 +444,7 @@ def time_sale_blocked(now):
             lossy = any(isinstance(v, dict) and (v.get("unit") or k.split(":")[0]) == u and v.get("price") == x.get("price")
                         and (v.get("loss") or 0) > 0 for k, v in ts.items())
             ok = any(isinstance(r, dict) and r.get("unit") == u and r.get("active") is True and r.get("day") == day
-                     and r.get("price") == x.get("price") for r in res)
+                     and r.get("price") == x.get("price") and r.get("by") != "ops/time_sale_bridge" for r in res)
             if lossy and not ok:
                 out.append(f"{str(x.get('name'))[:14]} {x.get('price')}")
     return out
@@ -503,7 +503,7 @@ def run(now=None, ledger=None, catalog=None):
     tb = time_sale_blocked(now)
     if tb:
         out["problems"].append(f"타임세일 진열 {len(tb)}개를 결제서로 못 팖({', '.join(tb[:4])}): stock_and_price는 time_sale_losses.json에만 적고 "
-                               "a2a_handler는 loss_reservations.json의 오늘 예약만 봄. 두 도구가 같은 기록을 보도록 다시 forge할 것")
+                               "a2a_handler는 loss_reservations.json의 오늘 예약만 봄. 두 도구가 같은 기록을 보도록 다시 forge할 것 (지금은 desk의 ops/time_sale_bridge.py가 임시로 옮겨 적고 있음)")
     out["problems"] = persistence(out["problems"], now)
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 90:   # 60 put the shop to sleep 17:26-21:00 on 11-29 with 39M left
