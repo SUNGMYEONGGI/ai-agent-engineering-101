@@ -716,7 +716,7 @@ function drawDesk() {
   if ($('fun')) $('fun').onclick = openDash;
   $('kpis').onclick = openDash;
   if ($('stopband')) $('stopband').onclick = openSettings;
-  notifyAlerts(desk.alerts || []);
+  notifyAlerts((desk.alerts || []).concat(stopped(l) ? [{key: 'stop|' + (l.set_at || ''), text: '매입이 정지되었습니다. 에이전트는 송금하지 않습니다.'}] : []));
 }
 
 function notifyAlerts(alerts) {
@@ -725,7 +725,7 @@ function notifyAlerts(alerts) {
   const fresh = alerts.filter(a => !seen.includes(a.key));
   if (!fresh.length) return;
   for (const a of fresh) {
-    if ('Notification' in window && Notification.permission === 'granted') try { new Notification('Hermes Shop', {body: a.text}) } catch (e) {}
+    if (notifyOn() && 'Notification' in window && Notification.permission === 'granted') try { new Notification('Hermes Shop', {body: a.text}) } catch (e) {}
   }
   if (navigator.vibrate) navigator.vibrate(200);
   try { localStorage.setItem('hermes-alerts-seen', JSON.stringify(seen.concat(fresh.map(a => a.key)).slice(-50))) } catch (e) {}
@@ -938,6 +938,8 @@ function openSettings() {
     `<button type="button" class="stopbtn${stop ? ' go' : ''}" id="lstop">${stop ? '매입 다시 시작' : '매입 즉시 정지'}</button>` +
     `<div class="confirm" id="lconf" hidden><p>매입을 지금 멈출까요? 회당·하루 매입 한도를 0으로 고정합니다. 다시 시작할 때까지 에이전트는 송금하지 않습니다.</p>` +
     `<div class="actions"><button type="button" id="lconfno">취소</button><button type="button" class="yes danger" id="lconfyes">매입 정지</button></div></div>` +
+    `<h4>알림</h4><div class="setcard"><label class="sw"><span><b>알림 받기</b><small id="nsub"></small></span>` +
+    `<input type="checkbox" role="switch" id="lnotify"><i aria-hidden="true"></i></label></div>` +
     `<h4>토큰</h4><div class="slider"><label for="s-daily_tokens">하루 토큰 상한<b id="v-daily_tokens"></b></label>` +
     `<input type="range" id="s-daily_tokens" min="0" max="100000000" step="1000000" value="${Math.min(1e8, +v.daily_tokens || 0)}"></div>` +
     (desk ? '' : '<p class="sub">현황 서버에 닿지 못해 기본값을 보여 줍니다. 저장도 되지 않을 수 있습니다.</p>');
@@ -957,6 +959,15 @@ function openSettings() {
   $('lstop').onclick = () => stop ? setLimits({mode: 'auto'}) : ($('lconf').hidden = false, $('lconfyes').focus());
   $('lconfno').onclick = () => { $('lconf').hidden = true };
   $('lconfyes').onclick = () => setLimits({mode: 'fixed', max_pay_per_call: 0, max_pay_per_day: 0});
+  const nsub = () => { const p = 'Notification' in window ? Notification.permission : 'none';
+    $('lnotify').checked = p === 'granted' && notifyOn(); $('lnotify').disabled = p === 'denied' || p === 'none';
+    $('nsub').textContent = p === 'none' ? '이 브라우저는 알림을 지원하지 않습니다' : p === 'denied' ? '브라우저 설정에서 이 사이트 알림을 허용해 주세요'
+      : '앱이 뒤에 있을 때 에이전트의 답, 먼저 알림, 경고를 보냅니다' };
+  $('lnotify').onchange = async () => {
+    try { localStorage.setItem('hermes-notify', $('lnotify').checked ? 'on' : 'off') } catch (e) {}
+    if ($('lnotify').checked && Notification.permission === 'default') await Notification.requestPermission().catch(() => {});
+    nsub() };
+  nsub();
   $('lnote').value = v.note || ''; $('lerr').hidden = true;
   $('settings').hidden = false;
 }
@@ -1150,8 +1161,18 @@ function draw() {
   if (atEnd || pending.length || firstPaint) { sc.scrollTop = sc.scrollHeight; unread = 0 }
   else unread += fresh;
   showUnread(); quickReplies(items);
+  if (!firstPaint) notifyNew(parts.slice(at), items);
 }
 let shown = [], unread = 0;
+const notifyOn = () => { try { return localStorage.getItem('hermes-notify') !== 'off' } catch (e) { return true } };
+function notifyNew(newParts, items) {
+  if (!document.hidden || !notifyOn() || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const keys = new Set(newParts.map(x => x[0]));
+  for (const m of items.filter(m => keys.has(ckey(m)) && (m.who === 'agent' || m.who === 'card') && m.text !== BUSY)) {
+    try { const n = new Notification(m.first ? '호가가 먼저 알림' : m.who === 'card' ? m.title : '호가', {body: String(m.text).slice(0, 140), tag: ckey(m), icon: '/icon.svg'});
+          n.onclick = () => { window.focus(); n.close() } } catch (e) {}
+  }
+}
 function showUnread() {
   const b = $('newmsg');
   b.hidden = !unread;
@@ -1278,6 +1299,7 @@ async function openCustomer(who) {
         `<div class="mfoot">${hhmm(m.ts)}${m.checkouts ? `, 결제서 ${m.checkouts}장` : ''}${same ? ', <b class="warnt">바로 앞과 같은 답</b>' : ''}</div></div></div>` : '');
   }).join('') || '<p class="none">기록이 없습니다.</p>';
 }
+$('afeed').addEventListener('click', e => { const b = e.target.closest('.custlink'); if (b) openCustomer(b.dataset.w) });
 async function loadActivity() {
   cdata = null;
   if (!adata) $('afeed').innerHTML = skel(5);
@@ -1298,7 +1320,8 @@ function drawActivity() {
     const head = d !== day ? `<div class="aday">${d}</div>` : ''; day = d;
     return head + `<details class="ev k-${esc(e.kind)}${e.state ? ' s-' + esc(e.state) : ''}"><summary><time>${hhmm(e.ts)}</time><i></i>` +
       `<div><b>${esc(e.title)}</b><span>${esc(e.text)}</span></div></summary>` +
-      `<p>${esc(e.text)}${e.more ? `<q>${esc(e.more)}</q>` : ''}</p></details>` }).join('')
+      `<p>${esc(e.text)}${e.more ? `<q>${esc(e.more)}</q>` : ''}` +
+      (e.kind === 'customer' && /의 문의$/.test(e.title) ? `<br><button type="button" class="custlink" data-w="${esc(e.title.replace(/의 문의$/, ''))}">이 손님과의 대화 전체 보기</button>` : '') + `</p></details>` }).join('')
     : '<p class="none">아직 없습니다.</p>';
 }
 function fillActivity() {
