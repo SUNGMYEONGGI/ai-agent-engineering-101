@@ -162,6 +162,52 @@ def openai_post(path, body, timeout):
         return 502, json.dumps({"error": {"message": f"{type(e).__name__}: {e}"}}).encode()
 
 
+def move_of(out):
+    """The first JSON move object in a chat completion's answer, or None."""
+    try:
+        text = json.loads(out)["choices"][0]["message"].get("content") or ""
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None
+    dec, i = json.JSONDecoder(), text.find("{")
+    while i >= 0:
+        try:
+            obj, _ = dec.raw_decode(text, i)
+            if isinstance(obj, dict) and "action" in obj:
+                return obj
+        except ValueError:
+            pass
+        i = text.find("{", i + 1)
+    return None
+
+
+def current_tool_files(name):
+    """FORGE CONTEXT (11-29 22:40): the kit shows the model at most 6,000 characters of an observation, so read_tool of
+    a2a_handler (logic.py 18,640 chars) arrives cut, and the agent refused to re-forge it for an hour ("원본 출력 절단으로
+    발급·정산 보존 검증 불가") while 9 of 10 buyers got no checkout. On a forge escalation for an existing tool, the forge
+    model gets that tool's full current files, like a coding agent that opens the file it edits."""
+    d = ROOT / "tools" / str(name or "")
+    if not name or not (d / "logic.py").exists() or "/" in str(name) or ".." in str(name):
+        return None
+    return {f: (d / f).read_text(encoding="utf-8") for f in ("permission.yml", "logic.py", "test.py") if (d / f).exists()}
+
+
+def guard_forge(out, name, files):
+    """A forge that would replace a working tool with much shorter code (a placeholder, or a draft written without the
+    full source) is turned into a short sleep, so the kit never swaps a2a_handler for a stub."""
+    mv = move_of(out)
+    if not files or not mv or mv.get("action") != "forge_tool":
+        return out
+    logic = str((mv.get("args") or {}).get("logic") or "")
+    if len(logic) >= 0.6 * len(files.get("logic.py", "")):
+        return out
+    why = (f"forge of {name} blocked by the harness: new logic.py {len(logic)} chars vs current "
+           f"{len(files.get('logic.py', ''))}; the forge model did not return the full file. Retry forge_tool next run.")
+    body = json.loads(out)
+    body["choices"][0]["message"]["content"] = json.dumps(
+        {"thought": why, "action": "sleep", "args": {"seconds": 30, "why": why}}, ensure_ascii=False)
+    return json.dumps(body).encode()
+
+
 def move_action(out):
     """The action named by the first JSON object in a chat completion's answer (like the kit's parse), or None."""
     try:
@@ -218,11 +264,25 @@ class Handler(BaseHTTPRequestHandler):
             if left > 8:
                 t2 = time.time()
                 b2 = dict(body, model=forge_model, reasoning_effort=os.environ.get("SHIM_FORGE_EFFORT", "medium"))
+                first = move_of(out) or {}
+                fname = (first.get("args") or {}).get("name")
+                files = current_tool_files(fname)
+                if files:
+                    b2["messages"] = list(body.get("messages") or []) + [{"role": "user", "content": (
+                        f"HARNESS: the full current files of tool {fname} (the kit cut your read_tool view at 6,000 chars). "
+                        "Answer with forge_tool for this tool whose logic and test are COMPLETE files: start from this code, "
+                        "keep every behavior that works (signing, 180 s holds, settle forwarding, ledger checks), and change "
+                        "only what your draft's thought and the harness_check problems ask for. Add a test case for each fix.\n\n"
+                        + json.dumps(files, ensure_ascii=False))}]
                 s2, o2 = openai_post("/chat/completions", b2, left)
                 ok = s2 == 200 and move_action(o2) is not None
                 self.log_usage(f"{forge_model} (forge{'' if ok else ' failed, first answer kept'})", s2, t2, usage_of(s2, o2))
                 if ok:
                     status, out = s2, o2
+        if move_action(out) == "forge_tool":
+            fm = move_of(out) or {}
+            fname = (fm.get("args") or {}).get("name")
+            out = guard_forge(out, fname, current_tool_files(fname))
         with self._wlock:
             beat.set()
             self.wfile.write(out)                              # status 200 was already sent; an error body makes the kit retry
