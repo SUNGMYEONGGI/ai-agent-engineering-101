@@ -488,11 +488,6 @@ body{font-size:15.5px;line-height:1.62;letter-spacing:-.012em;font-feature-setti
 /* Folded header while reading back: avatar and status on one line, the strip down to one summary line */
 .app header,#desk>*{transition:padding .2s var(--ease)}
 .mini{display:none}
-.app.compact header{flex-direction:row;justify-content:center;gap:8px;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:6px}
-.app.compact header .avatar{width:30px;height:30px;box-shadow:none;border:1px solid var(--line)}.app.compact header .avatar svg{width:20px;height:20px}
-.app.compact #desk{padding-top:4px;padding-bottom:8px}
-.app.compact #desk .funnel,.app.compact #desk .kpis{display:none}
-.app.compact .mini{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;border:0;background:none;padding:0;font-size:12.5px;color:var(--text-mute);cursor:pointer}
 .mini b{color:var(--text);font-variant-numeric:tabular-nums}.mini .bad{color:var(--fail);font-weight:600}
 /* Agent text: lists, bold, code, links */
 .bub ul,.bub ol{margin:2px 0;padding-left:20px;white-space:normal}.bub li+li{margin-top:2px}
@@ -516,21 +511,18 @@ footer{min-width:0}.quick{max-width:100%}
 .skel i:nth-child(2n){width:82%}
 @media (prefers-reduced-motion:reduce){.skel i{animation:none}}
 .tl span{display:flex;align-items:center;gap:6px}.tl span i{width:7px;height:7px;border-radius:50%;flex:none}
-/* The back of the app: 가게 현황 */
-.app{position:relative;transform-style:preserve-3d}
-.app.turning{transition:transform .23s cubic-bezier(.4,0,.2,1)}
-#back{position:absolute;inset:0;z-index:6;overflow-y:auto;background:var(--raised);padding-top:env(safe-area-inset-top);overscroll-behavior:contain}
-#back .sheet{max-width:none;max-height:none;overflow:visible;box-shadow:none;border-radius:0;animation:none;transform:none!important;background:none;padding-bottom:28px}
-.app.backside>footer{visibility:hidden}
-.flipback{display:inline-flex;align-items:center;gap:4px;margin:6px 0 2px -6px;padding:6px 10px 6px 4px;border:0;border-radius:999px;background:none;font-size:14px;font-weight:600;color:var(--focus)}
-.flipback:hover{background:var(--hover)}
-@media (prefers-reduced-motion:reduce){.app.turning{transition:none}}
+header .avatar{cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}
+header .avatar:hover{transform:scale(1.05);box-shadow:var(--shadow-3)}
+header .avatar:active{transform:scale(.96)}
+header .avatar:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+#desk .funnel,#desk .kpis{cursor:default}
+.mini{display:none}
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <div class="avatar" id="av"><svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 9.5 6.5 6H13l3 3.5-3 3.5H6.5z"/><path d="M9 12.5 13.5 9H20l3 3.5-3 3.5h-6.5z" opacity=".85"/><circle cx="5.2" cy="9.5" r=".9" fill="var(--raised)"/></svg></div>
+    <div class="avatar" id="av" role="button" tabindex="0" aria-label="가게 현황 열기" title="가게 현황"><svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 9.5 6.5 6H13l3 3.5-3 3.5H6.5z"/><path d="M9 12.5 13.5 9H20l3 3.5-3 3.5h-6.5z" opacity=".85"/><circle cx="5.2" cy="9.5" r=".9" fill="var(--raised)"/></svg></div>
     <div class="status" id="st"><span class="dot"></span><b>호가</b><span id="stt" class="sr">연결하는 중</span></div>
     <b id="nm" hidden>Agent</b>
     <button class="btn" id="askbtn" type="button" hidden>질문<span class="badge" id="askn">1</span></button>
@@ -685,7 +677,7 @@ async function deskCall(path, body) {
 async function loadDesk() {
   try { desk = await deskCall('dash'); deskErr = '' } catch (e) { deskErr = e.message || String(e); if (desk) desk.stale = true }
   drawDesk();
-  if (backOn) fillDash();
+  if (!$('dash').hidden) fillDash();
 }
 miniapp.offer('owner_limits', 'the owner\'s current limits: {max_loss_per_day, max_pay_per_call, max_pay_per_day (credits), ' +
   'daily_tokens, note, set_at}. Read before paying or cutting a loss; stay inside them. The same values are in ' +
@@ -714,9 +706,6 @@ function drawDesk() {
     `<span>토큰 <b>${Math.round(pct)}%</b></span>${end ? `<span>${esc(end)}</span>` : ''}</button>`;
   if (desk.stale) h += '<div class="meter">현황 서버에 닿지 못해 마지막 값을 보여 줍니다.</div>';
   $('desk').innerHTML = h;
-  $('mini').onclick = openDash;
-  if ($('fun')) $('fun').onclick = openDash;
-  $('kpis').onclick = openDash;
   if ($('stopband')) $('stopband').onclick = openSettings;
   notifyAlerts((desk.alerts || []).concat(stopped(l) ? [{key: 'stop|' + (l.set_at || ''), text: '매입이 정지되었습니다. 에이전트는 송금하지 않습니다.'}] : []));
 }
@@ -793,7 +782,7 @@ function drawJump() {
   $('djump').innerHTML = `<button type="button" class="chip" data-i="-1">순위</button>` + hs.map((h, i) => {
     const j = JUMP.find(([k]) => h.textContent.startsWith(k)); return j ? `<button type="button" class="chip" data-i="${i}">${j[1]}</button>` : '' }).join('');
   $('djump').querySelectorAll('button').forEach(b => b.onclick = () => {
-    const h = +b.dataset.i < 0 ? $('rank') : hs[+b.dataset.i], box = $('back');
+    const h = +b.dataset.i < 0 ? $('rank') : hs[+b.dataset.i], box = sheet;
     box.scrollTo({top: h.offsetTop - $('djump').offsetHeight - 12, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}) });
 }
 function fillDash() {
@@ -859,33 +848,10 @@ async function veto(b) {
   } catch (e) { b.textContent = '실패: ' + e.message; }
   loadDesk();
 }
-// 가게 현황 is the back of the app: tapping the strip turns the phone over, 대화로 turns it back.
-let backOn = false;
-const back = Object.assign(document.createElement('section'), {id: 'back', hidden: true});
-back.setAttribute('aria-label', '가게 현황');
-document.querySelector('.app').append(back);
-back.append(document.querySelector('#dash .sheet'));
-document.getElementById('dash').remove();             // the sheet lives on the back now; no empty shade left behind
-back.querySelector('.sheet').removeAttribute('aria-modal');
-back.querySelector('.grip').outerHTML = `<button type="button" class="flipback" id="flipback"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>대화로</button>`;
-function flip(on) {
-  if (on === backOn) return;
-  backOn = on;
-  const app = document.querySelector('.app'), swap = () => { back.hidden = !on; document.querySelector('.app').classList.toggle('backside', on); if (on) back.scrollTop = 0 };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return swap();
-  app.classList.add('turning');
-  app.style.transform = `perspective(1600px) rotateY(${on ? 90 : -90}deg)`;
-  setTimeout(() => {
-    swap();
-    app.style.transition = 'none'; app.style.transform = `perspective(1600px) rotateY(${on ? -90 : 90}deg)`;
-    void app.offsetWidth;
-    app.style.transition = ''; app.style.transform = '';
-    setTimeout(() => app.classList.remove('turning'), 260);
-  }, 230);
-}
-function openDash() { fillDash(); flip(true) }
-$('flipback').onclick = () => flip(false);
+function openDash() { fillDash(); $('dash').hidden = false }
 $('dashbtn').onclick = openDash;
+$('av').onclick = openDash;
+$('av').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDash() } };
 setInterval(loadDesk, 30000);
 
 const questions = [];
@@ -1493,8 +1459,8 @@ if (location.hash === '#activity') setTimeout(() => $('act').click(), 300);
 if (location.hash === '#customers') setTimeout(() => { akind = 'customer'; $('act').click() }, 300);
 if (location.hash.startsWith('#thread=')) setTimeout(() => openThread('card:' + decodeURIComponent(location.hash.slice(8))), 1500);
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return;
-  const open = [...document.querySelectorAll('.shade')].filter(x => !x.hidden).pop(); if (open) closeSheet(open); else if (backOn) flip(false) });
-document.querySelector('.tabs button:not([id])').onclick = () => { document.querySelectorAll('.shade').forEach(closeSheet); flip(false) };
+  const open = [...document.querySelectorAll('.shade')].filter(x => !x.hidden).pop(); if (open) closeSheet(open) });
+document.querySelector('.tabs button:not([id])').onclick = () => { document.querySelectorAll('.shade').forEach(closeSheet) };
 $('thf').onsubmit = e => { e.preventDefault(); const v = $('tht').value; $('tht').value = ''; sendThread(v) };
 enterSends($('tht'), () => $('thf').requestSubmit());
 // Right-click (long-press on a phone) on a message: reply in a thread, copy, send again.
@@ -1525,8 +1491,6 @@ $('scroll').addEventListener('scroll', hideMenu, {passive: true});
 { const app = document.querySelector('.app'), sc = $('scroll');
   sc.addEventListener('scroll', () => {
     const y = sc.scrollTop, end = sc.scrollHeight - y - sc.clientHeight < 40;
-    if (y > 80 && !app.classList.contains('compact')) app.classList.add('compact');
-    else if (y < 8 && app.classList.contains('compact')) app.classList.remove('compact');
     if (end && unread) { unread = 0; showUnread() }
   }, {passive: true}) }
 loadHist();
