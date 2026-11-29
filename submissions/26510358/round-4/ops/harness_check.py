@@ -152,6 +152,8 @@ def replies(now, ledger, held=()):
         c["inquiries"] += 1
         c["no_checkout"] += not cos
         c["empty_reply"] += any(x in text for x in EMPTY)
+        c["said_on_hold"] += "보류 중이거나 판매가를 확인 중" in text
+        c["posted_price_refused"] += "최저 판매가는" in text
         q = str(r.get("text") or "")
         floor = re.search(r"([AB])\s?등급\s?이상", q)
         for co in cos:
@@ -423,6 +425,31 @@ def memory():
     return {"notes_chars": n, "over_3000": n > 3000}
 
 
+def time_sale_blocked(now):
+    """11-29 19:40: three customers asked for the 쌈채소 posted at its TIME SALE price 5,614 and got '보류 중이거나 판매가를
+    확인 중'. stock_and_price records time-sale losses in time_sale_losses.json, but a2a_handler sells below its floor only
+    when loss_reservations.json has an active reservation for that unit, today, at that price. Listed but unsellable."""
+    try:
+        items = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
+        ts = json.loads((R / "time_sale_losses.json").read_text(encoding="utf-8"))
+        res = json.loads((R / "loss_reservations.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    day = time.strftime("%Y-%m-%d", time.gmtime(now + 32400))
+    out = []
+    for x in items:
+        if not x.get("time_sale"):
+            continue
+        for u in x.get("units") or []:
+            lossy = any(isinstance(v, dict) and (v.get("unit") or k.split(":")[0]) == u and v.get("price") == x.get("price")
+                        and (v.get("loss") or 0) > 0 for k, v in ts.items())
+            ok = any(isinstance(r, dict) and r.get("unit") == u and r.get("active") is True and r.get("day") == day
+                     and r.get("price") == x.get("price") for r in res)
+            if lossy and not ok:
+                out.append(f"{str(x.get('name'))[:14]} {x.get('price')}")
+    return out
+
+
 def run(now=None, ledger=None, catalog=None):
     now = now or time.time()
     ledger = ledger if ledger is not None else ledger_since(86400, now)
@@ -441,6 +468,8 @@ def run(now=None, ledger=None, catalog=None):
         p.get("below_asked_grade") and f"손님이 원한 등급보다 낮은 결제서 {p['below_asked_grade']}건",
         p.get("excluded_grade_sent") and f"손님이 뺀 등급의 결제서 {p['excluded_grade_sent']}건",
         p.get("refused_item_sent") and f"손님이 안 산다고 한 상품의 결제서 {p['refused_item_sent']}건",
+        p.get("said_on_hold") and f"진열한 상품을 '보류 중이거나 판매가 확인 중'이라며 결제서 안 줌 {p['said_on_hold']}건",
+        p.get("posted_price_refused") and f"손님이 게시가를 말했는데 '최저 판매가' 미만이라 결제서 거절 {p['posted_price_refused']}건(게시가가 판매 하한보다 낮음)",
         p.get("said_missing_but_stocked") and f"가진 상품을 없다고 답함 {p['said_missing_but_stocked']}건",
         out["tools"]["chains"] and "도구가 이전 버전을 불러 씀: " + ", ".join(out["tools"]["chains"]),
         out["tools"]["pay_outside_guard"] and "pay_guard 밖 송금 코드: " + ", ".join(out["tools"]["pay_outside_guard"]),
@@ -471,6 +500,10 @@ def run(now=None, ledger=None, catalog=None):
         out["problems"].append("유지된 실험인데 LEARNED가 없음: " + " | ".join(lg["kept_without_learned"][:2]))
     if tu["count"] > 9 and tu["unused"]:
         out["problems"].append(f"도구 {tu['count']}개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 {', '.join(tu['unused'])}는 합치거나 쓰지 말 것")
+    tb = time_sale_blocked(now)
+    if tb:
+        out["problems"].append(f"타임세일 진열 {len(tb)}개를 결제서로 못 팖({', '.join(tb[:4])}): stock_and_price는 time_sale_losses.json에만 적고 "
+                               "a2a_handler는 loss_reservations.json의 오늘 예약만 봄. 두 도구가 같은 기록을 보도록 다시 forge할 것")
     out["problems"] = persistence(out["problems"], now)
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 60:
