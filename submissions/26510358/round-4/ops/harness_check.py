@@ -201,6 +201,62 @@ KEYS = ["계란", "두부", "취나물", "시금치", "김치", "우유", "콩�
 
 
 HERO_N, HERO_HOLD = 5, 4     # 11-30 owner: copy the leaders' never-out-of-stock top 5
+FRESH = ("계란", "두부", "취나물", "시금치", "김치", "우유", "콩나물", "돼지고기", "삼겹살", "고등어", "과일", "빵")
+
+
+def talk_asks(now):
+    """11-30 21:00 owner (10위 진단): buyers asked US for 계란 25 times and 두부 13 times in 24 h (logs/talk.jsonl), while
+    wanted.jsonl counted 계란 4. We held 0 of either: pay_guard caps fresh food at our own 24 h sales minus held, so
+    an item we never stocked can never be bought (sold 0 -> allowed 0). Count direct asks per KEYS word, one per buyer."""
+    seen = defaultdict(set)
+    for r in lines(R / "logs" / "talk.jsonl"):
+        if now - float(r.get("ts") or 0) > 86400:
+            continue
+        t = str(r.get("text") or "")
+        for k in KEYS:
+            if k in t or (k == "계란" and "달걀" in t):
+                seen[k].add(r.get("from"))
+    return Counter({k: len(v) for k, v in seen.items()})
+
+
+def high_ticket(now, ledger, catalog):
+    """11-30 21:00 owner: Kiro Select (5th) and yms979 (6th) sell appliances: few sales, large profit each. Before we
+    try one, the harness weighs it from the ledger: SKUs whose median supply cost >= 30,000, how often other shops
+    restock them in 24 h (they sell), and our own price evidence (settles with a visible amount, 5+). No visible price
+    -> hold: we cannot know the margin, and pay_guard rejects units over 50,000 (unverified_or_high_ticket_units)."""
+    names = {x.get("sku"): x.get("name", "") for x in catalog or []}
+    cost, amt, exp, shops = defaultdict(list), defaultdict(list), Counter(), defaultdict(set)
+    for e in ledger:
+        if now - e.get("ts", 0) > 86400:
+            continue
+        d = e.get("data") or {}
+        if e.get("kind") == "supply" and d.get("qty") and isinstance(d.get("total"), (int, float)):
+            cost[d.get("sku")].append(d["total"] / d["qty"])
+            shops[d.get("sku")].add(d.get("shop"))
+        elif e.get("kind") == "settle" and d.get("sku") and isinstance(d.get("amount"), int) and d["amount"] > 0:
+            amt[d["sku"]].append(d["amount"])
+        elif e.get("kind") == "expire":
+            exp.update(d.get("skus") or [])
+    out = []
+    for k, v in cost.items():
+        c = statistics.median(v)
+        if c < 30000:
+            continue
+        p = statistics.median(amt[k]) if len(amt[k]) >= 5 else None
+        unit = int(p - p // 100 - 210 - c) if p else None
+        if p is None:
+            verdict = "정산 금액 비공개(sealed): 팔리는 값을 모름, 매입 보류"
+        elif exp[k]:
+            verdict = "만료 이력: 매입 보류"
+        elif unit < max(5000, 0.08 * c):
+            verdict = f"개당 이익 {unit:,}: 묶이는 돈 대비 얇음, 매입 보류"
+        else:
+            verdict = f"시험 매입 1개 후보: 개당 이익 {unit:,}"
+        out.append({"sku": k, "name": str(names.get(k, ""))[:20], "unit_cost": int(c), "restocks_24h": len(v),
+                    "shops": len(shops[k]), "price_samples": len(amt[k]), "median_price": int(p) if p else None,
+                    "unit_profit": unit, "verdict": verdict})
+    out.sort(key=lambda r: -r["restocks_24h"])
+    return out[:8]
 
 
 def hero_prices(now, ledger, catalog_items):
@@ -254,12 +310,30 @@ def price_targets(now, ledger, catalog_items):
     from time_sale_bridge import _handler_floor
     settles = [e for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 43200 and isinstance((e.get("data") or {}).get("amount"), int)]
     ours6 = Counter(e["data"].get("sku") for e in settles if e["data"].get("shop") == SHOP_URL and now - e["ts"] <= 21600)
+    ours24 = Counter((e.get("data") or {}).get("sku") for e in ledger if e.get("kind") == "settle"
+                     and (e.get("data") or {}).get("shop") == SHOP_URL and now - e["ts"] <= 86400)
+    hero = {r["sku"] for r in profit_pool(now, ledger)}
     out = []
     for x in catalog_items or []:
         if not isinstance(x.get("price"), int) or x.get("time_sale") or not x.get("units"):
             continue
         sold = [e["data"] for e in settles if e["data"].get("sku") == x["sku"] and e["data"].get("grade") == x.get("grade")]
         costs = [units[u]["cost"] for u in x["units"] if u in units and "cost" in units[u]]
+        # SLOW MOVERS (11-30 21:00 owner, 10위 진단): the grade is credits at close (12-06 23:59 estimate) and stock on the
+        # shelf counts for nothing. 49 units sat on the shelf while credits fell 4.88M -> 4.60M since 11-25. A non-hero
+        # unit held 24 h+ with no sale of its SKU in 24 h goes to max(handler floor + 5%, market median - 8%): still a
+        # profit on our cost, no compounding (the target does not depend on our current price).
+        age = [now - float(units[u].get("supplied_at") or now) for u in x["units"] if u in units]
+        if costs and age and min(age) >= 86400 and x["sku"] not in hero and not ours24.get(x["sku"]):
+            fh = _handler_floor(max(costs))
+            med = statistics.median(d["amount"] for d in sold) if len(sold) >= 3 else None
+            tgt = max(int(fh * 1.05), int(med * 0.92)) if med else int(fh * 1.05)
+            if tgt < x["price"]:
+                out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
+                            "target": tgt, "why": f"{int(min(age) // 3600)}시간 보유·24시간 판매 0: 원가 하한+5%"
+                            + (" 또는 시장 중간가-8%" if med else "") + "로 내려 크레딧으로 바꿈", "slow": True,
+                            "market_12h": len(sold), "median": int(med) if med else None, "floor": int(fh * 1.05)})
+                continue
         if len(sold) < 5 or not costs:
             continue
         amounts = [d["amount"] for d in sold]
@@ -357,7 +431,10 @@ def restock(now, ledger, catalog):
             item = str(r.get("item") or "")
             k = next((k for k in KEYS if k in item or (k == "계란" and ("달걀" in item or "유정란" in item))), None)
             asks[k or item[:12]] += 1
-    names = {x["sku"]: x.get("name", "") for x in catalog}
+    direct = talk_asks(now)
+    for k, n in direct.items():
+        asks[k] = max(asks[k], n)
+    names ={x["sku"]: x.get("name", "") for x in catalog}
     price, cost, ours_exp, ours_sold, held = defaultdict(list), defaultdict(list), Counter(), Counter(), Counter()
     try:
         me = next(x for x in get("/api/shops")["shops"] if x.get("name") == SHOP_NAME)
@@ -388,6 +465,16 @@ def restock(now, ledger, catalog):
         p = int(statistics.median(price[k])) if price.get(k) else None
         c = int(statistics.median(cost[k])) if cost.get(k) else None
         net = p - p // 100 - 210 - c if p and c else None
+        demand = min(3, -(-direct.get(k, 0) // 8)) if direct.get(k, 0) >= 5 else 0     # 1/8 of a day's direct asks
+        if k in FRESH and demand and held[k] < demand and (net is None or net > 0):
+            # 11-30 21:00: 계란 25 asks/24h, held 0, our sold 1 -> pay_guard allowed 0. Expiry history no longer blocks:
+            # one expired egg costs ~3,600, 25 lost asks cost far more. target_held lets pay_guard buy up to it.
+            rows.append({"item": k, "asks_24h": n, "direct_asks_24h": direct.get(k, 0), "market_b_settles_12h": len(price.get(k, [])),
+                         "median_b": p, "unit_cost": c, "net_margin": net, "our_expired_24h": ours_exp.get(k, 0),
+                         "held_now": held[k], "our_sold_24h": ours_sold[k], "target_held": demand, "ask_demand": demand,
+                         "verdict": f"문의 수요 매입 → 목표 보유 {demand}개: 손님이 우리에게 직접 {direct.get(k, 0)}명 물었는데 보유 {held[k]}개 "
+                                    f"(폐기 이력이 있어도 하루 문의의 1/8만큼, 최대 3개)"})
+            continue
         if held[k] and held[k] >= max(2, 2 * ours_sold[k]):
             verdict = f"보유 {held[k]}개가 우리 하루 판매({ours_sold[k]}개)의 2배 이상: 매입 중지, 먼저 팔기"
         elif net is None or len(price.get(k, [])) < 5:
@@ -529,7 +616,7 @@ def tool_use():
             "unused": [n for n in names if used.get(n, 0) <= 5 and n != "a2a_handler"]}   # the kit calls a2a_handler for customers
 
 
-HINT = (("결제서", "a2a_handler"), ("타임세일", "stock_and_price"), ("중간가 -10%", "stock_and_price"),
+HINT = (("신선식품을 못", "pay_guard"), ("안 팔린 재고", "stock_and_price"), ("결제서", "a2a_handler"), ("타임세일", "stock_and_price"), ("중간가 -10%", "stock_and_price"),
         ("notes.md", "memory"), ("memory", "memory"), ("LEARNED", "memory"), ("카드 설명", "card_writer"),
         ("매입 없음", "pay_guard/market_call"))
 
@@ -836,6 +923,32 @@ def run(now=None, ledger=None, catalog=None):
                                       f"allowed=min(3, target_held-held)로 쓰게 할 것, 마진 검사(below_unit_floor, lot_margin)는 그대로"))
     except Exception as e:
         out["problems"].append(f"harness_check hero 점검 오류 {type(e).__name__}: {e}"[:160])
+    try:     # 11-30 21:00 owner (10위 진단): demand we turned away, stock that does not turn, high-ticket trial
+        dem = [r for r in out["restock"] if r.get("ask_demand") and r["held_now"] < r["target_held"]]
+        if dem:
+            pg = (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8")
+            what = ", ".join(f"{r['item']} 문의 {r['direct_asks_24h']}명·보유 {r['held_now']}/{r['target_held']}" for r in dem)
+            if "ask_demand" not in pg:
+                out["problems"].append(f"손님이 직접 묻는 신선식품을 못 들여놓음({what}): pay_guard가 신선식품을 '우리 24시간 판매 - 보유'까지만 허용해서 "
+                                       "안 팔아 본 품목은 영원히 0개. pay_guard를 다시 forge할 것: 신선식품 제한을 allowed=min(allowed, max(0, "
+                                       "max(our_sold_24h, ask_demand) - held))로, ask_demand는 harness_check.json restock 행의 필드(없으면 0). "
+                                       "test.py에 our_sold_24h 1, held 0, ask_demand 3, target_held 3 → qty 3 허용, ask_demand 없으면 qty 2 거부를 assert")
+            else:
+                out["problems"].append(f"손님이 직접 묻는 신선식품 재고 부족({what}): 다음 공급창에 pay_guard {{mode:buy, sku:<그 품목 SKU>, item:<품목명>, "
+                                       "qty:목표-보유}. 계란은 판매량 1위 lee-sungsoo처럼 C·B등급 20구")
+        slow = [t for t in json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8")).get("targets", []) if t.get("slow")]
+        if slow:
+            out["problems"].append(f"24시간 넘게 안 팔린 재고 {len(slow)}줄(마감 12-06 예상, 진열 재고는 성적에 안 들어감): "
+                                   + ", ".join(f"{t['name'][:8]} {t['grade']} {t['price']}→{t['target']}" for t in slow[:5])
+                                   + ". stock_and_price {mode:dynamic}로 ops/price_targets.json 목표가 적용, 이 SKU는 팔릴 때까지 재매입 금지")
+        out["high_ticket"] = high_ticket(now, ledger, catalog)
+        cand = [h for h in out["high_ticket"] if h["verdict"].startswith("시험 매입")]
+        if cand:
+            out["problems"].append("고가 품목 시험 매입 후보: " + ", ".join(f"{h['name'] or h['sku']} 원가 {h['unit_cost']:,} 개당 이익 {h['unit_profit']:,}" for h in cand[:3])
+                                   + ". pay_guard는 원가 50,000 넘는 유닛을 거부함(unverified_or_high_ticket_units): harness_check.json high_ticket 행의 verdict가 "
+                                   "'시험 매입 1개 후보'인 sku만 qty 1 허용하도록 pay_guard를 다시 forge할지 판단, 마감 48시간 전부터는 금지 그대로")
+    except Exception as e:
+        out["problems"].append(f"harness_check 수요·재고 점검 오류 {type(e).__name__}: {e}"[:160])
     out["problems"] = persistence(out["problems"], now)
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 90:   # 60 put the shop to sleep 17:26-21:00 on 11-29 with 39M left
