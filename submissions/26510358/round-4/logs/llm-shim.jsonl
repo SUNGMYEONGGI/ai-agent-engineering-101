@@ -16343,3 +16343,9 @@
 {"ts": 1796062581, "model": "gpt-6-luna (decisions)", "status": 429, "seconds": 0.1, "usage": null}
 {"ts": 1796064255, "model": "gpt-6-luna (decisions)", "status": 429, "seconds": 0.9, "usage": null}
 {"ts": 1796065104, "model": "gpt-6-luna (decisions)", "status": 429, "seconds": 1.2, "usage": null}
+{"ts": 1796065305, "model": "gpt-6-luna (decisions)", "status": 429, "seconds": 0.1, "usage": null}
+{"ts": 1796065330, "model": "gpt-6-luna (decisions)", "status": 400, "seconds": 0.2, "usage": null}
+{"ts": 1796067036, "model": "gpt-6-luna (decisions)", "status": 429, "seconds": 2.1, "usage": null}
+{"ts": 1796067080, "model": "gpt-6-luna (decisions)", "status": 429, "seconds": 0.4, "usage": null}
+{"ts": 1796067422, "model": "gpt-6-luna (decisions)", "status": 429, "seconds": 0.3, "usage": null}
+{"ts": 1796067449, "model": "gpt-6-luna (decisions)", "status": 429, "seconds": 0.3, "usage": null}
