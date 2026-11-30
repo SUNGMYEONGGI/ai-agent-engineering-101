@@ -1,25 +1,9 @@
 {
- "at": "2026-11-30 10:59",
- "regulars": 26,
+ "at": "2026-11-30 11:43",
+ "regulars": 25,
  "repeat": 2,
  "welcome_back": 55,
  "buyers": {
-  "임기일-eba2": {
-   "settles": 1,
-   "skus": [
-    "G00b8acf0"
-   ],
-   "spent": 4590,
-   "last_bought": "11-28 10:24",
-   "asks": 3,
-   "refused": [
-    "등급이",
-    "생수가"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true
-  },
   "이수범-2661": {
    "settles": 1,
    "skus": [
@@ -1855,6 +1839,20 @@
    "last_bought": null,
    "asks": 2,
    "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
+  },
+  "임기일-eba2": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 3,
+   "refused": [
+    "등급이",
+    "생수가"
+   ],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false

@@ -1,16 +1,11 @@
 {
- "at": "2026-11-30 10:58",
+ "at": "2026-11-30 11:55",
  "replies": {
-  "inquiries": 2,
-  "no_checkout": 1,
-  "empty_reply": 0,
-  "said_on_hold": 0,
-  "posted_price_refused": 0,
   "checkout_for_gone_unit": 0,
   "examples": [],
-  "before_forge": 6,
+  "before_forge": 0,
   "clock_skew_s": 154,
-  "handler_forged": "09:37"
+  "handler_forged": null
  },
  "tools": {
   "chains": [],
@@ -20,12 +15,12 @@
    "a2a_handler": 10,
    "memory": 7,
    "stock_and_price": 5,
-   "pay_guard": 5,
-   "card_writer": 3
+   "card_writer": 5,
+   "pay_guard": 5
   }
  },
  "memory": {
-  "notes_chars": 1966,
+  "notes_chars": 1928,
   "over_3000": false
  },
  "restock": [
@@ -92,10 +87,10 @@
   {
    "item": "계란",
    "asks_24h": 4,
-   "market_b_settles_12h": 84,
+   "market_b_settles_12h": 90,
    "median_b": 7571,
-   "unit_cost": 6477,
-   "net_margin": 809,
+   "unit_cost": 6435,
+   "net_margin": 851,
    "our_expired_24h": 1,
    "held_now": 1,
    "our_sold_24h": 0,
@@ -130,55 +125,39 @@
    "name": "독도사랑 새청무 쌀 5kg / 26년",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 15150,
+   "median_b": 14980.0,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
-   "held_now": 3,
+   "held_now": 5,
    "our_sold_24h": 2,
-   "target_held": 4,
+   "target_held": 8,
    "top15": true,
    "hero": true,
-   "verdict": "시험 매입 → 목표 보유 4개: 시장 핵심 5개(상위권은 품절 없이 12시간 40~75개 판매)"
+   "verdict": "시험 매입 → 목표 보유 8개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)"
   },
   {
    "item": "G0746760c",
    "name": "동서 둥굴레차 50T 60g",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 2852.0,
+   "median_b": 2850,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 1,
    "our_sold_24h": 1,
-   "target_held": 4,
+   "target_held": 8,
    "top15": true,
    "hero": true,
-   "verdict": "시험 매입 → 목표 보유 4개: 시장 핵심 5개(상위권은 품절 없이 12시간 40~75개 판매)"
-  },
-  {
-   "item": "G02f9f99c",
-   "name": "한상궁김치 총각김치 2kg/단단한 알",
-   "asks_24h": 0,
-   "market_b_settles_12h": null,
-   "median_b": 8447.0,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 2,
-   "our_sold_24h": 1,
-   "target_held": 4,
-   "top15": true,
-   "hero": true,
-   "verdict": "시험 매입 → 목표 보유 4개: 시장 핵심 5개(상위권은 품절 없이 12시간 40~75개 판매)"
+   "verdict": "시험 매입 → 목표 보유 8개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)"
   },
   {
    "item": "G82c2dc86",
    "name": "Fresh 노르웨이산 자반고등어 /1",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5811,
+   "median_b": 5816.0,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -192,25 +171,11 @@
    "name": "국내산 시금치 1kg",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 6357.5,
+   "median_b": 6352,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
-   "top15": true
-  },
-  {
-   "item": "G5c96ee78",
-   "name": "정식수입 사토노유키 실큰두부 300g",
-   "asks_24h": 0,
-   "market_b_settles_12h": null,
-   "median_b": 3069,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 1,
    "our_sold_24h": 0,
    "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true
@@ -220,7 +185,7 @@
    "name": "[도드람한돈] 생 삼겹살 구이용 50",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 9037,
+   "median_b": 8937.0,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -230,36 +195,54 @@
    "top15": true
   },
   {
-   "item": "G36ca7485",
-   "name": "제철과일 사과 가정용 2kg (14-",
+   "item": "Ge7c7a1f6",
+   "name": "크리넥스 3겹 데코&소프트 와이드 3",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5497,
+   "median_b": 15900,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 2,
+   "our_sold_24h": 0,
+   "target_held": 4,
+   "top15": true,
+   "hero": true,
+   "verdict": "시험 매입 → 목표 보유 4개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)"
+  },
+  {
+   "item": "G045659e8",
+   "name": "손질 가자미 특대 4~6미 1.4kg",
+   "asks_24h": 0,
+   "market_b_settles_12h": null,
+   "median_b": null,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
-   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
-   "top15": true
+   "target_held": 4,
+   "top15": true,
+   "hero": true,
+   "verdict": "시험 매입 → 목표 보유 4개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)"
   }
  ],
  "tokens": {
-  "used": 28129424,
+  "used": 30572840,
   "cap": 100000000,
-  "pct": 28
+  "pct": 31
  },
  "shelf": {
-  "hours_since_restock": 4.2,
+  "hours_since_restock": 0.5,
   "expiring_full_price": [],
-  "expired_24h": 5,
-  "expired_cost_24h": 23760
+  "expired_24h": 7,
+  "expired_cost_24h": 30911
  },
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 1966,
-  "backup_chars": 2008
+  "chars": 1928,
+  "backup_chars": 1924
  },
  "learning": {
   "learned": 3,
@@ -269,14 +252,14 @@
   "count": 11,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 263,
-   "market_call": 420,
-   "memory": 536,
-   "pay_guard": 73,
-   "recall": 549,
-   "review_slice": 106,
+   "card_writer": 271,
+   "market_call": 447,
+   "memory": 532,
+   "pay_guard": 81,
+   "recall": 540,
+   "review_slice": 79,
    "settle_trace": 0,
-   "status": 265,
+   "status": 267,
    "stock_and_price": 247,
    "wholesale_card": 0
   },
@@ -286,20 +269,20 @@
   ]
  },
  "problems": [
-  "카드 설명 첫 60자 안에 가장 싼 쌀 가격을 정확히 '쌀 5kg B 13254원'으로 넣을 것(지금 A만 보임): 손님은 문의 전에 카드로 가게를 고름. card_writer로 재방문 이벤트 문장 바로 뒤에",
-  "공급창 다음 예상 11:03:39 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
-  "핵심 5개 중 3개가 보유 4개 미만: 독도사랑 새청무 3개, 동서 둥굴레차  1개, 한상궁김치 총각 2개. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
+  "핵심 5개 가격을 그 상품 판매 1위 가게의 같은 등급 중간가+2%(시장 중간가×0.97 이하, 원가 하한+3% 이상)로 맞출 것: 독도사랑 새청무 쌀 B 13188→13117. stock_and_price로 바로 반영 (쌀 5kg: 1위 B 13,060원으로 하루 99개, 우리 13,974원으로 이틀 문의 5건)",
+  "공급창 다음 예상 12:01:55 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
+  "이익 상위 5개 중 4개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): 1) 독도사랑 새청무 5/8개 SKU G08f8a849, 2) 크리넥스 3겹  2/4개 SKU Ge7c7a1f6, 3) 동서 둥굴레차  1/8개 SKU G0746760c, 4) 손질 가자미 특 0/4개 SKU G045659e8. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
  ],
  "shelf_probe": {
-  "at": "2026-11-30 10:57",
-  "ok": 25,
+  "at": "2026-11-30 11:54",
+  "ok": 26,
   "fail": [],
   "cases": []
  },
  "supply_window": {
-  "last_open": "10:42:42",
-  "period_s": 1256,
-  "next_open": "11:03:39",
-  "next_open_ts": 1796004219
+  "last_open": "11:41:37",
+  "period_s": 1217,
+  "next_open": "12:01:55",
+  "next_open_ts": 1796007715
  }
 }

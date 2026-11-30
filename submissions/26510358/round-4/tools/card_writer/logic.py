@@ -43,10 +43,12 @@ def run(a,kit):
   event=datetime.datetime.fromtimestamp(now,KST).date()==datetime.date(2026,11,30)
   if isinstance(ledger,dict):ledger=ledger.get('entries',ledger.get('ledger'))
   if not isinstance(items,list) or not isinstance(ledger,list) or not isinstance(inv.get('units'),list) or not isinstance(forum,list):raise ValueError('market schema')
-  top=set()
+  top=set();bench_b={}
   for e in (bench.get('top15') or []):
    v=(e.get('sku') or e.get('item')) if isinstance(e,dict) else e if isinstance(e,str) else None
-   if isinstance(v,str):top.add(v)
+   if isinstance(v,str):
+    top.add(v)
+    if isinstance(e,dict) and type(e.get('median_b')) in (int,float) and e['median_b']>0:bench_b[v]=e['median_b']
   sales=defaultdict(list)
   for row in ledger:
    if row.get('kind')!='settle' or row.get('round',4)!=4 or not now-43200<=stamp(row.get('ts'))<=now+5:continue
@@ -61,6 +63,7 @@ def run(a,kit):
    p={k:x[k] for k in ('sku','name','grade','price','warranty_hours') if k in x};p['stock']=len(us);p['expires_at']=min((stamp(u['expires_at']) for u in us if u.get('expires_at')),default=None);products.append(p)
    if any(u.get('kind')=='food' for u in us):foods.add(p['sku'])
    prices=sales.get((x['sku'],x['grade']),[])
+   if not prices and x['grade']=='B' and x['sku'] in bench_b:prices=[bench_b[x['sku']]]
    if not prices and x.get('time_sale') and p['sku'] in foods:prices=[v for g in ('A','B','C') for v in sales.get((x['sku'],g),[])]
    if prices:
     m=statistics.median(prices)
@@ -70,12 +73,12 @@ def run(a,kit):
   nouns=list(dict.fromkeys(noun(p['name']) for p,_,_,_ in eligible))[:8];flash=any(z[3] for z in eligible)
   kinds=len({p['sku'] for p in products});scope='식품 %d종'%len(foods) if foods else '진열 %d종'%kinds
   headline=[DISCOUNT]
-  rice=[p for p,_,_,_ in eligible if '쌀' in p['name'] and '5kg' in p['name'].lower()]
+  rice=[p for p in products if '쌀' in p['name'] and '5kg' in p['name'].lower()]
   if rice:
    bygrade={}
    for p in rice:
     g=p['grade'];bygrade[g]=min(bygrade.get(g,p['price']),p['price'])
-   headline.append('쌀 5kg '+', '.join('%s %s원'%(g,bygrade[g]) for g in sorted(bygrade)))
+   headline.extend('쌀 5kg %s %s원'%(g,price) for g,price in sorted(bygrade.items(),key=lambda z:(z[1],z[0])))
   if event:headline.append(EVENT)
   headline.append(scope)
   if any(p['price']<m for p,m,_,_ in eligible):headline.append('일부 시장가보다 싸게')
