@@ -279,8 +279,8 @@ def restock(now, ledger, catalog):
         h, sd = int(stock.get(sku, 0) or 0), sold_sku.get(sku, 0)
         if sd > h:
             verdict = f"매입: 시장 인기 15위 품목, 보유가 하루 판매({sd}개)만큼 될 때까지, 한 번에 2~3개"
-        elif h == 0:
-            verdict = "시험 매입: 시장 인기 15위 품목, 2개"
+        elif h < 2:      # 11-30 09:30: keep 2 of every top-15 item on the shelf, not only when we hold none
+            verdict = "시험 매입: 시장 인기 15위 품목, 보유 2개까지"
         else:
             continue
         rows.append({"item": sku, "name": str(t.get("name"))[:20], "asks_24h": 0, "market_b_settles_12h": None,
@@ -543,6 +543,14 @@ def run(now=None, ledger=None, catalog=None):
         bad = sum(1 for raw in recent if '"action": "memory"' in raw and "invalid prefix" in raw)
     except OSError:
         bad = 0
+    try:     # 11-30 09:30 owner: the 60,000 top-15 allowance stopped a 둥굴레차 restock (spent 122,392 of 112,423)
+        lim = json.loads((R / "agent_limits.json").read_text(encoding="utf-8"))
+        if int(lim.get("max_pay_per_day") or 0) < int(lim.get("base_pay_per_day") or 0) + 250000 - 1000:
+            out["problems"].append(f"소유자 지시(11-30): 인기 15개 매입 몫을 60,000 → 250,000으로 올림. agent_limits.max_pay_per_day가 "
+                                   f"{lim.get('max_pay_per_day'):,}로 낮아 둥굴레차 매입이 operating_limit으로 막힘. memory를 다시 forge할 것: mode=limits의 "
+                                   "max_pay_per_day = 24h 매출 + 30000 + 250000(인기 15개만), 상한 cap 200000을 owner_limits 값으로 바꿀 것")
+    except (OSError, ValueError, TypeError):
+        pass
     if bad >= 5:
         out["problems"].append(f"memory patch가 최근 600 step에 {bad}번 'invalid prefix'로 거부됨: 옛 줄의 시각을 prefix로 주고 새 시각으로 시작하는 줄을 쓰면 "
                                "v3가 거부함. memory를 다시 forge할 것: prefix는 바꿀 줄을 찾는 데만 쓰고 새 line은 prefix로 시작하지 않아도 되게, test.py에 "
