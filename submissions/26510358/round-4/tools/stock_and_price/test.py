@@ -3,6 +3,21 @@ from pathlib import Path
 from datetime import datetime,timezone,timedelta
 
 def test(run,kit):
+ ledger=run.__globals__['ledger']
+ class Response:
+  def __init__(self,rows):self.rows=rows
+  def raise_for_status(self):pass
+  def json(self):return self.rows
+ class Client:
+  def __init__(self,broken=False):self.broken=broken
+  def get(self,path,params):
+   n=params['after']
+   if n==-1:return Response([{'seq':180}])
+   if self.broken and n==90:return Response([])
+   return Response([{'seq':n+1}])
+ assert len(ledger(Client()))==180
+ try:ledger(Client(True));assert False,'incomplete ledger must fail'
+ except ValueError as e:assert 'incomplete' in str(e)
  base=Path('tmp/test/time_sale_v18');base.mkdir(parents=True,exist_ok=True);paths={k:str(base/f) for k,f in [('catalog_path','c'),('reserve_path','r'),('time_sale_path','t')]};now=datetime(2026,11,29,16,53,tzinfo=timezone(timedelta(hours=9))).timestamp()-155
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
@@ -57,5 +72,7 @@ def test(run,kit):
  r=run(a,kit);assert r['ok'] and ['mong','C',2687] in r['targets_applied'] and ['mong','B',3541] in r['targets_applied'],r
  saved={(x['sku'],x['grade']):x for x in json.loads(Path(paths['catalog_path']).read_text())['items']}
  assert saved['mong','C']['price']==2687 and saved['mong','C']['units']==['m1'] and saved['mong','B']['price']==3541 and saved['mong','B']['units']==['m2']
+ units[0]['name']='[본사공식]  몽 과자';report['problems']=['목표가와 2% 넘게 다른 상품 1개: [본사공식] 몽 C 2833→2687. stock_and_price {mode:dynamic}']
+ r=run(a,kit);assert r['ok'] and ['mong','C',2687] in r['targets_applied'],r
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()

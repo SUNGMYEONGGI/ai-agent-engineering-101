@@ -98,6 +98,9 @@ def run(a,k):
     if len(matches)!=1:return fail('restock_verdict')
     verdict=matches[0];v=str(verdict.get('verdict',''))
     if caps is None:
+     caps=verdict.get('price_caps')
+     if caps is not None and not isinstance(caps,dict):return fail('no_verified_grade_price')
+    if caps is None:
      med=verdict.get('median_b')
      if type(med) not in (int,float) or not 0<med<1000000000:return fail('no_verified_grade_price')
      caps={'A':int(med*0.98),'B':int(med*0.98),'C':int(med*0.8)}

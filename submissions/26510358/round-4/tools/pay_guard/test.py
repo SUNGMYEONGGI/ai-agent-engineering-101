@@ -70,10 +70,18 @@ def test(run,k):
  assert run(freshdup,k)['error']=='restock_verdict'
  expensive=dict(a['fixtures']['quote'][1]);expensive.update(storage=4800,total=14800,pay={'to':'0x'+'1'*40,'wei':'14800000','data':'0xaa'})
  assert run(dict(targeted,fixtures=dict(a['fixtures'],quote=(402,expensive))),k)['error']=='lot_margin'
+ aq=dict(a['fixtures']['quote'][1]);aq.update(units=[{'sku':'rice','cost':10000,'grade':'A'}])
+ priced_row=dict(row,sku='rice',median_b=10000,price_caps={'A':15000,'B':9800,'C':8000})
+ priced=dict(no_caps,files=dict(a['files'],**{'harness_check.json':{'restock':[priced_row]}}),fixtures=dict(a['fixtures'],quote=(402,aq)))
+ assert run(dict(priced,price_caps={'A':10000}),k)['error']=='below_unit_floor'
+ fallback=dict(priced,files=dict(a['files'],**{'harness_check.json':{'restock':[dict(priced_row,price_caps=None)]}}))
+ assert run(fallback,k)['error']=='below_unit_floor'
+ bad=dict(priced,files=dict(a['files'],**{'harness_check.json':{'restock':[dict(priced_row,price_caps='bad')]}}))
+ assert run(bad,k)['error']=='no_verified_grade_price'
  assert not p.read_text()
- r=run(a,k);assert r['error']=='confirm_not_verified' and r['tx_hash']=='0x'+'0'*64,r
+ r=run(priced,k);assert r['error']=='confirm_not_verified' and r['tx_hash']=='0x'+'0'*64,r
  r=run(a,k);assert r.get('error')=='prior_supply_unresolved',r
- b=dict(a,mode='confirm',quote='test-quote',fixtures={'confirm':(200,{'units':[{'sku':'rice','unit':'new','cost':10000,'grade':'B'}]})});assert run(b,k)['units'][0]['unit']=='new'
+ b=dict(a,mode='confirm',quote='test-quote',fixtures={'confirm':(200,{'units':[{'sku':'rice','unit':'new','cost':10000,'grade':'A'}]})});assert run(b,k)['units'][0]['unit']=='new'
  assert run(dict(b,fixtures={}),k)['ok'] and len(json.loads(p.read_text()))==1
  assert run(dict(a,mode='transfer',to='0x'+'2'*40,credits=19000),k)['error']=='daily_limit'
  assert run(dict(a,mode='transfer',to='0x'+'2'*40,credits=26000),k)['error']=='call_limit'

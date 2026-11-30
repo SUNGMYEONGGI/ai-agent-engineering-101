@@ -25,13 +25,16 @@ def fresh_report(report,now):
   return -300<=lag<=1500
  except (KeyError,TypeError,ValueError):return False
 
+def name_starts(full,prefix):
+ return re.sub(r'\s+',' ',str(full)).strip().startswith(re.sub(r'\s+',' ',str(prefix)).strip())
+
 def harness_caps(report,groups,now):
  if not fresh_report(report,now):return {}
  caps={}
  for row in report.get('shelf',{}).get('expiring_full_price',[]):
   n=row.get('name');v=row.get('sale_price');g=row.get('grade')
   if not isinstance(n,str) or len(n)<4 or type(v)!=int or not 0<v<row.get('price',0):continue
-  keys=[k for k,us in groups.items() if k[1]==g and any(soon(u,now) and str(u.get('name','')).startswith(n) for u in us)]
+  keys=[k for k,us in groups.items() if k[1]==g and any(soon(u,now) and name_starts(u.get('name',''),n) for u in us)]
   if len(keys)==1:caps[keys[0]]=min(v,caps.get(keys[0],v))
  return caps
 
@@ -43,7 +46,7 @@ def leader_targets(report,groups,sales,now):
   for name,grade,old,new in re.findall(r'([^:：,;\n]+?)\s+([ABC])\s+(\d+)\s*→\s*(\d+)',text.split(':',1)[-1]):
    name=name.strip();v=int(new)
    if len(name)<4:continue
-   keys=[k for k,us in groups.items() if k[1]==grade and any(str(u.get('name','')).startswith(name) for u in us)]
+   keys=[k for k,us in groups.items() if k[1]==grade and any(name_starts(u.get('name',''),name) for u in us)]
    if len(keys)!=1:continue
    k=keys[0];med=statistics.median(sales[k]) if sales[k] else None
    if med and v<=math.floor(med*.97) and v>=math.ceil(max(floor(u) for u in groups[k])*1.03):out[k]=v
@@ -58,7 +61,7 @@ def harness_targets(report,groups,now):
   for name,grade,old,new in re.findall(r'([^:：,;\n]+?)\s+([ABC])\s+(\d+)\s*→\s*(\d+)',body):
    name=name.strip().rstrip('.');v=int(new)
    if len(name)<4 or v<=0:continue
-   keys=[k for k,us in groups.items() if k[1]==grade and any(str(u.get('name','')).startswith(name) for u in us)]
+   keys=[k for k,us in groups.items() if k[1]==grade and any(name_starts(u.get('name',''),name) for u in us)]
    if len(keys)==1:out[keys[0]]=v
  return out
 
@@ -86,15 +89,15 @@ def ledger(client):
   r=client.get('/api/ledger',params={'after':n});r.raise_for_status();j=r.json();return j if isinstance(j,list) else j.get('data',j.get('entries',j.get('ledger',[])))
  tail=get(-1)
  if not tail:return []
- end=int(tail[-1]['seq']);cur=max(0,end-7000);out=[]
- for _ in range(85):
-  if cur>=end:return out
+ end=int(tail[-1]['seq']);cur=max(0,end-7000);out=[];deadline=time.monotonic()+70
+ while cur<end:
+  if time.monotonic()>deadline:raise ValueError('ledger paging timed out; use mode=time_sale for harness corrections')
   page=get(cur)
-  if not page:break
+  if not page:raise ValueError('ledger paging incomplete; use mode=time_sale for harness corrections')
   nxt=int(page[-1]['seq'])
-  if nxt<=cur:break
+  if nxt<=cur:raise ValueError('ledger paging stalled; use mode=time_sale for harness corrections')
   out.extend(e for e in page if cur<int(e['seq'])<=end);cur=nxt
- raise ValueError('ledger paging incomplete; use mode=time_sale for harness corrections')
+ return out
 
 def run(args,kit):
  try:
