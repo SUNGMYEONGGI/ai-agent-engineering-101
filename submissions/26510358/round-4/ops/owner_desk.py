@@ -775,6 +775,11 @@ def tick():
                 print(f"[desk] time_sale_bridge: {got}", flush=True)
         except Exception as e:
             print(f"[desk] time_sale_bridge: {type(e).__name__}: {e}", flush=True)
+        try:                                              # supply-window clock for the shim's sleeps (11-30 13:05)
+            import market_clock
+            market_clock.pulse()
+        except Exception as e:
+            print(f"[desk] market_clock: {type(e).__name__}: {e}", flush=True)
         try:                                              # every listed item must get a checkout (11-30 09:00)
             import shelf_probe
             pr = shelf_probe.run()

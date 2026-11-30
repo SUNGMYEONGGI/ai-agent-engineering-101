@@ -63,6 +63,58 @@ def rewrite(body):
     return body
 
 
+def market_clock(fresh=30):
+    """ops/market_clock.json, refreshed here when older than `fresh` s (the desk refreshes it every 60 s)."""
+    try:
+        sys.path.insert(0, str(ROOT / "ops"))
+        import market_clock as mc
+        c = mc._load()
+        if time.time() - c.get("at", 0) > fresh:
+            c = mc.pulse() or c
+        return mc, c
+    except Exception:
+        return None, {}
+
+
+def clock_note(body):
+    """MARKET CLOCK (11-30 13:05, owner): while a supply window is open, every step is told so, so the agent buys
+    within the ~2.5 min instead of finding out from a 10-minute-old harness_check."""
+    mc, c = market_clock()
+    if not c.get("open_now"):
+        return body
+    body = dict(body)
+    body["messages"] = list(body.get("messages") or []) + [{"role": "user", "content": (
+        f"MARKET CLOCK: 공급창이 지금 열려 있음 ({c.get('opened_at')} 열림, 보통 약 2.5분 뒤 닫힘). 다른 일보다 먼저 harness_check "
+        "restock 순서대로 핵심 상품 pay_guard. 429면 10~15초 뒤 같은 요청을 다시.")}]
+    return body
+
+
+def bend_sleep(out):
+    """Align the agent's sleep with the market's supply windows (see ops/market_clock.py bend)."""
+    mv = move_of(out)
+    if not mv or mv.get("action") != "sleep":
+        return out
+    try:
+        secs = int(float((mv.get("args") or {}).get("seconds") or 0))
+    except (TypeError, ValueError):
+        return out
+    mc, c = market_clock()
+    if not mc:
+        return out
+    try:
+        probs = json.loads((ROOT / "harness_check.json").read_text(encoding="utf-8")).get("problems") or []
+    except (OSError, ValueError):
+        probs = []
+    new, why = mc.bend(secs, clock=c, forge_pending=any("다시 forge" in str(p) for p in probs))
+    if not why or new == secs:
+        return out
+    args = dict(mv.get("args") or {}, seconds=new)
+    args["why"] = f"{args.get('why', '')} | 시장 시계: {why} ({secs}→{new}s)"[-300:]
+    body = json.loads(out)
+    body["choices"][0]["message"]["content"] = json.dumps(dict(mv, args=args), ensure_ascii=False)
+    return json.dumps(body).encode()
+
+
 CLAUDE_CWD = Path(tempfile.gettempdir()) / "round4-claude-shim"   # empty: no CLAUDE.md or project settings
 LAST_CLAUDE_ERROR = {"why": ""}                                       # logged with the fallback answer
 
@@ -308,7 +360,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         raw = self.rfile.read(int(self.headers.get("content-length") or 0))
         try:
-            body = rewrite(json.loads(raw))
+            body = clock_note(rewrite(json.loads(raw)))
         except (ValueError, TypeError) as e:
             return self.send_error(400, f"bad json: {e}")
         t = time.time()
@@ -367,6 +419,8 @@ class Handler(BaseHTTPRequestHandler):
             out = expand_edits(out, fname, current_tool_files(fname))
             if move_action(out) == "forge_tool":
                 out = guard_forge(out, fname, current_tool_files(fname))
+        if move_action(out) == "sleep":
+            out = bend_sleep(out)
         with self._wlock:
             beat.set()
             self.wfile.write(out)                              # status 200 was already sent; an error body makes the kit retry
