@@ -63,6 +63,26 @@ def rewrite(body):
     return body
 
 
+def goal_patch(body):
+    """GOAL SYNC (11-30 22:40, owner): the kit reads agent.json's goal once at start, so a goal edit waits for a kit
+    restart (~3.5 min down, new tunnel URL). ops/goal_patches.json holds {old, new} sentences already changed in
+    agent.json; every request gets the new sentence in place of the old. 22:33 the agent refused the harness's
+    ask_demand fix because the goal's NO EXPIRY sentence still said 'only up to one day of our own sales'."""
+    try:
+        pats = json.loads((ROOT / "ops" / "goal_patches.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return body
+    pats = pats if isinstance(pats, list) else [pats]
+    for m in body.get("messages") or []:
+        c = m.get("content")
+        if isinstance(c, str):
+            for pt in pats:
+                if pt.get("old") and pt["old"] in c:
+                    c = c.replace(pt["old"], pt.get("new", ""))
+            m["content"] = c
+    return body
+
+
 def market_clock(fresh=30):
     """ops/market_clock.json, refreshed here when older than `fresh` s (the desk refreshes it every 60 s)."""
     try:
@@ -360,7 +380,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         raw = self.rfile.read(int(self.headers.get("content-length") or 0))
         try:
-            body = clock_note(rewrite(json.loads(raw)))
+            body = goal_patch(clock_note(rewrite(json.loads(raw))))
         except (ValueError, TypeError) as e:
             return self.send_error(400, f"bad json: {e}")
         t = time.time()

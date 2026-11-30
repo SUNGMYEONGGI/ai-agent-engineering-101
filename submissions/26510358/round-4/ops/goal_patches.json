@@ -1,0 +1,4 @@
+{
+ "old": "NO EXPIRY: buy fresh food (eggs, vegetables, fish, fruit, kimchi) only up to one day of our own sales of that item (restock verdict: held vs sold), never on speculation.",
+ "new": "NO EXPIRY: buy fresh food (eggs, vegetables, fish, fruit, kimchi) only up to one day of demand for that item: our own sales, or, when buyers ask US for it directly, the restock row's ask_demand (1/8 of a day's direct asks, at most 3; owner 11-30 21:00: 계란 asked by 25 buyers in 24 h while we held 0, because 'our own sales' of an item we never stocked is 0 forever). Never on speculation: no ask_demand and no sales means no fresh buy."
+}

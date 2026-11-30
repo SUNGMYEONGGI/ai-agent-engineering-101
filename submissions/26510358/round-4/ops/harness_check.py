@@ -943,7 +943,8 @@ def run(now=None, ledger=None, catalog=None):
             what = ", ".join(f"{r['item']} 문의 {r['direct_asks_24h']}명·보유 {r['held_now']}/{r['target_held']}" for r in dem)
             if "ask_demand" not in pg:
                 out["problems"].append(f"손님이 직접 묻는 신선식품을 못 들여놓음({what}): pay_guard가 신선식품을 '우리 24시간 판매 - 보유'까지만 허용해서 "
-                                       "안 팔아 본 품목은 영원히 0개. pay_guard를 다시 forge할 것: 신선식품 제한을 allowed=min(allowed, max(0, "
+                                       "안 팔아 본 품목은 영원히 0개. 소유자가 11-30 22:40 목표의 NO EXPIRY 규칙을 '우리 판매 또는 ask_demand'로 바꿨으므로 소유자 규칙과 충돌하지 않음 "
+                                       "(22:33 notes의 '소유자 실판매 상한과 충돌해 미적용'은 옛 규칙 기준). pay_guard를 다시 forge할 것: 신선식품 제한을 allowed=min(allowed, max(0, "
                                        "max(our_sold_24h, ask_demand) - held))로, ask_demand는 harness_check.json restock 행의 필드(없으면 0). "
                                        "test.py에 our_sold_24h 1, held 0, ask_demand 3, target_held 3 → qty 3 허용, ask_demand 없으면 qty 2 거부를 assert")
             else:
