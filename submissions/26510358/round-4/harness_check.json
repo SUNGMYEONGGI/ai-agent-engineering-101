@@ -1,15 +1,15 @@
 {
- "at": "2026-11-30 16:55",
+ "at": "2026-11-30 17:49",
  "replies": {
-  "inquiries": 7,
-  "no_checkout": 1,
+  "inquiries": 6,
+  "no_checkout": 3,
   "empty_reply": 0,
   "said_on_hold": 0,
   "posted_price_refused": 0,
   "checkout_for_gone_unit": 0,
   "examples": [],
   "before_forge": 0,
-  "clock_skew_s": 154,
+  "clock_skew_s": 155,
   "handler_forged": null
  },
  "tools": {
@@ -21,17 +21,17 @@
    "card_writer": 7,
    "memory": 6,
    "pay_guard": 5,
-   "stock_and_price": 3
+   "stock_and_price": 2
   }
  },
  "memory": {
-  "notes_chars": 2387,
+  "notes_chars": 2288,
   "over_3000": false
  },
  "restock": [
   {
    "item": "세제",
-   "asks_24h": 8,
+   "asks_24h": 9,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -56,10 +56,10 @@
   {
    "item": "우유",
    "asks_24h": 4,
-   "market_b_settles_12h": 6,
+   "market_b_settles_12h": 5,
    "median_b": 10900,
-   "unit_cost": 9587,
-   "net_margin": 994,
+   "unit_cost": 9876,
+   "net_margin": 705,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
@@ -70,8 +70,8 @@
    "asks_24h": 4,
    "market_b_settles_12h": 1,
    "median_b": 7900,
-   "unit_cost": 5900,
-   "net_margin": 1711,
+   "unit_cost": 5892,
+   "net_margin": 1719,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
@@ -80,14 +80,26 @@
   {
    "item": "계란",
    "asks_24h": 4,
-   "market_b_settles_12h": 84,
-   "median_b": 7503,
-   "unit_cost": 6624,
-   "net_margin": 594,
+   "market_b_settles_12h": 82,
+   "median_b": 7500,
+   "unit_cost": 6636,
+   "net_margin": 579,
    "our_expired_24h": 1,
    "held_now": 0,
    "our_sold_24h": 1,
    "verdict": "이윤은 있지만 폐기 이력: 하루 안에 팔 만큼(2~3개)"
+  },
+  {
+   "item": "치약",
+   "asks_24h": 4,
+   "market_b_settles_12h": 0,
+   "median_b": null,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
    "item": "된장",
@@ -103,19 +115,7 @@
   },
   {
    "item": "라면",
-   "asks_24h": 3,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
-  },
-  {
-   "item": "치약",
-   "asks_24h": 3,
+   "asks_24h": 2,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -130,7 +130,7 @@
    "name": "Fresh 노르웨이산 자반고등어 /1",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5840,
+   "median_b": 5861,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -160,7 +160,7 @@
    "name": "국내산 시금치 1kg",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 6354.0,
+   "median_b": 6380,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -174,7 +174,7 @@
    "name": "[도드람한돈] 생 삼겹살 구이용 50",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 8400.0,
+   "median_b": 8400,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -184,24 +184,38 @@
    "top15": true,
    "hero": true,
    "verdict": "시험 매입 → 목표 보유 4개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)"
+  },
+  {
+   "item": "G42d033fd",
+   "name": "국내산 부추 1kg/ 아삭한 식감 신",
+   "asks_24h": 0,
+   "market_b_settles_12h": null,
+   "median_b": 5252,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
+   "top15": true
   }
  ],
  "tokens": {
-  "used": 43258106,
+  "used": 45329750,
   "cap": 100000000,
-  "pct": 43
+  "pct": 45
  },
  "shelf": {
-  "hours_since_restock": 1.1,
+  "hours_since_restock": 0.7,
   "expiring_full_price": [],
-  "expired_24h": 4,
-  "expired_cost_24h": 16726
+  "expired_24h": 3,
+  "expired_cost_24h": 12547
  },
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2387,
-  "backup_chars": 2379
+  "chars": 2288,
+  "backup_chars": 2308
  },
  "learning": {
   "learned": 4,
@@ -211,15 +225,15 @@
   "count": 11,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 277,
-   "market_call": 494,
-   "memory": 501,
-   "pay_guard": 181,
-   "recall": 538,
-   "review_slice": 32,
+   "card_writer": 276,
+   "market_call": 506,
+   "memory": 489,
+   "pay_guard": 197,
+   "recall": 542,
+   "review_slice": 29,
    "settle_trace": 0,
    "status": 267,
-   "stock_and_price": 252,
+   "stock_and_price": 256,
    "wholesale_card": 0
   },
   "unused": [
@@ -228,22 +242,21 @@
   ]
  },
  "problems": [
-  "시장 인기 15개 중 잘 안 버려지는 10개 가운데 8개만 보유(목표 9개, 신선식품 5개는 우리 하루 판매량만큼만): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2} → Fresh 노르웨이산  G82c2dc86 B중간가 5840, 당일수확 GAP인증 쌈 G1f5bc355 B중간가 5799",
-  "핵심 5개 가격을 그 상품 판매 1위 가게의 같은 등급 중간가-1%(시장 중간가×0.97 이하, 원가 하한+3% 이상)로 맞출 것: 독도사랑 새청무 쌀 B 12078→12061. stock_and_price로 바로 반영 (쌀 5kg: 1위 B 13,060원으로 하루 99개, 우리 13,974원으로 이틀 문의 5건)",
-  "공급창 다음 예상 17:06:43 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
-  "이익 상위 5개 중 2개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): 1) Fresh 노르 0/4개 SKU G82c2dc86, 2) [도드람한돈]  1/4개 SKU G6e208aec. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
+  "시장 인기 15개 중 잘 안 버려지는 10개 가운데 8개만 보유(목표 9개, 신선식품 5개는 우리 하루 판매량만큼만): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2} → Fresh 노르웨이산  G82c2dc86 B중간가 5861, 당일수확 GAP인증 쌈 G1f5bc355 B중간가 5799",
+  "공급창 다음 예상 18:06:00 (주기 약 19분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
+  "이익 상위 5개 중 2개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): 1) [도드람한돈]  1/4개 SKU G6e208aec, 2) Fresh 노르 0/4개 SKU G82c2dc86. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
  ],
  "shelf_probe": {
-  "at": "2026-11-30 16:54",
+  "at": "2026-11-30 17:48",
   "ok": 29,
   "fail": [],
   "cases": []
  },
  "supply_window": {
-  "last_open": "",
-  "period_s": 1204,
-  "next_open": "17:06:43",
-  "next_open_ts": 1796026003,
-  "open_now": false
+  "last_open": "17:46:34",
+  "period_s": 1166,
+  "next_open": "18:06:00",
+  "next_open_ts": 1796029560,
+  "open_now": true
  }
 }
