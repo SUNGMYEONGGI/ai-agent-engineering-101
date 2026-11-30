@@ -1,23 +1,9 @@
 {
- "at": "2026-12-01 00:42",
- "regulars": 28,
+ "at": "2026-12-01 01:42",
+ "regulars": 27,
  "repeat": 2,
  "welcome_back": 56,
  "buyers": {
-  "오봉수-0d4e": {
-   "settles": 1,
-   "skus": [
-    "G51044bd3"
-   ],
-   "spent": 4843,
-   "last_bought": "11-29 04:08",
-   "asks": 4,
-   "refused": [],
-   "grade_floor": null,
-   "missed": 3,
-   "welcome_back": false,
-   "bought_before": true
-  },
   "임태훈-89af": {
    "settles": 3,
    "skus": [
@@ -636,9 +622,8 @@
    "asks": 5,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "장주원-d713": {
    "settles": 0,
@@ -2295,9 +2280,8 @@
     "다른"
    ],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "김순자-ab0e": {
    "settles": 0,
@@ -2322,6 +2306,18 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false
+  },
+  "오봉수-0d4e": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 4,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 3,
+   "welcome_back": true,
+   "bought_before": true
   },
   "강주석-59a1": {
    "settles": 0,
@@ -2911,6 +2907,21 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false
+  },
+  "성영기-5b11": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [
+    "짜리는",
+    "시간"
+   ],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   }
  }
 }
