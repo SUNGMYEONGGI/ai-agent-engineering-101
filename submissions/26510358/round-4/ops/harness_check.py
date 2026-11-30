@@ -328,7 +328,9 @@ def price_targets(now, ledger, catalog_items):
             fh = _handler_floor(max(costs))
             med = statistics.median(d["amount"] for d in sold) if len(sold) >= 3 else None
             tgt = max(int(fh * 1.05), int(med * 0.92)) if med else int(fh * 1.05)
-            if tgt < x["price"]:
+            tgt = min(tgt, x["price"])     # a slow item is never raised to its markdown target
+            if True:    # 23:07: emitted only while tgt < price, so once applied the target vanished and stock_and_price's
+                        # default (.85 x list price) put 아텔라 C back from 2386 to 4207. A slow item always carries its target.
                 out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
                             "target": tgt, "why": f"{int(min(age) // 3600)}시간 보유·24시간 판매 0: 원가 하한+5%"
                             + (" 또는 시장 중간가-8%" if med else "") + "로 내려 크레딧으로 바꿈", "slow": True,
@@ -950,7 +952,8 @@ def run(now=None, ledger=None, catalog=None):
             else:
                 out["problems"].append(f"손님이 직접 묻는 신선식품 재고 부족({what}): 다음 공급창에 pay_guard {{mode:buy, sku:<그 품목 SKU>, item:<품목명>, "
                                        "qty:목표-보유}. 계란은 판매량 1위 lee-sungsoo처럼 C·B등급 20구")
-        slow = [t for t in json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8")).get("targets", []) if t.get("slow")]
+        slow = [t for t in json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8")).get("targets", [])
+                if t.get("slow") and t["price"] > t["target"] + max(30, t["target"] * 0.02)]
         if slow:
             out["problems"].append(f"24시간 넘게 안 팔린 재고 {len(slow)}줄(마감 12-06 예상, 진열 재고는 성적에 안 들어감): "
                                    + ", ".join(f"{t['name'][:8]} {t['grade']} {t['price']}→{t['target']}" for t in slow[:5])
