@@ -536,13 +536,18 @@ def run(now=None, ledger=None, catalog=None):
         out["problems"].append(f"memory 도구가 3시간 안에 notes.md를 {w}번 300자 미만으로 지움(mode patch를 지원하지 않음): memory를 섹션 patch 지원으로 다시 forge할 것")
     if lg["kept_without_learned"]:
         out["problems"].append("유지된 실험인데 LEARNED가 없음: " + " | ".join(lg["kept_without_learned"][:2]))
-    if tu["count"] > 9 and tu["unused"]:
-        out["problems"].append(f"도구 {tu['count']}개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 {', '.join(tu['unused'])}는 합치거나 쓰지 말 것")
+    # 11-30 09:15: the kit cannot delete a tool, so "11개 → 9" never cleared and its 60-min hint sent the agent to re-forge
+    # market_call v46-v48 for nothing. Count only tools in use; an unused tool is already retired.
+    active = tu["count"] - len(tu["unused"])
+    if active > 9:
+        out["problems"].append(f"쓰는 도구 {active}개(목표 9): 역할이 겹치는 도구를 하나로 합칠 것")
     tb = time_sale_blocked(now)
     if tb:
-        out["problems"].append(f"타임세일 진열 {len(tb)}개를 결제서로 못 팖({', '.join(tb[:4])}): a2a_handler를 다시 forge할 것. time_sale_losses.json 키는 "
+        out["problems"].append(f"타임세일 진열 {len(tb)}개는 a2a_handler 혼자서는 결제서를 못 냄({', '.join(tb[:4])}): a2a_handler를 다시 forge할 것. time_sale_losses.json 키는 "
                                "'u-xxx:가격'인데 a2a_handler의 time_sale_entries()가 'u-'로 시작하고 유닛 id와 정확히 같지 않은 키를 버림 → is_time_sale False → "
-                               "'판매가를 확인 중'. 값의 unit 필드를 쓰거나 키를 ':' 앞까지 비교할 것, test.py에 'u-xxx:가격' 키 사례 추가 (지금은 desk의 ops/time_sale_bridge.py가 loss_reservations.json에 임시로 옮겨 적고 있음)")
+                               "'판매가를 확인 중'. 값의 unit 필드를 쓰거나 키를 ':' 앞까지 비교할 것. test.py에 이 assert를 그대로 넣을 것(v45·v46 모두 실패): "
+                               "assert time_sale_entries({'u-6f4414f930c0:4194': {'unit': 'u-6f4414f930c0', 'sku': 'Gab7c8b3d', 'price': 4194, 'loss': 1923}})[0]['unit'] == 'u-6f4414f930c0' "
+                               "(지금은 desk의 ops/time_sale_bridge.py가 loss_reservations.json에 임시로 옮겨 적어 팔리고는 있음)")
     try:     # ops/shelf_probe.py (desk, every minute): the live handler's own answer for each listed item and past bad cases
         pr = json.loads((R / "ops" / "shelf_probe.json").read_text(encoding="utf-8"))
         out["shelf_probe"] = {"at": pr.get("at"), "ok": len(pr.get("ok") or []), "fail": pr.get("fail") or [],
@@ -555,7 +560,8 @@ def run(now=None, ledger=None, catalog=None):
             out["problems"].append(f"손님이 묻지 않은 상품으로 결제서 발급 {len(pr['cases'])}건(재현됨): "
                                    + " | ".join(f"{c['at']} {c['why']} → {', '.join(c['sent'])}" for c in pr["cases"][:3])
                                    + ". a2a_handler를 다시 forge할 것: 품목은 손님이 사려는 것만(곁들임·설명·다른 상품명 속 단어는 품목 아님), "
-                                   "'타 먹을/봉지/스틱/믹스' 커피에는 캔·병 음료 금지, 맞는 상품이 없으면 결제서 없이 '없음'. 세 문장을 test.py 회귀 사례로 넣을 것 (ops/shelf_probe.py CASES)")
+                                   "'타 먹을/봉지/스틱/믹스' 커피에는 캔·병 음료 금지, 맞는 상품이 없으면 결제서 없이 '없음'. test.py에 세 문장을 넣고 각각 "
+                                   "parse() 결과에 커피(1번)·치즈(2번)가 품목으로 없고, 3번은 337ml 캔커피 결제서가 없음을 assert할 것. 전문은 ops/shelf_probe.py CASES (v46도 3건 모두 재현됨)")
     except (OSError, ValueError):
         pass
     try:     # 11-30 재방문 이벤트 (owner): buyer_profiles marks 48 h no-checkout buyers welcome_back -> handler's 5% applies
