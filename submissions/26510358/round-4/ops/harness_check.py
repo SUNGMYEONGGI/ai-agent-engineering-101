@@ -239,6 +239,58 @@ def hero_prices(now, ledger, catalog_items):
     return out
 
 
+def price_targets(now, ledger, catalog_items):
+    """DYNAMIC PRICING (11-30 10:35, owner): a target price for every item we list (not time sales), written to
+    ops/price_targets.json for the agent's stock_and_price mode=dynamic to apply each run. Data, not a tool:
+      base   = min(market median of this SKU+grade in 12 h x 0.97, the top seller's median x 1.02)   (lee-sungsoo)
+      demand = +3% when we sold 2+ of the SKU in 6 h and hold 1 or none (selling out faster than supply)
+      floor  = a2a_handler floor for our highest unit cost x 1.03 (never a loss)
+    Items with fewer than 5 market settles of that grade in 12 h get no target (keep the agent's own price)."""
+    try:
+        units = (json.loads((R / "ops" / "shelf_units.json").read_text(encoding="utf-8")).get("units") or {})
+    except (OSError, ValueError):
+        units = {}
+    sys.path.insert(0, str(R / "ops"))
+    from time_sale_bridge import _handler_floor
+    settles = [e for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 43200 and isinstance((e.get("data") or {}).get("amount"), int)]
+    ours6 = Counter(e["data"].get("sku") for e in settles if e["data"].get("shop") == SHOP_URL and now - e["ts"] <= 21600)
+    out = []
+    for x in catalog_items or []:
+        if not isinstance(x.get("price"), int) or x.get("time_sale") or not x.get("units"):
+            continue
+        sold = [e["data"] for e in settles if e["data"].get("sku") == x["sku"] and e["data"].get("grade") == x.get("grade")]
+        costs = [units[u]["cost"] for u in x["units"] if u in units and "cost" in units[u]]
+        if len(sold) < 5 or not costs:
+            continue
+        amounts = [d["amount"] for d in sold]
+        top_shop, _ = Counter(d.get("shop") for d in sold).most_common(1)[0]
+        lead = [d["amount"] for d in sold if d.get("shop") == top_shop]
+        target = int(statistics.median(amounts) * 0.97)
+        if len(lead) >= 5:
+            target = min(target, int(statistics.median(lead) * 1.02))
+        why = "시장·1위 기준"
+        if ours6.get(x["sku"], 0) >= 2 and len(x["units"]) <= 1:
+            target, why = int(target * 1.03), "6시간 2개+ 판매·재고 1개 이하 +3%"
+        floor = int(_handler_floor(max(costs)) * 1.03)
+        if target < floor:
+            if floor > statistics.median(amounts):      # bought dearer than the market sells it: raising will not sell
+                out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
+                            "target": None, "why": "원가가 시장 중간가보다 높음: 가격 유지, 이 등급 재매입 금지",
+                            "market_12h": len(sold), "median": int(statistics.median(amounts)), "floor": floor})
+                continue
+            target, why = floor, "원가 하한+3%"
+        if target > x["price"] and why == "원가 하한+3%":
+            continue                                    # never raise just to meet our own floor
+        out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
+                    "target": target, "why": why, "market_12h": len(sold), "median": int(statistics.median(amounts)),
+                    "top_shop_median": int(statistics.median(lead)) if len(lead) >= 5 else None, "floor": floor})
+    doc = {"at": time.strftime("%F %H:%M", time.localtime(now)), "rule": price_targets.__doc__.strip().splitlines()[0], "targets": out}
+    tmp = R / "ops" / "price_targets.json.tmp"
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(R / "ops" / "price_targets.json")
+    return out
+
+
 def restock(now, ledger, catalog):
     asks = Counter()
     for r in lines(R / "wanted.jsonl"):
@@ -641,6 +693,17 @@ def run(now=None, ledger=None, catalog=None):
     except (OSError, ValueError):
         pass
     try:     # 11-30 재방문 이벤트 (owner): buyer_profiles marks 48 h no-checkout buyers welcome_back -> handler's 5% applies
+        pt = price_targets(now, ledger, (json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []))
+        off = [t for t in pt if t.get("target") and abs(t["price"] - t["target"]) > max(30, t["target"] * 0.02)]
+        has_dyn = "price_targets" in (R / "tools/stock_and_price/logic.py").read_text(encoding="utf-8")
+        if off and not has_dyn:
+            out["problems"].append(f"다이나믹 프라이싱: ops/price_targets.json(10분마다 하네스가 계산)에 목표가와 2% 넘게 다른 상품 {len(off)}개("
+                                   + ", ".join(f"{t['name'][:8]} {t['grade']} {t['price']}→{t['target']}" for t in off[:4])
+                                   + "). stock_and_price를 다시 forge할 것: mode=dynamic이 ops/price_targets.json의 targets를 읽어 time_sale이 아닌 "
+                                   "같은 sku·grade 진열가를 target으로 바꾸고(target<floor면 건너뜀), 매 실행 첫 가격 점검에서 부를 것. test.py에 목표가 적용·floor 거부 사례")
+        elif off:
+            out["problems"].append(f"목표가와 2% 넘게 다른 상품 {len(off)}개: " + ", ".join(f"{t['name'][:8]} {t['grade']} {t['price']}→{t['target']}" for t in off[:4])
+                                   + ". stock_and_price {mode:dynamic} 실행")
         card = json.loads((R / "card.json").read_text(encoding="utf-8"))
         bp = json.loads((R / "buyer_profiles.json").read_text(encoding="utf-8"))
         if bp.get("welcome_back") and now < 1796050800 and "재방문 이벤트" not in str(card.get("description") or ""):
