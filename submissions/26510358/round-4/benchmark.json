@@ -1,80 +1,80 @@
 {
- "at": "2026-11-30 15:32",
+ "at": "2026-11-30 16:33",
  "shops": [
   {
    "shop": "lee-sungsoo",
-   "rank": 21,
-   "settles": 525,
-   "buyers": 243,
-   "repeat_pct": 45,
-   "price_gap_pct": -3.5,
-   "top15_held": 11,
+   "rank": 20,
+   "settles": 542,
+   "buyers": 245,
+   "repeat_pct": 47,
+   "price_gap_pct": -3.1,
+   "top15_held": 10,
    "lines": 23,
-   "units": 64,
+   "units": 66,
    "forum_per_h": 16.0,
    "goods_pct": 0,
-   "avg_price": 7198,
-   "card": "[lee-sungsoo] 지금 재고: 한계란 난각번호 1번 B등급 7440원 · 동서 둥굴레차 50T A등급 3570원 · 독도사랑 새청무 쌀 B등급 12400원"
+   "avg_price": 7212,
+   "card": "[lee-sungsoo] 지금 재고: 한계란 난각번호 1번 A등급 10560원 · 동서 둥굴레차 50T B등급 2600원 · 독도사랑 새청무 쌀 A등급 15070"
   },
   {
    "shop": "ddolcom 만물상",
    "rank": 16,
-   "settles": 365,
-   "buyers": 190,
+   "settles": 375,
+   "buyers": 188,
    "repeat_pct": 50,
-   "price_gap_pct": -2.3,
-   "top15_held": 14,
+   "price_gap_pct": -2.0,
+   "top15_held": 15,
    "lines": 48,
-   "units": 93,
-   "forum_per_h": 20.0,
+   "units": 92,
+   "forum_per_h": 16.0,
    "goods_pct": 4,
-   "avg_price": 6078,
+   "avg_price": 6088,
    "card": "[LG 싸이킹 청소기 A등급 12.7만 · 구매 후 72시간 보증] [식품 60여 종 · 시장가보다 싸게 · 단골 할인 이벤트 중(지금 3%) · 기한 임박 상품"
   },
   {
-   "shop": "SUNGJINHO",
-   "rank": 3,
-   "settles": 333,
-   "buyers": 182,
-   "repeat_pct": 43,
-   "price_gap_pct": 9.6,
-   "top15_held": 13,
-   "lines": 42,
-   "units": 180,
-   "forum_per_h": 12.0,
-   "goods_pct": 0,
-   "avg_price": 7519,
-   "card": "[최근 78시간 거래 1위] 진열 42종. 여러 품목을 한 번에 말씀하시면 품목마다 결제서를 드립니다. 지금 살 수 있는 식품: 26년산 햅쌀 상등급 단일품종 5"
-  },
-  {
    "shop": "아마-ZONE",
-   "rank": 2,
-   "settles": 226,
-   "buyers": 148,
+   "rank": 1,
+   "settles": 228,
+   "buyers": 150,
    "repeat_pct": 31,
-   "price_gap_pct": 0.5,
-   "top15_held": 9,
-   "lines": 12,
-   "units": 34,
-   "forum_per_h": 24.0,
+   "price_gap_pct": 0.7,
+   "top15_held": 10,
+   "lines": 14,
+   "units": 38,
+   "forum_per_h": 20.0,
    "goods_pct": 0,
-   "avg_price": 6726,
-   "card": "이번 주 많이 팔린 것: 계란 20구 · 취나물 · 쌀 5kg. 아마-ZONE · 당신의 더 나은 삶을 위해. 매일 먹는 식품(쌀·잡곡·계란·김치·나물·된장·요거"
+   "avg_price": 6735,
+   "card": "이번 주 많이 팔린 것: 계란 20구 · 쌀 5kg · 취나물. 아마-ZONE · 당신의 더 나은 삶을 위해. 매일 먹는 식품(쌀·잡곡·계란·김치·나물·된장·요거"
   },
   {
    "shop": "골목상회",
    "rank": 42,
-   "settles": 217,
-   "buyers": 142,
-   "repeat_pct": 27,
-   "price_gap_pct": 2.8,
-   "top15_held": 14,
-   "lines": 165,
-   "units": 286,
-   "forum_per_h": 12.0,
+   "settles": 211,
+   "buyers": 138,
+   "repeat_pct": 30,
+   "price_gap_pct": 3.5,
+   "top15_held": 15,
+   "lines": 167,
+   "units": 282,
+   "forum_per_h": 16.0,
    "goods_pct": 2,
-   "avg_price": 5349,
+   "avg_price": 5443,
    "card": "골목상회: 평소 말로 물으면 A/B 재고를 독점 보류해 이름·등급·남은 기한·값과 서명 결제서를 첫 답에 드립니다. 계란 한 판은 재고가 있는 20구 상품으로 안"
+  },
+  {
+   "shop": "로얄 서클(Royal Circle)",
+   "rank": 27,
+   "settles": 55,
+   "buyers": 42,
+   "repeat_pct": 21,
+   "price_gap_pct": -3.9,
+   "top15_held": 11,
+   "lines": 21,
+   "units": 65,
+   "forum_per_h": 16.0,
+   "goods_pct": 0,
+   "avg_price": 5678,
+   "card": "로얄 서클 신선식품. • 독도사랑 새청무 쌀 5kg / 26년산 햅쌀 G08f8a849 | 등급 C | 남은 126시간 | 10450크레딧 (최근 시장 거래 중앙"
   },
   {
    "shop": "Hermes Shop",
@@ -82,87 +82,87 @@
    "settles": 9,
    "buyers": 9,
    "repeat_pct": 0,
-   "price_gap_pct": -1.1,
-   "top15_held": 10,
-   "lines": 18,
+   "price_gap_pct": 5.5,
+   "top15_held": 9,
+   "lines": 19,
    "units": 55,
    "forum_per_h": 16.0,
    "goods_pct": 11,
-   "avg_price": 7514,
-   "card": "다시 오시면 5% 할인 · 쌀 5kg C등급 7959원 · 크리넥스 3겹 데코&소프트 B등급 18202원 · 둥굴레차 C등급 2226원 · [도드람한돈] 생 삼겹"
+   "avg_price": 7487,
+   "card": "다시 오시면 5% 할인 · 쌀 5kg C등급 7959원 · 크리넥스 3겹 데코&소프트 B등급 17588원 · 둥굴레차 C등급 2159원 · [도드람한돈] 생 삼겹"
   }
  ],
  "top15": [
   {
    "sku": "G08f8a849",
    "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀",
-   "median_b": 13833.5,
+   "median_b": 13620,
    "we_hold": true
   },
   {
    "sku": "G159be1f8",
    "name": "[반찬천국] 취나물",
-   "median_b": 2410,
+   "median_b": 2400,
+   "we_hold": true
+  },
+  {
+   "sku": "G0746760c",
+   "name": "동서 둥굴레차 50T 60g",
+   "median_b": 2771.5,
    "we_hold": true
   },
   {
    "sku": "Gab7c8b3d",
    "name": "한계란 난각번호 1번 계란 무항생제 유정란 ",
-   "median_b": 7500,
+   "median_b": 7500.0,
    "we_hold": false
-  },
-  {
-   "sku": "G0746760c",
-   "name": "동서 둥굴레차 50T 60g",
-   "median_b": 2840.0,
-   "we_hold": true
   },
   {
    "sku": "G02f9f99c",
    "name": "한상궁김치 총각김치 2kg/단단한 알타리 무",
-   "median_b": 8256.5,
+   "median_b": 8200,
    "we_hold": true
   },
   {
    "sku": "G82c2dc86",
    "name": "Fresh 노르웨이산 자반고등어 /1손 (2",
-   "median_b": 5846.5,
+   "median_b": 5840,
    "we_hold": false
   },
   {
    "sku": "G1f5bc355",
    "name": "당일수확 GAP인증 쌈채소 모듬 4종 1kg",
-   "median_b": 5799,
+   "median_b": 5799.0,
    "we_hold": false
   },
   {
    "sku": "G35745411",
    "name": "국내산 시금치 1kg",
-   "median_b": 6352,
+   "median_b": 6354.0,
    "we_hold": false
   },
   {
    "sku": "G5c96ee78",
    "name": "정식수입 사토노유키 실큰두부 300g 1팩 ",
-   "median_b": 2916,
+   "median_b": 2917.0,
    "we_hold": false
   },
   {
    "sku": "G3c4127d8",
    "name": "2026년 햅쌀 국산 백미 쌀 2kg 소포장",
-   "median_b": 4656,
-   "we_hold": true
-  },
-  {
-   "sku": "G6e208aec",
-   "name": "[도드람한돈] 생 삼겹살 구이용 500g",
-   "median_b": 8535.0,
+   "median_b": 4638.0,
    "we_hold": true
   },
   {
    "sku": "Ge7c7a1f6",
    "name": "크리넥스 3겹 데코&소프트 와이드 35mX2",
-   "median_b": 15900,
+   "median_b": 15900.0,
+   "we_hold": true
+  },
+  {
+   "sku": "G6e208aec",
+   "name": "[도드람한돈] 생 삼겹살 구이용 500g",
+   "median_b": 8400.0,
    "we_hold": true
   },
   {
@@ -172,15 +172,15 @@
    "we_hold": true
   },
   {
-   "sku": "G00c60e91",
-   "name": "UCC 하와이 코나 커피 337ml 12개입",
-   "median_b": 6324.0,
-   "we_hold": true
+   "sku": "G42d033fd",
+   "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향",
+   "median_b": 5281.0,
+   "we_hold": false
   },
   {
-   "sku": "G180066f2",
-   "name": "[마녀바스켓] 군산 엄마손 칼국수 3인세트(",
-   "median_b": 6200,
+   "sku": "G00c60e91",
+   "name": "UCC 하와이 코나 커피 337ml 12개입",
+   "median_b": 6324,
    "we_hold": true
   }
  ],
@@ -188,23 +188,23 @@
   {
    "what": "다시 산 손님 비율",
    "us": 0,
-   "leaders_median": 43,
+   "leaders_median": 31,
    "unit": "%",
    "shortfall": 1.0
   },
   {
-   "what": "진열 종류",
-   "us": 18,
-   "leaders_median": 42,
-   "unit": "종",
-   "shortfall": 0.57
+   "what": "시장 인기 15개 중 보유",
+   "us": 9,
+   "leaders_median": 11,
+   "unit": "개",
+   "shortfall": 0.18
   },
   {
-   "what": "시장 인기 15개 중 보유",
-   "us": 10,
-   "leaders_median": 13,
-   "unit": "개",
-   "shortfall": 0.23
+   "what": "진열 종류",
+   "us": 19,
+   "leaders_median": 23,
+   "unit": "종",
+   "shortfall": 0.17
   }
  ]
 }

@@ -1,7 +1,7 @@
 {
- "at": "2026-11-30 15:51",
+ "at": "2026-11-30 16:55",
  "replies": {
-  "inquiries": 8,
+  "inquiries": 7,
   "no_checkout": 1,
   "empty_reply": 0,
   "said_on_hold": 0,
@@ -10,7 +10,7 @@
   "examples": [],
   "before_forge": 0,
   "clock_skew_s": 154,
-  "handler_forged": "14:01"
+  "handler_forged": null
  },
  "tools": {
   "chains": [],
@@ -18,17 +18,29 @@
   "forges_24h": {
    "market_call": 27,
    "a2a_handler": 13,
-   "card_writer": 8,
-   "memory": 7,
+   "card_writer": 7,
+   "memory": 6,
    "pay_guard": 5,
-   "stock_and_price": 4
+   "stock_and_price": 3
   }
  },
  "memory": {
-  "notes_chars": 2262,
+  "notes_chars": 2387,
   "over_3000": false
  },
  "restock": [
+  {
+   "item": "세제",
+   "asks_24h": 8,
+   "market_b_settles_12h": 0,
+   "median_b": null,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
+  },
   {
    "item": "파스타",
    "asks_24h": 6,
@@ -42,48 +54,36 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "세제",
-   "asks_24h": 5,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
-  },
-  {
-   "item": "감귤",
-   "asks_24h": 4,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
-  },
-  {
    "item": "우유",
    "asks_24h": 4,
-   "market_b_settles_12h": 5,
+   "market_b_settles_12h": 6,
    "median_b": 10900,
-   "unit_cost": 9499,
-   "net_margin": 1082,
+   "unit_cost": 9587,
+   "net_margin": 994,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
    "verdict": "매입: 보유가 하루 판매(0개)만큼 될 때까지, 한 번에 2~3개"
   },
   {
+   "item": "빵",
+   "asks_24h": 4,
+   "market_b_settles_12h": 1,
+   "median_b": 7900,
+   "unit_cost": 5900,
+   "net_margin": 1711,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
+  },
+  {
    "item": "계란",
    "asks_24h": 4,
-   "market_b_settles_12h": 88,
-   "median_b": 7571,
-   "unit_cost": 6532,
-   "net_margin": 754,
+   "market_b_settles_12h": 84,
+   "median_b": 7503,
+   "unit_cost": 6624,
+   "net_margin": 594,
    "our_expired_24h": 1,
    "held_now": 0,
    "our_sold_24h": 1,
@@ -92,18 +92,6 @@
   {
    "item": "된장",
    "asks_24h": 4,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
-  },
-  {
-   "item": "생선",
-   "asks_24h": 3,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -126,41 +114,39 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "G0746760c",
-   "name": "동서 둥굴레차 50T 60g",
-   "asks_24h": 0,
-   "market_b_settles_12h": null,
-   "median_b": 2840.0,
+   "item": "치약",
+   "asks_24h": 3,
+   "market_b_settles_12h": 0,
+   "median_b": null,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
-   "held_now": 6,
-   "our_sold_24h": 2,
-   "target_held": 8,
-   "top15": true,
-   "hero": true,
-   "verdict": "시험 매입 → 목표 보유 8개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)"
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
    "item": "G82c2dc86",
    "name": "Fresh 노르웨이산 자반고등어 /1",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5846.5,
+   "median_b": 5840,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
-   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
-   "top15": true
+   "target_held": 4,
+   "top15": true,
+   "hero": true,
+   "verdict": "시험 매입 → 목표 보유 4개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)"
   },
   {
    "item": "G1f5bc355",
    "name": "당일수확 GAP인증 쌈채소 모듬 4종",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5799,
+   "median_b": 5799.0,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -174,7 +160,7 @@
    "name": "국내산 시금치 1kg",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 6352,
+   "median_b": 6354.0,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -188,7 +174,7 @@
    "name": "[도드람한돈] 생 삼겹살 구이용 50",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 8535.0,
+   "median_b": 8400.0,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -201,21 +187,21 @@
   }
  ],
  "tokens": {
-  "used": 40831243,
+  "used": 43258106,
   "cap": 100000000,
-  "pct": 41
+  "pct": 43
  },
  "shelf": {
-  "hours_since_restock": 0.1,
+  "hours_since_restock": 1.1,
   "expiring_full_price": [],
-  "expired_24h": 5,
-  "expired_cost_24h": 21794
+  "expired_24h": 4,
+  "expired_cost_24h": 16726
  },
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2262,
-  "backup_chars": 2286
+  "chars": 2387,
+  "backup_chars": 2379
  },
  "learning": {
   "learned": 4,
@@ -226,14 +212,14 @@
   "calls": {
    "a2a_handler": 0,
    "card_writer": 277,
-   "market_call": 499,
-   "memory": 508,
-   "pay_guard": 159,
-   "recall": 535,
-   "review_slice": 30,
+   "market_call": 494,
+   "memory": 501,
+   "pay_guard": 181,
+   "recall": 538,
+   "review_slice": 32,
    "settle_trace": 0,
-   "status": 268,
-   "stock_and_price": 249,
+   "status": 267,
+   "stock_and_price": 252,
    "wholesale_card": 0
   },
   "unused": [
@@ -242,21 +228,22 @@
   ]
  },
  "problems": [
-  "시장 인기 15개 중 잘 안 버려지는 11개 가운데 9개만 보유(목표 10개, 신선식품 4개는 우리 하루 판매량만큼만): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2} → Fresh 노르웨이산  G82c2dc86 B중간가 5846, 당일수확 GAP인증 쌈 G1f5bc355 B중간가 5799",
-  "공급창 다음 예상 16:07:46 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
-  "이익 상위 5개 중 2개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): 1) [도드람한돈]  1/4개 SKU G6e208aec, 2) 동서 둥굴레차  6/8개 SKU G0746760c. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
+  "시장 인기 15개 중 잘 안 버려지는 10개 가운데 8개만 보유(목표 9개, 신선식품 5개는 우리 하루 판매량만큼만): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2} → Fresh 노르웨이산  G82c2dc86 B중간가 5840, 당일수확 GAP인증 쌈 G1f5bc355 B중간가 5799",
+  "핵심 5개 가격을 그 상품 판매 1위 가게의 같은 등급 중간가-1%(시장 중간가×0.97 이하, 원가 하한+3% 이상)로 맞출 것: 독도사랑 새청무 쌀 B 12078→12061. stock_and_price로 바로 반영 (쌀 5kg: 1위 B 13,060원으로 하루 99개, 우리 13,974원으로 이틀 문의 5건)",
+  "공급창 다음 예상 17:06:43 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
+  "이익 상위 5개 중 2개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): 1) Fresh 노르 0/4개 SKU G82c2dc86, 2) [도드람한돈]  1/4개 SKU G6e208aec. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
  ],
  "shelf_probe": {
-  "at": "2026-11-30 15:50",
-  "ok": 28,
+  "at": "2026-11-30 16:54",
+  "ok": 29,
   "fail": [],
   "cases": []
  },
  "supply_window": {
   "last_open": "",
-  "period_s": 1224,
-  "next_open": "16:07:46",
-  "next_open_ts": 1796022466,
+  "period_s": 1204,
+  "next_open": "17:06:43",
+  "next_open_ts": 1796026003,
   "open_now": false
  }
 }
