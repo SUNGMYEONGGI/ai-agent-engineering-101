@@ -310,6 +310,39 @@ def supply_window(now, ledger):
             "next_open": time.strftime("%H:%M:%S", time.localtime(nxt)), "next_open_ts": int(nxt)}
 
 
+def profit_pool(now, ledger):
+    """11-30 11:00 owner: pick the core items by what the MARKET earns on them, not by how often they sell. From the last
+    24 h of settles (price) and supply events (unit cost): profit per unit = median price - 1% - 210 - median cost.
+    Rice 5kg: 300 a day x ~4,000 = 1.2M a day and no expiry, five times the next item. Perishables that expired a lot
+    (expire/settle > 15%) are left out. Returns [{sku, name, per_day, unit_profit, pool, expired, hold}]."""
+    sale, cost, name, exp = defaultdict(list), defaultdict(list), {}, Counter()
+    for e in ledger:
+        if now - e.get("ts", 0) > 86400:
+            continue
+        d = e.get("data") or {}
+        if e.get("kind") == "settle" and isinstance(d.get("amount"), int):
+            sale[d.get("sku")].append(d["amount"])
+            name[d.get("sku")] = str(d.get("name") or "")[:20]
+        elif e.get("kind") == "supply" and d.get("qty") and isinstance(d.get("total"), (int, float)):
+            cost[d.get("sku")].append(d["total"] / d["qty"])
+        elif e.get("kind") == "expire":
+            for k in d.get("skus") or []:
+                exp[k] += 1
+    out = []
+    for k, v in sale.items():
+        if len(v) < 15 or not cost.get(k):
+            continue
+        pr = statistics.median(v)
+        unit = int(pr - pr // 100 - 210 - statistics.median(cost[k]))
+        if unit <= 0 or exp[k] > 0.15 * len(v):
+            continue
+        hold = 8 if exp[k] == 0 and len(v) >= 100 else 4   # never expires and sells 100+ a day: keep a deep shelf
+        out.append({"sku": k, "name": name[k], "per_day": len(v), "unit_profit": unit, "pool": unit * len(v),
+                    "expired": exp[k], "hold": hold})
+    out.sort(key=lambda r: -r["pool"])
+    return out[:HERO_N]
+
+
 def restock(now, ledger, catalog):
     asks = Counter()
     for r in lines(R / "wanted.jsonl"):
@@ -382,20 +415,24 @@ def restock(now, ledger, catalog):
         if e.get("kind") == "expire" and d.get("shop") == SHOP_NAME and now - e["ts"] <= 86400:
             for s in d.get("skus") or []:
                 exp_sku[s] += 1
-    hero = {t.get("sku") for t in top[:HERO_N]}
+    pool = profit_pool(now, ledger)
+    hero = {r["sku"]: r for r in pool} or {t.get("sku"): {"hold": HERO_HOLD} for t in top[:HERO_N]}
+    known = {t.get("sku") for t in top}
+    top = list(top) + [{"sku": r["sku"], "name": r["name"], "median_b": None} for r in pool if r["sku"] not in known]
     for t in top:
         sku = t.get("sku")
         if not sku or exp_sku.get(sku):
             continue
         h, sd = int(stock.get(sku, 0) or 0), sold_sku.get(sku, 0)
-        if sku in hero and h < HERO_HOLD:
+        goal = int(hero.get(sku, {}).get("hold") or HERO_HOLD)
+        if sku in hero and h < goal:
             # 11-30 owner (benchmark): lee-sungsoo sold 75 rice, 46 둥굴레차, 38 취나물 in 12 h from 22 lines by never
             # running out of the top 5; we held 1-2 each. pay_guard v5 reads '시험 매입' as 2 - held; the target field
             # asks for HERO_HOLD once pay_guard reads it (harness_check problem). Margin stays pay_guard's own check.
             rows.append({"item": sku, "name": str(t.get("name"))[:20], "asks_24h": 0, "market_b_settles_12h": None,
                          "median_b": t.get("median_b"), "unit_cost": None, "net_margin": None, "our_expired_24h": 0,
-                         "held_now": h, "our_sold_24h": sd, "target_held": HERO_HOLD, "top15": True, "hero": True,
-                         "verdict": f"시험 매입 → 목표 보유 {HERO_HOLD}개: 시장 핵심 {HERO_N}개(상위권은 품절 없이 12시간 40~75개 판매)"})
+                         "held_now": h, "our_sold_24h": sd, "target_held": goal, "top15": True, "hero": True,
+                         "verdict": f"시험 매입 → 목표 보유 {goal}개: 시장 이익 상위 {HERO_N}개(시장 하루 이익 = 개당 이익 x 판매량)"})
             continue
         if sd > h:
             verdict = f"매입: 시장 인기 15위 품목, 보유가 하루 판매({sd}개)만큼 될 때까지, 한 번에 2~3개"
@@ -751,7 +788,7 @@ def run(now=None, ledger=None, catalog=None):
                                    "맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 "
                                    "(10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)")
         if hr:
-            out["problems"].append(f"핵심 {HERO_N}개 중 {len(hr)}개가 보유 {HERO_HOLD}개 미만: " + ", ".join(f"{r['name'][:8]} {r['held_now']}개" for r in hr)
+            out["problems"].append(f"이익 상위 {HERO_N}개 중 {len(hr)}개가 목표 보유 미만: " + ", ".join(f"{r['name'][:8]} {r['held_now']}/{r['target_held']}개" for r in hr)
                                    + (". 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
                                       if "target_held" in (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8") else
                                       f". 공급창마다 pay_guard로 채울 것. pay_guard를 다시 forge해서 restock 행의 target_held가 있으면 "
