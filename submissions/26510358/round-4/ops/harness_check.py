@@ -857,9 +857,16 @@ def run(now=None, ledger=None, catalog=None):
                                    "'아텔라 포테이토 크래커', '생 삼겹살', '지리멸치'처럼 짧게 부름: WORDS에 없는 진열품은 카탈로그 이름의 "
                                    "핵심 단어(대괄호·괄호·숫자를 뺀 앞 2~3단어, 또는 그중 2단어 이상 일치)로도 찾게 할 것. "
                                    "12:58 '아텔라 포테이토 크래커 228g 한 팩'에 '일치하는 상품 없음'으로 답해 손님을 놓침")
-        if pr.get("cases"):
-            out["problems"].append(f"손님이 묻지 않은 상품으로 결제서 발급 {len(pr['cases'])}건(재현됨): "
-                                   + " | ".join(f"{c['at']} {c['why']} → {', '.join(c['sent'])}" for c in pr["cases"][:3])
+        missing = [c for c in pr.get("cases") or [] if all(str(x).endswith("결제서 없음") for x in c["sent"])]
+        if missing:     # 11-30 22:15: 'must' cases, a listed product the buyer named got no checkout
+            out["problems"].append(f"진열한 상품을 손님이 말한 크기·포장 표현 때문에 '재고 없음'으로 답함 {len(missing)}건(재현됨): "
+                                   + " | ".join(f"{c['at']} {c['why']}" for c in missing[:3])
+                                   + ". a2a_handler를 다시 forge할 것: 상품명의 '2Lx6병', '500mlx20', '35mX24롤'처럼 x로 붙은 규격에서도 용량(2L=2000ml)을 읽을 것. "
+                                   "test.py에 '생수 2L 6병 찾아요' → 이름이 '[본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩)'인 재고로 결제서가 나옴을 assert. 문장 전문: ops/shelf_probe.py CASES")
+        wrong = [c for c in pr.get("cases") or [] if c not in missing]
+        if wrong:
+            out["problems"].append(f"손님이 묻지 않은 상품으로 결제서 발급 {len(wrong)}건(재현됨): "
+                                   + " | ".join(f"{c['at']} {c['why']} → {', '.join(c['sent'])}" for c in wrong[:3])
                                    + ". a2a_handler를 다시 forge할 것: 품목은 손님이 사려는 것만(곁들임·설명·다른 상품명 속 단어는 품목 아님), "
                                    "'타 먹을/봉지/스틱/믹스' 커피에는 캔·병 음료 금지, '~라면/~이라고'는 조건 어미이지 상품 라면이 아님, '원하지 않습니다' 앞의 규격은 "
                                    "금지(ban)이지 요구(format)가 아님, 'C등급이면 안 사고/C등급은 빼고'는 그 등급 제외, 맞는 상품이 없으면 결제서 없이 '없음'. test.py에 각 문장을 넣고 결제서에 그 상품이 없음을 assert할 것. "

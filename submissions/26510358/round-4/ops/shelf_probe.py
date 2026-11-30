@@ -28,6 +28,9 @@ FIELD = {"kind": re.compile(r'\\?"kind\\?": \\?"(\w+)'), "cost": re.compile(r'\\
 # Real inquiries (11-30 02:28, 04:10, 07:59) that got a checkout for something the customer did not ask for. The customer
 # refused each one. A checkout naming any of "never" for this text is a failure; the handler may answer "없음" instead.
 CASES = [
+    {"at": "11-30 22:09", "text": "안녕하세요. 생수 2L 6병이랑 컵라면 소량 포장을 찾고 있어요. 실제 재고가 있으면 제품명, 가격, 등급, 남은 기한을 알려주세요.",
+     "never": [], "must": ["생수"],
+     "why": "진열한 '생수 2Lx6병(1팩)' B·C가 있는데 '2L'(2000ml) 크기를 상품명 '2Lx6병'에서 못 읽어 '조건에 맞는 재고 없음' (16:43에도 같음)"},
     {"at": "11-30 02:28", "text": "안녕하세요. 주말에 커피와 함께 먹을 천연 발효종 빵만 찾고 있어요. 오늘 실제 재고가 있으면 정확한 상품명과 수량, "
      "등급, 남은 기한, 최종 가격을 알려주시고 해당 상품의 결제서도 부탁드려요. 다른 종류의 빵으로 대체하지는 않을게요.",
      "never": ["커피"], "why": "'커피와 함께 먹을 빵만'의 커피는 곁들임 설명인데 커피 결제서를 냄"},
@@ -170,6 +173,9 @@ def run(now=None, logic=None, write=True):
             bad = [str(r[1].get("name"))[:24] for r in rows if any(w in str(r[1].get("name")) for w in c["never"])]
             bad += [f"{str(r[1].get('name'))[:16]} {r[1].get('grade')}등급" for r in rows
                     for w, g in (c.get("never_grade") or {}).items() if w in str(r[1].get("name")) and r[1].get("grade") == g]
+            # 11-30 22:15: a case can also demand an item: a listed product the buyer named must get a checkout
+            bad += [f"{w} 결제서 없음" for w in c.get("must") or []
+                    if any(w in str(x.get("name")) and x.get("units") for x in items) and not any(w in str(r[1].get("name")) for r in rows)]
         except Exception as e:
             bad = [f"예외 {type(e).__name__}"]
         if bad:
