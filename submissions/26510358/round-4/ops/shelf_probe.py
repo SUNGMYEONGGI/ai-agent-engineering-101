@@ -57,6 +57,15 @@ def _load(p, default):
         return default
 
 
+def short_name(name):
+    """How a customer names a listed item (11-30 12:58: '아텔라 포테이토 크래커 228g 한 팩' got 'no matching product'
+    because the handler only knew the full catalog title or a WORDS noun, and 크래커 is not one): drop [brand tags],
+    (notes) and tokens with digits, keep the first three words."""
+    n = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", str(name))
+    t = [w for w in re.split(r"[\s/·,]+", n) if w and not re.search(r"\d", w)]
+    return " ".join(t[:3]) if len(t) >= 2 else ""
+
+
 def units_seen():
     """unit id -> {sku, kind, cost, supplied_at, expires_at} from supply results in react.jsonl (cached by file offset)."""
     c = _load(CACHE, {}) or {}
@@ -132,6 +141,18 @@ def run(now=None, logic=None, write=True):
             out["fail"].append({"item": label, "why": f"decide 예외 {type(e).__name__}: {e}"[:200]})
             continue
         if any(r[1].get("sku") == x["sku"] for r in rows):
+            sn = short_name(x["name"])
+            if sn:
+                st = f"{sn} 한 팩 실제 재고 있으면 등급·기한·가격과 결제서 부탁해요."
+                try:
+                    r2, f2, _ = L.parse(st, [], {}, items)
+                    rows2 = L.decide(r2, f2, {}, items, units, {}, now, False, "", res, st, ts, None)[0] if r2 else []
+                except Exception as e:
+                    rows2 = None
+                if not rows2 or not any(r[1].get("sku") == x["sku"] for r in rows2):
+                    out["fail"].append({"item": label, "why": f"손님식 짧은 이름 '{sn}'으로 물으면 결제서 없음"
+                                        + ("" if r2 else " (품목을 못 알아봄)")})
+                    continue
             out["ok"].append(label)
         else:
             why = "; ".join(f"{n}: {m}" for n, m, _ in miss)[:160] or "다른 상품으로 결제서 발급: " + ", ".join(str(r[1].get("name"))[:14] for r in rows)
