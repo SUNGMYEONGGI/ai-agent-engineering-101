@@ -200,6 +200,37 @@ def tools(now):
 KEYS = ["계란", "두부", "취나물", "시금치", "김치", "우유", "콩나물", "쌀", "돼지고기", "삼겹살", "고등어", "커피", "생수", "과일", "빵"]
 
 
+HERO_N, HERO_HOLD = 5, 4     # 11-30 owner: copy the leaders' never-out-of-stock top 5
+
+
+def hero_prices(now, ledger, catalog_items):
+    """Our price for each top-5 SKU against the market's own settles of the same grade in 12 h (lee-sungsoo -5.6%).
+    Returns problems: price above the grade median x 0.97 when that still clears the handler's floor for our cost."""
+    try:
+        top = (json.loads((R / "benchmark.json").read_text(encoding="utf-8")).get("top15") or [])[:HERO_N]
+        units = (json.loads((R / "ops" / "shelf_units.json").read_text(encoding="utf-8")).get("units") or {})
+    except (OSError, ValueError):
+        return []
+    sys.path.insert(0, str(R / "ops"))
+    from time_sale_bridge import _handler_floor
+    out = []
+    for t in top:
+        for x in catalog_items or []:
+            if x.get("sku") != t.get("sku") or not isinstance(x.get("price"), int) or x.get("time_sale"):
+                continue
+            seen = [e["data"]["amount"] for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 43200
+                    and (e.get("data") or {}).get("sku") == x["sku"] and e["data"].get("grade") == x.get("grade")
+                    and isinstance(e["data"].get("amount"), int)]
+            costs = [units[u]["cost"] for u in x.get("units") or [] if u in units and "cost" in units[u]]
+            if len(seen) < 5 or not costs:
+                continue
+            target = int(statistics.median(seen) * 0.97)
+            floor = _handler_floor(max(costs))
+            if x["price"] > target >= floor:
+                out.append(f"{str(x.get('name'))[:10]} {x.get('grade')} {x['price']}→{target}")
+    return out
+
+
 def restock(now, ledger, catalog):
     asks = Counter()
     for r in lines(R / "wanted.jsonl"):
@@ -272,11 +303,21 @@ def restock(now, ledger, catalog):
         if e.get("kind") == "expire" and d.get("shop") == SHOP_NAME and now - e["ts"] <= 86400:
             for s in d.get("skus") or []:
                 exp_sku[s] += 1
+    hero = {t.get("sku") for t in top[:HERO_N]}
     for t in top:
         sku = t.get("sku")
         if not sku or exp_sku.get(sku):
             continue
         h, sd = int(stock.get(sku, 0) or 0), sold_sku.get(sku, 0)
+        if sku in hero and h < HERO_HOLD:
+            # 11-30 owner (benchmark): lee-sungsoo sold 75 rice, 46 둥굴레차, 38 취나물 in 12 h from 22 lines by never
+            # running out of the top 5; we held 1-2 each. pay_guard v5 reads '시험 매입' as 2 - held; the target field
+            # asks for HERO_HOLD once pay_guard reads it (harness_check problem). Margin stays pay_guard's own check.
+            rows.append({"item": sku, "name": str(t.get("name"))[:20], "asks_24h": 0, "market_b_settles_12h": None,
+                         "median_b": t.get("median_b"), "unit_cost": None, "net_margin": None, "our_expired_24h": 0,
+                         "held_now": h, "our_sold_24h": sd, "target_held": HERO_HOLD, "top15": True, "hero": True,
+                         "verdict": f"시험 매입 → 목표 보유 {HERO_HOLD}개: 시장 핵심 {HERO_N}개(상위권은 품절 없이 12시간 40~75개 판매)"})
+            continue
         if sd > h:
             verdict = f"매입: 시장 인기 15위 품목, 보유가 하루 판매({sd}개)만큼 될 때까지, 한 번에 2~3개"
         elif h < 2:      # 11-30 09:30: keep 2 of every top-15 item on the shelf, not only when we hold none
@@ -600,6 +641,18 @@ def run(now=None, ledger=None, catalog=None):
                                    "오류 사과, 지금 정상 판매 · 다시 문의하시면 5% 할인'을 넣고, 포럼 글 첫 줄에도 같은 문장을 쓸 것")
     except (OSError, ValueError):
         pass
+    try:
+        hp = hero_prices(now, ledger, (json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []))
+        if hp:
+            out["problems"].append("핵심 5개 가격이 시장 같은 등급 12시간 중간가×0.97보다 비쌈(원가 하한은 넘음): " + ", ".join(hp[:5])
+                                   + ". stock_and_price로 이 가격까지 내릴 것 (상위권 1위는 시장가 -5.6%로 12시간 75개 판매)")
+        hr = [r for r in out["restock"] if r.get("hero")]
+        if hr:
+            out["problems"].append(f"핵심 {HERO_N}개 중 {len(hr)}개가 보유 {HERO_HOLD}개 미만: " + ", ".join(f"{r['name'][:8]} {r['held_now']}개" for r in hr)
+                                   + f". 공급창마다 pay_guard로 채울 것. pay_guard를 다시 forge해서 restock 행의 target_held가 있으면 "
+                                   f"allowed=min(3, target_held-held)로 쓰게 할 것(지금은 '시험 매입'이라 2개까지만), 마진 검사(below_unit_floor, lot_margin)는 그대로")
+    except Exception as e:
+        out["problems"].append(f"harness_check hero 점검 오류 {type(e).__name__}: {e}"[:160])
     out["problems"] = persistence(out["problems"], now)
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 90:   # 60 put the shop to sleep 17:26-21:00 on 11-29 with 39M left
