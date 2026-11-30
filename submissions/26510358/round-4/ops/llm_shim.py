@@ -14,7 +14,7 @@ agent.json point llm.base anywhere, so this shim sits on 127.0.0.1 and:
     retrying. Customers are still answered by the a2a_handler tool, which needs no model.
   - FORGE ESCALATION (11-27): when the answer's move is forge_tool (the agent writing a tool's code and test, ~3% of
     steps but the ones that break sales when wrong), the same request goes again to SHIM_FORGE_MODEL (default
-    gpt-6.2-sol, reasoning SHIM_FORGE_EFFORT, default medium) and that answer is returned instead. The kit gives up on
+    gpt-6.1-terra since 11-30 09:50 (was gpt-6.2-sol), reasoning SHIM_FORGE_EFFORT, default medium) and that answer is returned instead. The kit gives up on
     a socket silent for 60 s, so the shim answers 200 at once and sends a space every 15 s while it waits (11-28); the second call gets what is left of SHIM_FORGE_DEADLINE (165 s, under the kit's own 180 s cap); if it fails or runs
     out, the first answer stands. SHIM_FORGE_MODEL= (empty) turns this off.
   - DECISIONS (11-27): POST /v1/decisions is passed to OpenAI's Decisions API with the key added here, so a forged
@@ -325,7 +325,7 @@ class Handler(BaseHTTPRequestHandler):
         status, out = openai_post("/chat/completions", body, 60 if fell_back else 150)   # answers took 68-74 s)
         tag = f" (claude fallback: {LAST_CLAUDE_ERROR['why']})" if fell_back else ""
         self.log_usage(body.get("model") + tag, status, t, usage_of(status, out))
-        forge_model = os.environ.get("SHIM_FORGE_MODEL", "gpt-6.2-sol")
+        forge_model = os.environ.get("SHIM_FORGE_MODEL", "gpt-6.1-terra")   # owner 11-30 09:50: forge on terra, not sol
         first = move_of(out) or {} if status == 200 else {}
         rname = (first.get("args") or {}).get("name") if first.get("action") == "read_tool" else None
         push = bool(rname) and overdue_forge(rname) and current_tool_files(rname) is not None
@@ -334,7 +334,8 @@ class Handler(BaseHTTPRequestHandler):
         # for that tool's re-forge for 60+ min, the read_tool step goes to the forge model with the full files instead.
         if push:
             first = {"action": "forge_tool", "args": {"name": rname}}
-        if status == 200 and forge_model and forge_model != body.get("model") and (move_action(out) == "forge_tool" or push):
+        # same model allowed (11-30): the second call still carries the full files / edit-forge instructions below
+        if status == 200 and forge_model and (move_action(out) == "forge_tool" or push):
             left = float(os.environ.get("SHIM_FORGE_DEADLINE", "165")) - (time.time() - t)
             if left > 8:
                 t2 = time.time()
