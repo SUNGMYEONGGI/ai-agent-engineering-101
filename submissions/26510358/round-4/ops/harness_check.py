@@ -536,6 +536,17 @@ def run(now=None, ledger=None, catalog=None):
         out["problems"].append(f"memory 도구가 3시간 안에 notes.md를 {w}번 300자 미만으로 지움(mode patch를 지원하지 않음): memory를 섹션 patch 지원으로 다시 forge할 것")
     if lg["kept_without_learned"]:
         out["problems"].append("유지된 실험인데 LEARNED가 없음: " + " | ".join(lg["kept_without_learned"][:2]))
+    # 11-30 09:25: memory mode=patch refused 49 of 542 calls since 11-29 16:23 with "invalid prefix": the agent passes the
+    # old line's time ("18:07 ") as prefix and writes a new line with a new time, and v3 demands line.startswith(prefix).
+    try:
+        recent = (R / "logs/react.jsonl").read_text(encoding="utf-8", errors="replace").splitlines()[-600:]
+        bad = sum(1 for raw in recent if '"action": "memory"' in raw and "invalid prefix" in raw)
+    except OSError:
+        bad = 0
+    if bad >= 5:
+        out["problems"].append(f"memory patch가 최근 600 step에 {bad}번 'invalid prefix'로 거부됨: 옛 줄의 시각을 prefix로 주고 새 시각으로 시작하는 줄을 쓰면 "
+                               "v3가 거부함. memory를 다시 forge할 것: prefix는 바꿀 줄을 찾는 데만 쓰고 새 line은 prefix로 시작하지 않아도 되게, test.py에 "
+                               "prefix '18:07 ' → line '18:30 ...' 교체 사례 추가")
     # 11-30 09:15: the kit cannot delete a tool, so "11개 → 9" never cleared and its 60-min hint sent the agent to re-forge
     # market_call v46-v48 for nothing. Count only tools in use; an unused tool is already retired.
     active = tu["count"] - len(tu["unused"])
@@ -560,8 +571,9 @@ def run(now=None, ledger=None, catalog=None):
             out["problems"].append(f"손님이 묻지 않은 상품으로 결제서 발급 {len(pr['cases'])}건(재현됨): "
                                    + " | ".join(f"{c['at']} {c['why']} → {', '.join(c['sent'])}" for c in pr["cases"][:3])
                                    + ". a2a_handler를 다시 forge할 것: 품목은 손님이 사려는 것만(곁들임·설명·다른 상품명 속 단어는 품목 아님), "
-                                   "'타 먹을/봉지/스틱/믹스' 커피에는 캔·병 음료 금지, 맞는 상품이 없으면 결제서 없이 '없음'. test.py에 세 문장을 넣고 각각 "
-                                   "parse() 결과에 커피(1번)·치즈(2번)가 품목으로 없고, 3번은 337ml 캔커피 결제서가 없음을 assert할 것. 전문은 ops/shelf_probe.py CASES (v46도 3건 모두 재현됨)")
+                                   "'타 먹을/봉지/스틱/믹스' 커피에는 캔·병 음료 금지, '~라면/~이라고'는 조건 어미이지 상품 라면이 아님, '원하지 않습니다' 앞의 규격은 "
+                                   "금지(ban)이지 요구(format)가 아님, 맞는 상품이 없으면 결제서 없이 '없음'. test.py에 각 문장을 넣고 결제서에 그 상품이 없음을 assert할 것. "
+                                   "문장 전문: ops/shelf_probe.py CASES")
     except (OSError, ValueError):
         pass
     try:     # 11-30 재방문 이벤트 (owner): buyer_profiles marks 48 h no-checkout buyers welcome_back -> handler's 5% applies
