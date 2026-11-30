@@ -545,6 +545,24 @@ def restock(now, ledger, catalog):
         rows.append({"item": sku, "name": str(t.get("name"))[:20], "asks_24h": 0, "market_b_settles_12h": None,
                      "median_b": t.get("median_b"), "unit_cost": None, "net_margin": None, "our_expired_24h": 0,
                      "held_now": h, "our_sold_24h": sd, "verdict": verdict, "top15": True})
+    # GRADE CAPS (11-30 23:10 owner): pay_guard without price_caps prices every grade at the B median x 0.98, so an A unit
+    # in a supply quote looks like a loss and the whole lot fails below_unit_floor (둥굴레차 A sells 3,528 vs B 2,605;
+    # 23:05-23:06 둥굴레차, 계란, 크리넥스 lots refused). Each row gets per-grade caps from 24 h settles (3+ samples).
+    by = defaultdict(list)
+    for e in ledger:
+        d = e.get("data") or {}
+        if e.get("kind") == "settle" and d.get("sku") and d.get("grade") in ("A", "B", "C") and isinstance(d.get("amount"), int) \
+                and now - e["ts"] <= 86400:
+            by[(d["sku"], d["grade"])].append(d["amount"])
+    for r in rows:
+        sku = r.get("sku") or (r["item"] if str(r.get("item", "")).startswith("G") else None)
+        caps = {g: int(statistics.median(by[(sku, g)]) * 0.98) for g in ("A", "B", "C") if len(by.get((sku, g), [])) >= 3}
+        if sku and caps:
+            mb = r.get("median_b") or (statistics.median(by[(sku, "B")]) if by.get((sku, "B")) else None)
+            if mb:      # a grade without 3 samples falls back to pay_guard's own default (A,B = B x .98, C = B x .8)
+                for g, f in (("A", 0.98), ("B", 0.98), ("C", 0.8)):
+                    caps.setdefault(g, int(mb * f))
+            r["price_caps"] = caps
     return rows
 
 
@@ -624,7 +642,7 @@ def tool_use():
             "unused": [n for n in names if used.get(n, 0) <= 5 and n != "a2a_handler"]}   # the kit calls a2a_handler for customers
 
 
-HINT = (("신선식품을 못", "pay_guard"), ("안 팔린 재고", "stock_and_price"), ("결제서", "a2a_handler"), ("타임세일", "stock_and_price"), ("중간가 -10%", "stock_and_price"),
+HINT = (("신선식품을 못", "pay_guard"), ("등급별 시세", "pay_guard"), ("안 팔린 재고", "stock_and_price"), ("결제서", "a2a_handler"), ("타임세일", "stock_and_price"), ("중간가 -10%", "stock_and_price"),
         ("notes.md", "memory"), ("memory", "memory"), ("LEARNED", "memory"), ("카드 설명", "card_writer"),
         ("매입 없음", "pay_guard/market_call"))
 
@@ -930,6 +948,11 @@ def run(now=None, ledger=None, catalog=None):
         if hr:
             order = {r["sku"]: i for i, r in enumerate(profit_pool(now, ledger))}
             hr = sorted(hr, key=lambda r: order.get(r["item"], 99))
+            if "verdict.get('price_caps')" not in (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8"):
+                out["problems"].append("등급별 시세 누락으로 매입 거절: pay_guard는 price_caps가 없으면 A등급도 B중간가×0.98로 계산해서, 견적에 A 유닛이 섞이면 "
+                                       "이익인데도 below_unit_floor (23:05~23:06 둥굴레차·계란 거절, 둥굴레차 A 시세 3,528 vs B 2,605). 지금은 pay_guard {mode:buy}에 "
+                                       "harness_check.json restock 행의 price_caps를 그대로 넘길 것. pay_guard를 다시 forge할 것: price_caps 인자가 없으면 "
+                                       "verdict.get('price_caps')를 쓰고, 그것도 없을 때만 median_b로 계산(원가 검사 receive>=cost는 그대로)")
             out["problems"].append(f"이익 상위 {HERO_N}개 중 {len(hr)}개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): "
                                    + ", ".join(f"{i + 1}) {r['name'][:8]} {r['held_now']}/{r['target_held']}개 SKU {r['item']}" for i, r in enumerate(hr))
                                    + (". 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
