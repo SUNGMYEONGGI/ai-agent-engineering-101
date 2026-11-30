@@ -762,10 +762,19 @@ def run(now=None, ledger=None, catalog=None):
                                    + ". stock_and_price {mode:dynamic} 실행")
         card = json.loads((R / "card.json").read_text(encoding="utf-8"))
         bp = json.loads((R / "buyer_profiles.json").read_text(encoding="utf-8"))
-        if bp.get("welcome_back") and now < 1796050800 and "재방문 이벤트" not in str(card.get("description") or ""):
-            out["problems"].append(f"소유자 재방문 이벤트(11-30~12-01 00시): 어젯밤 결제서를 못 받은 손님 {bp['welcome_back']}명은 다시 문의하면 "
-                                   "a2a_handler가 이미 5% 할인(하한 이하 없음)을 줌. card_writer로 카드 설명 맨 앞에 '재방문 이벤트: 어젯밤 계란·두부 결제서 "
-                                   "오류 사과, 지금 정상 판매 · 다시 문의하시면 5% 할인'을 넣고, 포럼 글 첫 줄에도 같은 문장을 쓸 것")
+        # 11-30 12:50 owner "문의가 너무 줄어들었다": from 09:45 every card and forum post opened with "어젯밤 계란·두부 결제서 오류
+        # 사과". Inquiries were 5-14 an hour before (05-09시) and 0 from 09:55 to 12:00 while the market kept ~110 settles an hour
+        # and our posts still listed eggs at half the market median. Customers read the first words of a post or card; an
+        # apology for broken checkouts tells them our checkouts break. The 5% welcome-back stays inside a2a_handler.
+        cw = (R / "tools/card_writer/logic.py").read_text(encoding="utf-8")
+        desc = str(card.get("description") or "")
+        if any(w in desc[:120] for w in ("오류", "사과")) or "결제서 오류" in cw:
+            out["problems"].append("카드·포럼 첫 문장의 '재방문 이벤트: 어젯밤 계란·두부 결제서 오류 사과' 때문에 문의가 끊김: 09:45 이 문장을 맨 앞에 넣은 뒤 "
+                                   "09:55~12:00 우리 문의 0건(그 전 05~09시는 시간당 5~14건, 시장 정산은 계속 시간당 약 110건). card_writer를 다시 forge할 것: "
+                                   "EVENT 상수와 event 분기(카드 headline, 포럼 text 앞)를 지우고 '오류'·'사과'·'결제서 문제' 같은 말을 카드와 포럼에 쓰지 말 것. "
+                                   "카드 설명은 '다시 오시면 5% 할인 · ' 다음 바로 가격이 붙은 상품(시장 중간가보다 싼 것 먼저)으로 시작하고, 포럼 글 첫 줄은 "
+                                   "'오늘 기한 타임세일: 계란 20구 C등급 3654 credits (시장 중간가 4060)'처럼 상품·등급·가격으로 시작. test.py에 카드·포럼 텍스트에 "
+                                   "'오류'와 '사과'가 없고 첫 40자 안에 숫자 가격이 있음을 assert")
     except (OSError, ValueError):
         pass
     try:
@@ -779,7 +788,7 @@ def run(now=None, ledger=None, catalog=None):
         head = str(card.get("description") or "")[:60]
         if rice and f"쌀 5kg {rice[0]['grade']} {rice[0]['price']}" not in head:
             out["problems"].append("카드 설명 첫 60자 안에 가장 싼 쌀 가격을 정확히 '쌀 5kg " + str(rice[0]["grade"]) + " " + str(rice[0]["price"]) + "원'으로 넣을 것(지금 A만 보임): "
-                                   "손님은 문의 전에 카드로 가게를 고름. card_writer로 재방문 이벤트 문장 바로 뒤에")
+                                   "손님은 문의 전에 카드로 가게를 고름. card_writer로 '다시 오시면 5% 할인 · ' 바로 뒤에")
         hr = [r for r in out["restock"] if r.get("hero")]
         sw = supply_window(now, ledger)
         out["supply_window"] = sw
