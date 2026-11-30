@@ -86,7 +86,7 @@ def grade_rule(c,s):
  exact=set();ban=set()
  for m in re.finditer(GRADE,s,re.I):
   g=m[1].upper();after=s[m.end():].lstrip()
-  if re.match(r'(?:이|가|은|는)?\s*(?:아니|아닌|제외|말고|빼)',after):ban.add(g)
+  if re.match(r'(?:이면|이라면|이|가|은|는)?\s*(?:아니|아닌|제외|말고|빼|안\s*사(?:고|요|겠|겠다|요)|안\s*살|사지\s*않)',after):ban.add(g)
   elif after.startswith('이상'):c['grades'].intersection_update('ABC'[:'ABC'.index(g)+1])
   else:exact.add(g)
  if exact:c['grades'].intersection_update(exact)
@@ -112,6 +112,33 @@ def parse(text,history,profile,items):
   return tofu_refusal.sub(remove,s)
  def parse_mentions(s):
   hh=mentions(s,extra);picked=[]
+  # Match an unambiguous catalog name by consecutive distinctive words, not
+  # by an individual generic category word. Keep the full name as the key so
+  # product(), refusals and all existing eligibility checks still apply.
+  phrases={}
+  for x in items:
+   name=str(x.get('name') or '');sku=x.get('sku')
+   if not name or not sku:continue
+   clean=re.sub(r'\[[^\]]*\]|\([^)]*\)',' ',name)
+   words=re.findall(r'[가-힣A-Za-z]+',clean)
+   for count in (3,2):
+    for i in range(len(words)-count+1):
+     seq=words[i:i+count]
+     if sum(len(w)>=2 for w in seq)<1:continue
+     key=tuple(w.lower() for w in seq)
+     phrases.setdefault(key,{}).setdefault(sku,name)
+  candidates=[]
+  for seq,products in phrases.items():
+   if len(products)!=1:continue
+   name=next(iter(products.values()))
+   pattern=r'(?<![가-힣A-Za-z])'+r'[\s/·-]+'.join(map(re.escape,seq))
+   for m in re.finditer(pattern,s,re.I):candidates.append((m.start(),m.end(),name))
+  # Prefer the longest catalog phrase when it overlaps an ordinary category.
+  for b,e,n in sorted(candidates,key=lambda z:(-(z[1]-z[0]),z[0])):
+   if any(b<q[1] and q[0]<e and q[2] not in WORDS for q in hh):continue
+   hh=[q for q in hh if not (b<q[1] and q[0]<e)]
+   hh.append((b,e,n))
+  hh.sort(key=lambda z:(z[0],z[0]-z[1]))
   for i,(b,e,n) in enumerate(hh):
    tail=s[e:hh[i+1][0] if i+1<len(hh) else len(s)];tail=re.split(r'[;!?\n]|\.(?!\d)|,(?!\d)',tail,maxsplit=1)[0]
    if i+1<len(hh) and re.fullmatch(r'\s*(?:(?:와|과|이랑|랑|하고|에|와는|과는)\s*(?:(?:함께|같이|곁들여)\s*)*|(?:에\s*)?곁들일\s*)(?:(?:가볍게|간단히|맛있게|잘)\s*)*(?:(?:먹을|마실|곁들일|드실|먹는|마시는|어울리는|잘\s*맞는)(?:\s*수\s*있는)?\s*)?(?:(?:간식용|아침용|디저트용|식사용|간단한|담백한|달지\s*않은|따뜻한)\s*)*',tail) and re.search(r'먹을|마실|곁들일|드실|먹는|마시는|어울리는|맞는',tail):continue

@@ -27,6 +27,8 @@ def test(run,k):
  call('두부하고 시금치 주세요.',['G004'],history=[{'text':'두부는 안 살게요.'}])
  assert '보유 등급: C' in call('계란 B등급 이상',[],fresh_inventory_fixture={'units':[units[8]]})['reply']
  call('계란 C등급 제외',['G001']);call('계란 B등급 결제서 주세요',[],fresh_inventory_fixture={'units':units[1:]});call('계란 B등급',[],fresh_inventory_fixture={'units':[dict(units[0],sold_at=now)]})
+ text='집에서 먹을 계란하고 생수 찾습니다. 계란은 C등급이면 안 사고, 생수는 등급과 유통기한도 확인하고 싶습니다. 조건 맞으면 품목별 가게 서명 결제서 부탁합니다.'
+ call(text,['G001','G011']);call(text,['G011'],fresh_inventory_fixture={'units':[units[8],units[10]]})
  h=str(root/'repeat.json');r=call('계란 B등급',['G001'],holds_path=h);assert '보류 중' in call('계란 B등급',[],holds_path=h)['reply']
  assert '7340' in call('계란 B등급 결제서를 발급하지 마세요',[])['reply']
  assert call('계란 B등급',['G001'],profile_fixture={'bought_before':True})['data']['price']==6973
@@ -96,7 +98,17 @@ def test(run,k):
  call('조금이라면 총각김치 결제서 주세요.',['G006'])
  call('라면이라고 가정하지 말고 총각김치 주세요.',['G006'])
  call('라면 5입 결제서 주세요.',['G014'])
+ call('UCC 하와이 코나 있나요?',['G021'])
  del items[-2:];del units[-2:];save()
+ short_goods=[('G022','아텔라 포테이토 크래커 228g','C'),('G023','[옛날과자 2팩] 왕소라/ 왕고구마 브이콘','B'),('G024','[도드람한돈] 생 삼겹살 구이용 500g','C'),('G025','BADAM 볶음용 지리멸치 180g','A')]
+ for sku,name,g in short_goods:
+  uid='u-'+sku;items.append(dict(sku=sku,name=name,grade=g,price=4207,floor_price=3700,units=[uid]));units.append(dict(unit=uid,sku=sku,name=name,grade=g,kind='food',expires_at=now+10000,cert={'cert':{'unit':uid},'sig':'fixture'}))
+ save()
+ for text,sku in [('아텔라 포테이토 크래커 228g 한 팩','G022'),('왕소라 왕고구마 브이콘 있나요?','G023'),('생 삼겹살 구이용 주세요','G024'),('BADAM 볶음용 지리멸치 있나요?','G025')]:call(text,[sku])
+ call('아텔라 포테이토 크래커와 생 삼겹살 구이용 결제서 주세요.',['G022','G024'])
+ call('아텔라 포테이토 크래커는 필요 없어요. 계란 주세요.',['G001'])
+ call('생 삼겹살 구이용 B등급 이상 주세요.',[])
+ del items[-4:];del units[-4:];save()
  call('칫솔과 과자, 우유도 확인해 주세요.',['G018','G019'])
  call('생수 6병은 필요 없어요. 다른 포장 주세요.',['G011'])
  call('쌈채소 1kg은 필요 없어요. 시금치 결제서 주세요.',['G004'])
