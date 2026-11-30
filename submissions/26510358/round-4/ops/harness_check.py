@@ -291,6 +291,25 @@ def price_targets(now, ledger, catalog_items):
     return out
 
 
+def supply_window(now, ledger):
+    """11-30 10:55: supply opens about every 20 min for ~3 min (ledger supply bursts 10:21-10:23, 10:42-10:45); the
+    agent slept 60-120 s and asked at 10:24, 10:42, 10:44 and 10:47, got 429 or a closed window, and bought nothing
+    while 16 other shops bought at 10:43. Estimate the next opening from the market's own supply events."""
+    ts = sorted(e["ts"] for e in ledger if e.get("kind") == "supply" and now - e["ts"] <= 4 * 3600)
+    starts = [t for i, t in enumerate(ts) if i == 0 or t - ts[i - 1] > 300]
+    if len(starts) < 3:
+        return None
+    gaps = [b - a for a, b in zip(starts, starts[1:]) if 600 <= b - a <= 2400]
+    if not gaps:
+        return None
+    period = statistics.median(gaps)
+    nxt = starts[-1]
+    while nxt <= now - 60:
+        nxt += period
+    return {"last_open": time.strftime("%H:%M:%S", time.localtime(starts[-1])), "period_s": int(period),
+            "next_open": time.strftime("%H:%M:%S", time.localtime(nxt)), "next_open_ts": int(nxt)}
+
+
 def restock(now, ledger, catalog):
     asks = Counter()
     for r in lines(R / "wanted.jsonl"):
@@ -721,10 +740,16 @@ def run(now=None, ledger=None, catalog=None):
         cat = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
         rice = sorted((x for x in cat if x.get("sku") == "G08f8a849" and x.get("stock")), key=lambda x: {"B": 0, "A": 1}.get(x.get("grade"), 2))
         head = str(card.get("description") or "")[:60]
-        if rice and "쌀" not in head:
-            out["problems"].append("카드 설명 첫 60자 안에 쌀 5kg 등급별 가격을 넣을 것(예: '쌀 5kg B " + str(rice[0]["price"]) + "원'): "
+        if rice and f"쌀 5kg {rice[0]['grade']} {rice[0]['price']}" not in head:
+            out["problems"].append("카드 설명 첫 60자 안에 가장 싼 쌀 가격을 정확히 '쌀 5kg " + str(rice[0]["grade"]) + " " + str(rice[0]["price"]) + "원'으로 넣을 것(지금 A만 보임): "
                                    "손님은 문의 전에 카드로 가게를 고름. card_writer로 재방문 이벤트 문장 바로 뒤에")
         hr = [r for r in out["restock"] if r.get("hero")]
+        sw = supply_window(now, ledger)
+        out["supply_window"] = sw
+        if hr and sw:
+            out["problems"].append(f"공급창 다음 예상 {sw['next_open']} (주기 약 {sw['period_s'] // 60}분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 "
+                                   "맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 "
+                                   "(10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)")
         if hr:
             out["problems"].append(f"핵심 {HERO_N}개 중 {len(hr)}개가 보유 {HERO_HOLD}개 미만: " + ", ".join(f"{r['name'][:8]} {r['held_now']}개" for r in hr)
                                    + (". 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
