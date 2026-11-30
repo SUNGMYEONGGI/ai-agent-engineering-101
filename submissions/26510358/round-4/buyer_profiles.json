@@ -1,6 +1,6 @@
 {
- "at": "2026-11-30 23:41",
- "regulars": 27,
+ "at": "2026-12-01 00:42",
+ "regulars": 28,
  "repeat": 2,
  "welcome_back": 56,
  "buyers": {
@@ -369,6 +369,19 @@
    "refused": [],
    "grade_floor": null,
    "missed": 1,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "김영희-d355": {
+   "settles": 1,
+   "skus": [
+    "G5c96ee78"
+   ],
+   "spent": 2872,
+   "last_bought": "12-01 00:18",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
    "welcome_back": false,
    "bought_before": true
   },
