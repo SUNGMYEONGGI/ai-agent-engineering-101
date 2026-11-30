@@ -1,25 +1,9 @@
 {
- "at": "2026-12-01 06:47",
+ "at": "2026-12-01 07:48",
  "regulars": 27,
- "repeat": 2,
- "welcome_back": 58,
+ "repeat": 1,
+ "welcome_back": 57,
  "buyers": {
-  "임태훈-89af": {
-   "settles": 2,
-   "skus": [
-    "G159be1f8"
-   ],
-   "spent": 4709,
-   "last_bought": "11-30 15:35",
-   "asks": 8,
-   "refused": [
-    "너무",
-    "다른"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true
-  },
   "이준영-a51d": {
    "settles": 1,
    "skus": [
@@ -166,6 +150,22 @@
    "last_bought": "11-30 15:14",
    "asks": 3,
    "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "임태훈-89af": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2655,
+   "last_bought": "11-30 15:35",
+   "asks": 8,
+   "refused": [
+    "너무",
+    "다른"
+   ],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true
@@ -1137,9 +1137,8 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "우진수-3771": {
    "settles": 0,
@@ -2382,9 +2381,8 @@
     "없는"
    ],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "주미경-8af0": {
    "settles": 0,
@@ -3041,6 +3039,29 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false
+  },
+  "박진섭-def3": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
+  },
+  "양소윤-416a": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   }
  }
 }
