@@ -218,14 +218,22 @@ def hero_prices(now, ledger, catalog_items):
         for x in catalog_items or []:
             if x.get("sku") != t.get("sku") or not isinstance(x.get("price"), int) or x.get("time_sale"):
                 continue
-            seen = [e["data"]["amount"] for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 43200
+            sold = [e["data"] for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 43200
                     and (e.get("data") or {}).get("sku") == x["sku"] and e["data"].get("grade") == x.get("grade")
                     and isinstance(e["data"].get("amount"), int)]
+            seen = [d["amount"] for d in sold]
             costs = [units[u]["cost"] for u in x.get("units") or [] if u in units and "cost" in units[u]]
             if len(seen) < 5 or not costs:
                 continue
+            # 11-30 10:30 owner: match the shop that sells this SKU most (lee-sungsoo: rice B median 13,060, 99 a day),
+            # +2%, when that is below the market median x 0.97; never under the handler floor + 3% for our cost.
+            top_shop = Counter(d.get("shop") for d in sold).most_common(1)[0][0]
+            lead = [d["amount"] for d in sold if d.get("shop") == top_shop]
             target = int(statistics.median(seen) * 0.97)
-            floor = _handler_floor(max(costs))
+            if len(lead) >= 5:
+                target = min(target, int(statistics.median(lead) * 1.02))
+            floor = int(_handler_floor(max(costs)) * 1.03)
+            target = max(target, floor)
             if x["price"] > target >= floor:
                 out.append(f"{str(x.get('name'))[:10]} {x.get('grade')} {x['price']}→{target}")
     return out
@@ -644,13 +652,22 @@ def run(now=None, ledger=None, catalog=None):
     try:
         hp = hero_prices(now, ledger, (json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []))
         if hp:
-            out["problems"].append("핵심 5개 가격이 시장 같은 등급 12시간 중간가×0.97보다 비쌈(원가 하한은 넘음): " + ", ".join(hp[:5])
-                                   + ". stock_and_price로 이 가격까지 내릴 것 (상위권 1위는 시장가 -5.6%로 12시간 75개 판매)")
+            out["problems"].append("핵심 5개 가격을 그 상품 판매 1위 가게의 같은 등급 중간가+2%(시장 중간가×0.97 이하, 원가 하한+3% 이상)로 맞출 것: "
+                                   + ", ".join(hp[:5]) + ". stock_and_price로 바로 반영 (쌀 5kg: 1위 B 13,060원으로 하루 99개, 우리 13,974원으로 이틀 문의 5건)")
+        card = json.loads((R / "card.json").read_text(encoding="utf-8"))
+        cat = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
+        rice = sorted((x for x in cat if x.get("sku") == "G08f8a849" and x.get("stock")), key=lambda x: {"B": 0, "A": 1}.get(x.get("grade"), 2))
+        head = str(card.get("description") or "")[:60]
+        if rice and "쌀" not in head:
+            out["problems"].append("카드 설명 첫 60자 안에 쌀 5kg 등급별 가격을 넣을 것(예: '쌀 5kg B " + str(rice[0]["price"]) + "원'): "
+                                   "손님은 문의 전에 카드로 가게를 고름. card_writer로 재방문 이벤트 문장 바로 뒤에")
         hr = [r for r in out["restock"] if r.get("hero")]
         if hr:
             out["problems"].append(f"핵심 {HERO_N}개 중 {len(hr)}개가 보유 {HERO_HOLD}개 미만: " + ", ".join(f"{r['name'][:8]} {r['held_now']}개" for r in hr)
-                                   + f". 공급창마다 pay_guard로 채울 것. pay_guard를 다시 forge해서 restock 행의 target_held가 있으면 "
-                                   f"allowed=min(3, target_held-held)로 쓰게 할 것(지금은 '시험 매입'이라 2개까지만), 마진 검사(below_unit_floor, lot_margin)는 그대로")
+                                   + (". 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
+                                      if "target_held" in (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8") else
+                                      f". 공급창마다 pay_guard로 채울 것. pay_guard를 다시 forge해서 restock 행의 target_held가 있으면 "
+                                      f"allowed=min(3, target_held-held)로 쓰게 할 것, 마진 검사(below_unit_floor, lot_margin)는 그대로"))
     except Exception as e:
         out["problems"].append(f"harness_check hero 점검 오류 {type(e).__name__}: {e}"[:160])
     out["problems"] = persistence(out["problems"], now)
