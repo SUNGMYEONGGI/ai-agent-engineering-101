@@ -1,23 +1,9 @@
 {
- "at": "2026-11-30 21:38",
+ "at": "2026-11-30 22:36",
  "regulars": 28,
- "repeat": 1,
+ "repeat": 2,
  "welcome_back": 53,
  "buyers": {
-  "박동근-9a97": {
-   "settles": 1,
-   "skus": [
-    "G1f5bc355"
-   ],
-   "spent": 6399,
-   "last_bought": "11-28 23:30",
-   "asks": 4,
-   "refused": [],
-   "grade_floor": null,
-   "missed": 1,
-   "welcome_back": false,
-   "bought_before": true
-  },
   "김순자-ab0e": {
    "settles": 1,
    "skus": [
@@ -187,10 +173,10 @@
    ],
    "spent": 15582,
    "last_bought": "11-29 17:15",
-   "asks": 3,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
+   "missed": 2,
    "welcome_back": false,
    "bought_before": true
   },
@@ -225,13 +211,14 @@
    "bought_before": true
   },
   "백승룡-a6c3": {
-   "settles": 1,
+   "settles": 2,
    "skus": [
-    "G0746760c"
+    "G0746760c",
+    "Ge7c7a1f6"
    ],
-   "spent": 2698,
-   "last_bought": "11-30 09:03",
-   "asks": 2,
+   "spent": 20167,
+   "last_bought": "11-30 21:58",
+   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -381,6 +368,20 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "박동근-9a97": {
+   "settles": 1,
+   "skus": [
+    "G00c60e91"
+   ],
+   "spent": 5666,
+   "last_bought": "11-30 22:21",
+   "asks": 6,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
    "welcome_back": false,
    "bought_before": true
   },
@@ -1134,9 +1135,8 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "형광남-24b7": {
    "settles": 0,
@@ -2256,9 +2256,8 @@
     "없으면"
    ],
    "grade_floor": null,
-   "missed": 2,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "김수은-b58b": {
    "settles": 0,
@@ -2786,7 +2785,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -2852,6 +2851,30 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false
+  },
+  "성태곤-cc09": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
+  },
+  "강종민-504f": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   }
  }
 }

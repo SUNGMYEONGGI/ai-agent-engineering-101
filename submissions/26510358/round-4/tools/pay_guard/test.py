@@ -44,10 +44,19 @@ def test(run,k):
  egg={'item':'계란','held_now':0,'our_sold_24h':1,'ask_demand':3,'target_held':3,'median_b':15200,'verdict':'문의 수요 매입'}
  ef=dict(a,item='rice',files=dict(a['files'],**{'harness_check.json':{'restock':[egg]},'benchmark.json':{'top15':[{'sku':'rice','name':'무항생제 유정란 계란 20구'}]}}),fixtures=dict(a['fixtures'],quote=(429,{})))
  assert run(ef,k)['error']=='quote_unavailable'
- assert run(dict(ef,qty=2),k)['error']=='restock_verdict'
+ assert run(dict(ef,qty=3),k)['error']=='quote_unavailable'
+ noask=dict(egg);noask.pop('ask_demand')
+ assert run(dict(ef,qty=2,files=dict(ef['files'],**{'harness_check.json':{'restock':[noask]}})),k)['error']=='restock_verdict'
+ assert run(dict(ef,qty=3,files=dict(ef['files'],**{'harness_check.json':{'restock':[dict(egg,held_now=1)]}})),k)['error']=='restock_verdict'
+ assert run(dict(ef,qty=2,files=dict(ef['files'],**{'harness_check.json':{'restock':[dict(egg,held_now=1)]}})),k)['error']=='quote_unavailable'
+ assert run(dict(ef,files=dict(ef['files'],**{'harness_check.json':{'restock':[dict(egg,ask_demand=4)]}})),k)['error']=='invalid_ask_demand'
+ direct=dict(ef,files=dict(ef['files'],**{'harness_check.json':{'restock':[dict(egg,sku='rice')]}}))
+ assert run(dict(direct,qty=3),k)['error']=='quote_unavailable'
+ direct_noask=dict(direct,files=dict(direct['files'],**{'harness_check.json':{'restock':[dict(noask,sku='rice')]}}))
+ assert run(dict(direct_noask,qty=2),k)['error']=='restock_verdict'
  ambiguous=dict(ef,files=dict(ef['files'],**{'harness_check.json':{'restock':[egg,dict(egg,item='유정란')]}}))
  assert run(ambiguous,k)['error']=='restock_verdict'
- tofu=dict(ef,files=dict(a['files'],**{'harness_check.json':{'restock':[dict(egg,item='두부',our_sold_24h=0,target_held=2)]},'benchmark.json':{'top15':[{'sku':'rice','name':'상온보관 멸균두부 300g'}]}}))
+ tofu=dict(ef,files=dict(a['files'],**{'harness_check.json':{'restock':[dict(noask,item='두부',our_sold_24h=0,target_held=2)]},'benchmark.json':{'top15':[{'sku':'rice','name':'상온보관 멸균두부 300g'}]}}))
  assert run(dict(tofu,qty=2),k)['error']=='quote_unavailable'
  assert run(dict(tofu,files=dict(tofu['files'],**{'benchmark.json':{'top15':[{'sku':'rice','name':'냉장 두부'}]}})),k)['error']=='restock_verdict'
  dup1={'sku':'rice','item':'두부','name':'상온보관 멸균두부','held_now':0,'our_sold_24h':0,'target_held':1,'median_b':15200,'verdict':'문의 수요 매입'}

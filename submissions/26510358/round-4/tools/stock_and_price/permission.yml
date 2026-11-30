@@ -1,5 +1,5 @@
 name: stock_and_price
-description: 12시간 SKU·등급 중앙값 및 ops/price_targets.json 목표가로 카탈로그 갱신. 일반 목표가 원가 하한 검증, 12시간 내 만료 식품 기존 타임세일 가격 유지 및 별도 LOSS 기록. {max_loss_per_day,loss_units,featured}; mode=time_sale는 기존 카탈로그의 검사기 지적만 수정.
+description: 12시간 SKU·등급 중앙값과 가격목표로 카탈로그를 갱신하고 검증된 핵심품 가격 및 타임세일을 적용합니다. {mode, max_loss_per_day, loss_units, featured}.
 permission:
   network: [market.ourolabs.ai]
   write: [public/catalog.json, public/catalog.json.next, loss_reservations.json, loss_reservations.json.next, time_sale_losses.json, time_sale_losses.json.next, tmp/test/]
@@ -8,5 +8,5 @@ permission:
   timeout: 90
 logic: logic.py
 test: test.py
-version: 16
-replaces: stock_and_price@15
+version: 21
+replaces: stock_and_price@20

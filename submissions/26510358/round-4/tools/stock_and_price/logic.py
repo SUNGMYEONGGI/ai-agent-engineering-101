@@ -1,4 +1,4 @@
-import email.utils,json,math,os,statistics,time
+import email.utils,json,math,os,statistics,time,re
 from collections import defaultdict
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
@@ -19,10 +19,14 @@ def proceeds(p):return p-p//100-210
 
 def soon(u,now):return (u.get('kind')=='food' or str(u.get('category','')).startswith('식품')) and 0<float(u.get('expires_at') or 0)-now<=43200
 
+def fresh_report(report,now):
+ try:
+  ts=datetime.strptime(report['at'],'%Y-%m-%d %H:%M').replace(tzinfo=timezone(timedelta(hours=9))).timestamp();lag=now-ts+float(report.get('replies',{}).get('clock_skew_s',0))
+  return -300<=lag<=1500
+ except (KeyError,TypeError,ValueError):return False
+
 def harness_caps(report,groups,now):
- try:ts=datetime.strptime(report['at'],'%Y-%m-%d %H:%M').replace(tzinfo=timezone(timedelta(hours=9))).timestamp();lag=now-ts+float(report.get('replies',{}).get('clock_skew_s',0))
- except (KeyError,TypeError,ValueError):return {}
- if not -300<=lag<=1500:return {}
+ if not fresh_report(report,now):return {}
  caps={}
  for row in report.get('shelf',{}).get('expiring_full_price',[]):
   n=row.get('name');v=row.get('sale_price');g=row.get('grade')
@@ -30,6 +34,33 @@ def harness_caps(report,groups,now):
   keys=[k for k,us in groups.items() if k[1]==g and any(soon(u,now) and str(u.get('name','')).startswith(n) for u in us)]
   if len(keys)==1:caps[keys[0]]=min(v,caps.get(keys[0],v))
  return caps
+
+def leader_targets(report,groups,sales,now):
+ if not fresh_report(report,now):return {}
+ out={}
+ for text in report.get('problems',[]):
+  if not isinstance(text,str) or not text.startswith('핵심 5개 가격'):continue
+  for name,grade,old,new in re.findall(r'([^:：,;\n]+?)\s+([ABC])\s+(\d+)\s*→\s*(\d+)',text.split(':',1)[-1]):
+   name=name.strip();v=int(new)
+   if len(name)<4:continue
+   keys=[k for k,us in groups.items() if k[1]==grade and any(str(u.get('name','')).startswith(name) for u in us)]
+   if len(keys)!=1:continue
+   k=keys[0];med=statistics.median(sales[k]) if sales[k] else None
+   if med and v<=math.floor(med*.97) and v>=math.ceil(max(floor(u) for u in groups[k])*1.03):out[k]=v
+ return out
+
+def harness_targets(report,groups,now):
+ if not fresh_report(report,now):return {}
+ out={}
+ for text in report.get('problems',[]):
+  if not isinstance(text,str) or not (text.startswith('목표가와') or text.startswith('24시간 넘게 안 팔린')):continue
+  body=text.split(':',1)[-1].split('stock_and_price',1)[0]
+  for name,grade,old,new in re.findall(r'([^:：,;\n]+?)\s+([ABC])\s+(\d+)\s*→\s*(\d+)',body):
+   name=name.strip().rstrip('.');v=int(new)
+   if len(name)<4 or v<=0:continue
+   keys=[k for k,us in groups.items() if k[1]==grade and any(str(u.get('name','')).startswith(name) for u in us)]
+   if len(keys)==1:out[keys[0]]=v
+ return out
 
 def target_map(doc):
  out={}
@@ -81,7 +112,10 @@ def run(args,kit):
    report=load('harness_check.json',{});limits=[load(f,{}).get('max_loss_per_day',0) for f in ('owner_limits.json','agent_limits.json')];targets=target_map(load('ops/price_targets.json',{}))
    with httpx.Client(base_url=kit.market.rstrip('/'),timeout=5) as c:
     r=c.get('/api/inventory',headers={'Authorization':'Bearer '+kit.token('shop')});r.raise_for_status();units=r.json()['units'];now=email.utils.parsedate_to_datetime(r.headers['date']).timestamp() if r.headers.get('date') else time.time()
-    events=[] if only else ledger(c)
+    if only:
+     try:events=ledger(c)
+     except Exception:events=[]
+    else:events=ledger(c)
   groups=defaultdict(list);sales=defaultdict(list);our=defaultdict(list)
   for u in units:
    if u.get('sku') and u.get('unit') and u.get('grade') in ('A','B','C') and isinstance(u.get('cost'),(int,float)) and not u.get('sold') and not u.get('sold_at') and (not u.get('expires_at') or u['expires_at']>now):groups[u['sku'],u['grade']].append(u)
@@ -90,9 +124,12 @@ def run(args,kit):
    if e.get('kind')!='settle' or e.get('round',4)!=4 or not now-86400<=ts<=now+10 or not isinstance(v,(int,float)) or v<=0:continue
    if ts>=now-43200:sales[k].append(v)
    if d.get('shop') in (kit.name,kit.shop_url,kit.address('shop')):our[k].append(ts)
-  caps=harness_caps(report,groups,now);stamp=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+32400));day=stamp[:10]
+  caps=harness_caps(report,groups,now);targets.update(harness_targets(report,groups,now));targets.update(leader_targets(report,groups,sales,now));stamp=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+32400));day=stamp[:10]
   cap=max(0,min(int(args.get('max_loss_per_day',30000)),*map(int,limits)));spent=sum(int(x['loss']) for x in res if x.get('day')==day)
-  reserved={x['unit']:int(x['loss']) for x in res if x.get('day')==day and x.get('active')};allowed=set(args.get('loss_units',[]))|set(reserved)
+  reserved={}
+  for x in res:
+   if x.get('day')==day and x.get('active'):reserved[x['unit']]=reserved.get(x['unit'],0)+int(x['loss'])
+  allowed=set(args.get('loss_units',[]))|set(reserved)
   prev={(x['sku'],x['grade']):x for x in old};priority={}
   for x in args.get('featured',[])+old:priority.setdefault((x['sku'],x['grade']),len(priority))
   out=[];changed=[];nloss=0;norefs=[];applied=[];rejected=[]
@@ -100,8 +137,8 @@ def run(args,kit):
   for k in keys:
    us=sorted(groups.get(k,[]),key=lambda u:(u.get('expires_at') or float('inf'),u.get('supplied_at') or 0));old_row=prev.get(k,{})
    if only:
-    if k not in caps:out.append(old_row);continue
     listed=set(old_row.get('units',[]));us=[u for u in us if u['unit'] in listed and soon(u,now)]
+    if not us or (k not in caps and not any(sales[k[0],g] for g in ('A','B','C'))):out.append(old_row);continue
    if not us:continue
    first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);slow=age>=86400 or len(us)>2*len(our[k]);eligible=age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med)
    desired=math.floor(med*(.97 if slow else .98)) if med else (math.floor(.8*statistics.median(b)) if k[1]=='C' and b else math.floor(.85*int(first.get('list_price') or low)))
@@ -116,7 +153,10 @@ def run(args,kit):
    if tprice is not None:price=min(tprice,int(old_row['price'])) if only else tprice
    elif not only and not soon(first,now) and k in targets:
     target=targets[k]
+    extra=max(0,max(0,int(first['cost'])-proceeds(target))-reserved.get(first['unit'],0))
     if target>=low:price=target;applied.append([k[0],k[1],target])
+    elif eligible and med and target>=math.floor(med*.97) and spent+extra<=cap:
+     price=target;allowed.update(u['unit'] for u in us);applied.append([k[0],k[1],target])
     else:rejected.append([k[0],k[1],target,low])
    elif eligible and med and first['unit'] in allowed:price=math.floor(med*.97)
    chosen=[]
@@ -131,11 +171,18 @@ def run(args,kit):
      if tprice is not None or not eligible or uid not in allowed or spent+extra>cap:continue
      if extra or uid not in reserved:res.append({'day':day,'unit':uid,'sku':k[0],'loss':extra,'active':True,'line':f'LOSS {stamp} {k[0]} {extra}'});spent+=extra;reserved[uid]=loss
     chosen.append(u)
-   if not chosen:continue
+   if not chosen:
+    applied=[x for x in applied if (x[0],x[1])!=k]
+    continue
    q=chosen[0];row={**old_row,'sku':k[0],'grade':k[1],'name':q.get('name',old_row.get('name',k[0])),'category':q.get('category',old_row.get('category','')),'price':price,'stock':len(chosen),'units':[u['unit'] for u in chosen],'expires_at':q.get('expires_at'),'warranty_hours':q.get('warranty_hours',old_row.get('warranty_hours',0))}
    if tprice is not None:row['time_sale']=True
    else:row.pop('time_sale',None)
    if tprice is not None and old_row.get('price')!=price:changed.append([k[0],k[1],old_row.get('price'),price])
    out.append(row)
-  save(tp,logs);save(rp,res);save(p,{**doc,'items':out});return {'ok':True,'lines':len(out),'time_changes':changed[:12],'logged':nloss,'missing_median':norefs[:8],'reserved_loss':spent,'targets_applied':applied[:12],'targets_below_floor':rejected[:12]}
+  save(tp,logs);save(rp,res);save(p,{**doc,'items':out})
+  written={(x['sku'],x['grade']):x for x in load(p,{}).get('items',[])}
+  for sku,grade,price in applied:
+   row=written.get((sku,grade))
+   if not row or row.get('price')!=price or not row.get('units'):raise ValueError('catalog target not persisted: '+sku+':'+grade)
+  return {'ok':True,'lines':len(out),'time_changes':changed[:12],'logged':nloss,'missing_median':norefs[:8],'reserved_loss':spent,'targets_applied':applied[:12],'targets_below_floor':rejected[:12]}
  except Exception as e:return {'ok':False,'error':str(e)[:250]}

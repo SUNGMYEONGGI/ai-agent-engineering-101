@@ -13,10 +13,21 @@ def test(run,k):
   r=run(args(text,**opts),k);assert r.get('ok') is not False,(text,r);out=r['data']['checkouts'];assert sorted(x['sku'] for x in out)==sorted(expected),(text,r)
   if out:
    assert r['reply'].count('wallets.shop')==1,(text,r)
-   if any(c['sku']!='G013' for c in out):assert '인증서에는 등급이 없으며' in r['reply']
+   if any(c['sku'] not in ('G013','GT35') for c in out):assert '인증서에는 등급이 없으며' in r['reply']
   for c in out:
    assert c['name'] in r['reply'] and c['grade']+'등급' in r['reply'] and str(c['price']) in r['reply'];parts=c['checkout_jwt'].split('.');payload=json.loads(base64.urlsafe_b64decode(parts[1]+'='*((-len(parts[1]))%4)));assert payload['item']==c['sku'] and payload['unit']==c['unit'] and payload['price']==c['price'] and payload['shop_url']==k.shop_url;assert c['checkout_jwt']==k.sign_jwt(payload,'shop') and k.address('shop')
   return r
+ packed=[('GW2','[본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩)','food'),('GW500','생수 500mlx20병','food'),('GT35','휴지 35mX24롤','goods')]
+ for sku,name,kind in packed:
+  uid='u-'+sku;items.append(dict(sku=sku,name=name,grade='B',price=4000,floor_price=3500,units=[uid]));units.append(dict(unit=uid,sku=sku,name=name,grade='B',kind=kind,expires_at=now+10000,cert={'cert':{'unit':uid},'sig':'fixture'}))
+ save()
+ call('생수 2L 6병 찾아요',['GW2'],fresh_inventory_fixture={'units':[units[-3]]})
+ call('생수 2000ml 6병 찾아요',['GW2'],fresh_inventory_fixture={'units':[units[-3]]})
+ call('생수 500ml 찾아요',['GW500'],fresh_inventory_fixture={'units':[units[-2]]})
+ call('휴지 35m 찾아요',['GT35'],fresh_inventory_fixture={'units':[units[-1]]})
+ call('생수 2L는 필요 없어요. 다른 포장 주세요.',[],fresh_inventory_fixture={'units':[units[-3]]})
+ call('생수 6병은 필요 없어요. 다른 포장 주세요.',[],fresh_inventory_fixture={'units':[units[-3]]})
+ del items[-3:];del units[-3:];save()
  pairs=[('안녕하세요. 계란이 필요해서요. 한계란 난각번호 1번 계란 무항생제 유정란 20구가 지금 실제 재고인가요?',['G001']),('계란 B등급 결제서 주세요',['G001']),('둥굴레차 B등급은 대안으로 있나요?',['G002']),('두부 B등급 재고 확인해주세요',['G003']),('시금치 B등급 주세요',['G004']),('취나물 B등급 포장 중량과 결제서 부탁합니다',['G005']),('취나물 B등급 재고가 지금 실제로 구매 가능한가요?',['G005']),('취나물 B등급 2,374원 상품 아직 실제 재고 있나요?',['G005']),('총각김치 2kg C등급 인증서에 C등급과 가격이 명시되고 가게 지갑 서명이 검증되는 결제서를 부탁드립니다.',['G006']),('계란과 시금치 구매합니다',['G001','G004']),('계란과 두부 부탁드려요',['G001','G003']),('아이들 아침용 우유와 요거트가 필요해요. 두유는 찾는 게 아니고',['G007']),('고등어 등급과 가격 결제서 주세요',['G008']),('취나물이나 시금치 실재고 있나요',['G005','G004']),('두부 B등급과 둥굴레차 B등급 결제서 주세요',['G003','G002'])]
  for text,want in pairs:call(text,want)
  wrong={'answers':[{'choice':'G003:B','probability':.99}]}
