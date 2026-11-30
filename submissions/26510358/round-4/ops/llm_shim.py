@@ -47,6 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+KIT_DIR = ROOT.parent.parent.parent / "scripts" / "round4"     # forge_runner.parse_permission (read-only)
 USAGE_LOG = ROOT / "logs" / "llm-shim.jsonl"
 
 
@@ -201,6 +202,50 @@ def overdue_forge(name):
     return bool(name) and any(f"{name}를 다시 forge" in str(p) for p in probs)   # 11-30: a fresh problem too (08:52 gave up on a truncated read)
 
 
+EDIT_OVER = 12000   # logic.py chars above which the forge model sends edits, not the whole file (11-30 09:20)
+
+
+def expand_edits(out, name, files):
+    """EDIT FORGE (11-30 09:20): re-writing a2a_handler whole is ~14,000 output tokens, 155-161 s at the forge model's
+    speed, against the kit's 180 s cap; 09:13 hit the shim's 165 s deadline and the fix was lost. For a large tool the
+    forge model answers forge_tool with args.edits {"logic.py": [{"old": exact text, "new": text}], "test.py": [...]};
+    the shim applies them to the current files and hands the kit an ordinary forge_tool with COMPLETE logic and test,
+    plus the current permission and description when the answer leaves them out. Every edit is the forge model's own;
+    an edit whose old text is not found exactly once turns the move into a short sleep that says which one."""
+    mv = move_of(out)
+    if not files or not mv or mv.get("action") != "forge_tool" or not isinstance((mv.get("args") or {}).get("edits"), dict):
+        return out
+    args = dict(mv["args"])
+    edits = args.pop("edits")
+    why = None
+    for f in ("logic.py", "test.py"):
+        text = files.get(f, "")
+        for i, e in enumerate(edits.get(f) or []):
+            old, new = str((e or {}).get("old", "")), str((e or {}).get("new", ""))
+            n = text.count(old) if old else 0
+            if n != 1:
+                why = f"forge edit {f}#{i + 1} not applied: its old text occurs {n} times in the current file (must be exactly once, copied exactly). Forge again with corrected edits."
+                break
+            text = text.replace(old, new, 1)
+        if why:
+            break
+        args["logic" if f == "logic.py" else "test"] = text
+    if not why:
+        try:
+            sys.path.insert(0, str(KIT_DIR))
+            import forge_runner
+            meta = forge_runner.parse_permission(files.get("permission.yml", ""))
+            args.setdefault("permission", meta.get("permission") or {})
+            args.setdefault("description", meta.get("description") or "")
+        except Exception as e:
+            why = f"forge edits: could not read the current permission.yml ({type(e).__name__}); forge again"
+    body = json.loads(out)
+    mv2 = {"thought": mv.get("thought", ""), "action": "forge_tool", "args": args} if not why else \
+        {"thought": why, "action": "sleep", "args": {"seconds": 30, "why": why}}
+    body["choices"][0]["message"]["content"] = json.dumps(mv2, ensure_ascii=False)
+    return json.dumps(body).encode()
+
+
 def guard_forge(out, name, files):
     """A forge that would replace a working tool with much shorter code (a placeholder, or a draft written without the
     full source) is turned into a short sleep, so the kit never swaps a2a_handler for a stub."""
@@ -299,8 +344,13 @@ class Handler(BaseHTTPRequestHandler):
                 if files:
                     b2["messages"] = list(body.get("messages") or []) + [{"role": "user", "content": (
                         f"HARNESS: the full current files of tool {fname} (the kit cut your read_tool view at 6,000 chars). "
-                        "Answer with forge_tool for this tool whose logic and test are COMPLETE files: start from this code, "
-                        "keep every behavior that works (signing, 180 s holds, settle forwarding, ledger checks), and change "
+                        + ("Answer with forge_tool for this tool with args {name, edits}: edits = {\"logic.py\": [{\"old\": exact "
+                           "current text (copied character for character, occurring exactly once), \"new\": replacement}], "
+                           "\"test.py\": [...]}. Do NOT send whole files (they are too long to write within the time limit): "
+                           "the harness applies your edits to these files and forges the result with the current permission. "
+                           if len(files.get("logic.py", "")) > EDIT_OVER else
+                           "Answer with forge_tool for this tool whose logic and test are COMPLETE files: start from this code, ")
+                        + "keep every behavior that works (signing, 180 s holds, settle forwarding, ledger checks), and change "
                         "only what your draft's thought and the harness_check problems ask for. Add a test case for each fix."
                         + (" You asked to read this tool because harness_check has asked for its re-forge for over an hour: "
                            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
@@ -313,7 +363,9 @@ class Handler(BaseHTTPRequestHandler):
         if move_action(out) == "forge_tool":
             fm = move_of(out) or {}
             fname = (fm.get("args") or {}).get("name")
-            out = guard_forge(out, fname, current_tool_files(fname))
+            out = expand_edits(out, fname, current_tool_files(fname))
+            if move_action(out) == "forge_tool":
+                out = guard_forge(out, fname, current_tool_files(fname))
         with self._wlock:
             beat.set()
             self.wfile.write(out)                              # status 200 was already sent; an error body makes the kit retry
