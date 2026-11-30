@@ -2,7 +2,7 @@ import json,time,uuid,base64,fcntl,threading
 from pathlib import Path
 
 def test(run,k):
- root=Path('tmp/test')/uuid.uuid4().hex;root.mkdir(parents=True);now=time.time();goods=[('G001','한계란 난각번호 1번 계란 무항생제 유정란 20구','B',7340),('G002','동서 둥굴레차 50T 60g','B',3051),('G003','실큰두부 300g','B',2793),('G004','국내산 시금치 1kg','B',6000),('G005','[반찬천국] 취나물','B',2374),('G006','총각김치 2kg','C',5827),('G007','요거트 400g','C',6164),('G008','자반고등어 800g','C',4950),('G009','계란 10구','C',6120),('G010','유기농 허브차 삼각티백','C',1878),('G011','생수','B',4658),('G1f5bc355','당일수확 GAP인증 쌈채소 모듬 4종 1kg','B',6399),('G013','섬유유연제 2L','B',4600),('G014','농심 라면 5입','B',2500),('G015','국내산 부추 1kg','B',4693),('G016','정수 커피 원두 200g','A',5100)];items=[];units=[]
+ root=Path('tmp/test')/uuid.uuid4().hex;root.mkdir(parents=True);now=time.time();goods=[('G001','한계란 난각번호 1번 계란 무항생제 유정란 20구','B',7340),('G002','동서 둥굴레차 50T 60g','B',3051),('G003','실큰두부 300g','B',2793),('G004','국내산 시금치 1kg','B',6000),('G005','[반찬천국] 취나물','B',2374),('G006','총각김치 2kg','C',5827),('G007','요거트 400g','C',6164),('G008','자반고등어 800g','C',4950),('G009','계란 10구','C',6120),('G010','유기농 허브차 삼각티백','C',1878),('G011','생수','B',4658),('G1f5bc355','당일수확 GAP인증 쌈채소 모듬 4종 1kg','B',6399),('G013','섬유유연제 2L','B',4600),('G014','농심 라면 5입','B',2500),('G015','국내산 부추 1kg','B',4693),('G016','정수 커피 원두 200g','A',5100),('G017','생수 6병','A',2800),('G018','과자 130g','B',1300),('G019','칫솔','B',2500)];items=[];units=[]
  for sku,name,g,price in goods:
   uid='u-1a52311473cc' if sku=='G1f5bc355' else 'u-'+sku;items.append({'sku':sku,'name':name,'grade':g,'price':price,'floor_price':price-500,'units':[uid]});units.append({'unit':uid,'sku':sku,'name':name,'grade':g,'kind':'goods' if sku=='G013' else 'food','expires_at':now+10000+(sku=='G009')*500,'cert':{'cert':{'unit':uid,'grade':None},'sig':'fixture'}})
  def save():(root/'catalog.json').write_text(json.dumps({'items':items},ensure_ascii=False))
@@ -53,6 +53,7 @@ def test(run,k):
  hh=str(root/'context.json');first=call('취나물 B등급 결제서 주세요.',['G005'],holds_path=hh,context_id='c1',claimed_from='buyer')
  follow='포장 중량이 얼마인가요?';same=call(follow,['G005'],holds_path=hh,context_id='c1',claimed_from='buyer',history=hist)
  assert first['data']['checkout_jwt']==same['data']['checkout_jwt'] and first['data']['hold_until']==same['data']['hold_until']
+ repeat=call('취나물 B등급 재고가 아직 있나요?',['G005'],holds_path=hh,context_id='c1',claimed_from='buyer');assert repeat['data']['checkout_jwt']==first['data']['checkout_jwt']
  call(follow,[],holds_path=hh,context_id='c1',claimed_from='other',history=hist)
  call(follow,[],holds_path=hh,context_id='c1',claimed_from='buyer',history=hist,fresh_inventory_fixture={'units':[dict(units[4],sold=True)]})
  call('쌈채소 1kg은 필요 없어요.',[]);z=call('쌈채소 600g 있나요? 1kg은 필요 없어요.',[])['reply'];assert '부추' not in z
@@ -62,7 +63,55 @@ def test(run,k):
  call('계란과 커피 결제서 주세요.',['G001','G016'])
  call('보성 녹차 티백이나 잎차 있습니까? 실제 재고 상품명, 등급, 남은 기한, 가격을 알려주세요. 있으면 그 조건 확인하고 결제서 부탁합니다.',[],decision_fixture={'answers':[{'choice':'G010:C','probability':.99}]})
  z=call('허브차는 됐습니다. 장류로 된장이나 고추장, 국간장 소량 포장 재고 있습니까? 상품명, 남은 기한, 가격을 확인해 주세요.',[],decision_fixture={'answers':[{'choice':'G002:B','probability':.99}]})['reply'];assert all(v+':' in z for v in ('된장','고추장','국간장')) and '둥굴레차' not in z and '허브차' not in z
- assert '4658' in call('생수 3,802 credits 결제서 다시 보내 주세요.',[])['reply']
+ assert '4658' in call('생수 B등급 3,802 credits 결제서 다시 보내 주세요.',[])['reply']
+ call('커피와 함께 먹을 빵만 있나요?',[],decision_fixture={'answers':[{'choice':'G016:A','probability':.99}]})
+ call('과자랑 같이 먹을 피자만 주세요.',[],decision_fixture={'answers':[{'choice':'G018:B','probability':.99}]})
+ assert '빵:' in call('커피와 함께 먹을 수 있는 빵만 있나요?',[],decision_fixture={'answers':[{'choice':'G016:A','probability':.99}]})['reply']
+ for sku,name in [('G020','크라운 치즈샌드 180g / 크래커'),('G021','UCC 하와이 코나 커피 337ml 12개입')]:
+  uid='u-'+sku;items.append(dict(sku=sku,name=name,grade='B',price=4500,floor_price=4000,units=[uid]));units.append(dict(unit=uid,sku=sku,name=name,grade='B',kind='food',expires_at=now+10000,cert={'cert':{'unit':uid},'sig':'fixture'}))
+ save()
+ for text in ('자연치즈 듬뿍 고르곤졸라 피자 있나요?','고르곤졸라 피자 자연치즈 300g 재고 있나요?'):
+  assert '피자:' in call(text,[],decision_fixture={'answers':[{'choice':'G020:B','probability':.99}]})['reply']
+ call('피자와 자연치즈도 재고 확인해 주세요.',['G020'])
+ assert '커피:' in call('타 먹을 커피 있나요?',[],fresh_inventory_fixture={'units':[units[-1]]},decision_fixture={'answers':[{'choice':'G021:B','probability':.99}]})['reply']
+ call('타 먹을 커피 주세요.',['G016']);call('스틱 커피 주세요.',[]);call('커피 337ml 주세요.',['G021'])
+ call('커피와 함께 먹을 빵만 있나요?',[],decision_fixture={'answers':[{'choice':'G021:B','probability':.99}]})
+ for text in ('커피와 함께 먹을 간단한 빵만 있나요?','커피와 잘 어울리는 담백한 빵만 주세요.'):
+  assert '빵:' in call(text,[],decision_fixture={'answers':[{'choice':'G021:B','probability':.99}]})['reply']
+ bread='안녕하세요. 주말에 커피와 함께 먹을 천연 발효종 빵만 찾고 있어요. 오늘 실제 재고가 있으면 정확한 상품명과 결제서를 알려 주세요.'
+ z=call(bread,[],decision_fixture={'answers':[{'choice':'G021:B','probability':.99}]});assert '빵:' in z['reply'] and '커피:' not in z['reply']
+ tofu='안녕하세요. 찌개에 넣을 일반 두부 한 모를 찾고 있어요. 실큰두부나 연두부, 두부면은 원하지 않습니다. 오늘 재고가 있으면 결제서 부탁해요.'
+ z=call(tofu,[],decision_fixture={'answers':[{'choice':'G003:B','probability':.99}]});assert '두부:' in z['reply'] and '재고가 없습니다' in z['reply']
+ call('두부 B등급 있나요?',[],history=[{'role':'user','text':tofu}])
+ rejected='실큰두부나 연두부는 원하지 않습니다.'
+ call(rejected,[],decision_fixture={'answers':[{'choice':'G003:B','probability':.99}]})
+ assert '재고가 없습니다' in call(rejected+' 다른 두부 있나요?',[])['reply']
+ call('두부 B등급 있나요?',[],history=[{'role':'user','text':rejected}])
+ call(rejected+' 계란 B등급 주세요.',['G001'])
+ call('연두부는 원하지 않습니다. 다른 두부 B등급 있나요?',['G003'])
+ call('커피 병입은 원하지 않습니다. 다른 형태 있나요?',['G016'])
+ call('스틱 커피는 원하지 않습니다. 다른 형태 있나요?',['G016'],fresh_inventory_fixture={'units':[units[15]]})
+ call('커피 병입은 원하지 않습니다. 다른 형태 있나요?',[],fresh_inventory_fixture={'units':[units[-1]]})
+ call('쌈채소라면 B등급으로 주세요.',['G1f5bc355'])
+ call('조금이라면 총각김치 결제서 주세요.',['G006'])
+ call('라면이라고 가정하지 말고 총각김치 주세요.',['G006'])
+ call('라면 5입 결제서 주세요.',['G014'])
+ del items[-2:];del units[-2:];save()
+ call('칫솔과 과자, 우유도 확인해 주세요.',['G018','G019'])
+ call('생수 6병은 필요 없어요. 다른 포장 주세요.',['G011'])
+ call('쌈채소 1kg은 필요 없어요. 시금치 결제서 주세요.',['G004'])
+ call('취나물은 필요 없어요. 계란 주세요.',['G001'],context_id='c1',history=hist)
+ items[0]['price']=4194;items[2].update(price=774,name='정식수입 사토노유키 실큰두 300g',units=[]);items[5]['price']=4392;save()
+ records={'losses':{'2026-11-30':{'G001':{'B':{'price_after':4194,'unit_ids':['u-G001']}},'G006,C':{'sale_price':4392,'price':5827},'by_unit':{'u-G003':{'target':774}}}}}
+ z=call('계란 B등급, 두부 B등급, 총각김치 C등급 결제서 주세요.',['G001','G003','G006'],time_sale_fixture=records)['data']['checkouts'];assert sorted(c['price'] for c in z)==[774,4194,4392]
+ call('두부 B등급',[],time_sale_fixture={'by_unit':{'u-other':{'target':774}}})
+ keyed={'losses':{'u-G003:774':{'sku':'G003','grade':'B','loss':2200}}}
+ z=call('두부 B등급 타임세일 결제서 주세요.',['G003'],time_sale_fixture=keyed,profile_fixture={'bought_before':True})['data'];assert z['price']==774 and z['unit']=='u-G003'
+ for key,entry in [('u-G003:775',{'loss':2200}),('u-other:774',{'loss':2200}),('u-G003:774',{'active':False}),('u-G003:774',{'price':775}),('u-G003:774',{'unit_id':'u-other'})]:
+  call('두부 B등급',[],time_sale_fixture={'losses':{key:entry}})
+ call('두부 B등급',[],time_sale_fixture=keyed,fresh_inventory_fixture={'units':[dict(units[2],sold=True)]})
+ call('두부 B등급',[],time_sale_fixture=records,fresh_inventory_fixture={'units':[dict(units[2],sold=True)]})
+ items[0]['price']=7340;items[2].update(price=2793,name='실큰두부 300g',units=['u-G003']);items[5]['price']=5827;save()
  sold={'seq':29450,'kind':'settle','round':4,'data':{'shop':k.shop_url,'unit':'u-1a52311473cc'}};pages={'-5000':[sold],'29450':[]};h2=str(root/'sold.json');call('쌈채소 B등급',[],holds_path=h2,ledger_fixture=pages);call('쌈채소 B등급',[],holds_path=h2,ledger_fixture={'29450':[]});assert run(args('쌈채소 B등급',ledger_fixture={'-5000':[sold]}),k)['ok'] is False
  a=args('',holds_path=h,data={'order':{'id':'test'},'checkout_jwt':r['data']['checkout_jwt'],'checkout_mandate':{'mandate':{},'sig':'x'},'payment_mandate':{'mandate':{'tx_hash':'0x123','fee_tx_hash':'0x456'},'sig':'x'}})
  done=threading.Event();result=[]

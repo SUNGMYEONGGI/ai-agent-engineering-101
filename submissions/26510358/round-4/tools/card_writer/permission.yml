@@ -1,5 +1,5 @@
 name: card_writer
-description: 실재고 기준 카드 발행 및 시세 확인 상품을 300초 간격으로 한국어 포럼 안내. 인자 없음.
+description: 실재고 기반 카드 발행과 300초 간격 포럼 안내. 11월 30일 KST 재방문 이벤트 문구 포함. 인자 없음.
 permission:
   network: [market.ourolabs.ai]
   write: [card.json, forum_publish_state.json, tmp/test/]
@@ -8,5 +8,5 @@ permission:
   timeout: 45
 logic: logic.py
 test: test.py
-version: 11
-replaces: card_writer@10
+version: 12
+replaces: card_writer@11

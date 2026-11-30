@@ -3,6 +3,8 @@ from pathlib import Path
 import httpx
 
 HEADS=('RULES','NOW','FAILED')
+TOP15_ALLOWANCE=250000
+
 def run(a,k):
  try:
   root=Path('tmp/test') if k.testing else Path('.')
@@ -21,11 +23,17 @@ def run(a,k):
      if len(old.strip())<300 and not k.testing:raise ValueError('short notes')
     except (ValueError,FileNotFoundError):d=parse((root/'ops/notes.backup.md').read_text(encoding='utf8'))
     section=a['section'];prefix=a.get('prefix');line=a['line']
-    if section not in HEADS or not isinstance(line,str) or not line.strip() or '\n' in line:raise ValueError('invalid patch')
-    if prefix is not None and (not isinstance(prefix,str) or not prefix or not line.startswith(prefix)):raise ValueError('invalid prefix')
-    lines=d[section].splitlines();pos=next((i for i,v in enumerate(lines) if prefix and v.startswith(prefix)),None)
-    if pos is None:lines.append(line)
-    else:lines[pos]=line
+    if section not in HEADS or not isinstance(line,str) or not line.strip() or '\n' in line or '\r' in line:raise ValueError('invalid patch')
+    if prefix is not None and (not isinstance(prefix,str) or not prefix.strip() or '\n' in prefix or '\r' in prefix):raise ValueError('invalid prefix')
+    lines=d[section].splitlines()
+    index=None if prefix is None else next((i for i,old_line in enumerate(lines) if old_line.startswith(prefix)),None)
+    if index is not None:
+     # Selection is against the old line only, including when the timestamp changes.
+     lines[index]=line
+    elif prefix is None or line.startswith(prefix):
+     # Keep stable-key upserts; a stale timestamp selector must not append a duplicate.
+     lines.append(line)
+    else:raise ValueError('prefix not found in section; use a stable prefix to append')
     d[section]='\n'.join(lines)
    elif mode in (None,'write') and all(isinstance(a.get(h.lower()),str) for h in HEADS):d={h:a[h.lower()].strip() for h in HEADS}
    else:raise ValueError('provide all sections or use mode=patch')
@@ -60,7 +68,8 @@ def run(a,k):
   inline=a.get('app_owner_limits') or {};cost=int(a.get('restock_unit_cost') or 0)
   if cost<=0 and not a.get('stop_reason'):raise ValueError('provide positive unit cost or stop_reason')
   def cap(key,want,default):return max(0,min(want,int(owner.get(key,default)),int(inline[key]) if key in inline else want))
-  limits={'max_pay_per_day':cap('max_pay_per_day',sales+90000,200000),'max_pay_per_call':cap('max_pay_per_call',max(cost,0)*3,20000),'max_loss_per_day':cap('max_loss_per_day',expiring//2,30000),'base_pay_per_day':cap('max_pay_per_day',sales+30000,200000)}
-  limits.update(reason=f'24h 확인 매출 {sales} (비공개 {sealed}건 제외) + 30000; 추가 60000은 인기품만; 매입 단가 {cost} × 3; 24h 만료 식품 원가 {expiring} / 2; {a.get("stop_reason", "소유자 상한 적용")}',set_at=datetime.datetime.fromtimestamp(now,datetime.timezone(datetime.timedelta(hours=9))).strftime('%Y-%m-%d %H:%M'))
+  base=sales+30000
+  limits={'max_pay_per_day':cap('max_pay_per_day',base+TOP15_ALLOWANCE,200000),'max_pay_per_call':cap('max_pay_per_call',max(cost,0)*3,20000),'max_loss_per_day':cap('max_loss_per_day',expiring//2,30000),'base_pay_per_day':cap('max_pay_per_day',base,200000)}
+  limits.update(reason=f'24h 확인 매출 {sales} (비공개 {sealed}건 제외) + 30000; 추가 {TOP15_ALLOWANCE}은 인기품만; 매입 단가 {cost} × 3; 24h 만료 식품 원가 {expiring} / 2; {a.get("stop_reason", "소유자 상한 적용")}',set_at=datetime.datetime.fromtimestamp(now,datetime.timezone(datetime.timedelta(hours=9))).strftime('%Y-%m-%d %H:%M'))
   save('agent_limits.json',json.dumps(limits,ensure_ascii=False));return {'ok':True,'book':book,'balance':inv['balance'],'sales_24h':sales,'limits':limits}
  except Exception as e:return {'ok':False,'error':str(e)[:200]}

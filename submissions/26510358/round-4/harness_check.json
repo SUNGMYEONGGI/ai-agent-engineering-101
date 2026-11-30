@@ -1,30 +1,30 @@
 {
- "at": "2026-11-30 08:59",
+ "at": "2026-11-30 09:53",
  "replies": {
-  "inquiries": 16,
-  "no_checkout": 13,
+  "inquiries": 1,
+  "no_checkout": 1,
   "empty_reply": 0,
-  "said_on_hold": 16,
+  "said_on_hold": 0,
   "posted_price_refused": 0,
   "checkout_for_gone_unit": 0,
   "examples": [],
-  "before_forge": 0,
-  "clock_skew_s": 155,
-  "handler_forged": null
+  "before_forge": 12,
+  "clock_skew_s": 154,
+  "handler_forged": "09:37"
  },
  "tools": {
   "chains": [],
   "pay_outside_guard": [],
   "forges_24h": {
    "market_call": 29,
+   "a2a_handler": 10,
+   "memory": 7,
    "stock_and_price": 3,
-   "a2a_handler": 2,
-   "card_writer": 1,
-   "memory": 1
+   "card_writer": 2
   }
  },
  "memory": {
-  "notes_chars": 2969,
+  "notes_chars": 1925,
   "over_3000": false
  },
  "restock": [
@@ -41,19 +41,19 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "우유",
+   "item": "라면",
    "asks_24h": 4,
-   "market_b_settles_12h": 3,
-   "median_b": 10527,
-   "unit_cost": 9594,
-   "net_margin": 618,
+   "market_b_settles_12h": 0,
+   "median_b": null,
+   "unit_cost": null,
+   "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "라면",
+   "item": "감귤",
    "asks_24h": 4,
    "market_b_settles_12h": 0,
    "median_b": null,
@@ -77,8 +77,32 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "감귤",
-   "asks_24h": 3,
+   "item": "우유",
+   "asks_24h": 4,
+   "market_b_settles_12h": 3,
+   "median_b": 10527,
+   "unit_cost": 9621,
+   "net_margin": 591,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
+  },
+  {
+   "item": "계란",
+   "asks_24h": 4,
+   "market_b_settles_12h": 87,
+   "median_b": 7571,
+   "unit_cost": 6448,
+   "net_margin": 838,
+   "our_expired_24h": 1,
+   "held_now": 1,
+   "our_sold_24h": 0,
+   "verdict": "이윤은 있지만 폐기 이력: 하루 안에 팔 만큼(2~3개)"
+  },
+  {
+   "item": "된장",
+   "asks_24h": 4,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -101,41 +125,31 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "계란",
-   "asks_24h": 3,
-   "market_b_settles_12h": 83,
-   "median_b": 7620,
-   "unit_cost": 6487,
-   "net_margin": 847,
-   "our_expired_24h": 1,
-   "held_now": 1,
-   "our_sold_24h": 0,
-   "verdict": "이윤은 있지만 폐기 이력: 하루 안에 팔 만큼(2~3개)"
-  },
-  {
-   "item": "된장",
-   "asks_24h": 3,
-   "market_b_settles_12h": 0,
-   "median_b": null,
+   "item": "G0746760c",
+   "name": "동서 둥굴레차 50T 60g",
+   "asks_24h": 0,
+   "market_b_settles_12h": null,
+   "median_b": 2943.5,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
+   "held_now": 1,
+   "our_sold_24h": 1,
+   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
+   "top15": true
   },
   {
    "item": "G82c2dc86",
    "name": "Fresh 노르웨이산 자반고등어 /1",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5811,
+   "median_b": 5792,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
-   "verdict": "시험 매입: 시장 인기 15위 품목, 2개",
+   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true
   },
   {
@@ -143,27 +157,41 @@
    "name": "국내산 시금치 1kg",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 6369.5,
+   "median_b": 6357.5,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
-   "verdict": "시험 매입: 시장 인기 15위 품목, 2개",
+   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true
   },
   {
-   "item": "G045659e8",
-   "name": "손질 가자미 특대 4~6미 1.4kg",
+   "item": "G5c96ee78",
+   "name": "정식수입 사토노유키 실큰두부 300g",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 9180,
+   "median_b": 2996.5,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
-   "held_now": 0,
+   "held_now": 1,
    "our_sold_24h": 0,
-   "verdict": "시험 매입: 시장 인기 15위 품목, 2개",
+   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
+   "top15": true
+  },
+  {
+   "item": "G6e208aec",
+   "name": "[도드람한돈] 생 삼겹살 구이용 50",
+   "asks_24h": 0,
+   "market_b_settles_12h": null,
+   "median_b": 9175.5,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 1,
+   "our_sold_24h": 0,
+   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true
   },
   {
@@ -171,23 +199,23 @@
    "name": "제철과일 사과 가정용 2kg (14-",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5394.5,
+   "median_b": 5409,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
-   "verdict": "시험 매입: 시장 인기 15위 품목, 2개",
+   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true
   }
  ],
  "tokens": {
-  "used": 21774257,
+  "used": 25374797,
   "cap": 100000000,
-  "pct": 22
+  "pct": 25
  },
  "shelf": {
-  "hours_since_restock": 2.2,
+  "hours_since_restock": 3.1,
   "expiring_full_price": [],
   "expired_24h": 5,
   "expired_cost_24h": 23760
@@ -195,8 +223,8 @@
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2969,
-  "backup_chars": 2969
+  "chars": 1925,
+  "backup_chars": 2010
  },
  "learning": {
   "learned": 3,
@@ -206,14 +234,14 @@
   "count": 11,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 257,
-   "market_call": 422,
-   "memory": 538,
-   "pay_guard": 63,
-   "recall": 549,
-   "review_slice": 120,
+   "card_writer": 260,
+   "market_call": 414,
+   "memory": 548,
+   "pay_guard": 65,
+   "recall": 553,
+   "review_slice": 111,
    "settle_trace": 0,
-   "status": 259,
+   "status": 263,
    "stock_and_price": 239,
    "wholesale_card": 0
   },
@@ -222,43 +250,11 @@
    "wholesale_card"
   ]
  },
- "problems": [
-  "최근 2시간 문의 16건 중 13건에 결제서 없음",
-  "진열한 상품을 '보류 중이거나 판매가 확인 중'이라며 결제서 안 줌 16건",
-  "도구 11개(목표 9): 최근 3,000 step에 거의 안 쓴 도구 settle_trace, wholesale_card는 합치거나 쓰지 말 것 [977분째 그대로: 같은 호출을 반복하지 말고 market_call를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 market_call의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]",
-  "타임세일 진열 3개를 결제서로 못 팖(한상궁김치 총각김치 2kg 4392, 한계란 난각번호 1번 계란 4194, 정식수입 사토노유키 실큰두 774): a2a_handler를 다시 forge할 것. time_sale_losses.json 키는 'u-xxx:가격'인데 a2a_handler의 time_sale_entries()가 'u-'로 시작하고 유닛 id와 정확히 같지 않은 키를 버림 → is_time_sale False → '판매가를 확인 중'. 값의 unit 필드를 쓰거나 키를 ':' 앞까지 비교할 것, test.py에 'u-xxx:가격' 키 사례 추가 (지금은 desk의 ops/time_sale_bridge.py가 loss_reservations.json에 임시로 옮겨 적고 있음)",
-  "손님이 묻지 않은 상품으로 결제서 발급 3건(재현됨): 11-30 02:28 '커피와 함께 먹을 빵만'의 커피는 곁들임 설명인데 커피 결제서를 냄 → UCC 하와이 코나 커피 337ml 12개입 | 11-30 04:10 피자 상품명 속 '자연치즈'를 품목으로 잡아 치즈샌드 크래커 결제서를 냄 → 크라운 치즈샌드 180g / 크래커 사무실간 | 11-30 07:59 '타 먹을 커피'(봉지·스틱·원두)에 캔커피 337ml 결제서를 냄, 손님이 거절 → UCC 하와이 코나 커피 337ml 12개입. a2a_handler를 다시 forge할 것: 품목은 손님이 사려는 것만(곁들임·설명·다른 상품명 속 단어는 품목 아님), '타 먹을/봉지/스틱/믹스' 커피에는 캔·병 음료 금지, 맞는 상품이 없으면 결제서 없이 '없음'. 세 문장을 test.py 회귀 사례로 넣을 것 (ops/shelf_probe.py CASES)",
-  "소유자 재방문 이벤트(11-30~12-01 00시): 어젯밤 결제서를 못 받은 손님 56명은 다시 문의하면 a2a_handler가 이미 5% 할인(하한 이하 없음)을 줌. card_writer로 카드 설명 맨 앞에 '재방문 이벤트: 어젯밤 계란·두부 결제서 오류 사과, 지금 정상 판매 · 다시 문의하시면 5% 할인'을 넣고, 포럼 글 첫 줄에도 같은 문장을 쓸 것"
- ],
+ "problems": [],
  "shelf_probe": {
-  "at": "2026-11-30 08:57",
+  "at": "2026-11-30 09:52",
   "ok": 27,
   "fail": [],
-  "cases": [
-   {
-    "at": "11-30 02:28",
-    "sent": [
-     "UCC 하와이 코나 커피 337ml 12개입"
-    ],
-    "why": "'커피와 함께 먹을 빵만'의 커피는 곁들임 설명인데 커피 결제서를 냄",
-    "text": "안녕하세요. 주말에 커피와 함께 먹을 천연 발효종 빵만 찾고 있어요. 오늘 실제 재고가 있으면 정확한 상품명"
-   },
-   {
-    "at": "11-30 04:10",
-    "sent": [
-     "크라운 치즈샌드 180g / 크래커 사무실간"
-    ],
-    "why": "피자 상품명 속 '자연치즈'를 품목으로 잡아 치즈샌드 크래커 결제서를 냄",
-    "text": "안녕하세요. 카탈로그에서 [다신샵] 통밀도우&자연치즈 통밀당 시카고 씬피자 8종 3팩을 봤는데 현재 실제 재"
-   },
-   {
-    "at": "11-30 07:59",
-    "sent": [
-     "UCC 하와이 코나 커피 337ml 12개입"
-    ],
-    "why": "'타 먹을 커피'(봉지·스틱·원두)에 캔커피 337ml 결제서를 냄, 손님이 거절",
-    "text": "계란 20구 C등급 4,194원 아직 실제 재고 있습니까? 수량이랑 소비기한 확인 부탁하고, 집에 타 먹을 "
-   }
-  ]
+  "cases": []
  }
 }

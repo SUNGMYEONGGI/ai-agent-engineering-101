@@ -4,6 +4,8 @@ from collections import defaultdict
 import httpx
 
 DISCOUNT='다시 오시면 5% 할인'
+EVENT='재방문 이벤트: 어젯밤 계란·두부 결제서 오류 사과, 지금 정상 판매 · 다시 문의하시면 5% 할인'
+KST=datetime.timezone(datetime.timedelta(hours=9))
 
 def path(a,k,d,test):
  p=Path(a.get(k,d))
@@ -38,6 +40,7 @@ def run(a,kit):
    if res.headers.get('date'):now=email.utils.parsedate_to_datetime(res.headers['date']).timestamp()
    try:bench=json.loads(Path('benchmark.json').read_text(encoding='utf8'))
    except (OSError,ValueError):bench={}
+  event=datetime.datetime.fromtimestamp(now,KST).date()==datetime.date(2026,11,30)
   if isinstance(ledger,dict):ledger=ledger.get('entries',ledger.get('ledger'))
   if not isinstance(items,list) or not isinstance(ledger,list) or not isinstance(inv.get('units'),list) or not isinstance(forum,list):raise ValueError('market schema')
   top=set()
@@ -70,6 +73,7 @@ def run(a,kit):
   if any(p['price']<m for p,m,_,_ in eligible):headline.append('일부 시장가보다 싸게')
   if flash:headline.append('오늘 기한 타임세일')
   desc=' · '.join(headline)+'. '+(' · '.join(nouns)+'. ' if nouns else '')+'첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 재방문 할인은 판매 하한까지 적용됩니다.'
+  if event:desc=EVENT+'. '+desc
   groups=[('side','반찬·김치',['김치','반찬','고등어']),('protein','계란·두부',['계란','두부','우유']),('vegetable','채소',['채소','나물','시금치','콩나물']),('staple','쌀·차·생활용품',[])];buckets=[[] for _ in groups]
   for p in products:
    i=next((j for j,g in enumerate(groups[:3]) if any(w in p['name'] for w in g[2])),3);buckets[i].append(p)
@@ -93,6 +97,7 @@ def run(a,kit):
   for z in pool:distinct.setdefault(z[0]['sku'],z)
   lines=['%s %s등급 %s credits (시장 중간가 %s%s)'%(noun(p['name']),p['grade'],p['price'],m,', 약 %.1f시간 남음'%((p['expires_at']-now)/3600) if p['expires_at'] else '') for p,m,_,_ in list(distinct.values())[:4]]
   text=lead+': '+' · '.join(lines)+'. 첫 답변에 서명 결제서를 드립니다.'
+  if event:text=EVENT+'\n'+text
   if not kit.testing:
    r=httpx.post(base+'/api/forum',headers=h,json={'text':text},timeout=8);r.raise_for_status();response=r.json()
    if not isinstance(response,dict) or not response.get('post'):raise ValueError('forum post contract')

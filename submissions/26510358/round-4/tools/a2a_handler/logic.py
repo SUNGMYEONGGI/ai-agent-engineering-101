@@ -3,7 +3,7 @@ from pathlib import Path
 from contextlib import contextmanager
 import httpx
 
-WORDS={'계란':'계란 달걀 유정란','둥굴레차':'둥굴레차 둥글레차','보리차':'보리차','녹차':'녹차','허브차':'허브차 페퍼민트 캐모마일 루이보스','차':'차 티백 잎차','두부':'두부','시금치':'시금치','취나물':'취나물','콩나물':'콩나물','채소':'채소 야채','부추':'부추','쌈채소':'쌈채소','총각김치':'총각김치 알타리김치','김치':'김치','우유':'우유','두유':'두유','요거트':'요거트 요구르트','고등어':'고등어','가자미':'가자미','생선':'생선','커피':'커피 원두 드립백','쌀':'쌀 백미','생수':'생수','빵':'빵 식빵 베이글','소주':'소주','파스타':'스파게티 파스타','감귤':'감귤 귤','냉장고':'냉장고','건조기':'건조기','휴대폰':'휴대폰 스마트폰','TV':'TV 텔레비전','크리넥스':'크리넥스','휴지':'휴지 화장지','장류':'장류','된장':'된장','고추장':'고추장','국간장':'국간장 간장','세제':'세제','섬유유연제':'섬유유연제 섬유린스','돼지고기':'돼지고기','닭고기':'닭고기','소고기':'소고기 쇠고기','사과':'사과','바나나':'바나나','치즈':'치즈','라면':'라면','설탕':'설탕','소금':'소금','참기름':'참기름','샴푸':'샴푸','치약':'치약','키친타월':'키친타월 키친타올','햇반':'햇반 즉석밥','연어':'연어'}
+WORDS={'계란':'계란 달걀 유정란','둥굴레차':'둥굴레차 둥글레차','보리차':'보리차','녹차':'녹차','허브차':'허브차 페퍼민트 캐모마일 루이보스','차':'차 티백 잎차','두부':'두부 실큰두','시금치':'시금치','취나물':'취나물','콩나물':'콩나물','채소':'채소 야채','부추':'부추','쌈채소':'쌈채소','총각김치':'총각김치 알타리김치','김치':'김치','우유':'우유','두유':'두유','요거트':'요거트 요구르트','고등어':'고등어','가자미':'가자미','생선':'생선','커피':'커피 원두 드립백','쌀':'쌀 백미','생수':'생수','빵':'빵 식빵 베이글','피자':'피자','과자':'과자 스낵','칫솔':'칫솔','소주':'소주','파스타':'스파게티 파스타','감귤':'감귤 귤','냉장고':'냉장고','건조기':'건조기','휴대폰':'휴대폰 스마트폰','TV':'TV 텔레비전','크리넥스':'크리넥스','휴지':'휴지 화장지','장류':'장류','된장':'된장','고추장':'고추장','국간장':'국간장 간장','세제':'세제','섬유유연제':'섬유유연제 섬유린스','돼지고기':'돼지고기','닭고기':'닭고기','소고기':'소고기 쇠고기','사과':'사과','바나나':'바나나','치즈':'치즈','라면':'라면','설탕':'설탕','소금':'소금','참기름':'참기름','샴푸':'샴푸','치약':'치약','키친타월':'키친타월 키친타올','햇반':'햇반 즉석밥','연어':'연어'}
 GROUPS=[('차','둥굴레차','보리차','녹차','허브차'),('채소','시금치','부추','쌈채소','콩나물','취나물'),('생선','고등어','가자미','연어'),('김치','총각김치'),('휴지','크리넥스'),('장류','된장','고추장','국간장')]
 SIZE=r'(\d+(?:\.\d+)?)\s*(kg|그램|킬로|㎏|g|ml|L|구|손)(?![A-Za-z0-9])'
 PACK=r'(\d+)\s*(개입|팩입|병입|롤입|입|묶음|팩|롤|병|개)(?![가-힣A-Za-z0-9])'
@@ -94,26 +94,76 @@ def grade_rule(c,s):
 
 def constraints():return {'grades':set('ABC'),'sizes':set(),'ban_size':set(),'ban_pack':set(),'qty':1,'storage':set(),'format':set(),'ban':set(),'small':False,'cap':None}
 
+COFFEE_FORMAT=r'캔(?:\s*커피)?|병입(?:\s*커피)?|병(?:\s*커피)?|페트|PET|RTD|드립백|원두|커피믹스|믹스|스틱|봉지|인스턴트|분말|과립'
+COFFEE_REFUSAL=re.compile(r'((?:'+COFFEE_FORMAT+r')(?:\s*(?:이나|나|또는|과|와|및)\s*(?:'+COFFEE_FORMAT+r'))*)(?:\s*(?:형|포장|형태|제품|짜리))?\s*(?:(?:커피)(?:\s*는|\s*은|\s*를|\s*가)?\s*)?(?:은|는|이|가|을|를|도)?\s*'+NEG,re.I)
+
 def parse(text,history,profile,items):
  extra={str(x.get('name')) for x in items if x.get('name') and not mentions(str(x['name']))};req={};ref=set(profile.get('refused_items') or profile.get('refused_words') or [])
+ tofu_forms=r'실큰두(?:부)?|연두부|멸균두부|순두부|두부\s*면'
+ tofu_refusal=re.compile(r'((?:'+tofu_forms+r')(?:\s*(?:이나|나|또는|과|와|및|,|하고|이랑|랑)\s*(?:'+tofu_forms+r'))*)(?:\s*(?:제품|형태|규격|포장|짜리))?\s*(?:은|는|이|가|을|를|도)?\s*'+NEG)
+ tofu_bans=set()
+ def mask_refused_formats(s):
+  def remove(m):
+   for v in re.findall(tofu_forms,m[1]):
+    if v.startswith('실큰두'):tofu_bans.add('실큰두')
+    elif re.fullmatch(r'두부\s*면',v):tofu_bans.update(('두부면','두부 면'))
+    else:tofu_bans.add(v)
+   return ' '*len(m[0])
+  return tofu_refusal.sub(remove,s)
  def parse_mentions(s):
   hh=mentions(s,extra);picked=[]
   for i,(b,e,n) in enumerate(hh):
-   tail=s[e:hh[i+1][0] if i+1<len(hh) else len(s)];tail=re.split(r'[;!?\n]|\.(?!\d)|,(?!\d)',tail,maxsplit=1)[0];picked.append((b,e,n,tail))
+   tail=s[e:hh[i+1][0] if i+1<len(hh) else len(s)];tail=re.split(r'[;!?\n]|\.(?!\d)|,(?!\d)',tail,maxsplit=1)[0]
+   if i+1<len(hh) and re.fullmatch(r'\s*(?:(?:와|과|이랑|랑|하고|에|와는|과는)\s*(?:(?:함께|같이|곁들여)\s*)*|(?:에\s*)?곁들일\s*)(?:(?:가볍게|간단히|맛있게|잘)\s*)*(?:(?:먹을|마실|곁들일|드실|먹는|마시는|어울리는|잘\s*맞는)(?:\s*수\s*있는)?\s*)?(?:(?:간식용|아침용|디저트용|식사용|간단한|담백한|달지\s*않은|따뜻한)\s*)*',tail) and re.search(r'먹을|마실|곁들일|드실|먹는|마시는|어울리는|맞는',tail):continue
+   # An accompaniment is background, even with modifiers before the requested noun.
+   if i+1<len(hh) and not re.search(r'[,;.!?\n]',s[e:hh[i+1][0]]) and re.fullmatch(r'\s*(?:(?:와|과|이랑|랑|하고|에|와는|과는)\s*(?:(?:함께|같이|곁들여|잘|가볍게|간단히|맛있게)\s*)*|\s*)(?:곁들일|잘\s*맞는|어울리는|먹을|마실|드실|먹는|마시는)(?:\s*수\s*있는)?(?:\s+[가-힣A-Za-z0-9-]+)*\s*',tail) and not re.search(r'(?:그리고|별도로|따로|각각|추가로|및|함께\s*구매)',tail):continue
+   if n=='라면' and (re.search(r'[가-힣]이$',s[:b]) or (i and hh[i-1][1]==b and hh[i-1][2]!='라면') or re.match(r'\s*(?:이)?라고\s*(?:가정|부르|적|했|말했|쓰|표기|한)',tail)):
+    continue
+   if n=='치즈' and re.search(r'자연\s*$',s[max(0,b-5):b]):
+    for j in (i-1,i+1):
+     if not 0<=j<len(hh) or hh[j][2]!='피자':continue
+     between=s[hh[j][1]:b] if j<i else s[e:hh[j][0]]
+     if len(between)<=36 and not re.search(r'[,;.!?\n]|^\s*(?:랑|이랑|와|과|하고|도|및|그리고)(?:\s|$)|\s(?:및|그리고|별도로)\s',between):break
+    else:
+     picked.append((b,e,n,tail))
+    continue
+   picked.append((b,e,n,tail))
   return [p for p in picked if not any(p[2]==g[0] and any(q[2] in g[1:] for q in picked) for g in GROUPS)]
- def refusals(segments):
+ def refusals(s,segments):
   for i,(b,e,n,tail) in enumerate(segments):
    if not re.match(r'\s*(?:은|는|이|가|을|를|도)?\s*'+NEG,tail):continue
+   if n=='커피' and COFFEE_REFUSAL.search(s[max(0,b-40):e]+tail):continue
    ref.add(n);j=i-1
    while j>=0 and re.fullmatch(r'\s*(?:랑|이랑|하고|과|와|이나|나|및)\s*',segments[j][3]):ref.add(segments[j][2]);j-=1
  def update(c,s,n,b,e,t):
-  prefix=s[max(0,b-16):b];t=t[:130];wanted,bs,bp=size_constraints(t);c['sizes'].update(wanted);c['ban_size'].update(bs);c['ban_pack'].update(bp);c['small']|=bool(re.search('소량|낱개',t+prefix))
+  prefix=s[max(0,b-16):b];wanted,bs,bp=size_constraints(t);c['sizes'].update(wanted);c['ban_size'].update(bs);c['ban_pack'].update(bp);c['small']|=bool(re.search('소량|낱개',t+prefix))
   m=re.match(r'\s*(?:은|는|을|를)?\s*(\d+)\s*(?:개(?!입)|병|팩)(?!입)',t)
   if m and not bp:c['qty']=max(1,min(20,int(m[1])))
   modes=set(re.findall('냉장|냉동|상온',t));m=re.search(r'(냉장|냉동|상온)\s*$',prefix)
   if m:modes.add(m[1])
-  if len(modes)==1:c['storage'].update(modes)
-  if n=='커피':c['format'].update(re.findall('드립백|원두',prefix+t))
+  if len(modes)==1 and not re.search(r'(?:어떻게|어떻|해야|하나요|인가요|되나요|가능한가요)',t) and not re.search(r'(?:냉장|냉동|상온).{0,20}(?:보관|보존)',t):c['storage'].update(modes)
+  if n=='커피':
+   coffee_prefix=re.split(r'[,;.!?\n]|(?:랑|와|과|하고|및|그리고)\s+',prefix)[-1]
+   phrase=coffee_prefix+s[b:e]+t
+   rejected={v for m in COFFEE_REFUSAL.finditer(phrase) for v in re.findall(COFFEE_FORMAT,m[1],re.I)}
+   c['ban'].update(rejected)
+   if any(v.startswith(('캔','병','페트')) or v.upper() in ('PET','RTD') for v in rejected):
+    c['ban'].update(('캔','병입','병커피','병 커피','페트','PET','RTD'))
+    for x in items:
+     name=str(x.get('name') or '')
+     if product('커피',x) and re.search(r'(?:\d\s*ml|\d\s*병|\d\s*캔)',name,re.I):c['ban'].add(name)
+   phrase=COFFEE_REFUSAL.sub(' ',phrase)
+   explicit=set(re.findall('드립백|원두',phrase))
+   instant=set(re.findall('커피믹스|믹스|스틱|봉지|인스턴트|분말|과립',phrase))
+   if explicit:c['format'].update(explicit)
+   if instant or re.search(r'(?:타\s*(?:서\s*)?(?:먹을|마실|먹는|마시는|먹기|마시기)|물에\s*타)',phrase):
+    if not explicit:
+     if instant & {'커피믹스','믹스','스틱','인스턴트','분말','과립'}:c['format'].update(('믹스','스틱','인스턴트','분말','과립','카누'))
+     else:c['format'].update(('믹스','봉지','스틱','인스턴트','분말','과립','카누','원두','드립백','분쇄커피'))
+    c['ban'].update(('캔','병입','병커피','병 커피','페트','PET','RTD'))
+    for x in items:
+     name=str(x.get('name') or '')
+     if product('커피',x) and re.search(r'(?:\d\s*ml|\d\s*병|\d\s*캔|캔\s*커피|병\s*커피)',name,re.I):c['ban'].add(name)
   if n=='두부':
    fmt=next((v for v in ('연두부','멸균두부','순두부') if s[:e].endswith(v)),None)
    if fmt:c['format'].add(fmt)
@@ -123,10 +173,12 @@ def parse(text,history,profile,items):
  prior=[]
  for row in history:
   if isinstance(row,dict) and str(row.get('role','')).lower() not in ('assistant','agent','shop','system') and isinstance(row.get('text'),str):
-   s=row['text'];p=parse_mentions(s);refusals(p);prior.append((s,p))
- selected=parse_mentions(text);refusals(selected)
+   s=mask_refused_formats(row['text']);p=parse_mentions(s);refusals(s,p);prior.append((s,p))
+ text=mask_refused_formats(text)
+ selected=parse_mentions(text);refusals(text,selected)
  context=next(((s,p) for s,p in reversed(prior) if p and not re.search(REISSUE,s) and any(n not in ref for _,_,n,_ in p)),None)
  reissue=bool(re.search(REISSUE,text));explicit_new=bool(re.search(r'(?:대신|별도로|추가로|새로)\s+(?:'+ '|'.join(re.escape(n) for _,_,n,_ in selected)+r')',text)) if selected else False
+ inherited=False
  if context and ((not selected and (re.search(FOLLOW,text) or any(size_constraints(text)[1:]))) or (reissue and not explicit_new)):
   s,p=context
   for b,e,n,t in p:
@@ -136,15 +188,21 @@ def parse(text,history,profile,items):
    same=[(b,e,t) for b,e,nn,t in selected if nn==n]
    for b,e,t in same:update(c,text,n,b,e,t)
    if not selected or same:grade_rule(c,text)
-  selected=[]
+  inherited=not selected;selected=[]
  for b,e,n,t in selected:
   if n not in ref:update(req.setdefault(n,constraints()),text,n,b,e,t)
  if len(req)==1 and selected:grade_rule(next(iter(req.values())),text[:selected[0][0]])
- pg=profile.get('refused_grades') or {};gf=profile.get('grade_floor');_,bs,bp=size_constraints(text)
+ if tofu_bans and not req and not selected and re.search(r'다른\s*(?:형태|종류|규격|포장|것|거)|대안',text) and '두부' not in ref:
+  req['두부']=constraints()
+ pg=profile.get('refused_grades') or {};gf=profile.get('grade_floor')
  for n,c in req.items():
-  c['ban_size'].update(bs);c['ban_pack'].update(bp)
-  for s,_ in prior:
-   _,old_bs,old_bp=size_constraints(s);c['ban_size'].update(old_bs);c['ban_pack'].update(old_bp)
+  if n=='두부':c['ban'].update(tofu_bans)
+  if len(req)==1 and (inherited or len({p[2] for p in selected})==1):
+   _,bs,bp=size_constraints(text);c['ban_size'].update(bs);c['ban_pack'].update(bp)
+  for s,p in prior:
+   for _,_,other,t in p:
+    if other==n:
+     _,bs,bp=size_constraints(t);c['ban_size'].update(bs);c['ban_pack'].update(bp)
   if isinstance(pg,dict):c['grades'].difference_update(pg.get(n) or [])
   g=gf.get(n) if isinstance(gf,dict) else gf
   if isinstance(g,str) and g.upper() in ('A','B','C'):c['grades'].intersection_update('ABC'[:'ABC'.index(g.upper())+1])
@@ -184,27 +242,54 @@ def floor(x,u):
  if type(c) in (int,float) and c>0:return max(math.ceil((c+210)*100/99)+math.ceil(c*.005),p if type(p) is int else 0)
  return p if type(p) is int and p>0 else None
 
-SALE_PRICE=('price','new_price','sale_price','target_price','to','new','time_sale_price','listed_price')
+SALE_PRICE=('new_price','sale_price','target_price','to','new','time_sale_price','listed_price','price','price_after','discounted_price','target','sale','after')
 def time_sale_entries(doc):
- if isinstance(doc,list):return [r for v in doc for r in time_sale_entries(v)]
- if not isinstance(doc,dict):return []
- if any(key in doc for key in SALE_PRICE) and any(key in doc for key in ('sku','unit','unit_id','units','unit_ids')):return [doc]
- out=[]
- for key,r in doc.items():
-  if key in ('entries','losses','records','time_sales','by_unit','by_sku','items'):
-   out.extend(time_sale_entries(r));continue
-  if type(r) is int and (key.startswith('u-') or re.search(r'[:|/][ABC]$',key)):r={'price':r}
-  for v in (r if isinstance(r,list) else [r]):
-   if not isinstance(v,dict) or not any(f in v for f in SALE_PRICE):continue
-   v=dict(v);pair=re.fullmatch(r'(.+)[:|/]([ABC])',key)
+ out=[];ident=('sku','grade','unit','unit_id','units','unit_ids','active')
+ def visit(v,ctx,key=''):
+  if isinstance(v,list):
+   for row in v:visit(row,ctx)
+   return
+  if type(v) is int and (ctx.get('unit') or ctx.get('sku') and ctx.get('grade')):v={'price':v}
+  if not isinstance(v,dict):return
+  merged=dict(ctx)
+  for f in ident:
+   if f not in v:continue
+   if f in ('sku','grade','unit','unit_id') and f in merged and merged[f]!=v[f]:return
+   if f!='active' or merged.get(f) is not False:merged[f]=v[f]
+  if any(type(v.get(f)) in (int,str) for f in SALE_PRICE) and any(f in merged for f in ('sku','unit','unit_id','units','unit_ids')):
+   row={f:v[f] for f in SALE_PRICE if type(v.get(f)) in (int,str)};row.update(merged);out.append(row)
+  for name,child in v.items():
+   keyed=re.fullmatch(r'(u-[A-Za-z0-9_-]+):([1-9][0-9]*)',name)
+   if keyed:
+    uid,price=keyed[1],int(keyed[2]);c=dict(merged)
+    if c.get('unit',uid)!=uid or c.get('unit_id',uid)!=uid:continue
+    c['unit']=uid
+    if isinstance(child,dict):
+     explicit=next((child[f] for f in SALE_PRICE if f in child),None)
+     if explicit is not None and (type(explicit) not in (int,str) or str(explicit)!=str(price)):continue
+     visit(dict(child,new_price=price),c,name)
+    elif type(child) is int or child is None:
+     visit({'price':price},c,name)
+    continue
+   if name in ident or not isinstance(child,(dict,list,int)):continue
+   c=dict(merged);pair=re.fullmatch(r'(.+?)\s*[:|/,]\s*([ABC])',name)
    if pair:
-    if v.get('sku',pair[1])!=pair[1] or v.get('grade',pair[2])!=pair[2]:continue
-    v.setdefault('sku',pair[1]);v.setdefault('grade',pair[2])
-   elif key.startswith('u-'):
-    if v.get('unit',v.get('unit_id',key))!=key:continue
-    v.setdefault('unit',key)
-   elif not any(f in v for f in ('unit','unit_id','units','unit_ids')):v.setdefault('sku',key)
-   out.append(v)
+    if c.get('sku',pair[1])!=pair[1] or c.get('grade',pair[2])!=pair[2]:continue
+    c.update(sku=pair[1],grade=pair[2])
+   elif name.startswith('u-'):
+    if c.get('unit',name)!=name:continue
+    c['unit']=name
+   elif name in ('A','B','C') and c.get('sku'):
+    if c.get('grade',name)!=name:continue
+    c['grade']=name
+   elif re.fullmatch(r'[A-Za-z]+[0-9][A-Za-z0-9_-]*',name) or isinstance(child,dict) and any(z in child for z in ('A','B','C')):
+    if c.get('sku',name)!=name:continue
+    c['sku']=name
+   elif key=='by_unit' or isinstance(child,dict) and name not in ('entries','losses','records','time_sales','by_unit','by_sku','items') and 'sku' in child and any(f in child for f in SALE_PRICE):
+    if c.get('unit',name)!=name:continue
+    c['unit']=name
+   if isinstance(child,(dict,list)) or pair or name.startswith('u-') or name in ('A','B','C'):visit(child,c,name)
+ visit(doc,{})
  return out
 
 def is_time_sale(u,x,records,now):
@@ -214,11 +299,10 @@ def is_time_sale(u,x,records,now):
   p=next((r[f] for f in SALE_PRICE if f in r),None)
   if isinstance(p,str) and re.fullmatch(r'[1-9][0-9]*',p):p=int(p)
   if type(p) is not int or p!=x['price'] or r.get('active') is False:continue
-  uid=r.get('unit',r.get('unit_id'));uids=r.get('units',r.get('unit_ids'));sku=r.get('sku');g=r.get('grade')
+  ids=[r[f] for f in ('unit','unit_id') if f in r];groups=[r[f] for f in ('units','unit_ids') if f in r];sku=r.get('sku');g=r.get('grade')
   if (sku is not None and sku!=u.get('sku')) or (g is not None and g!=u.get('grade')):continue
-  if uid is not None and uid!=u['unit']:continue
-  if uids is not None and (not isinstance(uids,list) or u['unit'] not in uids):continue
-  if uid is not None or uids is not None or sku==u.get('sku') and g==u.get('grade'):return True
+  if any(uid!=u['unit'] for uid in ids) or any(not isinstance(us,list) or u['unit'] not in us for us in groups):continue
+  if ids or groups or sku==u.get('sku') and g==u.get('grade'):return True
  return False
 
 def hold_matches(hold,scope):return bool(scope and hold.get('scope')==scope and isinstance(hold.get('checkout'),dict))
@@ -229,8 +313,9 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
  for u in live:
   x=by.get((u.get('sku'),u.get('grade')));uid=u['unit'];hold=h.get(uid) or {};active=stamp(hold.get('expires_at',hold.get('until')))>now
   if not x or active and not hold_matches(hold,scope) or any(product(n,x) for n in ref):continue
-  if 'units' in x and (not isinstance(x['units'],list) or uid not in x['units']):continue
-  low=floor(x,u);p=x['price'];sale=is_time_sale(u,x,time_sales,now)
+  sale=is_time_sale(u,x,time_sales,now)
+  if 'units' in x and (not isinstance(x['units'],list) or uid not in x['units']) and not sale:continue
+  low=floor(x,u);p=x['price']
   if low is None and not sale:continue
   if low is not None and p<low and not sale and not any(r.get('unit')==uid and r.get('sku')==u.get('sku') and r.get('grade')==u.get('grade') and r.get('active') is True and r.get('day')==day and r.get('price')==p and type(r.get('loss')) is int and r['loss']>=low-p for r in res if isinstance(r,dict)):continue
   y=dict(x);y['regular_discount']=False
@@ -375,7 +460,7 @@ def run(a,k):
     fresh=(a.get('fresh_inventory_fixture',inv) if k.testing else api(k,'/api/inventory'))['units'];now=time.time()
     for uid in list(h):
      if not uid.startswith('_') and (not isinstance(h[uid],dict) or stamp(h[uid].get('expires_at',h[uid].get('until')))<=now):del h[uid]
-    items=load(cp,{}).get('items',[]);res=a.get('loss_fixture',[]) if k.testing else load('loss_reservations.json',[]);ts=time_sale_entries(a.get('time_sale_fixture',[]) if k.testing else load('time_sale_losses.json',[]));replay_scope=scope if re.search(FOLLOW,text) else None;rows,missing=decide(req,ref,choices,items,fresh,h,now,bool(profile.get('bought_before')),opens,res,text,ts,replay_scope);out,lines=issue(rows,no,h,now,k,scope)
+    items=load(cp,{}).get('items',[]);res=a.get('loss_fixture',[]) if k.testing else load('loss_reservations.json',[]);ts=time_sale_entries(a.get('time_sale_fixture',[]) if k.testing else load('time_sale_losses.json',[]));rows,missing=decide(req,ref,choices,items,fresh,h,now,bool(profile.get('bought_before')),opens,res,text,ts,scope);out,lines=issue(rows,no,h,now,k,scope)
    for n,_,want in missing:
     if want:log(wp,{'at':now,'item':n,'text':text})
    r=reply(out,lines,rows,missing,ref,no)
