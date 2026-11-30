@@ -1,7 +1,8 @@
 {
- "at": "2026-11-30 07:33",
+ "at": "2026-11-30 08:58",
  "regulars": 25,
  "repeat": 2,
+ "welcome_back": 56,
  "buyers": {
   "임성영-4601": {
    "settles": 1,
@@ -13,6 +14,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "임기일-eba2": {
@@ -28,6 +30,7 @@
     "생수가"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "이수범-2661": {
@@ -40,6 +43,7 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "엄종오-d611": {
@@ -52,6 +56,8 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
+   "missed": 1,
+   "welcome_back": false,
    "bought_before": true
   },
   "엄규철-cb98": {
@@ -67,6 +73,7 @@
     "다른"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "임태훈-89af": {
@@ -83,6 +90,7 @@
     "다른"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "전상균-36fd": {
@@ -95,6 +103,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "박세원-68c9": {
@@ -107,6 +116,7 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "장정학-8832": {
@@ -121,6 +131,7 @@
     "캔커피"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "전세연-5774": {
@@ -134,6 +145,7 @@
    "asks": 3,
    "refused": [],
    "grade_floor": "B",
+   "welcome_back": false,
    "bought_before": true
   },
   "안정란-8b9a": {
@@ -150,6 +162,8 @@
     "라서"
    ],
    "grade_floor": null,
+   "missed": 2,
+   "welcome_back": false,
    "bought_before": true
   },
   "박동근-9a97": {
@@ -162,6 +176,7 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "김순자-ab0e": {
@@ -174,6 +189,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "오봉수-0d4e": {
@@ -186,6 +202,8 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
+   "missed": 2,
+   "welcome_back": false,
    "bought_before": true
   },
   "최성수-5391": {
@@ -198,6 +216,7 @@
    "asks": 5,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "윤윤상-2375": {
@@ -210,6 +229,7 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "조인숙-8f60": {
@@ -222,6 +242,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "주미경-8af0": {
@@ -234,6 +255,8 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "missed": 1,
+   "welcome_back": false,
    "bought_before": true
   },
   "이희경-d911": {
@@ -246,6 +269,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "이준영-a51d": {
@@ -258,6 +282,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "최길수-3b72": {
@@ -270,6 +295,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "김소심-58cb": {
@@ -282,6 +308,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "송석재-ed28": {
@@ -294,6 +321,8 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "missed": 1,
+   "welcome_back": false,
    "bought_before": true
   },
   "김원옥-5580": {
@@ -308,6 +337,7 @@
     "확인이"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": true
   },
   "최영철-8b85": {
@@ -322,6 +352,8 @@
     "사람"
    ],
    "grade_floor": null,
+   "missed": 1,
+   "welcome_back": false,
    "bought_before": true
   },
   "11im": {
@@ -332,6 +364,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "박진호-0753": {
@@ -342,6 +375,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이하나-00a6": {
@@ -352,6 +386,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "양교분-5ebb": {
@@ -364,6 +399,7 @@
     "조건에"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김민서-ddf0": {
@@ -374,7 +410,9 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 3,
+   "welcome_back": true,
+   "bought_before": true
   },
   "송진철-224b": {
    "settles": 0,
@@ -384,6 +422,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "정태산-2bb5": {
@@ -394,6 +433,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "yms979": {
@@ -406,6 +446,7 @@
     "놓고"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최신호-c594": {
@@ -416,6 +457,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "남성희-e954": {
@@ -426,6 +468,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이연정-a55f": {
@@ -436,6 +479,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "장정열-59c6": {
@@ -446,6 +490,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "정상애-f1ae": {
@@ -456,6 +501,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김순임-ebef": {
@@ -466,7 +512,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "한소진-4e48": {
    "settles": 0,
@@ -476,6 +524,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "조동욱-d02a": {
@@ -486,7 +535,9 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김혜란-80e5": {
    "settles": 0,
@@ -496,6 +547,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김순례-1344": {
@@ -506,6 +558,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "정혜영-31ed": {
@@ -520,6 +573,7 @@
     "등급"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김정규-a207": {
@@ -530,7 +584,9 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "유태희-33ef": {
    "settles": 0,
@@ -540,7 +596,9 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "장주원-d713": {
    "settles": 0,
@@ -550,6 +608,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "송해진-0221": {
@@ -560,6 +619,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "정명애-d595": {
@@ -572,6 +632,7 @@
     "보증이"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "고의중-5b72": {
@@ -582,6 +643,7 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김동성-e011": {
@@ -592,6 +654,7 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "안월희-ed43": {
@@ -602,6 +665,7 @@
    "asks": 10,
    "refused": [],
    "grade_floor": "B",
+   "welcome_back": false,
    "bought_before": false
   },
   "최인수-1b8f": {
@@ -612,6 +676,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "조수영-fcf1": {
@@ -622,6 +687,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "윤현주-4064": {
@@ -632,6 +698,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "유영성-2951": {
@@ -644,6 +711,7 @@
     "재고"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이영옥-9b36": {
@@ -654,6 +722,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "박성미-aad6": {
@@ -664,6 +733,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "임지윤-51f7": {
@@ -674,6 +744,7 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김준택-1433": {
@@ -684,6 +755,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "정명자-8893": {
@@ -696,6 +768,7 @@
     "구에"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최기혜-9eb0": {
@@ -708,6 +781,7 @@
     "기한이"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이은미-c888": {
@@ -718,6 +792,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "신성녀-4a7e": {
@@ -728,6 +803,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "신옥례-9eb2": {
@@ -738,7 +814,9 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "심순애-ecb2": {
    "settles": 0,
@@ -751,6 +829,7 @@
     "없으면"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이용숙-239d": {
@@ -761,6 +840,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김은결-eca3": {
@@ -773,6 +853,7 @@
     "콩나물은"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최영인-0b17": {
@@ -783,6 +864,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "권세열-dfb3": {
@@ -793,6 +875,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "방은순-e3aa": {
@@ -803,6 +886,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이정인-0995": {
@@ -815,6 +899,7 @@
     "없으시니"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "남정욱-3bad": {
@@ -827,6 +912,7 @@
     "낮거나"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "신미숙-e9e0": {
@@ -841,7 +927,9 @@
     "구는"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김연아-fe88": {
    "settles": 0,
@@ -853,6 +941,7 @@
     "기한"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김문기-055b": {
@@ -865,6 +954,7 @@
     "서명이"
    ],
    "grade_floor": "B",
+   "welcome_back": false,
    "bought_before": false
   },
   "김경순-0954": {
@@ -875,6 +965,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "장은영-545c": {
@@ -887,7 +978,9 @@
     "오늘"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "홍한결-2466": {
    "settles": 0,
@@ -897,6 +990,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김현주-9d2c": {
@@ -907,6 +1001,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이성모-b76c": {
@@ -917,6 +1012,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": "B",
+   "welcome_back": false,
    "bought_before": false
   },
   "정재민-2608": {
@@ -927,7 +1023,9 @@
    "asks": 5,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 4,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김영준-7f81": {
    "settles": 0,
@@ -937,6 +1035,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김아현-eb08": {
@@ -947,6 +1046,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최은영-f9ab": {
@@ -957,6 +1057,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "오동희-b054": {
@@ -967,6 +1068,7 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김의현-b4d8": {
@@ -977,6 +1079,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이태성-32fb": {
@@ -987,7 +1090,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "형광남-24b7": {
    "settles": 0,
@@ -997,6 +1102,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최월선-c54f": {
@@ -1007,6 +1113,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최기순-9973": {
@@ -1017,7 +1124,9 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "우진수-3771": {
    "settles": 0,
@@ -1027,6 +1136,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "박명희-a042": {
@@ -1037,6 +1147,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "류성은-2e9c": {
@@ -1044,10 +1155,12 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 2,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "이재원-9549": {
    "settles": 0,
@@ -1057,6 +1170,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "석주영-1add": {
@@ -1069,6 +1183,7 @@
     "확인"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김동규-4e03": {
@@ -1079,6 +1194,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "서송희-6869": {
@@ -1089,6 +1205,7 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김승-dce2": {
@@ -1099,6 +1216,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "홍옥주-51fa": {
@@ -1112,6 +1230,7 @@
     "상품으로"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이종관-fdce": {
@@ -1124,6 +1243,7 @@
     "되면"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "강성복-f111": {
@@ -1134,6 +1254,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": "B",
+   "welcome_back": false,
    "bought_before": false
   },
   "최옥자-eb30": {
@@ -1144,6 +1265,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김진자-7fe0": {
@@ -1156,6 +1278,7 @@
     "하루"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "고지선-b695": {
@@ -1166,7 +1289,9 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "이태식-c58c": {
    "settles": 0,
@@ -1176,6 +1301,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "황영순-6faf": {
@@ -1188,6 +1314,7 @@
     "등급은"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이영구-a40c": {
@@ -1200,6 +1327,7 @@
     "두부는"
    ],
    "grade_floor": "B",
+   "welcome_back": false,
    "bought_before": false
   },
   "장창섭-fb78": {
@@ -1210,6 +1338,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최다희-fd14": {
@@ -1220,6 +1349,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "전웅수-a438": {
@@ -1230,6 +1360,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최오분-c2eb": {
@@ -1240,6 +1371,7 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "강해순-6bca": {
@@ -1250,6 +1382,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "정순자-d0b8": {
@@ -1260,7 +1393,9 @@
    "asks": 5,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "최승옥-3a7b": {
    "settles": 0,
@@ -1270,7 +1405,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "임철-dc65": {
    "settles": 0,
@@ -1280,6 +1417,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이계숙-615c": {
@@ -1290,6 +1428,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "채미경-a799": {
@@ -1302,7 +1441,9 @@
     "다만"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 5,
+   "welcome_back": true,
+   "bought_before": true
   },
   "윤서현-939e": {
    "settles": 0,
@@ -1314,6 +1455,7 @@
     "두유는"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "박은아-0817": {
@@ -1324,6 +1466,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "박주영-5ccd": {
@@ -1334,6 +1477,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김현경-b533": {
@@ -1344,7 +1488,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "인찬희-612c": {
    "settles": 0,
@@ -1354,7 +1500,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "장길자-4a19": {
    "settles": 0,
@@ -1364,6 +1512,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "윤승자-93e7": {
@@ -1374,6 +1523,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이창희-489a": {
@@ -1384,6 +1534,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이정희-5163": {
@@ -1394,6 +1545,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "조현배-a4c6": {
@@ -1404,6 +1556,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "조제숙-e763": {
@@ -1414,6 +1567,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "엄대환-a11d": {
@@ -1424,6 +1578,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이연경-7985": {
@@ -1434,6 +1589,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "송현옥-06d5": {
@@ -1444,6 +1600,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최명숙-6f7b": {
@@ -1454,6 +1611,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "강순남-8b46": {
@@ -1464,6 +1622,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "남태경-b4c1": {
@@ -1477,7 +1636,9 @@
     "묶음이면"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "박민재-38aa": {
    "settles": 0,
@@ -1487,7 +1648,9 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김경열-9143": {
    "settles": 0,
@@ -1497,6 +1660,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "경병권-eb34": {
@@ -1507,6 +1671,7 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김민수-04cc": {
@@ -1517,6 +1682,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "곽재천-8ae5": {
@@ -1529,6 +1695,7 @@
     "일치하지"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최은주-8ad8": {
@@ -1539,6 +1706,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김양순-28b5": {
@@ -1551,6 +1719,7 @@
     "확인"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "백정균-4445": {
@@ -1563,6 +1732,7 @@
     "등급은"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "임인천-4c05": {
@@ -1575,6 +1745,7 @@
     "커피는"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김세호-0588": {
@@ -1585,6 +1756,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "오재용-b453": {
@@ -1595,6 +1767,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이전아-7bf5": {
@@ -1605,6 +1778,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김재필-c016": {
@@ -1615,6 +1789,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "황동준-65ea": {
@@ -1625,6 +1800,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이은주-829b": {
@@ -1635,6 +1811,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김용재-f0b8": {
@@ -1645,6 +1822,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "양명자-3400": {
@@ -1655,6 +1833,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "안영한-d8ee": {
@@ -1665,6 +1844,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "진정현-cb41": {
@@ -1675,6 +1855,7 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이희정-fcec": {
@@ -1685,7 +1866,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "오인숙-04a8": {
    "settles": 0,
@@ -1697,6 +1880,7 @@
     "등급이면"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "장용억-6da4": {
@@ -1707,6 +1891,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김경윤-a0d9": {
@@ -1719,6 +1904,7 @@
     "기한이"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "손지연-6f90": {
@@ -1731,7 +1917,9 @@
     "등급이나"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "공만기-1740": {
    "settles": 0,
@@ -1741,6 +1929,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김경천-019d": {
@@ -1753,6 +1942,7 @@
     "없어서"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "황재숙-1ba4": {
@@ -1763,6 +1953,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김점남-0614": {
@@ -1773,7 +1964,9 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "박병우-277c": {
    "settles": 0,
@@ -1785,6 +1978,7 @@
     "결제서"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "정순덕-2904": {
@@ -1795,6 +1989,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": "B",
+   "welcome_back": false,
    "bought_before": false
   },
   "조광수-b49f": {
@@ -1805,6 +2000,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이효순-e376": {
@@ -1815,6 +2011,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이영선-54c5": {
@@ -1825,7 +2022,9 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "강광선-cc11": {
    "settles": 0,
@@ -1835,6 +2034,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "정상돈-7ea3": {
@@ -1845,6 +2045,7 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이문성-8af2": {
@@ -1855,6 +2056,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": "B",
+   "welcome_back": false,
    "bought_before": false
   },
   "양희성-18e3": {
@@ -1865,6 +2067,7 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "박외순-7cdb": {
@@ -1875,6 +2078,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "남세희-d6ae": {
@@ -1885,7 +2089,9 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "송필애-2117": {
    "settles": 0,
@@ -1897,6 +2103,7 @@
     "조건"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김미숙-a6cf": {
@@ -1909,7 +2116,9 @@
     "시간"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김여준-0f55": {
    "settles": 0,
@@ -1919,7 +2128,9 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "전정순-064f": {
    "settles": 0,
@@ -1929,7 +2140,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김옥선-50ee": {
    "settles": 0,
@@ -1939,6 +2152,7 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최대한-434b": {
@@ -1951,7 +2165,9 @@
     "신선야채"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "이은주-2819": {
    "settles": 0,
@@ -1963,7 +2179,9 @@
     "없으면"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김수은-b58b": {
    "settles": 0,
@@ -1973,6 +2191,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김기성-2639": {
@@ -1985,6 +2204,7 @@
     "허브차는"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "나복희-d419": {
@@ -1997,7 +2217,9 @@
     "다른"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "신태영-4431": {
    "settles": 0,
@@ -2009,6 +2231,7 @@
     "임박했거나"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "강주석-59a1": {
@@ -2019,7 +2242,9 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "최나래-b850": {
    "settles": 0,
@@ -2029,7 +2254,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "차경국-6d84": {
    "settles": 0,
@@ -2041,7 +2268,9 @@
     "오늘은"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김명희-4a9e": {
    "settles": 0,
@@ -2054,7 +2283,9 @@
     "없는"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김정민-e712": {
    "settles": 0,
@@ -2064,7 +2295,9 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김정욱-5dc1": {
    "settles": 0,
@@ -2074,7 +2307,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "정기수-57ad": {
    "settles": 0,
@@ -2086,7 +2321,9 @@
     "확인되지"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김양진-2e73": {
    "settles": 0,
@@ -2096,7 +2333,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "이원준-840e": {
    "settles": 0,
@@ -2108,7 +2347,9 @@
     "맞지"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "박동일-3ef3": {
    "settles": 0,
@@ -2120,6 +2361,7 @@
     "생수"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "김창준-8a09": {
@@ -2130,7 +2372,9 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 4,
+   "welcome_back": true,
+   "bought_before": true
   },
   "조선중-d9c7": {
    "settles": 0,
@@ -2140,7 +2384,9 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "강채영-0bab": {
    "settles": 0,
@@ -2150,7 +2396,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "박현욱-8b2e": {
    "settles": 0,
@@ -2160,7 +2408,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "전한진-f07b": {
    "settles": 0,
@@ -2170,6 +2420,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "정범식-d81b": {
@@ -2182,7 +2433,9 @@
     "짜리는"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "권기희-5559": {
    "settles": 0,
@@ -2194,7 +2447,9 @@
     "묶음이나"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "박지성-590d": {
    "settles": 0,
@@ -2204,7 +2459,9 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김희정-d6fb": {
    "settles": 0,
@@ -2214,6 +2471,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "이관용-7893": {
@@ -2224,7 +2482,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "이창규-bb6a": {
    "settles": 0,
@@ -2236,6 +2496,7 @@
     "않는다고"
    ],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "박석연-8273": {
@@ -2246,7 +2507,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "이윤수-97d1": {
    "settles": 0,
@@ -2256,7 +2519,9 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김연희-8d17": {
    "settles": 0,
@@ -2266,7 +2531,9 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "백인찬-95af": {
    "settles": 0,
@@ -2276,6 +2543,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "박순주-be49": {
@@ -2286,7 +2554,9 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "장세종-5c41": {
    "settles": 0,
@@ -2296,6 +2566,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "박수영-79a2": {
@@ -2306,6 +2577,7 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
   },
   "최희옥-9c5e": {
@@ -2318,7 +2590,9 @@
     "기한이"
    ],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 3,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김진혁-92ae": {
    "settles": 0,
@@ -2328,7 +2602,9 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
-   "bought_before": false
+   "missed": 3,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김일숙-e567": {
    "settles": 0,
@@ -2338,7 +2614,34 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
    "bought_before": false
+  },
+  "조봉주-5526": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [
+    "찾는"
+   ],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
+  },
+  "김승하-7c28": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
   }
  }
 }

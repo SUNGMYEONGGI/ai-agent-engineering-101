@@ -2,7 +2,6 @@ import json,re,time,statistics
 from collections import Counter,defaultdict
 from datetime import datetime
 import httpx
-
 CARD_PATHS={e:'/entities/'+e+'/.well-known/agent-card.json' for e in ('clearing','orders','wholesale','forum','board','bank','model')}
 CARD_PATHS['directory']='/.well-known/agent-card.json'
 CARD_ENTITIES={p:e for e,p in CARD_PATHS.items()}
@@ -16,19 +15,27 @@ RAW_NOODLE=re.compile(r'생\s*(?:칼국수|면|파스타|우동)|\bfresh\s+(?:pa
 MILK=re.compile(r'우유|원유|\b(?:fresh|whole|skimmed|low[- ]fat) milk\b',re.I)
 UHT=re.compile(r'멸균|\bUHT\b',re.I)
 MILK_OTHER=re.compile(r'분유|우유\s*(?:분말|가루|맛|향)|밀크\s*티|\b(?:powdered milk|milk powder)\b',re.I)
+YOGURT=re.compile(r'요거트|요구르트|요구르뜨|요구르|\byogh?urts?\b',re.I)
+YOGURT_OTHER=re.compile(r'(?:요거트|요구르트)\s*(?:맛|향|분말|가루)|\byogh?urt[- ]flavou?red\b',re.I)
 AMBIENT_TOFU_SKU='G5c96ee78'
 KNOWN_FRESH_SKUS={'G35745411','G045659e8','G36ca7485'}
-
 def rows(j,*keys):
  if isinstance(j,list):return j
  if not isinstance(j,dict):return []
  return next((j[x] for x in keys if isinstance(j.get(x),list)),[])
-
-def read_agent_card(a,p,get,out):
- default_entity=CARD_ENTITIES.get(p) if p else 'wholesale'
- entity=a.get('entity',default_entity)
+def size(x):return len(json.dumps(x,ensure_ascii=False))
+def card_route(a):
+ p=a.get('path','');mode=a.get('mode')
+ if not isinstance(p,str):raise ValueError('invalid path')
+ by_path=CARD_ENTITIES.get(p)
+ if mode not in ('card','wholesale_card') and not (not mode and (by_path or ('entity' in a and not p))):return None
+ entity=a.get('entity',by_path if p else 'wholesale')
  path=CARD_PATHS.get(entity) if isinstance(entity,str) else None
  if not path or (p and p!=path):raise ValueError('unknown card entity')
+ return entity,path
+
+def read_agent_card(a,route,get,out):
+ entity,path=route
  skill=a.get('skill')
  if 'skill' in a and (not isinstance(skill,str) or not skill.strip() or len(skill)>160):raise ValueError('invalid skill id')
  j=get(path)
@@ -37,16 +44,17 @@ def read_agent_card(a,p,get,out):
   match=next((x for x in rows(j,'skills') if isinstance(x,dict) and x.get('id')==skill),None)
   if match is None:raise ValueError('unknown skill id')
   full={'ok':True,'entity':entity,'url':j.get('url'),'skill':match}
-  if len(json.dumps(full,ensure_ascii=False))<=1750:return full
+  if size(full)<=1750:return full
   brief={'id':skill,'name':str(match.get('name') or '')[:90],'description':str(match.get('description') or '')[:350]}
   full={'ok':True,'entity':entity,'url':str(j.get('url') or '')[:250],'skill':brief,'truncated':True}
   for field in ('method','path','url','inputModes','outputModes','inputSchema','outputSchema','examples','tags'):
    if field not in match:continue
    brief[field]=match[field]
-   if len(json.dumps(full,ensure_ascii=False))>1750:brief.pop(field)
+   if size(full)>1750:brief.pop(field)
+  while size(full)>1750 and brief['description']:brief['description']=brief['description'][:len(brief['description'])//2]
   return full
  full={'ok':True,'entity':entity,'card':j}
- if len(json.dumps(full,ensure_ascii=False))<=1750:return full
+ if size(full)<=1750:return full
  skills=[{f:str(x.get(f) or '')[:160] for f in ('id','name','description')} for x in rows(j,'skills') if isinstance(x,dict)]
  fields={'entity':entity,'name':str(j.get('name') or '')[:100],'url':str(j.get('url') or '')[:250],'description':str(j.get('description') or '')[:450],'truncated':True}
  for f in ('protocolVersion','preferredTransport'):
@@ -58,16 +66,28 @@ def read_agent_card(a,p,get,out):
   if len(interfaces)==2:break
  if interfaces:
   fields['interfaces']=interfaces
-  while len(json.dumps({'ok':True,**fields,'skills':[]},ensure_ascii=False))>1750 and fields['description']:
-   fields['description']=fields['description'][:len(fields['description'])//2]
- return out(**fields,skills=skills)
+  while size({'ok':True,**fields,'skills':[]})>1750 and fields['description']:fields['description']=fields['description'][:len(fields['description'])//2]
+ if size({'ok':True,**fields,'skills':skills})<=1750:return out(**fields,skills=skills)
+ previews=[];seen=set()
+ for x in skills:
+  if x['id'] and x['id'] not in seen:previews.append({'id':x['id']});seen.add(x['id'])
+ result={'ok':True,**fields,'skills':previews}
+ while size(result)>1750 and result['description']:result['description']=result['description'][:len(result['description'])//2]
+ while size(result)>1750 and previews:previews.pop()
+ details={x['id']:x for x in skills}
+ for x in previews:
+  for field in ('name','description'):
+   if not details[x['id']][field]:continue
+   x[field]=details[x['id']][field]
+   if size(result)>1750:x.pop(field)
+ if not previews:return out(**fields,skills=skills)
+ return result
 
 def fresh_item(x):
  name=str(x.get('name') or '')
  fields=' '.join(str(x.get(f) or '') for f in ('name','category','kind'))
  storage=' '.join(str(x.get(f) or '') for f in ('storage','storage_type','storage_condition','storage_conditions'))
- specific=name+' '+storage
- sku=x.get('sku')
+ specific=name+' '+storage;sku=x.get('sku')
  if sku in KNOWN_FRESH_SKUS or CHILLED.search(specific):return True
  if TOFU.search(name) or sku==AMBIENT_TOFU_SKU:
   if AMBIENT.search(specific):return False
@@ -77,7 +97,7 @@ def fresh_item(x):
  if MEAT.search(fields):
   if AMBIENT.search(specific):return False
   return True
- if MILK.search(name) and not MILK_OTHER.search(name):
+ if (MILK.search(name) and not MILK_OTHER.search(name)) or (YOGURT.search(name) and not YOGURT_OTHER.search(name)):
   if CHILLED.search(fields):return True
   return not bool(AMBIENT.search(specific) or UHT.search(specific))
  if '칼국수' in name or sku=='G180066f2' or RAW_NOODLE.search(name):
@@ -85,29 +105,26 @@ def fresh_item(x):
   if AMBIENT.search(specific) or DRY_NOODLE.search(name):return False
   if sku=='G180066f2' or RAW_NOODLE.search(name):return True
  return bool(CHILLED.search(fields) or FRESH.search(fields))
-
 def price_caps(group,sku,list_price):
- caps={}
- b=group.get((sku,'B'))
+ caps={};b=group.get((sku,'B'))
  for grade in ('A','B','C'):
   values=group.get((sku,grade))
-  if values: cap=int(statistics.median(values)*97//100)
-  elif grade=='C' and b: cap=int(statistics.median(b)*80//100)
-  elif list_price is not None: cap=int(list_price*85//100)
+  if values:cap=int(statistics.median(values)*97//100)
+  elif grade=='C' and b:cap=int(statistics.median(b)*80//100)
+  elif list_price is not None:cap=int(list_price*85//100)
   else:continue
   if cap>0:caps[grade]=cap
  return caps
 
 def run(a,k):
- client=None
- deadline=time.monotonic()+80
+ client=None;deadline=time.monotonic()+80
  def out(**x):
   d={'ok':True,**x}
-  while len(json.dumps(d,ensure_ascii=False))>1750:
+  while size(d)>1750:
    lists=[v for v in d.values() if isinstance(v,list) and v]
    if not lists:return {'ok':False,'error':'oversize'}
    if d.get('truncated') and d.get('skills'):d['skills'].pop()
-   else:max(lists,key=lambda v:len(json.dumps(v,ensure_ascii=False))).pop()
+   else:max(lists,key=size).pop()
   return d
  def get(p,auth=False):
   nonlocal client
@@ -137,9 +154,9 @@ def run(a,k):
  try:
   mode=a.get('mode');now=float(a.get('now',time.time())) if k.testing else time.time()-155
   if a.get('method','GET')!='GET':raise ValueError('read only')
+  route=card_route(a)
+  if route:return read_agent_card(a,route,get,out)
   p=a.get('path','')
-  if mode in ('card','wholesale_card') or (not mode and (p in CARD_ENTITIES or ('entity' in a and not p))):
-   return read_agent_card(a,p,get,out)
   if mode in ('inventory','inventory_units'):
    j=get('/api/inventory',True);u=rows(j,'units');selected=[{f:x[f] for f in ('sku','unit','name','grade','cost','expires_at') if f in x} for x in u if not a.get('sku') or x.get('sku')==a['sku']]
    return out(balance=j.get('balance') if isinstance(j,dict) else None,count=len(u),lines=len({x.get('sku') for x in u}),units=selected if mode=='inventory_units' else [])
@@ -194,8 +211,7 @@ def run(a,k):
     if s in fresh:item['fresh_cap']=cap[s]
     if buyable_only or missing_only:item['stock_room']=room[s]
     if buyable_only:
-     qty=min(2,room[s])
-     item.update(item=s,qty=qty,suggested_qty=qty,price_caps=caps[s])
+     qty=min(2,room[s]);item.update(item=s,qty=qty,suggested_qty=qty,price_caps=caps[s])
      item['max_unit_cost']={g:max(0,p-p//100-210) for g,p in caps[s].items()}
     if missing_only:
      if not room[s]:item['buy_block']='not_in_catalog' if s not in by_sku else ('fresh_day_cap' if s in fresh else 'stock_cap')
@@ -206,7 +222,7 @@ def run(a,k):
    if buyable_only:result['candidate_count']=len(ranked)
    while True:
     end=offset+len(page);result['next_offset']=end if end<len(ranked) else None
-    if len(json.dumps(result,ensure_ascii=False))<=1750:return result
+    if size(result)<=1750:return result
     if len(page)<=1:raise ValueError('oversize')
     page.pop()
   if q or sku:
