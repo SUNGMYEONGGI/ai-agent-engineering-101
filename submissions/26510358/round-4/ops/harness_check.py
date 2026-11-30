@@ -295,6 +295,13 @@ def supply_window(now, ledger):
     """11-30 10:55: supply opens about every 20 min for ~3 min (ledger supply bursts 10:21-10:23, 10:42-10:45); the
     agent slept 60-120 s and asked at 10:24, 10:42, 10:44 and 10:47, got 429 or a closed window, and bought nothing
     while 16 other shops bought at 10:43. Estimate the next opening from the market's own supply events."""
+    try:     # 11-30 13:10: ops/market_clock.py (desk, every 60 s) corrects for our clock running ~155 s ahead; use it
+        c = json.loads((R / "ops" / "market_clock.json").read_text(encoding="utf-8"))
+        if abs(now - c.get("at", 0)) <= 180 and c.get("next_open"):
+            return {"last_open": c.get("opened_at", ""), "period_s": c["period_s"], "next_open": c["next_open"],
+                    "next_open_ts": c["next_open_ts"], "open_now": c.get("open_now", False)}
+    except (OSError, ValueError, KeyError):
+        pass
     ts = sorted(e["ts"] for e in ledger if e.get("kind") == "supply" and now - e["ts"] <= 4 * 3600)
     starts = [t for i, t in enumerate(ts) if i == 0 or t - ts[i - 1] > 300]
     if len(starts) < 3:
