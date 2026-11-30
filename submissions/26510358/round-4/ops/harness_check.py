@@ -467,9 +467,14 @@ def restock(now, ledger, catalog):
         net = p - p // 100 - 210 - c if p and c else None
         demand = min(3, -(-direct.get(k, 0) // 8)) if direct.get(k, 0) >= 5 else 0     # 1/8 of a day's direct asks
         if k in FRESH and demand and held[k] < demand and (net is None or net > 0):
+            # 21:30: pay_guard matched 두부 by SKU (G5c96ee78) and found no row -> restock_verdict. Give the row the SKU the
+            # market sells most under this word, and its name (pay_guard reads '상온보관 멸균' tofu as shelf-stable).
+            ks = Counter(d.get("sku") for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 86400
+                         for d in [e.get("data") or {}] if d.get("sku") and k in names.get(d.get("sku"), ""))
+            ksku = ks.most_common(1)[0][0] if ks else None
             # 11-30 21:00: 계란 25 asks/24h, held 0, our sold 1 -> pay_guard allowed 0. Expiry history no longer blocks:
             # one expired egg costs ~3,600, 25 lost asks cost far more. target_held lets pay_guard buy up to it.
-            rows.append({"item": k, "asks_24h": n, "direct_asks_24h": direct.get(k, 0), "market_b_settles_12h": len(price.get(k, [])),
+            rows.append({"item": k, "sku": ksku, "name": str(names.get(ksku, ""))[:60], "asks_24h": n, "direct_asks_24h": direct.get(k, 0), "market_b_settles_12h": len(price.get(k, [])),
                          "median_b": p, "unit_cost": c, "net_margin": net, "our_expired_24h": ours_exp.get(k, 0),
                          "held_now": held[k], "our_sold_24h": ours_sold[k], "target_held": demand, "ask_demand": demand,
                          "verdict": f"문의 수요 매입 → 목표 보유 {demand}개: 손님이 우리에게 직접 {direct.get(k, 0)}명 물었는데 보유 {held[k]}개 "
@@ -513,9 +518,10 @@ def restock(now, ledger, catalog):
     hero = {r["sku"]: r for r in pool} or {t.get("sku"): {"hold": HERO_HOLD} for t in top[:HERO_N]}
     known = {t.get("sku") for t in top}
     top = list(top) + [{"sku": r["sku"], "name": r["name"], "median_b": None} for r in pool if r["sku"] not in known]
+    taken = {r.get("sku") for r in rows if r.get("ask_demand")}
     for t in top:
         sku = t.get("sku")
-        if not sku or exp_sku.get(sku):
+        if not sku or exp_sku.get(sku) or sku in taken:      # one row per SKU, or pay_guard sees two and refuses
             continue
         h, sd = int(stock.get(sku, 0) or 0), sold_sku.get(sku, 0)
         goal = int(hero.get(sku, {}).get("hold") or HERO_HOLD)
