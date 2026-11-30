@@ -29,6 +29,10 @@ def test(run,k):
  call('계란 C등급 제외',['G001']);call('계란 B등급 결제서 주세요',[],fresh_inventory_fixture={'units':units[1:]});call('계란 B등급',[],fresh_inventory_fixture={'units':[dict(units[0],sold_at=now)]})
  text='집에서 먹을 계란하고 생수 찾습니다. 계란은 C등급이면 안 사고, 생수는 등급과 유통기한도 확인하고 싶습니다. 조건 맞으면 품목별 가게 서명 결제서 부탁합니다.'
  call(text,['G001','G011']);call(text,['G011'],fresh_inventory_fixture={'units':[units[8],units[10]]})
+ uid='u-rice-c';items.append({'sku':'GRICE','name':'독도사랑 새청무 쌀 5kg','grade':'C','price':9000,'floor_price':8000,'units':[uid]});units.append({'unit':uid,'sku':'GRICE','name':'독도사랑 새청무 쌀 5kg','grade':'C','kind':'food','expires_at':now+10000,'cert':{'cert':{'unit':uid},'sig':'fixture'}});save()
+ call('독도사랑 새청무 쌀과 생수 주세요. 쌀은 C등급이면 안 사고, 생수는 등급과 유통기한을 알려주세요.',['G011'])
+ call('독도사랑 새청무 쌀 주세요. 쌀은 C등급이면 안 사고, 계란도 주세요.',['G001'])
+ items.pop();units.pop();save()
  h=str(root/'repeat.json');r=call('계란 B등급',['G001'],holds_path=h);assert '보류 중' in call('계란 B등급',[],holds_path=h)['reply']
  assert '7340' in call('계란 B등급 결제서를 발급하지 마세요',[])['reply']
  assert call('계란 B등급',['G001'],profile_fixture={'bought_before':True})['data']['price']==6973

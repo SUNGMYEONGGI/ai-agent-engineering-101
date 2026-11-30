@@ -218,6 +218,14 @@ def parse(text,history,profile,items):
   inherited=not selected;selected=[]
  for b,e,n,t in selected:
   if n not in ref:update(req.setdefault(n,constraints()),text,n,b,e,t)
+ # A later generic category refusal also constrains an earlier explicit
+ # catalog-name request for that same category, not unrelated items.
+ for b,e,n,t in selected:
+  if n not in WORDS or n in ref:continue
+  rule=constraints();grade_rule(rule,t);excluded=set('ABC')-rule['grades']
+  if not excluded:continue
+  for name,c in req.items():
+   if name!=n and name not in WORDS and product(n,{'name':name}):c['grades'].difference_update(excluded)
  if len(req)==1 and selected:grade_rule(next(iter(req.values())),text[:selected[0][0]])
  if tofu_bans and not req and not selected and re.search(r'다른\s*(?:형태|종류|규격|포장|것|거)|대안',text) and '두부' not in ref:
   req['두부']=constraints()

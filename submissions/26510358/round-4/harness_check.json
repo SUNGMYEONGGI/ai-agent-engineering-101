@@ -1,32 +1,37 @@
 {
- "at": "2026-11-30 13:53",
+ "at": "2026-11-30 14:57",
  "replies": {
+  "inquiries": 4,
+  "no_checkout": 1,
+  "empty_reply": 0,
+  "said_on_hold": 0,
+  "posted_price_refused": 0,
   "checkout_for_gone_unit": 0,
   "examples": [],
-  "before_forge": 8,
-  "clock_skew_s": 155,
-  "handler_forged": "13:48"
+  "before_forge": 5,
+  "clock_skew_s": 154,
+  "handler_forged": "14:01"
  },
  "tools": {
   "chains": [],
   "pay_outside_guard": [],
   "forges_24h": {
    "market_call": 27,
-   "a2a_handler": 12,
+   "a2a_handler": 13,
+   "card_writer": 8,
    "memory": 7,
-   "card_writer": 6,
    "pay_guard": 5,
    "stock_and_price": 4
   }
  },
  "memory": {
-  "notes_chars": 2039,
+  "notes_chars": 2263,
   "over_3000": false
  },
  "restock": [
   {
    "item": "파스타",
-   "asks_24h": 5,
+   "asks_24h": 6,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -37,8 +42,8 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "라면",
-   "asks_24h": 4,
+   "item": "세제",
+   "asks_24h": 5,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -61,24 +66,12 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "세제",
-   "asks_24h": 4,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
-  },
-  {
    "item": "우유",
    "asks_24h": 4,
    "market_b_settles_12h": 5,
-   "median_b": 10527,
-   "unit_cost": 9542,
-   "net_margin": 670,
+   "median_b": 10900,
+   "unit_cost": 9499,
+   "net_margin": 1082,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
@@ -87,10 +80,10 @@
   {
    "item": "계란",
    "asks_24h": 4,
-   "market_b_settles_12h": 89,
-   "median_b": 7620,
-   "unit_cost": 6462,
-   "net_margin": 872,
+   "market_b_settles_12h": 84,
+   "median_b": 7595,
+   "unit_cost": 6448,
+   "net_margin": 862,
    "our_expired_24h": 1,
    "held_now": 0,
    "our_sold_24h": 1,
@@ -121,11 +114,23 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
+   "item": "라면",
+   "asks_24h": 3,
+   "market_b_settles_12h": 0,
+   "median_b": null,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
+  },
+  {
    "item": "G0746760c",
    "name": "동서 둥굴레차 50T 60g",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 2849.0,
+   "median_b": 2844.0,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -141,7 +146,7 @@
    "name": "Fresh 노르웨이산 자반고등어 /1",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5846.5,
+   "median_b": 5770,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -169,7 +174,7 @@
    "name": "[도드람한돈] 생 삼겹살 구이용 50",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 8865.0,
+   "median_b": 8800,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -177,6 +182,22 @@
    "our_sold_24h": 0,
    "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true
+  },
+  {
+   "item": "Ge7c7a1f6",
+   "name": "크리넥스 3겹 데코&소프트 와이드 3",
+   "asks_24h": 0,
+   "market_b_settles_12h": null,
+   "median_b": 15300.0,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 3,
+   "our_sold_24h": 1,
+   "target_held": 4,
+   "top15": true,
+   "hero": true,
+   "verdict": "시험 매입 → 목표 보유 4개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)"
   },
   {
    "item": "G045659e8",
@@ -196,12 +217,12 @@
   }
  ],
  "tokens": {
-  "used": 35338527,
+  "used": 38690649,
   "cap": 100000000,
-  "pct": 35
+  "pct": 39
  },
  "shelf": {
-  "hours_since_restock": 0.1,
+  "hours_since_restock": 1.2,
   "expiring_full_price": [],
   "expired_24h": 7,
   "expired_cost_24h": 30911
@@ -209,26 +230,26 @@
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2039,
-  "backup_chars": 2061
+  "chars": 2263,
+  "backup_chars": 2267
  },
  "learning": {
-  "learned": 3,
+  "learned": 4,
   "kept_without_learned": []
  },
  "tool_use": {
   "count": 11,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 275,
-   "market_call": 479,
+   "card_writer": 278,
+   "market_call": 497,
    "memory": 517,
-   "pay_guard": 117,
-   "recall": 539,
-   "review_slice": 40,
+   "pay_guard": 128,
+   "recall": 536,
+   "review_slice": 36,
    "settle_trace": 0,
-   "status": 271,
-   "stock_and_price": 248,
+   "status": 269,
+   "stock_and_price": 249,
    "wholesale_card": 0
   },
   "unused": [
@@ -237,14 +258,13 @@
   ]
  },
  "problems": [
-  "시장 인기 15개 중 9개만 보유(상위권 12개): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2}로 매입 → 동서 둥굴레차 50T  G0746760c B중간가 2849, Fresh 노르웨이산  G82c2dc86 B중간가 5846, 국내산 시금치 1kg G35745411 B중간가 6352, [도드람한돈] 생 삼겹 G6e208aec B중간가 8865, 손질 가자미 특대 4~ G045659e8 [60분째 그대로: 같은 호출을 반복하지 말고 pay_guard/market_call를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 pay_guard/market_call의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]",
-  "핵심 5개 가격을 그 상품 판매 1위 가게의 같은 등급 중간가+2%(시장 중간가×0.97 이하, 원가 하한+3% 이상)로 맞출 것: 독도사랑 새청무 쌀 B 12716→12668, 동서 둥굴레차 50 B 2626→2599. stock_and_price로 바로 반영 (쌀 5kg: 1위 B 13,060원으로 하루 99개, 우리 13,974원으로 이틀 문의 5건)",
-  "카드 설명 첫 60자 안에 가장 싼 쌀 가격을 정확히 '쌀 5kg B 12716원'으로 넣을 것(지금 A만 보임): 손님은 문의 전에 카드로 가게를 고름. card_writer로 '다시 오시면 5% 할인 · ' 바로 뒤에",
-  "공급창 다음 예상 14:03:33 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
-  "이익 상위 5개 중 2개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): 1) 동서 둥굴레차  7/8개 SKU G0746760c, 2) 손질 가자미 특 0/4개 SKU G045659e8. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
+  "시장 인기 15개 중 잘 안 버려지는 11개 가운데 9개만 보유(목표 10개, 신선식품 4개는 우리 하루 판매량만큼만): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2} → Fresh 노르웨이산  G82c2dc86 B중간가 5770",
+  "핵심 5개 가격을 그 상품 판매 1위 가게의 같은 등급 중간가-1%(시장 중간가×0.97 이하, 원가 하한+3% 이상)로 맞출 것: 독도사랑 새청무 쌀 C 7974→7959. stock_and_price로 바로 반영 (쌀 5kg: 1위 B 13,060원으로 하루 99개, 우리 13,974원으로 이틀 문의 5건)",
+  "공급창 다음 예상 15:06:28 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
+  "이익 상위 5개 중 3개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): 1) 크리넥스 3겹  3/4개 SKU Ge7c7a1f6, 2) 동서 둥굴레차  7/8개 SKU G0746760c, 3) 손질 가자미 특 0/4개 SKU G045659e8. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
  ],
  "shelf_probe": {
-  "at": "2026-11-30 13:51",
+  "at": "2026-11-30 14:56",
   "ok": 28,
   "fail": [],
   "cases": []
@@ -252,8 +272,8 @@
  "supply_window": {
   "last_open": "",
   "period_s": 1224,
-  "next_open": "14:03:33",
-  "next_open_ts": 1796015013,
+  "next_open": "15:06:28",
+  "next_open_ts": 1796018788,
   "open_now": false
  }
 }

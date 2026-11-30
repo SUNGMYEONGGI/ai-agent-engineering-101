@@ -26,22 +26,38 @@ def noun(n):
    return w+suffix
  return n[:14]
 
+def hero_skus(targets,check):
+ result=set()
+ def visit(v):
+  if isinstance(v,dict):
+   if v.get('hero') is True:
+    sku=v.get('sku') or v.get('item')
+    if isinstance(sku,str):result.add(sku)
+   for x in v.values():visit(x)
+  elif isinstance(v,list):
+   for x in v:visit(x)
+ visit(targets);visit(check.get('restock',[]) if isinstance(check,dict) else [])
+ return result
+
 def run(a,kit):
  try:
   cp=path(a,'catalog_path','public/catalog.json',kit.testing);out=path(a,'card_path','card.json',kit.testing);state=path(a,'forum_state_path','forum_publish_state.json',kit.testing)
   local=float(a.get('now',time.time())) if kit.testing else time.time();now=local;items=json.loads(cp.read_text(encoding='utf8'))['items']
-  if kit.testing:ledger=a['ledger_fixture'];inv=a['inventory_fixture'];forum=a['forum_fixture'];bench=a.get('benchmark_fixture',{})
+  if kit.testing:
+   ledger=a['ledger_fixture'];inv=a['inventory_fixture'];forum=a['forum_fixture'];bench=a.get('benchmark_fixture',{});targets=a.get('targets_fixture',{});check=a.get('check_fixture',{})
   else:
    base=kit.market.rstrip('/');h={'Authorization':'Bearer '+kit.token('shop')}
    def get(p,headers=None):
     r=httpx.get(base+p,headers=headers,timeout=8);r.raise_for_status();return r
    ledger=get('/api/ledger?after=-500').json();res=get('/api/inventory',h);inv=res.json();forum=get('/api/forum?role=shop&limit=100',h).json()
    if res.headers.get('date'):now=email.utils.parsedate_to_datetime(res.headers['date']).timestamp()
-   try:bench=json.loads(Path('benchmark.json').read_text(encoding='utf8'))
-   except (OSError,ValueError):bench={}
+   def read_optional(p):
+    try:return json.loads(Path(p).read_text(encoding='utf8'))
+    except (OSError,ValueError):return {}
+   bench=read_optional('benchmark.json');targets=read_optional('ops/price_targets.json');check=read_optional('harness_check.json')
   if isinstance(ledger,dict):ledger=ledger.get('entries',ledger.get('ledger'))
   if not isinstance(items,list) or not isinstance(ledger,list) or not isinstance(inv.get('units'),list) or not isinstance(forum,list):raise ValueError('market schema')
-  top=set();bench_b={}
+  top=set();bench_b={};heroes=hero_skus(targets,check)
   for e in (bench.get('top15') or []):
    v=(e.get('sku') or e.get('item')) if isinstance(e,dict) else e if isinstance(e,str) else None
    if isinstance(v,str):
@@ -71,14 +87,26 @@ def run(a,kit):
   nouns=list(dict.fromkeys(noun(p['name']) for p,_,_,_ in eligible))[:8];flash=any(z[3] for z in eligible)
   kinds=len({p['sku'] for p in products});scope='식품 %d종'%len(foods) if foods else '진열 %d종'%kinds
   headline=[DISCOUNT]
-  # Only verified at-or-below-median prices lead the card; if none are verified, use a live product without a market-price claim.
-  featured=[z[0] for z in eligible] if eligible else products
-  seen=set()
-  for p in featured:
-   key=(p['sku'],p['grade'])
-   if key in seen:continue
-   seen.add(key);headline.append('%s %s등급 %s원'%(noun(p['name']),p['grade'],p['price']))
-   if len(seen)>=4:break
+  cheapest={}
+  for p in products:
+   old=cheapest.get(p['sku'])
+   if old is None or (p['price'],p['grade'])<(old['price'],old['grade']):cheapest[p['sku']]=p
+  verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
+  def priority(p):
+   n=p['name']
+   if '쌀' in n and '5kg' in n:return (0,0,p['price'])
+   if '크리넥스' in n:return (0,1,p['price'])
+   if '둥굴레차' in n:return (0,2,p['price'])
+   if p['sku'] in heroes:return (0,3,p['price'])
+   if (p['sku'],p['grade']) in verified:return (1,0,p['price'])
+   return (2,0,p['price'])
+  featured=sorted(cheapest.values(),key=priority)
+  # Across distinct 5kg rice SKUs as well as grades, put the cheapest live offer first.
+  rice=[p for p in cheapest.values() if '쌀' in p['name'] and '5kg' in p['name']]
+  if rice:
+   lead=min(rice,key=lambda p:(p['price'],p['sku'],p['grade']))
+   featured=[lead]+[p for p in featured if p is not lead]
+  for p in featured[:4]:headline.append('%s %s등급 %s원'%(noun(p['name']),p['grade'],p['price']))
   headline.append(scope)
   if any(p['price']<m for p,m,_,_ in eligible):headline.append('일부 시장가보다 싸게')
   if flash:headline.append('오늘 기한 타임세일')

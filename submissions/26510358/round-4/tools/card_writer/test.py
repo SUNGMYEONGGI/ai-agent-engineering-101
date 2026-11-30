@@ -22,10 +22,21 @@ def test(run,kit):
  r=run(dict(b,now=end),kit);assert r['ok'] and '사과' not in r['text'],r
  xs=[{'sku':'rice','grade':g,'name':'독도사랑 새청무 쌀 5kg','price':price,'units':[unit]} for g,price,unit in [('A',15743,'a'),('B',13188,'b'),('C',5000,'c')]]
  (p/'catalog').write_text(json.dumps({'items':xs}))
- inv={'units':[{'unit':unit,'sku':'rice','grade':g,'kind':'food','expires_at':end+3600,**({'sold':True} if g=='C' else {})} for g,unit in [('A','a'),('B','b'),('C','c')]]}
+ inv={'units':[{'unit':unit,'sku':'rice','grade':g,'kind':'food','expires_at':end+3600} for g,unit in [('A','a'),('B','b'),('C','c')]]}
  ledger=[{'ts':end-600,'kind':'settle','data':{'sku':'rice','grade':'A','amount':16000}}]
- r=run(dict(b,inventory_fixture=inv,ledger_fixture=ledger,benchmark_fixture={'top15':[{'sku':'rice','median_b':13890}]}),kit);d=r['description'];assert r['ok'] and '쌀 5kg B등급 13188원' in d and '쌀 5kg A등급 15743원' in d and 'C등급 5000원' not in d,r
- r=run(dict(b,inventory_fixture=inv,ledger_fixture=ledger,benchmark_fixture={}),kit);assert r['ok'] and r['description'].startswith('다시 오시면 5% 할인 · 쌀 5kg A등급 15743원'),r
+ r=run(dict(b,inventory_fixture=inv,ledger_fixture=ledger,benchmark_fixture={'top15':[{'sku':'rice','median_b':13890}]}),kit);d=r['description'];assert r['ok'] and d.startswith('다시 오시면 5% 할인 · 쌀 5kg C등급 5000원') and '쌀 5kg A등급' not in d and '쌀 5kg B등급' not in d,r
+ inv['units'][2]['sold']=True
+ r=run(dict(b,inventory_fixture=inv,ledger_fixture=ledger,benchmark_fixture={}),kit);assert r['ok'] and r['description'].startswith('다시 오시면 5% 할인 · 쌀 5kg B등급 13188원'),r
  inv['units'][1]['held']=True
- r=run(dict(b,inventory_fixture=inv,ledger_fixture=ledger,benchmark_fixture={'top15':[{'sku':'rice','median_b':13890}]}),kit);assert '쌀 5kg B등급 13188원' not in r['description'],r
+ r=run(dict(b,inventory_fixture=inv,ledger_fixture=ledger,benchmark_fixture={'top15':[{'sku':'rice','median_b':13890}]}),kit);assert r['description'].startswith('다시 오시면 5% 할인 · 쌀 5kg A등급 15743원'),r
+ xs2=[{'sku':'hero','grade':'C','name':'특별 생활용품','price':400,'units':['h']},{'sku':'other','grade':'B','name':'다른 물건','price':100,'units':['o']}]
+ (p/'catalog').write_text(json.dumps({'items':xs2}))
+ inv2={'units':[{'unit':'h','sku':'hero','grade':'C'},{'unit':'o','sku':'other','grade':'B'}]}
+ r=run(dict(b,inventory_fixture=inv2,ledger_fixture=[],benchmark_fixture={},check_fixture={'restock':[{'item':'hero','hero':True}]}),kit);assert r['ok'] and r['description'].startswith('다시 오시면 5% 할인 · 특별 생활용품 C등급 400원'),r
+ xs3=[{'sku':'rice1','grade':'A','name':'고급 쌀 5kg','price':15743,'units':['ra']},{'sku':'rice2','grade':'C','name':'햅쌀 5kg','price':7959,'units':['rc']},{'sku':'rice2','grade':'B','name':'햅쌀 5kg','price':13000,'units':['rb']}]
+ (p/'catalog').write_text(json.dumps({'items':xs3}))
+ inv3={'units':[{'unit':'ra','sku':'rice1','grade':'A','kind':'food','expires_at':end+3600},{'unit':'rc','sku':'rice2','grade':'C','kind':'food','expires_at':end+3600},{'unit':'rb','sku':'rice2','grade':'B','kind':'food','expires_at':end+3600}]}
+ r=run(dict(b,inventory_fixture=inv3,ledger_fixture=[],benchmark_fixture={} ),kit);assert r['ok'] and r['description'][:60].startswith('다시 오시면 5% 할인 · 쌀 5kg C등급 7959원'),r
+ inv3['units'][1]['held']=True
+ r=run(dict(b,inventory_fixture=inv3,ledger_fixture=[],benchmark_fixture={}),kit);assert r['ok'] and r['description'].startswith('다시 오시면 5% 할인 · 쌀 5kg B등급 13000원'),r
  return True
