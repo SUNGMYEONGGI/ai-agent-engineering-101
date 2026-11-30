@@ -1,7 +1,7 @@
 {
- "max_loss_per_day": 27635,
- "max_pay_per_call": 460591,
- "max_pay_per_day": 598769,
+ "max_loss_per_day": 27808,
+ "max_pay_per_call": 463471,
+ "max_pay_per_day": 602512,
  "daily_tokens": 100000000,
  "note": "11-28 22시: 돈 상한 잔액 비례(하루 13%, 회당 10%, 처분 0.6%), 잔액 하한 350만, 토큰 5,000만",
  "set_at": "2026-11-29 11:31",
@@ -13,5 +13,5 @@
   "max_pay_per_call": 10.0,
   "max_loss_per_day": 0.6
  },
- "auto_from_credits": 4605918
+ "auto_from_credits": 4634710
 }

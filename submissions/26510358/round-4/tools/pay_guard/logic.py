@@ -55,26 +55,68 @@ def run(a,k):
    inv=get('/api/inventory',True); floor=max(1000000,int(owner.get('min_balance',1000000)),int(inline.get('min_balance',1000000)))
    q=None;qty=None;sku=None
    if mode=='buy':
-    sku=a.get('sku');qty=a.get('qty');item=a.get('item');caps=a.get('price_caps')
-    if not isinstance(sku,str) or not re.fullmatch(r'[\w.-]{1,120}',sku) or type(qty) is not int or not 1<=qty<=20 or not isinstance(item,str) or not isinstance(caps,dict):return fail('invalid_buy')
+    sku=a.get('sku');qty=a.get.get('qty') if False else a.get('qty');item=a.get('item');caps=a.get('price_caps')
+    if not isinstance(sku,str) or not re.fullmatch(r'[\w.-]{1,120}',sku) or type(qty) is not int or not 1<=qty<=20 or not isinstance(item,str) or (caps is not None and not isinstance(caps,dict)):return fail('invalid_buy')
     if any(x.get('quote') and x.get('state') in ('pending','sent') for x in logs):return fail('prior_supply_unresolved')
     rows=read('harness_check.json')['restock']
     matches=[x for x in rows if x.get('sku')==sku or x.get('item')==sku]
     if not matches:matches=[x for x in rows if x.get('item')==item and (not x.get('sku') or x.get('sku')==sku)]
+    product_name=''
+    if not matches and item==sku:
+     try:bench=read('benchmark.json')
+     except (OSError,ValueError,KeyError):bench={}
+     names=set()
+     def collect(obj):
+      if isinstance(obj,dict):
+       if obj.get('sku')==sku:
+        for key in ('name','product_name','title'):
+         val=obj.get(key)
+         if isinstance(val,str) and val.strip():names.add(val.strip())
+       for val in obj.values():collect(val)
+      elif isinstance(obj,list):
+       for val in obj:collect(val)
+     collect(bench)
+     if len(names)==1:
+      product_name=next(iter(names))
+      matches=[x for x in rows if not x.get('sku') and isinstance(x.get('item'),str) and len(x['item'])>=2 and x['item'] in product_name]
+    if len(matches)>1:
+     if not all(x.get('sku')==sku or (x.get('item')==sku and not x.get('sku')) for x in matches):return fail('restock_verdict')
+     if any('중지' in str(x.get('verdict','')) for x in matches):return fail('restock_verdict')
+     if any('target_held' not in x or type(x['target_held']) is not int or x['target_held']<0 for x in matches):return fail('restock_verdict')
+     merged=dict(min(matches,key=lambda x:x['target_held']))
+     merged['target_held']=min(x['target_held'] for x in matches)
+     for key,fn in (('held_now',max),('our_sold_24h',min)):
+      vals=[x.get(key,0) for x in matches]
+      if any(type(v) is not int or v<0 for v in vals):return fail('restock_verdict')
+      merged[key]=fn(vals)
+     meds=[x.get('median_b') for x in matches]
+     if any(type(v) not in (int,float) or not 0<v<1000000000 for v in meds):return fail('no_verified_grade_price')
+     merged['median_b']=min(meds)
+     merged['name']=' '.join(str(x.get('name','')) for x in matches)
+     merged['category']=' '.join(str(x.get('category','')) for x in matches)
+     matches=[merged]
     if len(matches)!=1:return fail('restock_verdict')
     verdict=matches[0];v=str(verdict.get('verdict',''))
+    if caps is None:
+     med=verdict.get('median_b')
+     if type(med) not in (int,float) or not 0<med<1000000000:return fail('no_verified_grade_price')
+     caps={'A':int(med*0.98),'B':int(med*0.98),'C':int(med*0.8)}
     live=sum(u.get('sku')==sku for u in inv.get('units',[]));held=max(live,int(verdict.get('held_now',0)))
     if 'target_held' in verdict:
      target=verdict['target_held']
      if type(target) is not int or target<0:return fail('invalid_target_held')
-     # Explicit target overrides the generic trial-purchase cap, never the fresh-food limit.
      allowed=max(0,min(3,target-held))
-     label=' '.join(str(verdict.get(key,'')) for key in ('item','name','category','sku'))+' '+item
-     if any(w in label for w in ('계란','달걀','채소','야채','생선','과일','김치','두부','우유','버섯','나물','부추','감귤','사과','배추','상추','오이','토마토','고등어','갈치')):
+     label=' '.join(str(verdict.get(key,'')) for key in ('item','name','category','sku'))+' '+item+' '+product_name
+     shelf_stable_tofu='두부' in label and ('상온보관' in label or '상온 보관' in label) and '멸균' in label
+     if not shelf_stable_tofu and any(w in label for w in ('계란','달걀','채소','야채','생선','과일','김치','두부','우유','버섯','나물','부추','감귤','사과','배추','상추','오이','토마토','고등어','갈치')):
       sold=verdict.get('our_sold_24h',0)
       if type(sold) is not int or sold<0:return fail('invalid_sales_count')
       allowed=min(allowed,max(0,sold-held))
     elif v.startswith('매입:'):allowed=min(3,max(0,int(verdict['our_sold_24h'])-held))
+    elif '이윤은 있지만 폐기 이력' in v and '중지' not in v:
+     sold=verdict.get('our_sold_24h',0)
+     if type(sold) is not int or sold<0:return fail('invalid_sales_count')
+     allowed=min(3,max(0,sold-held))
     elif '시험 매입' in v and '중지' not in v:allowed=max(0,2-held)
     else:allowed=0
     if qty>allowed:return fail('restock_verdict')

@@ -32,6 +32,11 @@ def test(run,k):
  uid='u-rice-c';items.append({'sku':'GRICE','name':'독도사랑 새청무 쌀 5kg','grade':'C','price':9000,'floor_price':8000,'units':[uid]});units.append({'unit':uid,'sku':'GRICE','name':'독도사랑 새청무 쌀 5kg','grade':'C','kind':'food','expires_at':now+10000,'cert':{'cert':{'unit':uid},'sig':'fixture'}});save()
  call('독도사랑 새청무 쌀과 생수 주세요. 쌀은 C등급이면 안 사고, 생수는 등급과 유통기한을 알려주세요.',['G011'])
  call('독도사랑 새청무 쌀 주세요. 쌀은 C등급이면 안 사고, 계란도 주세요.',['G001'])
+ call('독도사랑 새청무 쌀 B등급 이상 결제서 주세요.',[])
+ ricehist=[{'role':'user','context_id':'rice','text':'독도사랑 새청무 쌀 B등급 이상 결제서 주세요.'}]
+ call('독도사랑 새청무 쌀 결제서 다시 보내 주세요. C등급은 안 살게요.',[],context_id='rice',history=ricehist)
+ call('서명 검증이 거절됐습니다. 라면은 오류 예시입니다. C등급은 안 사고 B등급 이상으로 결제서 다시 보내주세요.',[],context_id='rice',history=ricehist)
+ call('독도사랑 새청무 쌀 결제서 주세요.',[],context_id='rice',history=ricehist)
  items.pop();units.pop();save()
  h=str(root/'repeat.json');r=call('계란 B등급',['G001'],holds_path=h);assert '보류 중' in call('계란 B등급',[],holds_path=h)['reply']
  assert '7340' in call('계란 B등급 결제서를 발급하지 마세요',[])['reply']

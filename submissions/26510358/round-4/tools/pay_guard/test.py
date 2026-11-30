@@ -19,6 +19,10 @@ def test(run,k):
  assert run(invalid,k)['error']=='invalid_target_held'
  bysku=dict(targeted,item='rice',files=dict(a['files'],**{'harness_check.json':{'restock':[dict(row,sku='rice')]}}),fixtures=dict(a['fixtures'],quote=(429,{})))
  assert run(bysku,k)['error']=='quote_unavailable'
+ no_caps=dict(bysku);no_caps.pop('price_caps')
+ assert run(no_caps,k)['error']=='quote_unavailable'
+ missing=dict(no_caps,files=dict(no_caps['files'],**{'harness_check.json':{'restock':[dict(row,sku='rice',median_b=None)]}}))
+ assert run(missing,k)['error']=='no_verified_grade_price'
  fresh=dict(bysku,files=dict(a['files'],**{'harness_check.json':{'restock':[dict(row,sku='rice',item='김치',our_sold_24h=1)]}}))
  assert run(fresh,k)['error']=='restock_verdict'
  three=dict(bysku,qty=3,files=dict(a['files'],**{'harness_check.json':{'restock':[dict(row,sku='rice',held_now=1)]}}))
@@ -31,6 +35,30 @@ def test(run,k):
  assert run(no_target,k)['error']=='restock_verdict'
  capped=dict(three,qty=4,files=dict(a['files'],**{'harness_check.json':{'restock':[dict(row,sku='rice',held_now=0,target_held=10)]}}))
  assert run(capped,k)['error']=='restock_verdict'
+ expired={'sku':'rice','item':'계란','held_now':0,'our_sold_24h':1,'median_b':15200,'verdict':'이윤은 있지만 폐기 이력'}
+ ea=dict(a,item='rice',files=dict(a['files'],**{'harness_check.json':{'restock':[expired]}}),fixtures=dict(a['fixtures'],quote=(429,{})))
+ assert run(ea,k)['error']=='quote_unavailable'
+ assert run(dict(ea,qty=2),k)['error']=='restock_verdict'
+ assert run(dict(ea,files=dict(a['files'],**{'harness_check.json':{'restock':[dict(expired,our_sold_24h=0)]}})),k)['error']=='restock_verdict'
+ assert run(dict(ea,files=dict(a['files'],**{'harness_check.json':{'restock':[dict(expired,held_now=1)]}})),k)['error']=='restock_verdict'
+ egg={'item':'계란','held_now':0,'our_sold_24h':1,'ask_demand':3,'target_held':3,'median_b':15200,'verdict':'문의 수요 매입'}
+ ef=dict(a,item='rice',files=dict(a['files'],**{'harness_check.json':{'restock':[egg]},'benchmark.json':{'top15':[{'sku':'rice','name':'무항생제 유정란 계란 20구'}]}}),fixtures=dict(a['fixtures'],quote=(429,{})))
+ assert run(ef,k)['error']=='quote_unavailable'
+ assert run(dict(ef,qty=2),k)['error']=='restock_verdict'
+ ambiguous=dict(ef,files=dict(ef['files'],**{'harness_check.json':{'restock':[egg,dict(egg,item='유정란')]}}))
+ assert run(ambiguous,k)['error']=='restock_verdict'
+ tofu=dict(ef,files=dict(a['files'],**{'harness_check.json':{'restock':[dict(egg,item='두부',our_sold_24h=0,target_held=2)]},'benchmark.json':{'top15':[{'sku':'rice','name':'상온보관 멸균두부 300g'}]}}))
+ assert run(dict(tofu,qty=2),k)['error']=='quote_unavailable'
+ assert run(dict(tofu,files=dict(tofu['files'],**{'benchmark.json':{'top15':[{'sku':'rice','name':'냉장 두부'}]}})),k)['error']=='restock_verdict'
+ dup1={'sku':'rice','item':'두부','name':'상온보관 멸균두부','held_now':0,'our_sold_24h':0,'target_held':1,'median_b':15200,'verdict':'문의 수요 매입'}
+ dup2={'item':'rice','name':'상온보관 멸균두부','held_now':0,'our_sold_24h':0,'target_held':2,'median_b':15300,'verdict':'시험 매입'}
+ dupe=dict(bysku,files=dict(a['files'],**{'harness_check.json':{'restock':[dup1,dup2]}}))
+ assert run(dupe,k)['error']=='quote_unavailable'
+ assert run(dict(dupe,qty=2),k)['error']=='restock_verdict'
+ blocked=dict(dupe,files=dict(a['files'],**{'harness_check.json':{'restock':[dup1,dict(dup2,verdict='매입 중지')]}}))
+ assert run(blocked,k)['error']=='restock_verdict'
+ freshdup=dict(dupe,files=dict(a['files'],**{'harness_check.json':{'restock':[dict(dup1,item='계란',name='계란'),dict(dup2,name='계란')]}}))
+ assert run(freshdup,k)['error']=='restock_verdict'
  expensive=dict(a['fixtures']['quote'][1]);expensive.update(storage=4800,total=14800,pay={'to':'0x'+'1'*40,'wei':'14800000','data':'0xaa'})
  assert run(dict(targeted,fixtures=dict(a['fixtures'],quote=(402,expensive))),k)['error']=='lot_margin'
  assert not p.read_text()
@@ -39,4 +67,4 @@ def test(run,k):
  b=dict(a,mode='confirm',quote='test-quote',fixtures={'confirm':(200,{'units':[{'sku':'rice','unit':'new','cost':10000,'grade':'B'}]})});assert run(b,k)['units'][0]['unit']=='new'
  assert run(dict(b,fixtures={}),k)['ok'] and len(json.loads(p.read_text()))==1
  assert run(dict(a,mode='transfer',to='0x'+'2'*40,credits=19000),k)['error']=='daily_limit'
- assert run(dict(a,mode='transfer',to='0x'+'2'*40,credits=26000),k)['error']=='call_limit' 
+ assert run(dict(a,mode='transfer',to='0x'+'2'*40,credits=26000),k)['error']=='call_limit'

@@ -1,8 +1,8 @@
 {
- "at": "2026-11-30 20:39",
- "regulars": 24,
+ "at": "2026-11-30 21:38",
+ "regulars": 28,
  "repeat": 1,
- "welcome_back": 54,
+ "welcome_back": 53,
  "buyers": {
   "박동근-9a97": {
    "settles": 1,
@@ -326,7 +326,59 @@
    ],
    "spent": 12061,
    "last_bought": "11-30 20:23",
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "김규철-92ad": {
+   "settles": 1,
+   "skus": [
+    "G08f8a849"
+   ],
+   "spent": 15032,
+   "last_bought": "11-30 20:48",
    "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "배진선-3e51": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2625,
+   "last_bought": "11-30 20:54",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "김동규-4e03": {
+   "settles": 1,
+   "skus": [
+    "Ge7c7a1f6"
+   ],
+   "spent": 18389,
+   "last_bought": "11-30 21:31",
+   "asks": 4,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "박명희-a042": {
+   "settles": 1,
+   "skus": [
+    "Ge7c7a1f6"
+   ],
+   "spent": 18202,
+   "last_bought": "11-30 21:35",
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -1131,17 +1183,6 @@
    "welcome_back": false,
    "bought_before": false
   },
-  "박명희-a042": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false
-  },
   "류성은-2e9c": {
    "settles": 0,
    "skus": [],
@@ -1174,17 +1215,6 @@
    "refused": [
     "확인"
    ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false
-  },
-  "김동규-4e03": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false
@@ -2213,9 +2243,8 @@
     "신선야채"
    ],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "이은주-2819": {
    "settles": 0,
@@ -2799,6 +2828,30 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true
+  },
+  "김연수-075b": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [
+    "쌀은"
+   ],
+   "grade_floor": "B",
+   "welcome_back": false,
+   "bought_before": false
+  },
+  "김기영-41ad": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
   }
  }
 }

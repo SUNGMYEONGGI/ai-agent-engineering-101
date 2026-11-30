@@ -214,7 +214,7 @@ def parse(text,history,profile,items):
   for n,c in req.items():
    same=[(b,e,t) for b,e,nn,t in selected if nn==n]
    for b,e,t in same:update(c,text,n,b,e,t)
-   if not selected or same:grade_rule(c,text)
+   if not selected or same or (reissue and len(req)==1):grade_rule(c,text)
   inherited=not selected;selected=[]
  for b,e,n,t in selected:
   if n not in ref:update(req.setdefault(n,constraints()),text,n,b,e,t)
@@ -235,9 +235,10 @@ def parse(text,history,profile,items):
   if len(req)==1 and (inherited or len({p[2] for p in selected})==1):
    _,bs,bp=size_constraints(text);c['ban_size'].update(bs);c['ban_pack'].update(bp)
   for s,p in prior:
-   for _,_,other,t in p:
+   for b,e,other,t in p:
     if other==n:
-     _,bs,bp=size_constraints(t);c['ban_size'].update(bs);c['ban_pack'].update(bp)
+     _,bs,bp=size_constraints(t);c['ban_size'].update(bs);c['ban_pack'].update(bp);grade_rule(c,t)
+     if len(p)==1:grade_rule(c,s[:b])
   if isinstance(pg,dict):c['grades'].difference_update(pg.get(n) or [])
   g=gf.get(n) if isinstance(gf,dict) else gf
   if isinstance(g,str) and g.upper() in ('A','B','C'):c['grades'].intersection_update('ABC'[:'ABC'.index(g.upper())+1])
