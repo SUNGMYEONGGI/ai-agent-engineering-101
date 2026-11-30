@@ -540,7 +540,14 @@ def run(now=None, ledger=None, catalog=None):
     # old line's time ("18:07 ") as prefix and writes a new line with a new time, and v3 demands line.startswith(prefix).
     try:
         recent = (R / "logs/react.jsonl").read_text(encoding="utf-8", errors="replace").splitlines()[-600:]
-        bad = sum(1 for raw in recent if '"action": "memory"' in raw and "invalid prefix" in raw)
+        since = float(json.loads((R / "tools/memory/forge.json").read_text(encoding="utf-8")).get("forged_at") or 0)
+        bad = 0
+        for raw in recent:
+            if '"action": "memory"' in raw and "invalid prefix" in raw:
+                try:
+                    bad += float(json.loads(raw).get("ts") or 0) > since     # only refusals by the memory now live
+                except ValueError:
+                    pass
     except OSError:
         bad = 0
     try:     # 11-30 09:30 owner: the 60,000 top-15 allowance stopped a 둥굴레차 restock (spent 122,392 of 112,423)
