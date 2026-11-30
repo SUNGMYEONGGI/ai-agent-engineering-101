@@ -1,36 +1,9 @@
 {
- "at": "2026-12-01 05:45",
- "regulars": 29,
+ "at": "2026-12-01 06:47",
+ "regulars": 27,
  "repeat": 2,
- "welcome_back": 57,
+ "welcome_back": 58,
  "buyers": {
-  "주미경-8af0": {
-   "settles": 1,
-   "skus": [
-    "G0746760c"
-   ],
-   "spent": 3292,
-   "last_bought": "11-29 09:31",
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "missed": 1,
-   "welcome_back": false,
-   "bought_before": true
-  },
-  "이희경-d911": {
-   "settles": 1,
-   "skus": [
-    "G0746760c"
-   ],
-   "spent": 2768,
-   "last_bought": "11-29 09:43",
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true
-  },
   "임태훈-89af": {
    "settles": 2,
    "skus": [
@@ -1695,10 +1668,10 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 3,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "missed": 2,
+   "missed": 3,
    "welcome_back": true,
    "bought_before": true
   },
@@ -2413,6 +2386,29 @@
    "welcome_back": true,
    "bought_before": true
   },
+  "주미경-8af0": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
+  },
+  "이희경-d911": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
+  },
   "김정민-e712": {
    "settles": 0,
    "skus": [],
@@ -3034,6 +3030,17 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true
+  },
+  "박혜순-de40": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
   }
  }
 }
