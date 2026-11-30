@@ -1,6 +1,11 @@
 {
- "at": "2026-11-30 11:55",
+ "at": "2026-11-30 12:52",
  "replies": {
+  "inquiries": 3,
+  "no_checkout": 2,
+  "empty_reply": 0,
+  "said_on_hold": 0,
+  "posted_price_refused": 0,
   "checkout_for_gone_unit": 0,
   "examples": [],
   "before_forge": 0,
@@ -14,13 +19,13 @@
    "market_call": 29,
    "a2a_handler": 10,
    "memory": 7,
-   "stock_and_price": 5,
    "card_writer": 5,
-   "pay_guard": 5
+   "pay_guard": 5,
+   "stock_and_price": 4
   }
  },
  "memory": {
-  "notes_chars": 1928,
+  "notes_chars": 1963,
   "over_3000": false
  },
  "restock": [
@@ -75,10 +80,10 @@
   {
    "item": "우유",
    "asks_24h": 4,
-   "market_b_settles_12h": 3,
-   "median_b": 10527,
-   "unit_cost": 9554,
-   "net_margin": 658,
+   "market_b_settles_12h": 4,
+   "median_b": 10369,
+   "unit_cost": 9530,
+   "net_margin": 526,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
@@ -87,13 +92,13 @@
   {
    "item": "계란",
    "asks_24h": 4,
-   "market_b_settles_12h": 90,
+   "market_b_settles_12h": 86,
    "median_b": 7571,
-   "unit_cost": 6435,
-   "net_margin": 851,
+   "unit_cost": 6489,
+   "net_margin": 797,
    "our_expired_24h": 1,
-   "held_now": 1,
-   "our_sold_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 1,
    "verdict": "이윤은 있지만 폐기 이력: 하루 안에 팔 만큼(2~3개)"
   },
   {
@@ -125,12 +130,12 @@
    "name": "독도사랑 새청무 쌀 5kg / 26년",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 14980.0,
+   "median_b": 14530,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
-   "held_now": 5,
-   "our_sold_24h": 2,
+   "held_now": 7,
+   "our_sold_24h": 1,
    "target_held": 8,
    "top15": true,
    "hero": true,
@@ -157,7 +162,7 @@
    "name": "Fresh 노르웨이산 자반고등어 /1",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5816.0,
+   "median_b": 5840,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -228,12 +233,12 @@
   }
  ],
  "tokens": {
-  "used": 30572840,
+  "used": 32391392,
   "cap": 100000000,
-  "pct": 31
+  "pct": 32
  },
  "shelf": {
-  "hours_since_restock": 0.5,
+  "hours_since_restock": 0.8,
   "expiring_full_price": [],
   "expired_24h": 7,
   "expired_cost_24h": 30911
@@ -241,8 +246,8 @@
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 1928,
-  "backup_chars": 1924
+  "chars": 1963,
+  "backup_chars": 1963
  },
  "learning": {
   "learned": 3,
@@ -252,15 +257,15 @@
   "count": 11,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 271,
-   "market_call": 447,
-   "memory": 532,
-   "pay_guard": 81,
-   "recall": 540,
-   "review_slice": 79,
+   "card_writer": 273,
+   "market_call": 459,
+   "memory": 529,
+   "pay_guard": 92,
+   "recall": 541,
+   "review_slice": 52,
    "settle_trace": 0,
-   "status": 267,
-   "stock_and_price": 247,
+   "status": 270,
+   "stock_and_price": 248,
    "wholesale_card": 0
   },
   "unused": [
@@ -269,20 +274,21 @@
   ]
  },
  "problems": [
-  "핵심 5개 가격을 그 상품 판매 1위 가게의 같은 등급 중간가+2%(시장 중간가×0.97 이하, 원가 하한+3% 이상)로 맞출 것: 독도사랑 새청무 쌀 B 13188→13117. stock_and_price로 바로 반영 (쌀 5kg: 1위 B 13,060원으로 하루 99개, 우리 13,974원으로 이틀 문의 5건)",
-  "공급창 다음 예상 12:01:55 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
-  "이익 상위 5개 중 4개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): 1) 독도사랑 새청무 5/8개 SKU G08f8a849, 2) 크리넥스 3겹  2/4개 SKU Ge7c7a1f6, 3) 동서 둥굴레차  1/8개 SKU G0746760c, 4) 손질 가자미 특 0/4개 SKU G045659e8. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
+  "시장 인기 15개 중 9개만 보유(상위권 12개): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2}로 매입 → 독도사랑 새청무 쌀 5 G08f8a849 B중간가 14530, 동서 둥굴레차 50T  G0746760c B중간가 2850, Fresh 노르웨이산  G82c2dc86 B중간가 5840, 국내산 시금치 1kg G35745411 B중간가 6352, [도드람한돈] 생 삼겹 G6e208aec B중간가 8937, 크리넥스 3겹 데코&소 Ge7c7a1f6 B중간가 15900",
+  "카드·포럼 첫 문장의 '재방문 이벤트: 어젯밤 계란·두부 결제서 오류 사과' 때문에 문의가 끊김: 09:45 이 문장을 맨 앞에 넣은 뒤 09:55~12:00 우리 문의 0건(그 전 05~09시는 시간당 5~14건, 시장 정산은 계속 시간당 약 110건). card_writer를 다시 forge할 것: EVENT 상수와 event 분기(카드 headline, 포럼 text 앞)를 지우고 '오류'·'사과'·'결제서 문제' 같은 말을 카드와 포럼에 쓰지 말 것. 카드 설명은 '다시 오시면 5% 할인 · ' 다음 바로 가격이 붙은 상품(시장 중간가보다 싼 것 먼저)으로 시작하고, 포럼 글 첫 줄은 '오늘 기한 타임세일: 계란 20구 C등급 3654 credits (시장 중간가 4060)'처럼 상품·등급·가격으로 시작. test.py에 카드·포럼 텍스트에 '오류'와 '사과'가 없고 첫 40자 안에 숫자 가격이 있음을 assert",
+  "공급창 다음 예상 13:05:50 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
+  "이익 상위 5개 중 4개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): 1) 독도사랑 새청무 7/8개 SKU G08f8a849, 2) 크리넥스 3겹  2/4개 SKU Ge7c7a1f6, 3) 동서 둥굴레차  1/8개 SKU G0746760c, 4) 손질 가자미 특 0/4개 SKU G045659e8. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
  ],
  "shelf_probe": {
-  "at": "2026-11-30 11:54",
+  "at": "2026-11-30 12:50",
   "ok": 26,
   "fail": [],
   "cases": []
  },
  "supply_window": {
-  "last_open": "11:41:37",
-  "period_s": 1217,
-  "next_open": "12:01:55",
-  "next_open_ts": 1796007715
+  "last_open": "12:44:57",
+  "period_s": 1252,
+  "next_open": "13:05:50",
+  "next_open_ts": 1796011550
  }
 }
