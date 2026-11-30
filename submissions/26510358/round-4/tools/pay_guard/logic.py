@@ -58,9 +58,23 @@ def run(a,k):
     sku=a.get('sku');qty=a.get('qty');item=a.get('item');caps=a.get('price_caps')
     if not isinstance(sku,str) or not re.fullmatch(r'[\w.-]{1,120}',sku) or type(qty) is not int or not 1<=qty<=20 or not isinstance(item,str) or not isinstance(caps,dict):return fail('invalid_buy')
     if any(x.get('quote') and x.get('state') in ('pending','sent') for x in logs):return fail('prior_supply_unresolved')
-    verdict=next((x for x in read('harness_check.json')['restock'] if x.get('item')==item),{});v=str(verdict.get('verdict',''))
+    rows=read('harness_check.json')['restock']
+    matches=[x for x in rows if x.get('sku')==sku or x.get('item')==sku]
+    if not matches:matches=[x for x in rows if x.get('item')==item and (not x.get('sku') or x.get('sku')==sku)]
+    if len(matches)!=1:return fail('restock_verdict')
+    verdict=matches[0];v=str(verdict.get('verdict',''))
     live=sum(u.get('sku')==sku for u in inv.get('units',[]));held=max(live,int(verdict.get('held_now',0)))
-    if v.startswith('매입:'):allowed=min(3,max(0,int(verdict['our_sold_24h'])-held))
+    if 'target_held' in verdict:
+     target=verdict['target_held']
+     if type(target) is not int or target<0:return fail('invalid_target_held')
+     # Explicit target overrides the generic trial-purchase cap, never the fresh-food limit.
+     allowed=max(0,min(3,target-held))
+     label=' '.join(str(verdict.get(key,'')) for key in ('item','name','category','sku'))+' '+item
+     if any(w in label for w in ('계란','달걀','채소','야채','생선','과일','김치','두부','우유','버섯','나물','부추','감귤','사과','배추','상추','오이','토마토','고등어','갈치')):
+      sold=verdict.get('our_sold_24h',0)
+      if type(sold) is not int or sold<0:return fail('invalid_sales_count')
+      allowed=min(allowed,max(0,sold-held))
+    elif v.startswith('매입:'):allowed=min(3,max(0,int(verdict['our_sold_24h'])-held))
     elif '시험 매입' in v and '중지' not in v:allowed=max(0,2-held)
     else:allowed=0
     if qty>allowed:return fail('restock_verdict')

@@ -1,22 +1,9 @@
 {
- "at": "2026-11-30 09:42",
- "regulars": 27,
+ "at": "2026-11-30 10:59",
+ "regulars": 26,
  "repeat": 2,
- "welcome_back": 56,
+ "welcome_back": 55,
  "buyers": {
-  "임성영-4601": {
-   "settles": 1,
-   "skus": [
-    "G159be1f8"
-   ],
-   "spent": 2416,
-   "last_bought": "11-28 09:05",
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true
-  },
   "임기일-eba2": {
    "settles": 1,
    "skus": [
@@ -1315,9 +1302,8 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "이태식-c58c": {
    "settles": 0,
@@ -1467,7 +1453,7 @@
     "다만"
    ],
    "grade_floor": null,
-   "missed": 5,
+   "missed": 3,
    "welcome_back": true,
    "bought_before": true
   },
@@ -1801,7 +1787,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 2,
+   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -2030,6 +2016,17 @@
    "bought_before": false
   },
   "이효순-e376": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
+  },
+  "임성영-4601": {
    "settles": 0,
    "skus": [],
    "spent": 0,

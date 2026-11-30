@@ -69,11 +69,18 @@ def run(a,kit):
   first={(p['sku'],p['grade']):i for i,(p,*_) in enumerate(eligible)};products.sort(key=lambda p:first.get((p['sku'],p['grade']),len(first)))
   nouns=list(dict.fromkeys(noun(p['name']) for p,_,_,_ in eligible))[:8];flash=any(z[3] for z in eligible)
   kinds=len({p['sku'] for p in products});scope='식품 %d종'%len(foods) if foods else '진열 %d종'%kinds
-  headline=[DISCOUNT,scope]
+  headline=[DISCOUNT]
+  rice=[p for p,_,_,_ in eligible if '쌀' in p['name'] and '5kg' in p['name'].lower()]
+  if rice:
+   bygrade={}
+   for p in rice:
+    g=p['grade'];bygrade[g]=min(bygrade.get(g,p['price']),p['price'])
+   headline.append('쌀 5kg '+', '.join('%s %s원'%(g,bygrade[g]) for g in sorted(bygrade)))
+  if event:headline.append(EVENT)
+  headline.append(scope)
   if any(p['price']<m for p,m,_,_ in eligible):headline.append('일부 시장가보다 싸게')
   if flash:headline.append('오늘 기한 타임세일')
   desc=' · '.join(headline)+'. '+(' · '.join(nouns)+'. ' if nouns else '')+'첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 재방문 할인은 판매 하한까지 적용됩니다.'
-  if event:desc=EVENT+'. '+desc
   groups=[('side','반찬·김치',['김치','반찬','고등어']),('protein','계란·두부',['계란','두부','우유']),('vegetable','채소',['채소','나물','시금치','콩나물']),('staple','쌀·차·생활용품',[])];buckets=[[] for _ in groups]
   for p in products:
    i=next((j for j,g in enumerate(groups[:3]) if any(w in p['name'] for w in g[2])),3);buckets[i].append(p)

@@ -31,6 +31,25 @@ def harness_caps(report,groups,now):
   if len(keys)==1:caps[keys[0]]=min(v,caps.get(keys[0],v))
  return caps
 
+def target_map(doc):
+ out={}
+ def visit(x,sku=None,grade=None):
+  if isinstance(x,list):
+   for y in x:visit(y,sku,grade)
+  elif isinstance(x,dict):
+   s=x.get('sku',x.get('item',sku));g=x.get('grade',grade)
+   v=next((x[k] for k in ('target_price','target','price','recommended_price','desired_price') if k in x),None)
+   if isinstance(v,(int,float)) and not isinstance(v,bool) and v>0 and isinstance(s,str) and g in ('A','B','C'):out[s,g]=int(v)
+   for k,y in x.items():
+    if k in ('sku','item','grade','target_price','target','price','recommended_price','desired_price'):continue
+    if k in ('A','B','C'):visit(y,s,k)
+    elif isinstance(y,(dict,list)):
+     if k in ('targets','items','prices','rows','data','price_targets','products'):visit(y,s,g)
+     elif s is None:visit(y,k,g)
+     else:visit(y,s,g)
+  elif isinstance(x,(int,float)) and not isinstance(x,bool) and x>0 and isinstance(sku,str) and grade in ('A','B','C'):out[sku,grade]=int(x)
+ visit(doc);return out
+
 def ledger(client):
  def get(n):
   r=client.get('/api/ledger',params={'after':n});r.raise_for_status();j=r.json();return j if isinstance(j,list) else j.get('data',j.get('entries',j.get('ledger',[])))
@@ -57,9 +76,9 @@ def run(args,kit):
   if not isinstance(res,list) or not isinstance(logs,dict):raise ValueError('invalid loss logs')
   only=args.get('mode')=='time_sale'
   if kit.testing:
-   units=args['inventory'];now=args['now'];events=args.get('ledger_fixture',[]);report=args.get('harness_fixture',{});limits=args.get('limits_fixture',[30000,30000])
+   units=args['inventory'];now=args['now'];events=args.get('ledger_fixture',[]);report=args.get('harness_fixture',{});limits=args.get('limits_fixture',[30000,30000]);targets=target_map(args.get('targets_fixture',{}))
   else:
-   report=load('harness_check.json',{});limits=[load(f,{}).get('max_loss_per_day',0) for f in ('owner_limits.json','agent_limits.json')]
+   report=load('harness_check.json',{});limits=[load(f,{}).get('max_loss_per_day',0) for f in ('owner_limits.json','agent_limits.json')];targets=target_map(load('ops/price_targets.json',{}))
    with httpx.Client(base_url=kit.market.rstrip('/'),timeout=5) as c:
     r=c.get('/api/inventory',headers={'Authorization':'Bearer '+kit.token('shop')});r.raise_for_status();units=r.json()['units'];now=email.utils.parsedate_to_datetime(r.headers['date']).timestamp() if r.headers.get('date') else time.time()
     events=[] if only else ledger(c)
@@ -76,7 +95,7 @@ def run(args,kit):
   reserved={x['unit']:int(x['loss']) for x in res if x.get('day')==day and x.get('active')};allowed=set(args.get('loss_units',[]))|set(reserved)
   prev={(x['sku'],x['grade']):x for x in old};priority={}
   for x in args.get('featured',[])+old:priority.setdefault((x['sku'],x['grade']),len(priority))
-  out=[];changed=[];nloss=0;norefs=[]
+  out=[];changed=[];nloss=0;norefs=[];applied=[];rejected=[]
   keys=list(prev) if only else sorted(groups,key=lambda k:(priority.get(k,len(priority)),k))
   for k in keys:
    us=sorted(groups.get(k,[]),key=lambda u:(u.get('expires_at') or float('inf'),u.get('supplied_at') or 0));old_row=prev.get(k,{})
@@ -91,10 +110,14 @@ def run(args,kit):
     fallback=[v for g in ('A','B','C') for v in sales[k[0],g]]
     base=med or (statistics.median(fallback) if fallback else None)
     opts=([max(1,math.floor(base*.9))] if base else [])+([caps[k]] if k in caps else [])
+    if old_row.get('time_sale') and first['unit'] in old_row.get('units',[]) and isinstance(old_row.get('price'),(int,float)) and old_row['price']>0:opts.append(int(old_row['price']))
     if opts:tprice=min(opts)
-    elif old_row.get('time_sale'):tprice=int(old_row['price'])
     else:norefs.append(k[0])
    if tprice is not None:price=min(tprice,int(old_row['price'])) if only else tprice
+   elif not only and not soon(first,now) and k in targets:
+    target=targets[k]
+    if target>=low:price=target;applied.append([k[0],k[1],target])
+    else:rejected.append([k[0],k[1],target,low])
    elif eligible and med and first['unit'] in allowed:price=math.floor(med*.97)
    chosen=[]
    for u in us:
@@ -114,5 +137,5 @@ def run(args,kit):
    else:row.pop('time_sale',None)
    if tprice is not None and old_row.get('price')!=price:changed.append([k[0],k[1],old_row.get('price'),price])
    out.append(row)
-  save(tp,logs);save(rp,res);save(p,{**doc,'items':out});return {'ok':True,'lines':len(out),'time_changes':changed[:12],'logged':nloss,'missing_median':norefs[:8],'reserved_loss':spent}
+  save(tp,logs);save(rp,res);save(p,{**doc,'items':out});return {'ok':True,'lines':len(out),'time_changes':changed[:12],'logged':nloss,'missing_median':norefs[:8],'reserved_loss':spent,'targets_applied':applied[:12],'targets_below_floor':rejected[:12]}
  except Exception as e:return {'ok':False,'error':str(e)[:250]}

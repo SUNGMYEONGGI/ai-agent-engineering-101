@@ -15,8 +15,13 @@ def test(run,kit):
  end=datetime.datetime.fromisoformat('2026-12-01T00:00:00+09:00').timestamp()
  event='재방문 이벤트: 어젯밤 계란·두부 결제서 오류 사과, 지금 정상 판매 · 다시 문의하시면 5% 할인'
  b=dict(a,now=end-300,inventory_fixture={'units':[dict(u,expires_at=end+3600)]},ledger_fixture=[{'ts':end-600,'kind':'settle','data':{'sku':'G1','grade':'B','amount':1000}}])
- r=run(b,kit);assert r['ok'] and r['description'].startswith(event) and r['text'].splitlines()[0]==event,r
- assert json.loads((p/'card').read_text(encoding='utf8'))['description'].startswith(event)
- r=run(dict(b,now=end-1),kit);assert r['forum']=='skipped: cooldown' and r['description'].startswith(event),r
+ r=run(b,kit);assert r['ok'] and r['description'].startswith('다시 오시면 5% 할인') and event in r['description'] and r['text'].splitlines()[0]==event,r
+ assert event in json.loads((p/'card').read_text(encoding='utf8'))['description']
+ r=run(dict(b,now=end-1),kit);assert r['forum']=='skipped: cooldown' and event in r['description'],r
  r=run(dict(b,now=end),kit);assert r['ok'] and r['description'].startswith('다시 오시면 5% 할인') and event not in r['text'],r
+ xs=[{'sku':'rice','grade':g,'name':'독도사랑 새청무 쌀 5kg','price':price,'units':[unit]} for g,price,unit in [('A',15743,'a'),('B',13321,'b'),('C',5000,'c')]]
+ (p/'catalog').write_text(json.dumps({'items':xs}))
+ inv={'units':[{'unit':unit,'sku':'rice','grade':g,'kind':'food','expires_at':end+3600,**({'sold':True} if g=='C' else {})} for g,unit in [('A','a'),('B','b'),('C','c')]]}
+ ledger=[{'ts':end-600,'kind':'settle','data':{'sku':'rice','grade':g,'amount':price}} for g,price in [('A',16000),('B',14000),('C',6000)]]
+ r=run(dict(b,inventory_fixture=inv,ledger_fixture=ledger),kit);d=r['description'];assert r['ok'] and '쌀 5kg A 15743원, B 13321원' in d[:60] and 'C 5000원' not in d and event in d,r
  return True
