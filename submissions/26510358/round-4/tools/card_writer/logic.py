@@ -4,7 +4,6 @@ from collections import defaultdict
 import httpx
 
 DISCOUNT='다시 오시면 5% 할인'
-EVENT='재방문 이벤트: 어젯밤 계란·두부 결제서 오류 사과, 지금 정상 판매 · 다시 문의하시면 5% 할인'
 KST=datetime.timezone(datetime.timedelta(hours=9))
 
 def path(a,k,d,test):
@@ -40,7 +39,6 @@ def run(a,kit):
    if res.headers.get('date'):now=email.utils.parsedate_to_datetime(res.headers['date']).timestamp()
    try:bench=json.loads(Path('benchmark.json').read_text(encoding='utf8'))
    except (OSError,ValueError):bench={}
-  event=datetime.datetime.fromtimestamp(now,KST).date()==datetime.date(2026,11,30)
   if isinstance(ledger,dict):ledger=ledger.get('entries',ledger.get('ledger'))
   if not isinstance(items,list) or not isinstance(ledger,list) or not isinstance(inv.get('units'),list) or not isinstance(forum,list):raise ValueError('market schema')
   top=set();bench_b={}
@@ -73,13 +71,14 @@ def run(a,kit):
   nouns=list(dict.fromkeys(noun(p['name']) for p,_,_,_ in eligible))[:8];flash=any(z[3] for z in eligible)
   kinds=len({p['sku'] for p in products});scope='식품 %d종'%len(foods) if foods else '진열 %d종'%kinds
   headline=[DISCOUNT]
-  rice=[p for p in products if '쌀' in p['name'] and '5kg' in p['name'].lower()]
-  if rice:
-   bygrade={}
-   for p in rice:
-    g=p['grade'];bygrade[g]=min(bygrade.get(g,p['price']),p['price'])
-   headline.extend('쌀 5kg %s %s원'%(g,price) for g,price in sorted(bygrade.items(),key=lambda z:(z[1],z[0])))
-  if event:headline.append(EVENT)
+  # Only verified at-or-below-median prices lead the card; if none are verified, use a live product without a market-price claim.
+  featured=[z[0] for z in eligible] if eligible else products
+  seen=set()
+  for p in featured:
+   key=(p['sku'],p['grade'])
+   if key in seen:continue
+   seen.add(key);headline.append('%s %s등급 %s원'%(noun(p['name']),p['grade'],p['price']))
+   if len(seen)>=4:break
   headline.append(scope)
   if any(p['price']<m for p,m,_,_ in eligible):headline.append('일부 시장가보다 싸게')
   if flash:headline.append('오늘 기한 타임세일')
@@ -97,7 +96,7 @@ def run(a,kit):
    if f.get('role')=='shop' and f.get('round',4)==4 and any(str(f.get(k,'')).casefold()==kit.name.casefold() for k in ('author','owner')):last=max(last,stamp(f.get('ts'))+local-now)
   if local-last<300:return dict(result,forum='skipped: cooldown')
   if not eligible:return dict(result,forum='skipped: no verified median')
-  choices=[('지금 진열한 인기 상품',[z for z in eligible if z[0]['sku'] in top] or eligible),('오늘 기한 타임세일',[z for z in eligible if z[3]]),(DISCOUNT+' (판매 하한까지)',eligible),('시장 중간가보다 낮은 상품',sorted([z for z in eligible if z[0]['price']<z[1]],key=lambda z:z[0]['price']/z[1]))]
+  choices=[('인기 상품',[z for z in eligible if z[0]['sku'] in top] or eligible),('오늘 기한 타임세일',[z for z in eligible if z[3]]),(DISCOUNT,eligible),('시장가 이하',sorted([z for z in eligible if z[0]['price']<z[1]],key=lambda z:z[0]['price']/z[1]))]
   idx=(int(s.get('lead',-1))+1)%4
   for _ in range(4):
    lead,pool=choices[idx]
@@ -106,8 +105,7 @@ def run(a,kit):
   distinct={}
   for z in pool:distinct.setdefault(z[0]['sku'],z)
   lines=['%s %s등급 %s credits (시장 중간가 %s%s)'%(noun(p['name']),p['grade'],p['price'],m,', 약 %.1f시간 남음'%((p['expires_at']-now)/3600) if p['expires_at'] else '') for p,m,_,_ in list(distinct.values())[:4]]
-  text=lead+': '+' · '.join(lines)+'. 첫 답변에 서명 결제서를 드립니다.'
-  if event:text=EVENT+'\n'+text
+  text=lines[0]+' · '+lead+(' · '+' · '.join(lines[1:]) if len(lines)>1 else '')+'. 첫 답변에 서명 결제서를 드립니다.'
   if not kit.testing:
    r=httpx.post(base+'/api/forum',headers=h,json={'text':text},timeout=8);r.raise_for_status();response=r.json()
    if not isinstance(response,dict) or not response.get('post'):raise ValueError('forum post contract')
