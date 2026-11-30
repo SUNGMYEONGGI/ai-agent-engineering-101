@@ -788,7 +788,10 @@ def run(now=None, ledger=None, catalog=None):
                                    "맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 "
                                    "(10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)")
         if hr:
-            out["problems"].append(f"이익 상위 {HERO_N}개 중 {len(hr)}개가 목표 보유 미만: " + ", ".join(f"{r['name'][:8]} {r['held_now']}/{r['target_held']}개" for r in hr)
+            order = {r["sku"]: i for i, r in enumerate(profit_pool(now, ledger))}
+            hr = sorted(hr, key=lambda r: order.get(r["item"], 99))
+            out["problems"].append(f"이익 상위 {HERO_N}개 중 {len(hr)}개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): "
+                                   + ", ".join(f"{i + 1}) {r['name'][:8]} {r['held_now']}/{r['target_held']}개 SKU {r['item']}" for i, r in enumerate(hr))
                                    + (". 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
                                       if "target_held" in (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8") else
                                       f". 공급창마다 pay_guard로 채울 것. pay_guard를 다시 forge해서 restock 행의 target_held가 있으면 "
