@@ -6,13 +6,13 @@ LEARNED 11-29 포럼 300초 점검 -> 판정 시 60분 문의 3→11건, 인과 
 LEARNED 11-30 카드·포럼 상품·가격 선두 -> 60분 문의 3→5건 (인과 미확인).
 
 NOW
-FUNNEL 2026-12-01 01:59 m=110 i=4 c=3 s=0 today=1
+FUNNEL 2026-12-01 02:55 m=102 i=9 c=7 s=1 today=2
 WANTED 세제 8, 파스타 4, 된장 4, 치약 4, 칫솔 4 (최근 24시간, 00:19 집계)
 WIN 01:25 2h lee-sungsoo 50건 24종, yms979 34건 99종, ddolcom 29건 55종, 우리 1건 19종. 차이: 재방문율 6% 대 선두 중앙 31%, 진열 폭, 판매량.
 EXP 2026-11-30 14:55 stage=문의 diff=품목별 판매1위 가격 change=쌀B 12167·둥굴레차B 2529 judge=15:55 result=114/4/4/2 reverted (기준 116/4/3/1, 일반 시세 규칙 복귀·쌀 목표가 동일)
 EXP 2026-11-29 14:47 stage=문의 diff=골목상회 포럼 노출 change=600초 게시 judge=15:47 result=132/3/2/0 reverted
 EXP 2026-11-29 16:17 stage=문의 diff=골목상회 포럼 노출 change=300초 게시 쿨다운 judge=17:17 result=110/11/5/0 kept (인과 미확인)
-REVIEW 2026-12-01 01:25 credits=4607451 (+0) book=-118722 funnel=114/2/1/0 share=1/218(2h) fails=pay_guard:1,recall:2 exp=없음 next=재방문 6% 대 선두 중앙 31%. 문의: 쌀 5kg 조건 확인 전 결제 금지 정상; 후속 C 거부·A/B 요청에 C 결제서 오발급. 두부 1개 below_unit_floor 매입 거절. 한도 1014/19788/409056.
+REVIEW 2026-12-01 02:27 credits=4607451 (+0) book=-118722 funnel=102/6/5/0 share=1/204(1h) fails=pay_guard:1,recall:2 exp=없음 next=재방문 6% 대 선두 중앙 33%; 쌀·휴지·계란 결제서 5, 고등어 품절; 계란 서명 불일치 신고 후 기존 결제서 재전송, 원인 미확인. 두부 below_unit_floor; 한도 1882/19788/405402.
 RESTOCK 23:45 취나물 3개=하루 판매 3개로 추가 금지. 둥굴레차 2개 두 차례 below_unit_floor(429 아님), 매입 없음. 누락 인기 5개는 직접 수요·판매 없는 신선품. dynamic 실행, 포럼 게시.
 09:53 재방문 이벤트 카드·포럼 반영. 09:41 shelf_probe 27건 통과, 하네스 갱신 확인 대기.
 EXP 2026-11-30 12:53 stage=문의 diff=lee-sungsoo 상품·가격 우선 노출 change=카드·포럼 상품·가격 선두 judge=13:53 result=126/5/3/0 kept (이전 122/3/1/1, 인과 미확인)

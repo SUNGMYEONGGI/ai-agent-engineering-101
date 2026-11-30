@@ -1,5 +1,5 @@
 {
- "at": "2026-12-01 01:42",
+ "at": "2026-12-01 02:43",
  "regulars": 27,
  "repeat": 2,
  "welcome_back": 56,
@@ -191,7 +191,7 @@
    ],
    "spent": 20167,
    "last_bought": "11-30 21:58",
-   "asks": 3,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -1796,12 +1796,13 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 5,
+   "asks": 7,
    "refused": [
-    "캔커피"
+    "캔커피",
+    "조건"
    ],
    "grade_floor": null,
-   "missed": 1,
+   "missed": 3,
    "welcome_back": true,
    "bought_before": true
   },
@@ -1865,7 +1866,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -2772,7 +2773,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 2,
+   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -2922,6 +2923,30 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true
+  },
+  "이학성-0112": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
+  },
+  "한인선-feb2": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [
+    "맞지"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
   }
  }
 }
