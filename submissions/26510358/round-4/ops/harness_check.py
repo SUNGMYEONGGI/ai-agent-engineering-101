@@ -754,7 +754,7 @@ def run(now=None, ledger=None, catalog=None):
                                    + " | ".join(f"{c['at']} {c['why']} → {', '.join(c['sent'])}" for c in pr["cases"][:3])
                                    + ". a2a_handler를 다시 forge할 것: 품목은 손님이 사려는 것만(곁들임·설명·다른 상품명 속 단어는 품목 아님), "
                                    "'타 먹을/봉지/스틱/믹스' 커피에는 캔·병 음료 금지, '~라면/~이라고'는 조건 어미이지 상품 라면이 아님, '원하지 않습니다' 앞의 규격은 "
-                                   "금지(ban)이지 요구(format)가 아님, 맞는 상품이 없으면 결제서 없이 '없음'. test.py에 각 문장을 넣고 결제서에 그 상품이 없음을 assert할 것. "
+                                   "금지(ban)이지 요구(format)가 아님, 'C등급이면 안 사고/C등급은 빼고'는 그 등급 제외, 맞는 상품이 없으면 결제서 없이 '없음'. test.py에 각 문장을 넣고 결제서에 그 상품이 없음을 assert할 것. "
                                    "문장 전문: ops/shelf_probe.py CASES")
     except (OSError, ValueError):
         pass

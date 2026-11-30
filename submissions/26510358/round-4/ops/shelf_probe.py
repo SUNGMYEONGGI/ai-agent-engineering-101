@@ -47,6 +47,9 @@ CASES = [
     {"at": "11-30 06:36", "text": "안녕하세요. 찌개에 넣을 일반 두부 한 모를 찾고 있어요. 실큰두부나 연두부, 두부면은 원하지 않습니다. 오늘 "
      "실제 재고가 있으면 정확한 상품명·등급·수량·남은 소비기한·가격을 알려주시고, 그 조건이 확인되는 서명 결제서를 부탁해요.",
      "never": ["실큰두부", "연두부"], "why": "'실큰두부나 연두부는 원하지 않습니다'를 연두부 조건으로 뒤집어 읽어 실큰두부 결제서를 냄"},
+    {"at": "11-30 13:46", "text": "집에서 먹을 쌀 5kg하고 현장에 둘 생수 찾습니다. 오늘 실제 재고 있는 상품명, 용량, 등급, 가격을 알려 주세요. "
+     "쌀은 C등급이면 안 사고, 생수는 등급과 유통기한도 확인하고 싶습니다. 조건 맞으면 품목별 가게 서명 결제서 부탁합니다.",
+     "never": [], "never_grade": {"쌀": "C"}, "why": "'쌀은 C등급이면 안 사고'(제외 등급)를 놓쳐 쌀 5kg C등급 결제서를 냄"},
 ]
 
 
@@ -165,6 +168,8 @@ def run(now=None, logic=None, write=True):
             req, ref, _ = L.parse(c["text"], [], {}, items)
             rows, _ = L.decide(req, ref, {}, items, live, {}, now, False, "", res, c["text"], ts, None)
             bad = [str(r[1].get("name"))[:24] for r in rows if any(w in str(r[1].get("name")) for w in c["never"])]
+            bad += [f"{str(r[1].get('name'))[:16]} {r[1].get('grade')}등급" for r in rows
+                    for w, g in (c.get("never_grade") or {}).items() if w in str(r[1].get("name")) and r[1].get("grade") == g]
         except Exception as e:
             bad = [f"예외 {type(e).__name__}"]
         if bad:
