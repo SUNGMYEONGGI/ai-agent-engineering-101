@@ -1,52 +1,9 @@
 {
- "at": "2026-12-01 02:43",
+ "at": "2026-12-01 03:44",
  "regulars": 27,
  "repeat": 2,
- "welcome_back": 56,
+ "welcome_back": 55,
  "buyers": {
-  "임태훈-89af": {
-   "settles": 3,
-   "skus": [
-    "Gab7c8b3d",
-    "G159be1f8"
-   ],
-   "spent": 12558,
-   "last_bought": "11-30 15:35",
-   "asks": 8,
-   "refused": [
-    "너무",
-    "다른"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true
-  },
-  "전세연-5774": {
-   "settles": 1,
-   "skus": [
-    "G00c60e91"
-   ],
-   "spent": 4613,
-   "last_bought": "11-29 05:36",
-   "asks": 3,
-   "refused": [],
-   "grade_floor": "B",
-   "welcome_back": false,
-   "bought_before": true
-  },
-  "최성수-5391": {
-   "settles": 1,
-   "skus": [
-    "G00c60e91"
-   ],
-   "spent": 8415,
-   "last_bought": "11-29 06:21",
-   "asks": 5,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true
-  },
   "윤윤상-2375": {
    "settles": 1,
    "skus": [
@@ -96,6 +53,22 @@
    "last_bought": "11-29 09:43",
    "asks": 1,
    "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "임태훈-89af": {
+   "settles": 2,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 4709,
+   "last_bought": "11-30 15:35",
+   "asks": 8,
+   "refused": [
+    "너무",
+    "다른"
+   ],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true
@@ -371,6 +344,35 @@
    "welcome_back": false,
    "bought_before": true
   },
+  "장찬호-8a13": {
+   "settles": 1,
+   "skus": [
+    "G00c60e91"
+   ],
+   "spent": 5917,
+   "last_bought": "12-01 02:41",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "채미경-a799": {
+   "settles": 1,
+   "skus": [
+    "G0746760c"
+   ],
+   "spent": 2159,
+   "last_bought": "12-01 03:14",
+   "asks": 17,
+   "refused": [
+    "다만"
+   ],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": false,
+   "bought_before": true
+  },
   "11im": {
    "settles": 0,
    "skus": [],
@@ -548,7 +550,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -825,8 +827,10 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
-   "refused": [],
+   "asks": 2,
+   "refused": [
+    "다른"
+   ],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false
@@ -1386,6 +1390,17 @@
    "welcome_back": false,
    "bought_before": false
   },
+  "최성수-5391": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 5,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
+  },
   "최오분-c2eb": {
    "settles": 0,
    "skus": [],
@@ -1462,20 +1477,6 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false
-  },
-  "채미경-a799": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 16,
-   "refused": [
-    "다만"
-   ],
-   "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
   },
   "윤서현-939e": {
    "settles": 0,
@@ -2188,6 +2189,17 @@
    "welcome_back": false,
    "bought_before": false
   },
+  "전세연-5774": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 3,
+   "refused": [],
+   "grade_floor": "B",
+   "welcome_back": false,
+   "bought_before": false
+  },
   "김여준-0f55": {
    "settles": 0,
    "skus": [],
@@ -2544,10 +2556,10 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 1,
+   "asks": 5,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
+   "missed": 2,
    "welcome_back": true,
    "bought_before": true
   },
@@ -2764,17 +2776,6 @@
    "refused": [
     "쌀은"
    ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false
-  },
-  "장찬호-8a13": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false
