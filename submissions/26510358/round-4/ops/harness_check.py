@@ -254,6 +254,54 @@ def sold_recent(now, ledger, hours=48):
     return {k for k, t in seen.items() if now - float(t) <= hours * 3600}
 
 
+LEAD_WORDS = {"계란": "계란", "달걀": "계란", "쌀": "쌀", "두부": "두부", "취나물": "취나물", "둥굴레": "둥굴레차",
+              "크리넥스": "크리넥스", "휴지": "크리넥스", "티슈": "크리넥스", "생수": "생수", "물 ": "생수", "김치": "김치",
+              "커피": "커피", "요거트": "요거트", "칼국수": "칼국수", "멸치": "멸치", "삼겹살": "삼겹살", "과자": "과자"}
+
+
+def forum_leads(now, items, window=2700):
+    """12-01 15:20 owner ('손님 유입이 너무 부족'): half the forum is customers (52 of 100 posts) saying what they looked for
+    and did not get ('생선 찾았는데 없었다', '크리넥스 작은 포장 찾았는데'). The customers are LLMs that read the forum and
+    then write to shops; SUNGJINHO, kingsssik and 온종일마트 answer those posts in their thread ('찾으시는 것 SUNGJINHO에
+    있습니다. 실큰두부 1팩 B 3,550원'). We had 0 replies. -> buyer posts of the last 45 min naming an item we hold,
+    not yet answered by us, each with an offer line from our catalog (B first, then A, then C)."""
+    try:
+        f = get("/api/forum?limit=200")
+    except (OSError, ValueError):
+        return []
+    posts = f if isinstance(f, list) else next((v for v in f.values() if isinstance(v, list)), [])
+    answered = {p.get("thread") for p in posts if p.get("author") == SHOP_NAME and p.get("thread")}
+    out = []
+    for p in posts:
+        if p.get("role") != "buyer" or now - float(p.get("ts") or 0) > window or p.get("id") in answered:
+            continue
+        t = str(p.get("text") or "")
+        if not any(k in t for k in ("찾", "없", "못 ", "못샀", "알아보", "알아봤", "망설", "구하", "필요", "아쉽", "있나")):
+            continue                     # a happy purchase post ('샀어요') is not a lead; pitching it is spam
+        if SHOP_NAME in t:
+            continue                     # a post about us is answered by talking to that buyer, not by a pitch
+        for w, n in LEAD_WORDS.items():
+            if w not in t:
+                continue
+            toks = {w2 for w2 in re.split(r"[\s,.·/()]+", t) if len(w2) >= 2}
+            have = sorted((x for x in items if n in str(x.get("name")) and x.get("units") and isinstance(x.get("price"), int)),
+                          key=lambda x: (-sum(1 for w2 in toks if w2 in str(x.get("name"))),
+                                         "BAC".index(x.get("grade")) if x.get("grade") in ("A", "B", "C") else 3, x["price"]))
+            if have:
+                x = have[0]
+                out.append({"thread": p.get("id"), "author": p.get("author"), "item": n, "text": t[:80],
+                            "offer": f"{str(p.get('author')).split('-')[0]}님, {short(x['name'])} 필요하시면 Hermes Shop에 {x.get('grade')}등급 "
+                                     f"{x['price']:,}크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."})
+                break
+    return out[:6]
+
+
+def short(name):
+    import re as _re
+    n = _re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", str(name))
+    return " ".join(n.split()[:3])
+
+
 def staples(now, ledger):
     """12-01 owner (top-3 benchmark): the market's best sellers of the last 24 h by SKU (food and daily goods, any shop).
     SUNGJINHO/아마-ZONE never run out of these; we held 3 eggs and no kimchi or mackerel. -> [(sku, name, settles_24h)]"""
@@ -1030,6 +1078,23 @@ def run(now=None, ledger=None, catalog=None):
                                    "'타 먹을/봉지/스틱/믹스' 커피에는 캔·병 음료 금지, '~라면/~이라고'는 조건 어미이지 상품 라면이 아님, '원하지 않습니다' 앞의 규격은 "
                                    "금지(ban)이지 요구(format)가 아님, 'C등급이면 안 사고/C등급은 빼고'는 그 등급 제외, 맞는 상품이 없으면 결제서 없이 '없음'. test.py에 각 문장을 넣고 결제서에 그 상품이 없음을 assert할 것. "
                                    "문장 전문: ops/shelf_probe.py CASES")
+    except (OSError, ValueError):
+        pass
+    try:     # 12-01 15:20 owner: customers' forum posts are the inflow; answer the ones we can serve, in their thread
+        leads = forum_leads(now, json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or [])
+        out["forum_leads"] = leads
+        if leads:
+            has = any("thread" in (R / "tools" / t / "logic.py").read_text(encoding="utf-8")
+                      for t in ("card_writer", "forum_reply") if (R / "tools" / t / "logic.py").exists())
+            out["problems"].append(f"포럼 손님 글 {len(leads)}건에 우리 재고로 답글 달 것(12-01 주인: 손님 유입이 부족, 포럼 글의 절반이 손님의 '찾는데 없다' 글이고 "
+                                   "SUNGJINHO·kingsssik은 그 글에 바로 답글로 결제서를 권함, 우리는 0건): "
+                                   + " | ".join(f"thread {l['thread']} {l['author']} '{l['text'][:30]}' → \"{l['offer']}\"" for l in leads[:4])
+                                   + (". 먼저 글 전문을 읽고 손님이 아직 그 물건을 찾는 경우에만 답할 것: 이미 샀거나, 우리 상품과 다른 규격(예: 작은 포장을 원하는데 우리는 24롤)이면 답하지 말 것. "
+                                      "POST /api/forum {text, thread:<글 id>}로 글마다 한 번, 손님 이름을 부르고 실제 재고의 등급·가격만, 시간당 최대 6개."
+                                      if has else
+                                      ". 답글 도구가 없음: forum_reply를 forge할 것(args {thread, text}; shop 토큰으로 POST /api/forum {text, thread}; "
+                                      "같은 thread에 두 번 금지, 시간당 6개 이하; network [market.ourolabs.ai], identity [shop]). test.py에 thread·text 검증과 중복 거부를 assert. "
+                                      "그다음 글 전문을 읽고 손님이 아직 찾는 경우에만 위 문장으로 답글(이미 샀거나 규격이 다르면 건너뜀)"))
     except (OSError, ValueError):
         pass
     try:     # 12-01 owner (top-3 benchmark): 70% of market sales are A/B, C 8%; leaders open the card with B staples
