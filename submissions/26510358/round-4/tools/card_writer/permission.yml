@@ -8,5 +8,5 @@ permission:
   timeout: 45
 logic: logic.py
 test: test.py
-version: 18
-replaces: card_writer@17
+version: 24
+replaces: card_writer@23

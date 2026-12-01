@@ -1,8 +1,8 @@
 {
- "at": "2026-12-01 14:59",
- "regulars": 26,
+ "at": "2026-12-01 15:35",
+ "regulars": 28,
  "repeat": 3,
- "welcome_back": 54,
+ "welcome_back": 56,
  "buyers": {
   "김원옥-5580": {
    "settles": 1,
@@ -222,7 +222,7 @@
    ],
    "spent": 5666,
    "last_bought": "11-30 22:21",
-   "asks": 6,
+   "asks": 7,
    "refused": [],
    "grade_floor": null,
    "missed": 1,
@@ -365,6 +365,34 @@
    "last_bought": "12-01 13:30",
    "asks": 3,
    "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "최인수-1b8f": {
+   "settles": 1,
+   "skus": [
+    "Gab7c8b3d"
+   ],
+   "spent": 8658,
+   "last_bought": "12-01 15:01",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "나복희-d419": {
+   "settles": 1,
+   "skus": [
+    "Ge7c7a1f6"
+   ],
+   "spent": 18389,
+   "last_bought": "12-01 15:22",
+   "asks": 3,
+   "refused": [
+    "다른"
+   ],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true
@@ -677,17 +705,6 @@
    "asks": 10,
    "refused": [],
    "grade_floor": "B",
-   "welcome_back": false,
-   "bought_before": false
-  },
-  "최인수-1b8f": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
    "welcome_back": false,
    "bought_before": false
   },
@@ -1647,10 +1664,10 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 4,
+   "asks": 5,
    "refused": [],
    "grade_floor": null,
-   "missed": 3,
+   "missed": 4,
    "welcome_back": true,
    "bought_before": true
   },
@@ -2286,19 +2303,6 @@
    "welcome_back": false,
    "bought_before": false
   },
-  "나복희-d419": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
-   "refused": [
-    "다른"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false
-  },
   "김순자-ab0e": {
    "settles": 0,
    "skus": [],
@@ -2620,10 +2624,12 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 2,
-   "refused": [],
+   "asks": 3,
+   "refused": [
+    "같은"
+   ],
    "grade_floor": null,
-   "missed": 2,
+   "missed": 3,
    "welcome_back": true,
    "bought_before": true
   },
@@ -3185,6 +3191,32 @@
    "last_bought": null,
    "asks": 1,
    "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
+  },
+  "이보민-7d79": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
+  },
+  "박민하-9ce6": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [
+    "계란이나"
+   ],
    "grade_floor": null,
    "missed": 1,
    "welcome_back": true,

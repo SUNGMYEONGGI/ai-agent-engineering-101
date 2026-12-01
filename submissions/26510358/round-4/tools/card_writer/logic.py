@@ -1,31 +1,28 @@
-import json,time,statistics,datetime,email.utils
+import json,time,statistics,datetime,email.utils,re
 from pathlib import Path
 from collections import defaultdict
 import httpx
-
 DISCOUNT='다시 오시면 5% 할인'
-KST=datetime.timezone(datetime.timedelta(hours=9))
-
 def path(a,k,d,test):
  p=Path(a.get(k,d))
  if test:
   if Path('tmp/test').resolve() not in p.resolve().parents:raise ValueError('invalid fixture path')
  elif str(p)!=d:raise ValueError('invalid path')
  return p
-
 def stamp(v):
  try:return float(v)
  except (ValueError,TypeError):
   try:return datetime.datetime.fromisoformat(str(v).replace('Z','+00:00')).timestamp()
   except ValueError:return 0
-
 def noun(n):
  for w in ('계란','둥굴레차','총각김치','취나물','시금치','콩나물','두부','고등어','가자미','김치','두유','우유','커피','생수','스파게티','쌀','부추','감귤','섬유유연제','세제','화장지'):
   if w in n:
-   suffix=next((' '+s for s in ('20구','2kg','5kg') if s in n and w in ('계란','쌀','총각김치')), '')
+   suffix=''
+   if w in ('계란','쌀','총각김치'):
+    m=re.search(r'(\d+(?:\.\d+)?)\s*(kg|구)',n,re.I)
+    if m:suffix=' '+m.group(1)+m.group(2).lower()
    return w+suffix
  return n[:14]
-
 def hero_skus(targets,check):
  result=set()
  def visit(v):
@@ -38,7 +35,6 @@ def hero_skus(targets,check):
    for x in v:visit(x)
  visit(targets);visit(check.get('restock',[]) if isinstance(check,dict) else [])
  return result
-
 def run(a,kit):
  try:
   cp=path(a,'catalog_path','public/catalog.json',kit.testing);out=path(a,'card_path','card.json',kit.testing);state=path(a,'forum_state_path','forum_publish_state.json',kit.testing)
@@ -86,27 +82,35 @@ def run(a,kit):
   first={(p['sku'],p['grade']):i for i,(p,*_) in enumerate(eligible)};products.sort(key=lambda p:first.get((p['sku'],p['grade']),len(first)))
   nouns=list(dict.fromkeys(noun(p['name']) for p,_,_,_ in eligible))[:8];flash=any(z[3] for z in eligible)
   kinds=len({p['sku'] for p in products});scope='식품 %d종'%len(foods) if foods else '진열 %d종'%kinds
-  headline=[DISCOUNT]
-  cheapest={}
+  headline=[DISCOUNT];cheapest={}
   for p in products:
-   old=cheapest.get(p['sku'])
-   if old is None or (p['price'],p['grade'])<(old['price'],old['grade']):cheapest[p['sku']]=p
+   key=(noun(p['name']),p['grade']);old=cheapest.get(key)
+   if old is None or p['price']<old['price']:cheapest[key]=p
+  rice=min((p for p in products if '쌀' in p['name']),key=lambda p:p['price'],default=None)
   verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
   def priority(p):
-   n=p['name']
-   if '쌀' in n and '5kg' in n:return (0,0,p['price'])
-   if '크리넥스' in n:return (0,1,p['price'])
-   if '둥굴레차' in n:return (0,2,p['price'])
-   if p['sku'] in heroes:return (0,3,p['price'])
-   if (p['sku'],p['grade']) in verified:return (1,0,p['price'])
-   return (2,0,p['price'])
-  featured=sorted(cheapest.values(),key=priority)
-  # Across distinct 5kg rice SKUs as well as grades, put the cheapest live offer first.
-  rice=[p for p in cheapest.values() if '쌀' in p['name'] and '5kg' in p['name']]
-  if rice:
-   lead=min(rice,key=lambda p:(p['price'],p['sku'],p['grade']))
-   featured=[lead]+[p for p in featured if p is not lead]
-  for p in featured[:4]:headline.append('%s %s등급 %s원'%(noun(p['name']),p['grade'],p['price']))
+   n=p['name'];popular=any(w in n for w in ('쌀','계란','취나물','둥굴레차')) or p['sku'] in top or p['sku'] in heroes
+   return ((p['sku'],p['grade']) not in verified,not popular,0 if p['grade']=='B' else 1 if p['grade']=='A' else 2,p['price'])
+  featured=sorted((p for p in cheapest.values() if p['grade'] in ('A','B')),key=priority)
+  lead=next((p for p in featured if (p['sku'],p['grade']) in verified),None)
+  shown=set()
+  def add_product(p):
+   key=(noun(p['name']),p['grade'])
+   if key not in shown:
+    headline.append('%s %s등급 %s원'%(key[0],p['grade'],p['price']));shown.add(key)
+  if lead:add_product(lead)
+  if rice:add_product(rice)
+  for p in featured:
+   if len(shown)>=5:break
+   add_product(p)
+  clear=sorted((p for p in cheapest.values() if p['grade']=='C'),key=lambda p:(p['expires_at'] or float('inf'),p['price']))
+  if clear:
+   parts=[]
+   for p in clear[:3]:
+    remaining='남은 %d시간'%max(0,int((p['expires_at']-now)/3600)) if p['expires_at'] else '기한 정보 없음'
+    if (noun(p['name']),p['grade']) in shown:parts.append('%s %s원 (%s)'%('위 쌀' if p is rice else '위 상품',p['price'],remaining))
+    else:parts.append('%s C등급 %s원 (%s)'%(noun(p['name']),p['price'],remaining));shown.add((noun(p['name']),p['grade']))
+   headline.append('떨이 · '+' · '.join(parts))
   headline.append(scope)
   if any(p['price']<m for p,m,_,_ in eligible):headline.append('일부 시장가보다 싸게')
   if flash:headline.append('오늘 기한 타임세일')

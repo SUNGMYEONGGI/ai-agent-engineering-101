@@ -216,16 +216,21 @@ def parse(text,history,profile,items):
    for b,e,t in same:update(c,text,n,b,e,t)
    if not selected or same or (reissue and len(req)==1):grade_rule(c,text)
   inherited=not selected;selected=[]
- for b,e,n,t in selected:
-  if n not in ref:update(req.setdefault(n,constraints()),text,n,b,e,t)
+ for i,(b,e,n,t) in enumerate(selected):
+  if n not in ref:
+   c=req.setdefault(n,constraints());update(c,text,n,b,e,t)
+   prefix=text[selected[i-1][1] if i else 0:b]
+   if i:prefix=re.split(r'[,;.!?\n]|(?:그리고|또는|혹은|및|하고|이랑|랑|와|과)',prefix)[-1]
+   grade_rule(c,prefix)
  # A later generic category refusal also constrains an earlier explicit
  # catalog-name request for that same category, not unrelated items.
  for b,e,n,t in selected:
   if n not in WORDS or n in ref:continue
-  rule=constraints();grade_rule(rule,t);excluded=set('ABC')-rule['grades']
-  if not excluded:continue
+  generic=req.get(n)
+  if generic is None:continue
   for name,c in req.items():
-   if name!=n and name not in WORDS and product(n,{'name':name}):c['grades'].difference_update(excluded)
+   if name!=n and name not in WORDS and product(n,{'name':name}):
+    allowed=generic['grades'] & c['grades'];generic['grades'].intersection_update(allowed);c['grades'].intersection_update(allowed)
  if len(req)==1 and selected:grade_rule(next(iter(req.values())),text[:selected[0][0]])
  if tofu_bans and not req and not selected and re.search(r'다른\s*(?:형태|종류|규격|포장|것|거)|대안',text) and '두부' not in ref:
   req['두부']=constraints()
