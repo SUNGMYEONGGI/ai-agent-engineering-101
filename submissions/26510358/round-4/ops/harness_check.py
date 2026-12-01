@@ -906,7 +906,7 @@ def tool_use():
 
 HINT = (("신선식품을 못", "pay_guard"), ("등급별 시세", "pay_guard"), ("안 팔린 재고", "stock_and_price"), ("결제서", "a2a_handler"), ("타임세일", "stock_and_price"), ("중간가 -10%", "stock_and_price"),
         ("notes.md", "memory"), ("memory", "memory"), ("LEARNED", "memory"), ("카드 설명", "card_writer"),
-        ("매입 없음", "pay_guard/market_call"))
+        ("매입 없음", "pay_guard/market_call"), ("보증 24시간", "warranty_refund → stock_and_price"))
 
 
 def persistence(problems, now):
@@ -1227,21 +1227,20 @@ def run(now=None, ledger=None, catalog=None):
     except (OSError, ValueError):
         cat_items = []
     cat_zero = [i for i in cat_items if (i.get("warranty_hours") or 0) < 24]
-    try:
-        has_refund = "refund" in (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8")
-    except OSError:
-        has_refund = False
+    # 12-01 20:20 owner: build a refund TOOL (tools/warranty_refund), then turn on 24 h; this comes before every other problem
+    has_refund = (R / "tools/warranty_refund/forge.json").exists()
     wg["catalog_under_24h"] = len(cat_zero)
     wg["pay_guard_refund"] = has_refund
     if cat_zero or not has_refund:
-        out["problems"].append(
+        out["problems"].insert(0,
+            "[주인 최우선 12-01 20:20: 다른 문제보다 먼저, 이번 실행에서 바로 forge_tool. 순서: ① 새 tool warranty_refund ② 통과하면 stock_and_price 24h] "
             f"보증 24시간 정책(12-01 20:05 주인, lee-sungsoo 벤치마크) 미적용: 카탈로그 {len(cat_items)}개 중 {len(cat_zero)}개가 24h 미만"
-            + (", pay_guard에 환불(mode=refund) 없음" if not has_refund else "")
+            + (", 환불 tool(tools/warranty_refund) 없음" if not has_refund else "")
             + f". 보증을 원한 손님 {wg['asked_got_zero']}명이 0시간 답을 받음(24h): " + " | ".join(wg["examples"])
             + ". lee-sungsoo(정산 1위, 33시간 776건)는 A·B·C 전 등급, 식품·생활용품 전부 24h. 시장 크리넥스 정산 75건 중 72h 보증 가게 42건 평균 19,110, "
             "0h 가게 20건 평균 19,020: 가격은 같고 보증 있는 쪽이 두 배 팔림. 고장 8건은 모두 판매 후 0.1~4.8시간(72h는 위험만 늘림). "
             "시장 규칙: 보증은 가게의 약속이고 환불(판매가 전액)은 가게가 직접 송금함. 두 가지를 forge할 것: (1) stock_and_price가 모든 상품의 "
-            "warranty_hours를 등급·유통기한과 무관하게 24로 카탈로그에 쓰기(test.py에 assert: A·B·C, 식품·생활용품 모두 24); (2) pay_guard에 mode=refund 추가: 원장 kind=broken 중 "
+            "warranty_hours를 등급·유통기한과 무관하게 24로 카탈로그에 쓰기(test.py에 assert: A·B·C, 식품·생활용품 모두 24); (2) 새 tool warranty_refund를 forge(pay_guard의 송금 코드 재사용 가능, 시험은 송금 없이 fixture로): 원장 kind=broken 중 "
             "shop이 우리이고 hours_after_sale < warranty_hours이며 refunded 0인 주문만, 그 주문의 settle amount(판매가 전액)를 손님 지갑으로 한 번만 송금(같은 order 두 번 금지, max_loss_per_day와 무관, "
             "기록은 pay_log.json). 손님 지갑 = 그 주문 settle의 tx_hash를 보낸 주소(rpc-testnet.maroo.io eth_getTransactionByHash의 from; "
             "settle에는 지갑 필드가 없음, permission.network에 rpc-testnet.maroo.io 추가). 보증을 약속하고 환불하지 않으면 거짓 약속이므로 (2)가 통과하기 전에는 (1)을 켜지 말 것")
