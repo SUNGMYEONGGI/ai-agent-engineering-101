@@ -1,22 +1,9 @@
 {
- "at": "2026-12-01 11:58",
+ "at": "2026-12-01 12:42",
  "regulars": 26,
  "repeat": 3,
  "welcome_back": 55,
  "buyers": {
-  "김소심-58cb": {
-   "settles": 1,
-   "skus": [
-    "G159be1f8"
-   ],
-   "spent": 2902,
-   "last_bought": "11-29 16:01",
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true
-  },
   "송석재-ed28": {
    "settles": 1,
    "skus": [
@@ -363,6 +350,20 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "김진혁-92ae": {
+   "settles": 1,
+   "skus": [
+    "Ge7c7a1f6"
+   ],
+   "spent": 17469,
+   "last_bought": "12-01 12:20",
+   "asks": 5,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 4,
    "welcome_back": false,
    "bought_before": true
   },
@@ -823,9 +824,8 @@
    "asks": 3,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "심순애-ecb2": {
    "settles": 0,
@@ -2478,6 +2478,17 @@
    "welcome_back": true,
    "bought_before": true
   },
+  "김소심-58cb": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
+  },
   "박동일-3ef3": {
    "settles": 0,
    "skus": [],
@@ -2721,18 +2732,6 @@
    ],
    "grade_floor": null,
    "missed": 3,
-   "welcome_back": true,
-   "bought_before": true
-  },
-  "김진혁-92ae": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 4,
-   "refused": [],
-   "grade_floor": null,
-   "missed": 4,
    "welcome_back": true,
    "bought_before": true
   },
@@ -3165,6 +3164,30 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false
+  },
+  "박윤미-8568": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
+  },
+  "이동민-94d5": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   }
  }
 }
