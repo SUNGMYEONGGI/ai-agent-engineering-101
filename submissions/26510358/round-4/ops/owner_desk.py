@@ -7,10 +7,12 @@ on the same origin with the same access cookie (miniapp_access = .kit/app.key).
 
   GET  /owner/dash    funnel, experiments, winners, tokens, losses, limits, alerts (JSON)
   POST /owner/limits  {max_loss_per_day, max_pay_per_call, max_pay_per_day, daily_tokens, note} -> owner_limits.json
+                      (kept for the iOS app; the web page saves app-data/owner_limits.json with kit v5.3's
+                      miniapp.save, which only the page can do, and apply_app_limits() copies it in)
   POST /owner/veto    {exp, action: stop|revert} -> owner_vetoes.jsonl (the app also tells the agent in the chat)
-  GET  /owner/chatlog  the owner chat kept across kit restarts and page reloads (.kit/chatlog.jsonl; the kit keeps
-                      only 200 messages in memory and the page's cards live only in the page)
-  POST /owner/chatlog  {items: [{who, text, ts, id?, title?}]}: the page sends what it shows; duplicates are dropped
+  GET  /owner/chatlog  read only: the chat the page kept before kit v5.3 (.kit/chatlog.jsonl) and the agent's cards
+                      from its logs. Kit v5.3 keeps the chat itself (.kit/chat.jsonl) and the page keeps its cards
+                      with miniapp.save("cards").
   GET  /owner/activity what the shop did that the owner cares about, newest first: customers' messages, the agent
                       speaking first (app_say) and its cards, experiments, tools it made, the owner's limit changes
   GET  /owner/harness is the harness running: loop, model, customers' A2A, memory, tools, market (each ok/warn/fail),
@@ -89,6 +91,8 @@ def limits():
     out["mode"] = saved.get("mode", "fixed")
     out["min_balance"] = int(saved.get("min_balance", 1_000_000))
     out["round_end_estimate"] = str(saved.get("round_end_estimate", ""))
+    if saved.get("req_at"):
+        out["req_at"] = saved["req_at"]
     pct = dict(AUTO_PCT, **(saved.get("auto_pct") or {}))
     out["auto_pct"] = pct
     cr = credits_now()
@@ -98,6 +102,36 @@ def limits():
             out[k] = max(lo, min(hi, int(cr * float(p) / 100)))
         out["auto_from_credits"] = cr
     return out
+
+
+_app = {"limits_error": None}
+
+
+def apply_app_limits():
+    """The page's limits from kit v5.3 (miniapp.save("owner_limits", {at, ...}) -> app-data/owner_limits.json), applied
+    once per `at` through the same bounds as POST /owner/limits. Readers keep reading owner_limits.json."""
+    try:
+        req = json.loads(read("app-data/owner_limits.json", "null"))
+    except ValueError:
+        req = None
+    if not isinstance(req, dict) or not req.get("at"):
+        return
+    try:
+        cur = json.loads(read("owner_limits.json", "{}"))
+    except ValueError:
+        cur = {}
+    if cur.get("req_at") == req["at"]:
+        return
+    with _lock:
+        try:
+            v = dict(clean_limits(req), req_at=req["at"])
+        except (TypeError, ValueError) as e:
+            _app["limits_error"] = {"at": req["at"], "error": str(e)}
+            return
+        tmp = R / "owner_limits.json.tmp"
+        tmp.write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(R / "owner_limits.json")
+        _app["limits_error"] = None
 
 
 def materialize_limits():
@@ -639,8 +673,6 @@ def harness(now=None):
             "changes": changes[:60]}
 
 
-CHATLOG_MAX = 3000
-
 
 def chat_key(m):
     return f"card|{m.get('title')}" if m.get("who") == "card" else f"{m.get('who')}|{int(float(m.get('ts') or 0))}|{str(m.get('text'))[:80]}"
@@ -669,30 +701,25 @@ def chatlog(last=300):
     return out[-last:]
 
 
-def chatlog_add(items):
-    """Owner input at a trust boundary: at most 200 small messages, strings only, appended once each."""
-    if not isinstance(items, list) or len(items) > 200:
-        raise ValueError("items must be a list of at most 200 messages")
-    clean = []
-    for m in items:
-        if not isinstance(m, dict):
-            raise ValueError("each item must be an object")
-        c = {"who": str(m.get("who", ""))[:40], "text": str(m.get("text", ""))[:4000], "ts": float(m.get("ts") or 0)}
-        if c["who"] == "card":
-            c.update(id=str(m.get("id", ""))[:20], title=str(m.get("title", ""))[:200])
-        clean.append(c)
-    f = R / ".kit" / "chatlog.jsonl"
-    with _lock:
-        seen = {chat_key(m) for m in jsonl(".kit/chatlog.jsonl", CHATLOG_MAX)}
-        new = [c for c in clean if chat_key(c) not in seen and not seen.add(chat_key(c))]
-        if new:
-            f.parent.mkdir(exist_ok=True)
-            with f.open("a", encoding="utf-8") as fh:
-                fh.writelines(json.dumps(c, ensure_ascii=False) + "\n" for c in new)
-            lines = f.read_text(encoding="utf-8").splitlines()
-            if len(lines) > CHATLOG_MAX:
-                f.write_text("\n".join(lines[-CHATLOG_MAX:]) + "\n", encoding="utf-8")
-    return len(new)
+
+def profiles():
+    """buyer_profiles.json as written by the server (read only, nothing recomputed here). Missing or broken: {}."""
+    try:
+        d = json.loads(read("buyer_profiles.json") or "{}")
+    except ValueError:
+        return {}
+    return d if isinstance(d, dict) and isinstance(d.get("buyers", {}), dict) else {}
+
+
+def profile_of(b):
+    """The few fields the customer list shows, from one buyer_profiles entry."""
+    b = b if isinstance(b, dict) else {}
+    try:
+        aff = max(-1.0, min(1.0, float(b["affinity"]))) if b.get("affinity") is not None else None
+    except (TypeError, ValueError):
+        aff = None
+    mood = b.get("mood") if isinstance(b.get("mood"), dict) else None
+    return {"affinity": aff, "tier": b.get("tier"), "open_issue": b.get("open_issue") or None, "mood": mood}
 
 
 def customers(now=None, who=None):
@@ -705,8 +732,12 @@ def customers(now=None, who=None):
         by.setdefault(str(c.get("claimed_from") or "이름 없음"), []).append(c)
     reply = lambda c: str((c.get("reply") or {}).get("reply", "") if isinstance(c.get("reply"), dict) else c.get("reply") or "")
     checkouts = lambda c: len((c.get("response_data") or {}).get("checkouts") or [])
+    bp = profiles()
+    pb = bp.get("buyers") or {}
     if who is not None:
-        return {"who": who, "messages": [{"ts": c["at"], "text": str(c.get("text", ""))[:600], "reply": reply(c)[:600],
+        b = pb.get(who) if isinstance(pb.get(who), dict) else {}
+        claims = [c for c in b.get("claims") or [] if isinstance(c, dict)][-30:]
+        return {"who": who, **profile_of(b), "card": b.get("card"), "claims": claims, "messages": [{"ts": c["at"], "text": str(c.get("text", ""))[:600], "reply": reply(c)[:600],
                                           "checkouts": checkouts(c), "task": str(c.get("task_id") or "")[:8]} for c in by.get(who, [])[-60:]]}
     rows = []
     for name, cs in by.items():
@@ -716,11 +747,16 @@ def customers(now=None, who=None):
         repeats = sum(1 for a, b in zip(cs, cs[1:]) if reply(a) and reply(a) == reply(b) and a.get("task_id") == b.get("task_id"))
         rows.append({"who": name, "msgs": len(cs), "convs": len(convs), "days": len(days), "first": cs[0]["at"], "last": cs[-1]["at"],
                      "checkouts": sum(checkouts(c) for c in cs), "repeats": repeats,
-                     "last_text": str(cs[-1].get("text", ""))[:160], "last_reply": reply(cs[-1])[:160]})
+                     "last_text": str(cs[-1].get("text", ""))[:160], "last_reply": reply(cs[-1])[:160], **profile_of(pb.get(name))})
     rows.sort(key=lambda r: -r["last"])
     summary = {"customers": len(rows), "returning": sum(r["convs"] > 1 for r in rows), "multi_day": sum(r["days"] > 1 for r in rows),
                "bought": sum(r["checkouts"] > 0 for r in rows), "repeats": sum(r["repeats"] for r in rows),
                "today": sum(r["last"] > now - 86400 for r in rows)}
+    if bp:                                       # the server's own totals, as written; open_issues may be a count or a list
+        oi = bp.get("open_issues")
+        summary.update(tiers=bp.get("tiers") if isinstance(bp.get("tiers"), dict) else {}, affinity_avg=bp.get("affinity_avg"),
+                       open_issues=len(oi) if isinstance(oi, list) else oi, profiles_at=bp.get("at"))
+    summary["daily"] = jsonl("ops/customer_memory_daily.jsonl", 14)
     return {"summary": summary, "list": rows[:150]}
 
 
@@ -786,7 +822,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             return self.reply(401, {"error": "this app needs its access code"})
         if self.path.split("?")[0] == "/owner/dash":
-            return self.reply(200, dash())
+            apply_app_limits()                    # a save from the page shows up on its next read
+            return self.reply(200, dict(dash(), limits_error=_app["limits_error"]))
         if self.path.split("?")[0] == "/owner/chatlog":
             return self.reply(200, {"items": chatlog()})
         if self.path.split("?")[0] == "/owner/activity":
@@ -823,8 +860,6 @@ class Handler(BaseHTTPRequestHandler):
                 tmp.write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
                 tmp.replace(R / "owner_limits.json")
                 return self.reply(200, v)
-            if self.path == "/owner/chatlog":
-                return self.reply(200, {"added": chatlog_add(body.get("items"))})
             if self.path == "/owner/veto":
                 exp, action = str(body.get("exp", ""))[:20], body.get("action")
                 if not re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d", exp) or action not in ("stop", "revert"):
@@ -867,6 +902,7 @@ def tick():
         if time.time() - _mkt["at"] >= 60:                 # rank for the app, once a minute
             refresh_market()
         try:
+            apply_app_limits()
             materialize_limits()
         except Exception as e:
             print(f"[desk] limits: {type(e).__name__}: {e}", flush=True)

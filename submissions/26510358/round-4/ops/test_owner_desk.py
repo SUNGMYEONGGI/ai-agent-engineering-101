@@ -47,6 +47,21 @@ for bad in ({"max_pay_per_call": -1}, {"daily_tokens": 10**9}, {"max_pay_per_day
         raise AssertionError(f"accepted {bad}")
     except ValueError:
         pass
+(tmp / "app-data").mkdir()
+(tmp / "app-data" / "owner_limits.json").write_text(json.dumps({"at": 100, "max_loss_per_day": 41000, "note": "p"}))
+d.apply_app_limits()
+o = json.loads((tmp / "owner_limits.json").read_text())
+assert (o["max_loss_per_day"], o["note"], o["req_at"]) == (41000, "p", 100) and d.limits()["req_at"] == 100, o
+(tmp / "owner_limits.json").write_text(json.dumps(dict(o, note="ios")))       # an iOS save after it: not undone
+d.apply_app_limits()
+assert json.loads((tmp / "owner_limits.json").read_text())["note"] == "ios"
+(tmp / "app-data" / "owner_limits.json").write_text(json.dumps({"at": 101, "max_pay_per_call": -5}))
+d.apply_app_limits()
+assert d._app["limits_error"]["at"] == 101 and json.loads((tmp / "owner_limits.json").read_text())["note"] == "ios"
+(tmp / "app-data" / "owner_limits.json").write_text("{broken")
+d.apply_app_limits()                                                          # broken file: nothing happens
+(tmp / "app-data" / "owner_limits.json").unlink(); (tmp / "owner_limits.json").unlink(); d._app["limits_error"] = None
+print("app limits ok")
 assert d.parse_funnel("REVIEW 2026-11-26 13:55 credits=1 funnel=153/1/0/0 share=0")["i"] == 1
 # LEARNED, WANTED, market (rank history, forum posts per shop)
 d.RANKS = tmp / ".kit" / "desk_rank.json"
@@ -90,21 +105,18 @@ t = d.count_talks([{"ts": day0, "to": "Hermes Shop", "from_role": "buyer"}, {"ts
 assert t["ours"] == 1 and t["top"][0] == {"shop": "골목상회", "n": 2} and t["shops"] == 2, t
 print("talks ok")
 
-assert d.chatlog_add([{"who": "owner-1", "text": "hi", "ts": 1}, {"who": "card", "id": "ab", "title": "T", "text": "x", "ts": 2}]) == 2
-assert d.chatlog_add([{"who": "owner-1", "text": "hi", "ts": 1.4}, {"who": "agent", "text": "yo", "ts": 3}]) == 1   # same message once
-assert [m["who"] for m in d.chatlog()] == ["owner-1", "card", "agent"]
-for bad in ("x", [1], [{}] * 201):
-    try:
-        d.chatlog_add(bad)
-        raise AssertionError(f"accepted {bad!r}"[:60])
-    except ValueError:
-        pass
+(tmp / ".kit").mkdir(exist_ok=True)                             # what pages saved before kit v5.3, read only now
+(tmp / ".kit" / "chatlog.jsonl").write_text("\n".join(json.dumps(m) for m in [
+    {"who": "owner-1", "text": "hi", "ts": 1}, {"who": "card", "id": "ab", "title": "T", "text": "x", "ts": 2},
+    {"who": "owner-1", "text": "hi", "ts": 1.4}, {"who": "agent", "text": "yo", "ts": 3},
+    {"who": "card", "id": "pg1", "title": "REVIEW 10:00", "text": "b", "ts": day0 + 8}]) + "\n")
+assert [m["who"] for m in d.chatlog()][:3] == ["owner-1", "card", "agent"]
+assert not hasattr(d, "chatlog_add")
 print("chatlog ok")
 
 (tmp / "logs" / "app.jsonl").write_text(json.dumps({"ts": day0 + 5, "said_first": "첫 정산!", "page_open": False}) + "\n")
 with open(tmp / "logs" / "react.jsonl", "a") as fh:
     fh.write(json.dumps({"ts": day0 + 9, "action": "app_show_card", "args": {"title": "REVIEW 10:00", "body": "b"}}) + "\n")
-d.chatlog_add([{"who": "card", "id": "pg1", "title": "REVIEW 10:00", "text": "b", "ts": day0 + 8}])   # the page saved it too
 cl = d.chatlog()
 assert sum(1 for m in cl if m.get("title") == "REVIEW 10:00") == 1 and any(m.get("text") == "첫 정산!" for m in cl), cl
 a = d.activity(now=day0 + 60, notes=NOTES)
@@ -124,9 +136,30 @@ print("thin ok")
     {"at": day0 - 30, "claimed_from": "a", "task_id": "t2", "text": "쌀 말고", "reply": "없음"},
     {"at": day0 - 10, "claimed_from": "b", "task_id": "t3", "text": "두부", "reply": "x"}]) + "\n")
 cu = d.customers(now=day0)
-assert cu["summary"] == {"customers": 2, "returning": 1, "multi_day": 1, "bought": 1, "repeats": 1, "today": 2}, cu["summary"]
+assert {k: cu["summary"][k] for k in ("customers", "returning", "multi_day", "bought", "repeats", "today")} == \
+    {"customers": 2, "returning": 1, "multi_day": 1, "bought": 1, "repeats": 1, "today": 2}, cu["summary"]
+assert cu["list"][0]["affinity"] is None and "tiers" not in cu["summary"] and cu["summary"]["daily"] == []   # no profiles file
 assert cu["list"][0]["who"] == "b" and cu["list"][1]["convs"] == 2
 assert len(d.customers(who="a")["messages"]) == 3 and d.customers(who="zz")["messages"] == []
+(tmp / "buyer_profiles.json").write_text("{broken")                    # broken file: same answer as none
+assert d.customers(now=day0)["list"][0]["tier"] is None
+(tmp / "buyer_profiles.json").write_text(json.dumps({"at": "2026-11-26 14:00", "tiers": {"regular": 1, "new": 1}, "affinity_avg": 0.1,
+    "open_issues": 1, "buyers": {"a": {"affinity": 0.42, "tier": "regular", "open_issue": "쌀 품절 안내 약속", "card": "쌀을 찾는 단골",
+                                       "claims": [{"since": "11-26", "text": "쌀 입고 알림", "status": "open"}],
+                                       "mood": {"word": "답답함", "until": "2026-11-26 18:00"}},
+                                 "b": {"affinity": -3, "tier": "at_risk"}}}, ensure_ascii=False))
+(tmp / "ops").mkdir(exist_ok=True)
+(tmp / "ops" / "customer_memory_daily.jsonl").write_text("".join(json.dumps({"day": f"11-{i:02d}", "affinity_avg": i / 100}) + "\n" for i in range(1, 21)))
+cu = d.customers(now=day0)
+ra, rb = {r["who"]: r for r in cu["list"]}["a"], {r["who"]: r for r in cu["list"]}["b"]
+assert (ra["affinity"], ra["tier"], ra["open_issue"]) == (0.42, "regular", "쌀 품절 안내 약속") and ra["mood"]["word"] == "답답함", ra
+assert (rb["affinity"], rb["tier"], rb["open_issue"]) == (-1.0, "at_risk", None), rb          # clamped to -1..+1
+s_ = cu["summary"]
+assert s_["tiers"] == {"regular": 1, "new": 1} and s_["affinity_avg"] == 0.1 and s_["open_issues"] == 1
+assert len(s_["daily"]) == 14 and s_["daily"][-1]["day"] == "11-20"
+wa = d.customers(who="a")
+assert wa["card"] == "쌀을 찾는 단골" and wa["claims"][0]["status"] == "open" and len(wa["messages"]) == 3
+assert d.customers(who="zz")["claims"] == []
 print("customers ok")
 
 # 12-01: experiment baseline from the funnel history, trace window, next wake, pause flag, shim gate

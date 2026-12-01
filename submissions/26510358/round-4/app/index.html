@@ -836,7 +836,7 @@ textarea:focus,textarea:focus-visible{outline:none!important}
 .csum{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);border:0;padding:0;margin-bottom:var(--s2)}
 .csum div{background:var(--raised)!important;border:1px solid var(--line)!important;border-radius:var(--r-sm)!important;padding:10px var(--s3)!important}
 .csum div+div{border-left:1px solid var(--line)!important}
-.csum b{font-size:22px}.csum span{font-size:var(--fs-cap)}.csum .bad{border-color:color-mix(in srgb,var(--warn) 50%,transparent)!important}
+.csum b{font-size:22px}.csum3{grid-template-columns:repeat(3,minmax(0,1fr))}.csum3 b{font-size:19px}.csum3 span{font-size:11px}.csum span{font-size:var(--fs-cap)}.csum .bad{border-color:color-mix(in srgb,var(--warn) 50%,transparent)!important}
 .crow{display:flex;gap:var(--s2);align-items:center;margin-bottom:var(--s2)}.crow .opts{flex:1;margin:0;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
 .crow .chip{white-space:nowrap;flex:none}.crow{flex-wrap:nowrap}.cust .cav{align-self:flex-start;margin-top:2px}
 .crow select{min-height:32px;border:1px solid var(--line-strong);border-radius:var(--r-xs);background:var(--raised);color:var(--text);font:inherit;font-size:var(--fs-cap);padding:0 6px}
@@ -873,6 +873,31 @@ textarea:focus,textarea:focus-visible{outline:none!important}
 .actions button{border-radius:var(--r-sm)}
 .exp{padding:var(--s3) 0}
 .lims,.lmode{display:none}
+
+/* customer affinity (buyer_profiles.json) */
+.aff{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.afft{position:relative;width:64px;height:6px;border-radius:3px;background:var(--hover);flex:none}
+.afft::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line-strong)}
+.afft i{position:absolute;top:0;bottom:0;border-radius:3px}.afft i.pos{background:var(--ok)}.afft i.neg{background:var(--fail)}
+.aff b{font-size:var(--fs-cap);font-weight:700;font-variant-numeric:tabular-nums;min-width:38px}
+b.pos,.aff b.pos{color:var(--ok)}b.neg,.aff b.neg{color:var(--fail)}
+.crel{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:2px 0}
+.atrend{margin:var(--s2) 0 0;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px var(--s3)}
+.atrend figcaption{display:flex;align-items:baseline;gap:var(--s2);flex-wrap:wrap;font-size:var(--fs-cap);color:var(--text-mute)}
+.atrend figcaption b{font-size:var(--fs-body);font-variant-numeric:tabular-nums;margin-left:auto}
+.atrend figcaption small{width:100%;text-align:right;font-size:11px}
+.atrend svg{display:block;width:100%;height:56px;margin-top:4px;overflow:visible}
+.atrend polyline{fill:none;stroke:var(--primary);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.atrend circle{fill:var(--primary)}.atrend .z{stroke:var(--line-strong);stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+.atrend .tax{display:flex;justify-content:space-between;font-size:11px;color:var(--text-mute);font-variant-numeric:tabular-nums}
+.cprof{background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s3) var(--s4);margin-bottom:var(--s3);display:grid;gap:var(--s2);overflow-wrap:anywhere}
+.cph{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.ccard{margin:0;font-size:var(--fs-body);line-height:1.55}.cissue{margin:0;font-size:var(--fs-sm);color:var(--text-soft)}
+.cprof h5{margin:var(--s1) 0 0;font-size:var(--fs-cap);font-weight:650;color:var(--text-mute)}
+.claims{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.claims li{display:flex;gap:var(--s2);align-items:baseline;font-size:var(--fs-sm)}.claims li>span:last-child{min-width:0}
+.claims .badge2{min-width:44px;justify-content:center;flex:none}
+.claims small{display:block;font-size:11px;color:var(--text-mute)}
 </style>
 </head>
 <body>
@@ -1412,13 +1437,24 @@ function openSettings() {
   $('sconf').hidden = true; $('lsave').textContent = '저장'; delete $('lsave').dataset.armed;
   $('settings').hidden = false;
 }
+// Kit v5.3: the page saves app-data/owner_limits.json (only the page can call save), and the desk applies it on its
+// next /owner/dash read through the same bounds. An older kit has no save: POST /owner/limits as before.
 async function setLimits(body, close) {
   try {
-    const v = await deskCall('limits', body);
-    if (desk) desk.limits = v;
+    if (miniapp.save) {
+      const at = Date.now() / 1000, r = await miniapp.save('owner_limits', Object.assign({at}, body));
+      if (!r || r.error) throw new Error((r && r.error) || 'save failed');
+      let d;
+      try { d = await deskCall('dash') } catch (e) { throw new Error('저장은 됐지만 현황 서버가 꺼져 있어 켜지면 적용됩니다') }
+      if (d.limits_error && d.limits_error.at === at) throw new Error(d.limits_error.error);
+      desk = d; deskErr = '';
+    } else {
+      const v = await deskCall('limits', body);
+      if (desk) desk.limits = v;
+    }
     drawDesk(); loadDesk();
     if (close) $('settings').hidden = true; else openSettings();
-  } catch (e) { $('lerr').textContent = '저장하지 못했습니다: ' + e.message; $('lerr').hidden = false; }
+  } catch (e) { const m = e.message || String(e); $('lerr').textContent = m.startsWith('저장은') ? m : '저장하지 못했습니다: ' + m; $('lerr').hidden = false; }
 }
 $('set').onclick = openSettings;
 $('lcancel').onclick = () => { $('settings').hidden = true; };
@@ -1441,24 +1477,29 @@ $('lsave').onclick = () => {
   setLimits(body, true);
 };
 
-// Chat history lives on the owner desk (/owner/chatlog): the kit forgets its chat on a restart and cards live only in
-// this page, so the page saves what it shows and reads it back on load.
+// Chat history: kit v5.3 keeps the chat itself (.kit/chat.jsonl, in view.chat after a restart). The page keeps only
+// its own cards, with miniapp.save('cards') (app-data/cards.json). /owner/chatlog adds, read only, what pages saved
+// before v5.3 and the cards the agent sent while no page was open.
 let hist = [];
 const ckey = m => m.who === 'card' ? 'card|' + m.title : m.who + '|' + Math.floor(m.ts) + '|' + String(m.text).slice(0, 80);
-const histKeys = new Set();
+const CARDS_KEEP = 100;
 function allItems() {
   const out = new Map();
   for (const m of hist.concat(view.chat, cards)) out.set(ckey(m), m);
   return [...out.values()].sort((a, b) => a.ts - b.ts);
 }
 async function loadHist() {
-  try { hist = (await deskCall('chatlog')).items || []; hist.forEach(m => histKeys.add(ckey(m))); drawn = ''; draw() } catch (e) {}
+  const [old, mine] = await Promise.all([deskCall('chatlog').then(j => j.items || [], () => []),
+                                         miniapp.load ? miniapp.load('cards').catch(() => null) : null]);
+  hist = old.concat(Array.isArray(mine) ? mine : []); drawn = ''; draw();
 }
+let savedCards = 0;
 function saveHist() {
-  const fresh = view.chat.concat(cards).filter(m => !histKeys.has(ckey(m)));
-  if (!fresh.length) return;
-  fresh.forEach(m => histKeys.add(ckey(m)));
-  deskCall('chatlog', {items: fresh}).catch(() => fresh.forEach(m => histKeys.delete(ckey(m))));
+  if (!miniapp.save || cards.length === savedCards) return;   // kit before v5.3: cards live only in this page
+  const keep = hist.filter(m => m.who === 'card' && m.id && !m.id.startsWith('r')).concat(cards);
+  const n = cards.length; savedCards = n;
+  miniapp.save('cards', [...new Map(keep.map(m => [ckey(m), m])).values()].slice(-CARDS_KEEP))
+    .then(r => { if (r && r.error) throw new Error(r.error) }).catch(() => { if (savedCards === n) savedCards = 0 });
 }
 // Threads (Slack style). Any card or agent message can start one: right-click it (long-press on a phone) and pick
 // 스레드로 답하기. The owner's reply carries the root on its first line, so the agent knows what it answers; that reply
@@ -1768,6 +1809,29 @@ const hue = w => [...String(w)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 36
 const CSORT = {recent: '전체', stuck: '주의 필요', loyal: '다시 온 손님', lost: '결제 못 한 손님'};
 const pname = w => String(w).replace(/-[0-9a-f]{4}$/i, '');
 const loyal = r => r.convs > 1 && r.days > 1 || r.convs >= 3;
+// 호감 (buyer_profiles.json, computed on the server): -1..+1 as a bar from the middle, always with the signed number
+const TIER = {regular: '단골', returning: '재방문', new: '신규', at_risk: '이탈 위험', lost: '이탈', shop: '가게'};
+const affn = a => a == null || isNaN(a) ? '-' : (a > 0 ? '+' : a < 0 ? '−' : '') + Math.abs(+a).toFixed(2);
+const affbar = a => a == null ? '' : `<span class="aff" role="img" aria-label="호감 ${affn(a)}"><span class="afft"><i class="${a < 0 ? 'neg' : 'pos'}" style="${a < 0 ? 'right:50%' : 'left:50%'};width:${(Math.min(1, Math.abs(a)) * 50).toFixed(1)}%"></i></span><b class="${a < 0 ? 'neg' : a > 0 ? 'pos' : ''}">${affn(a)}</b></span>`;
+const tierChip = t => t ? `<span class="badge2 ${t === 'at_risk' || t === 'lost' ? 'b-warn' : t === 'regular' ? 'b-pri' : 'b-mute'}">${esc(TIER[t] || t)}</span>` : '';
+const untilOk = u => { if (u == null || u === '') return true; const t = typeof u === 'number' ? u * (u < 1e12 ? 1000 : 1) : Date.parse(String(u).replace(' ', 'T')); return isNaN(t) || t > Date.now() };
+const CLAIM = {open: ['미확인', 'b-mute'], unconfirmed: ['미확인', 'b-mute'], pending: ['미확인', 'b-mute'], new: ['미확인', 'b-mute'],
+  confirmed: ['확인', 'b-pri'], acknowledged: ['확인', 'b-pri'], ack: ['확인', 'b-pri'], resolved: ['해결', 'b-ok'], done: ['해결', 'b-ok'], closed: ['해결', 'b-ok'],
+  expired: ['만료', 'b-warn']};
+// the daily average as a small line: no library, 0 drawn as a dashed line when it is in range
+function affTrend(daily) {
+  const pts = (daily || []).filter(d => d && d.affinity_avg != null && !isNaN(d.affinity_avg));
+  if (pts.length < 2) return '';
+  const v = pts.map(d => +d.affinity_avg), lo = Math.min(0, ...v) - .05, hi = Math.max(0, ...v) + .05, W = 300, H = 56;
+  const x = i => (i / (pts.length - 1) * (W - 8) + 4).toFixed(1), y = a => (H - 4 - (a - lo) / (hi - lo) * (H - 8)).toFixed(1);
+  const last = v.at(-1), d = last - v[0];
+  return `<figure class="atrend"><figcaption><span>평균 호감 추이 · 최근 ${pts.length}일</span><b class="${last < 0 ? 'neg' : 'pos'}">${affn(last)}</b>` +
+    `<small>${d ? (d > 0 ? '▲' : '▼') + Math.abs(d).toFixed(2) + ' (' + esc(pts[0].day || '') + ' 대비)' : '변화 없음'}</small></figcaption>` +
+    `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="평균 호감 ${esc(pts[0].day || '')} ${affn(v[0])}에서 ${esc(pts.at(-1).day || '')} ${affn(last)}">` +
+    `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" class="z"/><polyline points="${v.map((a, i) => x(i) + ',' + y(a)).join(' ')}"/>` +
+    `<circle cx="${x(v.length - 1)}" cy="${y(last)}" r="3"/></svg>` +
+    `<div class="tax"><span>${esc(pts[0].day || '')}</span><span>${esc(pts.at(-1).day || '')}</span></div></figure>`;
+}
 async function drawCustomers() {
   if (!cdata) { $('afeed').innerHTML = skel(5);
     try { cdata = await deskCall('customers') } catch (e) { $('afeed').innerHTML = `<p class="none">손님 기록을 읽지 못했습니다: ${esc(e.message || e)}</p>`; return } }
@@ -1778,24 +1842,31 @@ async function drawCustomers() {
   if (csort === 'stuck') rows = rows.filter(r => r.repeats).sort((a, b) => b.repeats - a.repeats);
   if (corder === 'convs') rows.sort((a, b) => b.convs - a.convs || b.last - a.last);
   else if (corder === 'msgs') rows.sort((a, b) => b.msgs - a.msgs || b.last - a.last);
+  else if (corder === 'aff') rows.sort((a, b) => (a.affinity ?? 9) - (b.affinity ?? 9) || b.last - a.last);   // no score: last
   else if (csort !== 'loyal' && csort !== 'stuck') rows.sort((a, b) => b.last - a.last);
   $('afeed').innerHTML = `<div class="csum"><div><b>${num(sm.customers)}</b><span>전체 손님</span></div>` +
     `<div class="${sm.repeats ? 'bad' : ''}"><b>${num(sm.repeats)}</b><span>같은 답 반복 (주의 필요)</span></div>` +
     `<div><b>${pc(sm.returning)}</b><span>다시 온 손님 ${num(sm.returning)}명 / ${num(sm.customers)}명</span></div>` +
-    `<div><b>${pc(sm.bought)}</b><span>결제서 받은 손님 ${num(sm.bought)}명 / ${num(sm.customers)}명</span></div></div>` +
-    `<p class="cap">라운드 전체 기록 기준. 다시 온 손님은 대화 2번 이상</p>` +
+    `<div><b>${pc(sm.bought)}</b><span>결제서 받은 손님 ${num(sm.bought)}명 / ${num(sm.customers)}명</span></div>` +
+    '</div>' + (sm.affinity_avg != null || sm.tiers || sm.open_issues != null ? '<div class="csum csum3">' : '<div hidden>') +
+    (sm.affinity_avg != null ? `<div><b class="${sm.affinity_avg < 0 ? 'neg' : 'pos'}">${affn(sm.affinity_avg)}</b><span>평균 호감 (−1 ~ +1)</span></div>` : '') +
+    (sm.tiers ? `<div class="${(sm.tiers.at_risk || 0) ? 'bad' : ''}"><b>${num(sm.tiers.at_risk || 0)}명</b><span>at_risk (이탈 위험)</span></div>` : '') +
+    (sm.open_issues != null ? `<div class="${sm.open_issues ? 'bad' : ''}"><b>${num(sm.open_issues)}건</b><span>미해결 문제</span></div>` : '') + '</div>' +
+    affTrend(sm.daily) +
+    `<p class="cap">라운드 전체 기록 기준. 다시 온 손님은 대화 2번 이상${sm.profiles_at ? `. 호감·등급은 서버 계산 ${esc(sm.profiles_at)} 기준` : ''}</p>` +
     `<div class="crow"><div class="opts csort">${Object.entries(CSORT).map(([k, v]) => `<button type="button" class="chip${k === csort ? ' on' : ''}" data-k="${k}" aria-pressed="${k === csort}">${v}</button>`).join('')}</div>` +
-    `<select id="corder" aria-label="정렬"><option value="recent">최근 방문순</option><option value="convs">대화 많은 순</option><option value="msgs">메시지 많은 순</option></select></div>` +
+    `<select id="corder" aria-label="정렬"><option value="recent">최근순</option>${cdata.list.some(r => r.affinity != null) ? '<option value="aff">호감 낮은순</option>' : ''}<option value="convs">대화 많은 순</option><option value="msgs">메시지 많은 순</option></select></div>` +
     (rows.length ? `<div class="clist">${rows.map((r, i) => { const id = (r.who.match(/-([0-9a-f]{4})$/i) || [])[1];
       return `<button type="button" class="cust${i >= 25 ? ' more' : ''}" data-w="${esc(r.who)}">` +
       `<span class="cav" style="--h:${hue(r.who)}">${esc(pname(r.who).slice(0, 1))}</span><span class="cbody"><span class="ctop"><b>${esc(pname(r.who))}</b>${id ? `<small>#${esc(id)}</small>` : ''}` +
       (r.repeats ? `<span class="badge2 b-warn">주의 필요</span>` : '') + `<time>${rel(r.last)}</time></span>` +
+      (r.affinity != null || r.tier || r.open_issue ? `<span class="crel">${affbar(r.affinity)}${tierChip(r.tier)}${r.open_issue ? '<span class="badge2 b-fail">미해결</span>' : ''}</span>` : '') +
       `<span class="clast">${esc(r.last_text)}</span>` +
       `<span class="cmeta">대화 ${r.convs}번 · 메시지 ${r.msgs}개${loyal(r) ? ' · 단골' : ''}${r.checkouts ? ` · 결제서 ${r.checkouts}장` : ''}${r.repeats ? ` · <span class="warnt">같은 답 ${r.repeats}번</span>` : ''}</span></span></button>` }).join('')}` +
       (rows.length > 25 ? `<button type="button" class="morebtn">${rows.length - 25}명 더 보기</button>` : '') + '</div>'
       : '<p class="none">해당하는 손님이 없습니다.</p>');
   $('afeed').querySelectorAll('.csort button').forEach(b => b.onclick = () => { csort = b.dataset.k; drawCustomers() });
-  $('corder').value = corder; $('corder').onchange = () => { corder = $('corder').value; drawCustomers() };
+  $('corder').value = $('corder').querySelector(`option[value="${corder}"]`) ? corder : 'recent'; $('corder').onchange = () => { corder = $('corder').value; drawCustomers() };
   $('afeed').querySelectorAll('.cust').forEach(b => b.onclick = () => openCustomer(b.dataset.w));
   const cl = $('afeed').querySelector('.clist'); if (cl) wireMore(cl);
 }
@@ -1806,10 +1877,19 @@ async function openCustomer(who) {
   $('custinfo').textContent = `대화 ${r.convs}번, ${r.days}일, 처음 ${new Date(r.first * 1000).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}`;
   $('custbody').innerHTML = skel(4);
   $('cust').hidden = false;
-  let ms = [];
-  try { ms = (await deskCall('customers?who=' + encodeURIComponent(who))).messages } catch (e) { $('custbody').innerHTML = `<p class="none">${esc(e.message || e)}</p>`; return }
+  let ms = [], cd = {};
+  try { cd = await deskCall('customers?who=' + encodeURIComponent(who)); ms = cd.messages || [] } catch (e) { $('custbody').innerHTML = `<p class="none">${esc(e.message || e)}</p>`; return }
+  const mood = cd.mood && cd.mood.word && untilOk(cd.mood.until) ? cd.mood : null, claims = cd.claims || [];
+  const prof = cd.affinity != null || cd.tier || cd.card || claims.length || mood || cd.open_issue ?
+    `<section class="cprof"><div class="cph">${affbar(cd.affinity)}${tierChip(cd.tier)}${mood ? `<span class="badge2 b-mute">기분: ${esc(mood.word)}</span>` : ''}</div>` +
+    (cd.card ? `<p class="ccard">${esc(cd.card)}</p>` : '') +
+    (cd.open_issue ? `<p class="cissue"><span class="badge2 b-fail">미해결</span> ${esc(typeof cd.open_issue === 'string' ? cd.open_issue : JSON.stringify(cd.open_issue))}</p>` : '') +
+    (claims.length ? `<h5>손님이 한 말 (${claims.length})</h5><ul class="claims">` + claims.slice().reverse().map(c => {
+      const [l, k] = c.until && !untilOk(c.until) && !/resolved|done|closed/.test(c.status) ? CLAIM.expired : CLAIM[String(c.status || 'open').toLowerCase()] || [String(c.status), 'b-mute'];
+      return `<li><span class="badge2 ${k}">${esc(l)}</span><span>${esc(c.text || '')}<small>${c.since ? esc(c.since) + '부터' : ''}${c.until ? ` · ${esc(c.until)}까지` : ''}</small></span></li>` }).join('') + '</ul>' : '') +
+    `<p class="cap">에이전트 서버가 계산한 손님 기억입니다. 이 화면은 읽기만 합니다.</p></section>` : '';
   let task = '', n = 0, prev = '';
-  $('custbody').innerHTML = ms.map(m => {
+  $('custbody').innerHTML = prof + ms.map(m => {
     const head = m.task !== task ? `<div class="mk sep">대화 ${++n}, ${new Date(m.ts * 1000).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</div>` : '';
     const same = m.task === task && m.reply && m.reply === prev; task = m.task; prev = m.reply;
     return head + `<div class="msgrow ag"><div class="mrow"><span class="av cav">${esc(pname(who).slice(0, 1))}</span><div class="mcol"><div class="bub">${esc(m.text)}</div></div></div></div>` +
