@@ -1,8 +1,8 @@
 {
- "at": "2026-12-01 16:52",
+ "at": "2026-12-01 17:58",
  "regulars": 31,
  "repeat": 3,
- "welcome_back": 52,
+ "welcome_back": 51,
  "buyers": {
   "김원옥-5580": {
    "settles": 1,
@@ -699,7 +699,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 2,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -2545,9 +2545,8 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "missed": 3,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "조선중-d9c7": {
    "settles": 0,
@@ -3271,6 +3270,28 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true
+  },
+  "김동균-d655": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
+  },
+  "김은주-0765": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
   }
  }
 }

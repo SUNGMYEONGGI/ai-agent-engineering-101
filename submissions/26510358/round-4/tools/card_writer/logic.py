@@ -96,10 +96,13 @@ def run(a,kit):
    key=(noun(p['name']),p['grade'])
    if key not in shown:
     headline.append('%s %s등급 %s원'%(key[0],p['grade'],p['price']));shown.add(key)
+  rice=[p for p,m,n,f in eligible if '쌀' in p['name']]
+  if rice:add_product(min(rice,key=lambda p:p['price']))
   for p in featured:
    if len(shown)>=5:break
-   if not shown and (p['sku'],p['grade']) not in verified:break
+   if (p['sku'],p['grade']) not in verified:continue
    add_product(p)
+  if not shown:headline.append(scope)
   clear=sorted((p for p in cheapest.values() if p['grade']=='C'),key=lambda p:(p['expires_at'] or float('inf'),p['price']))
   if clear:
    parts=[]
@@ -108,7 +111,7 @@ def run(a,kit):
     if (noun(p['name']),p['grade']) in shown:parts.append('위 상품 %s원 (%s)'%(p['price'],remaining))
     else:parts.append('%s C등급 %s원 (%s)'%(noun(p['name']),p['price'],remaining));shown.add((noun(p['name']),p['grade']))
    headline.append('떨이 · '+' · '.join(parts))
-  headline.append(scope)
+  if scope not in headline:headline.append(scope)
   if any(p['price']<m for p,m,_,_ in eligible):headline.append('일부 시장가보다 싸게')
   if flash:headline.append('오늘 기한 타임세일')
   desc=' · '.join(headline)+'. '+(' · '.join(nouns)+'. ' if nouns else '')+'첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 재방문 할인은 판매 하한까지 적용됩니다.'

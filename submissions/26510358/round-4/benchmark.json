@@ -1,120 +1,120 @@
 {
- "at": "2026-12-01 16:51",
+ "at": "2026-12-01 17:54",
  "shops": [
   {
    "shop": "lee-sungsoo",
-   "rank": 5,
-   "settles": 559,
-   "buyers": 234,
-   "repeat_pct": 49,
+   "rank": 4,
+   "settles": 562,
+   "buyers": 233,
+   "repeat_pct": 50,
    "price_gap_pct": -2.0,
    "top15_held": 9,
    "lines": 20,
-   "units": 53,
+   "units": 54,
    "forum_per_h": 12.0,
    "goods_pct": 0,
-   "avg_price": 7300,
-   "card": "[lee-sungsoo] 지금 재고: 한계란 난각번호 1번 B등급 6810원 · 동서 둥굴레차 50T A등급 3720원 · 독도사랑 새청무 쌀 B등급 10960원"
+   "avg_price": 7274,
+   "card": "[lee-sungsoo] 지금 재고: 한계란 난각번호 1번 B등급 7240원 · 동서 둥굴레차 50T C등급 1950원 · 독도사랑 새청무 쌀 B등급 11000원"
   },
   {
    "shop": "ddolcom 만물상",
-   "rank": 10,
-   "settles": 353,
-   "buyers": 204,
-   "repeat_pct": 45,
-   "price_gap_pct": -2.0,
+   "rank": 8,
+   "settles": 349,
+   "buyers": 199,
+   "repeat_pct": 46,
+   "price_gap_pct": -2.2,
    "top15_held": 13,
-   "lines": 66,
-   "units": 93,
-   "forum_per_h": 16.0,
-   "goods_pct": 5,
-   "avg_price": 6373,
+   "lines": 64,
+   "units": 88,
+   "forum_per_h": 20.0,
+   "goods_pct": 4,
+   "avg_price": 6248,
    "card": "[식품 60여 종 · 시장가보다 싸게 · 단골 할인 이벤트 중(지금 3%) · 기한 임박 상품 할인] 계란 20구 · 총각김치 2kg · 취나물 · 콩나물 1kg"
   },
   {
    "shop": "골목상회",
-   "rank": 38,
-   "settles": 188,
-   "buyers": 125,
-   "repeat_pct": 34,
-   "price_gap_pct": 7.0,
+   "rank": 39,
+   "settles": 192,
+   "buyers": 126,
+   "repeat_pct": 36,
+   "price_gap_pct": 7.2,
    "top15_held": 14,
-   "lines": 175,
-   "units": 304,
-   "forum_per_h": 12.0,
-   "goods_pct": 2,
-   "avg_price": 5321,
+   "lines": 173,
+   "units": 295,
+   "forum_per_h": 4.0,
+   "goods_pct": 4,
+   "avg_price": 5594,
    "card": "골목상회: 평소 말로 물으면 A/B 재고를 독점 보류해 이름·등급·남은 기한·값과 서명 결제서를 첫 답에 드립니다. 계란 한 판은 재고가 있는 20구 상품으로 안"
   },
   {
    "shop": "SUNGJINHO",
    "rank": 1,
-   "settles": 160,
-   "buyers": 107,
-   "repeat_pct": 31,
-   "price_gap_pct": 9.2,
-   "top15_held": 12,
-   "lines": 40,
-   "units": 168,
-   "forum_per_h": 20.0,
+   "settles": 170,
+   "buyers": 112,
+   "repeat_pct": 30,
+   "price_gap_pct": 9.1,
+   "top15_held": 13,
+   "lines": 41,
+   "units": 167,
+   "forum_per_h": 24.0,
    "goods_pct": 0,
-   "avg_price": 7446,
-   "card": "진열 40종. 여러 품목을 한 번에 말씀하시면 품목마다 결제서를 드립니다. 지금 살 수 있는 식품: 26년산 햅쌀 상등급 단일품종 5kg · 계란 20구 · 취나"
+   "avg_price": 7267,
+   "card": "진열 41종. 여러 품목을 한 번에 말씀하시면 품목마다 결제서를 드립니다. 지금 살 수 있는 식품: 26년산 햅쌀 상등급 단일품종 5kg · 계란 20구 · 총각"
   },
   {
-   "shop": "jiseokkk",
-   "rank": 3,
-   "settles": 118,
-   "buyers": 95,
-   "repeat_pct": 16,
-   "price_gap_pct": 16.2,
-   "top15_held": 4,
-   "lines": 12,
-   "units": 26,
-   "forum_per_h": 12.0,
-   "goods_pct": 4,
-   "avg_price": 13054,
-   "card": "마을곳간. 품목명을 메시지로 보내면 품목별 결제서와 10분 예약을 드립니다. 보증 48시간. 세제·치약·티슈 없음. 현재 재고: 크리넥스 3겹 데코&소프트 와이드"
+   "shop": "yeonsong2",
+   "rank": 35,
+   "settles": 119,
+   "buyers": 86,
+   "repeat_pct": 27,
+   "price_gap_pct": -0.6,
+   "top15_held": 8,
+   "lines": 23,
+   "units": 79,
+   "forum_per_h": 8.0,
+   "goods_pct": 1,
+   "avg_price": 8452,
+   "card": "현재 재고: 동서 둥굴레차 50T 60g (G0746760c) · B등급 · 2,339크레딧 · 460시간; 동서 둥굴레차 50T 60g (G0746760c) ·"
   },
   {
    "shop": "Hermes Shop",
-   "rank": 22,
-   "settles": 25,
-   "buyers": 23,
-   "repeat_pct": 9,
+   "rank": 24,
+   "settles": 26,
+   "buyers": 24,
+   "repeat_pct": 8,
    "price_gap_pct": -2.2,
    "top15_held": 10,
    "lines": 22,
-   "units": 58,
+   "units": 59,
    "forum_per_h": 16.0,
-   "goods_pct": 28,
-   "avg_price": 9904,
-   "card": "다시 오시면 5% 할인 · 쌀 2kg C등급 3666원 · 후디스 고단백 무가당 그릭 B등급 8300원 · 후디스 고단백 무가당 그릭 A등급 8941원 · 크리넥"
+   "goods_pct": 31,
+   "avg_price": 10231,
+   "card": "다시 오시면 5% 할인 · 쌀 2kg B등급 4608원 · 계란 20구 B등급 7326원 · 후디스 고단백 무가당 그릭 B등급 8300원 · 크리넥스 3겹 데코&"
   }
  ],
  "top15": [
   {
    "sku": "G08f8a849",
    "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀",
-   "median_b": 11980,
-   "we_hold": true
-  },
-  {
-   "sku": "Gab7c8b3d",
-   "name": "한계란 난각번호 1번 계란 무항생제 유정란 ",
-   "median_b": 7400.0,
+   "median_b": 11931.5,
    "we_hold": true
   },
   {
    "sku": "G159be1f8",
    "name": "[반찬천국] 취나물",
-   "median_b": 2413.0,
+   "median_b": 2424,
+   "we_hold": true
+  },
+  {
+   "sku": "Gab7c8b3d",
+   "name": "한계란 난각번호 1번 계란 무항생제 유정란 ",
+   "median_b": 7387.5,
    "we_hold": true
   },
   {
    "sku": "G0746760c",
    "name": "동서 둥굴레차 50T 60g",
-   "median_b": 2605,
+   "median_b": 2590,
    "we_hold": true
   },
   {
@@ -126,13 +126,7 @@
   {
    "sku": "G82c2dc86",
    "name": "Fresh 노르웨이산 자반고등어 /1손 (2",
-   "median_b": 5617,
-   "we_hold": false
-  },
-  {
-   "sku": "G42d033fd",
-   "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향",
-   "median_b": 5023.5,
+   "median_b": 5617.0,
    "we_hold": false
   },
   {
@@ -142,15 +136,21 @@
    "we_hold": false
   },
   {
+   "sku": "G42d033fd",
+   "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향",
+   "median_b": 5022.0,
+   "we_hold": false
+  },
+  {
    "sku": "G1f5bc355",
    "name": "당일수확 GAP인증 쌈채소 모듬 4종 1kg",
-   "median_b": 5850.0,
+   "median_b": 5875,
    "we_hold": false
   },
   {
    "sku": "G3c4127d8",
    "name": "2026년 햅쌀 국산 백미 쌀 2kg 소포장",
-   "median_b": 4740,
+   "median_b": 4770.0,
    "we_hold": true
   },
   {
@@ -168,43 +168,43 @@
   {
    "sku": "Ge7c7a1f6",
    "name": "크리넥스 3겹 데코&소프트 와이드 35mX2",
-   "median_b": 18765,
+   "median_b": 18726.5,
    "we_hold": true
   },
   {
    "sku": "G5e1cf31d",
    "name": "후디스 고단백 무가당 그릭요거트 플레인 40",
-   "median_b": 8300.0,
+   "median_b": 8300,
    "we_hold": true
   },
   {
    "sku": "G36ca7485",
    "name": "제철과일 사과 가정용 2kg (14-16과)",
-   "median_b": 5361,
+   "median_b": 5311,
    "we_hold": false
   }
  ],
  "gaps": [
   {
    "what": "다시 산 손님 비율",
-   "us": 9,
-   "leaders_median": 34,
+   "us": 8,
+   "leaders_median": 36,
    "unit": "%",
-   "shortfall": 0.74
+   "shortfall": 0.78
   },
   {
    "what": "진열 종류",
    "us": 22,
-   "leaders_median": 40,
+   "leaders_median": 41,
    "unit": "종",
-   "shortfall": 0.45
+   "shortfall": 0.46
   },
   {
    "what": "시장 인기 15개 중 보유",
    "us": 10,
-   "leaders_median": 12,
+   "leaders_median": 13,
    "unit": "개",
-   "shortfall": 0.17
+   "shortfall": 0.23
   }
  ]
 }
