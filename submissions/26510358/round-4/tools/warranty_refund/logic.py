@@ -47,6 +47,6 @@ def run(args, kit):
             txhash=kit.pay(buyer,price*10**15,role='shop')
             record.update(kind='refund',tx=txhash)
             f.seek(0); f.truncate(); json.dump(log,f,ensure_ascii=False); f.flush(); os.fsync(f.fileno())
-        message=f"주문 {order}의 결제 가격은 {price}원, 매장 수령액은 {received}원이며 {price}원을 전액 환불했습니다. 거래 해시: {txhash}. 추가로 드릴 금액은 없습니다."
+        message=f'주문 {order}의 결제 가격은 {price}원, 매장 수령액은 {received}원이며 {price}원을 전액 환불했습니다. 거래 해시: {txhash}. 추가로 드릴 금액은 없습니다.'
         return {'ok':True,'order':order,'buyer':s['buyer'],'price':price,'received':received,'refund':price,'tx':txhash,'message':message,'warranty_ready':False}
     except Exception as exc: return {'ok':False,'error':str(exc),'warranty_ready':False}

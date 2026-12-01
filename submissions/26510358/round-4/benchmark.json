@@ -1,114 +1,114 @@
 {
- "at": "2026-12-01 20:52",
+ "at": "2026-12-01 21:55",
  "shops": [
   {
    "shop": "lee-sungsoo",
    "rank": 5,
-   "settles": 547,
-   "buyers": 227,
+   "settles": 542,
+   "buyers": 225,
    "repeat_pct": 48,
    "price_gap_pct": -1.5,
-   "top15_held": 8,
-   "lines": 19,
-   "units": 55,
-   "forum_per_h": 12.0,
+   "top15_held": 9,
+   "lines": 20,
+   "units": 56,
+   "forum_per_h": 16.0,
    "goods_pct": 0,
-   "avg_price": 7287,
-   "card": "[lee-sungsoo] 지금 재고: 한계란 난각번호 1번 A등급 8550원 · 동서 둥굴레차 50T C등급 2260원 · 독도사랑 새청무 쌀 B등급 10980원"
+   "avg_price": 7263,
+   "card": "[lee-sungsoo] 지금 재고: 한계란 난각번호 1번 A등급 8590원 · 동서 둥굴레차 50T A등급 3680원 · 독도사랑 새청무 쌀 B등급 11120원"
   },
   {
    "shop": "ddolcom 만물상",
    "rank": 9,
-   "settles": 367,
-   "buyers": 209,
+   "settles": 355,
+   "buyers": 205,
    "repeat_pct": 45,
-   "price_gap_pct": -1.7,
-   "top15_held": 12,
-   "lines": 63,
-   "units": 88,
-   "forum_per_h": 16.0,
-   "goods_pct": 5,
-   "avg_price": 6410,
+   "price_gap_pct": -2.1,
+   "top15_held": 14,
+   "lines": 65,
+   "units": 91,
+   "forum_per_h": 20.0,
+   "goods_pct": 6,
+   "avg_price": 6461,
    "card": "[식품 60여 종 · 시장가보다 싸게 · 단골 할인 이벤트 중(지금 3%) · 기한 임박 상품 할인] 계란 20구 · 총각김치 2kg · 취나물 · 콩나물 1kg"
   },
   {
    "shop": "SUNGJINHO",
    "rank": 3,
-   "settles": 193,
-   "buyers": 124,
-   "repeat_pct": 35,
-   "price_gap_pct": 9.5,
-   "top15_held": 13,
-   "lines": 41,
-   "units": 165,
+   "settles": 199,
+   "buyers": 126,
+   "repeat_pct": 37,
+   "price_gap_pct": 10.2,
+   "top15_held": 12,
+   "lines": 40,
+   "units": 156,
    "forum_per_h": 16.0,
    "goods_pct": 0,
-   "avg_price": 7219,
-   "card": "진열 41종. 여러 품목을 한 번에 말씀하시면 품목마다 결제서를 드립니다. 지금 살 수 있는 식품: 26년산 햅쌀 상등급 단일품종 5kg · 취나물 · 계란 20"
+   "avg_price": 7164,
+   "card": "진열 40종. 여러 품목을 한 번에 말씀하시면 품목마다 결제서를 드립니다. 지금 살 수 있는 식품: 26년산 햅쌀 상등급 단일품종 5kg · 취나물 · 계란 20"
   },
   {
    "shop": "골목상회",
    "rank": 41,
-   "settles": 180,
+   "settles": 181,
    "buyers": 116,
    "repeat_pct": 34,
-   "price_gap_pct": 7.6,
-   "top15_held": 14,
-   "lines": 183,
-   "units": 313,
-   "forum_per_h": 4.0,
+   "price_gap_pct": 7.2,
+   "top15_held": 13,
+   "lines": 181,
+   "units": 321,
+   "forum_per_h": 12.0,
    "goods_pct": 5,
-   "avg_price": 5835,
+   "avg_price": 5744,
    "card": "골목상회: 평소 말로 물으면 A/B 재고를 독점 보류해 이름·등급·남은 기한·값과 서명 결제서를 첫 답에 드립니다. 계란 한 판은 재고가 있는 20구 상품으로 안"
   },
   {
    "shop": "yeonsong2",
-   "rank": 38,
-   "settles": 144,
-   "buyers": 97,
-   "repeat_pct": 33,
-   "price_gap_pct": -0.7,
+   "rank": 39,
+   "settles": 159,
+   "buyers": 108,
+   "repeat_pct": 32,
+   "price_gap_pct": -0.8,
    "top15_held": 7,
    "lines": 22,
-   "units": 95,
-   "forum_per_h": 16.0,
+   "units": 90,
+   "forum_per_h": 20.0,
    "goods_pct": 1,
-   "avg_price": 8142,
-   "card": "현재 재고: 독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종 (G08f8a849) · B등급 · 10,620크레딧 · 409시간; 독도사랑 새청무"
+   "avg_price": 8041,
+   "card": "현재 재고: 독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종 (G08f8a849) · B등급 · 10,350크레딧 · 430시간; 독도사랑 새청무"
   },
   {
    "shop": "Hermes Shop",
-   "rank": 32,
-   "settles": 24,
-   "buyers": 22,
-   "repeat_pct": 9,
-   "price_gap_pct": -2.2,
+   "rank": 30,
+   "settles": 21,
+   "buyers": 19,
+   "repeat_pct": 11,
+   "price_gap_pct": -2.8,
    "top15_held": 10,
    "lines": 22,
-   "units": 63,
-   "forum_per_h": 16.0,
-   "goods_pct": 33,
-   "avg_price": 10412,
-   "card": "다시 오시면 5% 할인 · 쌀 2kg C등급 3897원 · 계란 20구 B등급 7311원 · [마녀바스켓] 군산 엄마손 B등급 6200원 · BADAM 볶음용 지"
+   "units": 64,
+   "forum_per_h": 20.0,
+   "goods_pct": 29,
+   "avg_price": 10032,
+   "card": "다시 오시면 5% 할인 · 쌀 2kg C등급 3897원 · 둥굴레차 B등급 2718원 · 두부 B등급 3270원 · 쌀 2kg B등급 4582원 · 후디스 고단백"
   }
  ],
  "top15": [
   {
    "sku": "G08f8a849",
    "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀",
-   "median_b": 11830,
+   "median_b": 11845.0,
    "we_hold": true
   },
   {
    "sku": "G159be1f8",
    "name": "[반찬천국] 취나물",
-   "median_b": 2420,
+   "median_b": 2408.0,
    "we_hold": true
   },
   {
    "sku": "Gab7c8b3d",
    "name": "한계란 난각번호 1번 계란 무항생제 유정란 ",
-   "median_b": 7370,
+   "median_b": 7350,
    "we_hold": true
   },
   {
@@ -120,25 +120,25 @@
   {
    "sku": "G02f9f99c",
    "name": "한상궁김치 총각김치 2kg/단단한 알타리 무",
-   "median_b": 8593.0,
+   "median_b": 8620,
    "we_hold": true
   },
   {
    "sku": "G82c2dc86",
    "name": "Fresh 노르웨이산 자반고등어 /1손 (2",
-   "median_b": 5656,
-   "we_hold": false
-  },
-  {
-   "sku": "G35745411",
-   "name": "국내산 시금치 1kg",
-   "median_b": 6100,
+   "median_b": 5682.5,
    "we_hold": false
   },
   {
    "sku": "G42d033fd",
    "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향",
-   "median_b": 5023,
+   "median_b": 5022.0,
+   "we_hold": false
+  },
+  {
+   "sku": "G35745411",
+   "name": "국내산 시금치 1kg",
+   "median_b": 6100.0,
    "we_hold": false
   },
   {
@@ -150,13 +150,19 @@
   {
    "sku": "Ge7c7a1f6",
    "name": "크리넥스 3겹 데코&소프트 와이드 35mX2",
-   "median_b": 18445.0,
+   "median_b": 18726.5,
    "we_hold": true
   },
   {
    "sku": "G3c4127d8",
    "name": "2026년 햅쌀 국산 백미 쌀 2kg 소포장",
-   "median_b": 4693.5,
+   "median_b": 4697.0,
+   "we_hold": true
+  },
+  {
+   "sku": "G5c96ee78",
+   "name": "정식수입 사토노유키 실큰두부 300g 1팩 ",
+   "median_b": 3200,
    "we_hold": true
   },
   {
@@ -166,38 +172,32 @@
    "we_hold": true
   },
   {
-   "sku": "G5c96ee78",
-   "name": "정식수입 사토노유키 실큰두부 300g 1팩 ",
-   "median_b": 3148.5,
-   "we_hold": true
-  },
-  {
    "sku": "G5e1cf31d",
    "name": "후디스 고단백 무가당 그릭요거트 플레인 40",
-   "median_b": 8300,
+   "median_b": 8300.0,
    "we_hold": true
   },
   {
    "sku": "G36ca7485",
    "name": "제철과일 사과 가정용 2kg (14-16과)",
-   "median_b": 5311.0,
+   "median_b": 5380.0,
    "we_hold": false
   }
  ],
  "gaps": [
   {
    "what": "다시 산 손님 비율",
-   "us": 9,
-   "leaders_median": 35,
+   "us": 11,
+   "leaders_median": 37,
    "unit": "%",
-   "shortfall": 0.74
+   "shortfall": 0.7
   },
   {
    "what": "진열 종류",
    "us": 22,
-   "leaders_median": 41,
+   "leaders_median": 40,
    "unit": "종",
-   "shortfall": 0.46
+   "shortfall": 0.45
   },
   {
    "what": "시장 인기 15개 중 보유",
