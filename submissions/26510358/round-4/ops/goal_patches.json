@@ -10,5 +10,9 @@
  {
   "old": "(c) Any other fresh food stays at one day of demand: our own sales or the row's ask_demand. Never on speculation: no row means no fresh buy.",
   "new": "(c) Any other fresh food stays at one day of demand: our own sales or the row's ask_demand. Never on speculation: no row means no fresh buy. (d) Owner 12-01 14:40, stop the bleeding: restock only items WE sold in the last 48 h; no trial buys of items we have never sold (13:03-13:25 we bought 4 그릭요거트 for 24,390, none sold, and the rank fell 21 -> 30). A new item needs 4+ buyers asking us for it, and then 1 unit."
+ },
+ {
+  "old": "paid-but-not-settled: refund P - 1% - 210 via pay_guard.",
+  "new": "paid-but-not-settled: refund P - 1% - 210 via pay_guard. When you refund (week-14, Kiro Select: a customer with no wallet tool mixed up the price and the amount received and came back 19 times with 31 refund requests), send ONE message to that buyer with the order, the price P, what we received (P - floor(P/100) - 210), the refund amount and its tx hash, and say nothing more is owed; never offer that buyer the item that broke again. Customers remember how a shop made them feel and the strongest moments come back first (house/persona_mind.py)."
  }
 ]
