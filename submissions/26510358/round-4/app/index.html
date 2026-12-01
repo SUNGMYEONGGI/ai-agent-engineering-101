@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F7F9F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1716" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -523,6 +523,115 @@ header .avatar:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .rk .ln{fill:none;stroke:var(--chart);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
 .rk .g0{stop-color:var(--chart);stop-opacity:.22}.rk .g1{stop-color:var(--chart);stop-opacity:0}
 .rk .now{fill:var(--chart);stroke:var(--raised);stroke-width:2}
+/* ===== Modern Petrol: one token set for the whole app (light first, dark mirrors it) ===== */
+:root{--bg:#F7F9F6;--raised:#FFFFFF;--elev:#FCFDFC;--card:#EEF3F0;--hover:#E7EEEA;--line:#DEE6E2;--line-strong:#C6D3CE;
+  --text:#193330;--text-soft:#33504C;--text-mute:#60706E;--primary:#146C70;--primary-hover:#10595D;--primary-ink:#FFFFFF;
+  --secondary:#E1EFEB;--accent:#C17B48;--ok:#15803D;--warn:#B45309;--fail:#C53030;--info:#2563EB;--focus:#146C70;
+  --scrim:rgb(16 32 30/.36);--shadow-2:0 6px 20px -8px rgb(20 60 58/.18);--shadow-3:0 24px 60px -16px rgb(20 60 58/.32);
+  --r-sm:10px;--r-md:14px;--r-lg:20px;--r-sheet:26px;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;
+  --dur-1:120ms;--dur-2:180ms;--dur-3:300ms;--chart:var(--accent);--chart-us:var(--primary);
+  --mk:#2563EB;--sl:#15803D;--mo:#B45309;--th:#8A9895;--bd:#7C4DCC;--ow:#C2416D}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1716;--raised:#142120;--elev:#182726;--card:#1A2928;--hover:#203230;--line:#253836;
+  --line-strong:#35504C;--text:#E4EEEB;--text-soft:#C0D0CC;--text-mute:#8FA4A0;--primary:#4FB3B0;--primary-hover:#6CC4C1;--primary-ink:#06201F;
+  --secondary:#17312F;--accent:#E0A070;--ok:#4ADE80;--warn:#F5A524;--fail:#F87171;--info:#7AA7FF;--focus:#6CC4C1;--scrim:rgb(0 0 0/.6);
+  --shadow-2:0 10px 28px -8px rgb(0 0 0/.7);--shadow-3:0 28px 72px -14px rgb(0 0 0/.85);
+  --mk:#7AA7FF;--sl:#4ADE80;--mo:#F5A524;--th:#8FA4A0;--bd:#B79CFF;--ow:#F48FB1}}
+.hs{--mk:inherit;--sl:inherit;--mo:inherit;--th:inherit;--bd:inherit;--ow:inherit}
+body{background:var(--bg)}
+@media (min-width:600px){body{background:color-mix(in srgb,var(--bg) 88%,var(--primary) 12%)}}
+::selection{background:color-mix(in srgb,var(--primary) 22%,transparent)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* header: avatar with a dot ring that shows the real state, one line on what it is doing */
+header{gap:6px;padding-bottom:6px}
+header .avatar{position:relative;width:64px;height:64px;background:var(--raised);color:var(--primary);box-shadow:none;border:1px solid var(--line);overflow:visible}
+header .avatar:hover{box-shadow:none;transform:scale(1.04)}
+.ring{position:absolute;inset:-10px;width:calc(100% + 20px);height:calc(100% + 20px);pointer-events:none}
+.ring circle{fill:var(--line-strong);transition:fill var(--dur-3),opacity var(--dur-3)}
+[data-state=idle] .ring circle:nth-child(3n+1){fill:var(--primary)}
+[data-state=busy] .ring circle{animation:chase 1.8s linear infinite;animation-delay:calc(var(--i) * -.1s)}
+[data-state=sleep] .ring circle{opacity:.45}[data-state=sleep] .ring circle:nth-child(9n+1){fill:var(--text-mute);opacity:1}
+[data-state=paused] .ring circle:nth-child(2n){fill:var(--warn)}
+[data-state=off] .ring circle{fill:var(--fail);opacity:.75}
+@keyframes chase{0%{fill:var(--primary)}28%,100%{fill:var(--line-strong)}}
+@media (prefers-reduced-motion:reduce){[data-state=busy] .ring circle{animation:none;fill:var(--primary)}}
+header .status{background:var(--raised);border-color:var(--line);font-size:13px;padding:2px 11px}
+.status.on .dot{background:var(--ok)}.status.busy .dot{background:var(--primary)}
+.doing{margin:0;max-width:100%;padding:0 24px;font-size:12.5px;color:var(--text-mute);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doing:empty{display:none}
+.app{grid-template-columns:minmax(0,1fr)}header,#desk,#scroll,footer{min-width:0}.doing{width:100%;box-sizing:border-box}
+/* strip: funnel as plain numbers, three metrics split by rules instead of cards */
+#desk{padding:6px 16px 10px;gap:6px;border-bottom:1px solid var(--line)}
+.funnel{justify-content:center;gap:4px}
+.funnel .st{background:none!important;padding:2px 4px;border-radius:6px}
+.funnel .st b{color:var(--text)!important;font-size:16px}.funnel .st small{color:var(--text-mute)!important;font-size:12px}
+.funnel .st-s b{color:var(--primary)!important}
+.funnel .st.bad{box-shadow:none;background:color-mix(in srgb,var(--fail) 10%,transparent)!important}.funnel .st.bad b,.funnel .st.bad small{color:var(--fail)!important}
+.funnel .arr{min-width:26px}.funnel .arr small{font-size:10.5px}
+.fcap{margin:-2px 0 0;font-size:11px;color:var(--text-mute);text-align:center}
+.kpis{grid-template-columns:1fr 1.2fr 1fr;gap:0;border-top:1px solid var(--line);padding-top:6px}
+.kpis>span{background:none;border:0;border-radius:0;padding:2px 12px}
+.kpis>span+span{border-left:1px solid var(--line)}
+.kpis u i{background:var(--primary)}
+/* chat: the agent speaks as text, the owner in a quiet tinted bubble */
+.ag .bub{background:none;padding:2px 2px 0;border-radius:0;animation:in var(--dur-2) var(--ease)}
+.ag .mcol{max-width:92%}
+.me .bub{background:var(--secondary);color:var(--text);border-radius:18px 18px 6px 18px;padding:9px 14px}
+.me .bubble{background:var(--secondary);color:var(--text)}
+.av:not(:empty){color:var(--primary);border-color:var(--line)}
+.mname{color:var(--text-soft)}
+.bub code{background:var(--card)}.bub a,.custlink,.thlink b,.lnk,.mk .again,.busy .again{color:var(--primary)}
+.card{border-radius:var(--r-md);background:var(--raised)}
+.card li::before{background:var(--primary)}
+.mk.first{color:var(--accent)}
+.trace{border-color:var(--line);background:var(--elev);border-radius:6px var(--r-md) var(--r-md) var(--r-md)}
+.tr.run b{background-image:linear-gradient(90deg,var(--text) 35%,var(--primary) 50%,var(--text) 65%)}
+/* input, quick replies, tab bar */
+form{background:var(--raised);border-color:var(--line);box-shadow:none;border-radius:var(--r-lg)}
+form:focus-within{border-color:var(--primary)}
+.send{background:var(--primary);color:var(--primary-ink);transition:background var(--dur-1),opacity var(--dur-1),transform var(--dur-1)}
+.send:not(:disabled):hover{background:var(--primary-hover)}
+.qr{border-color:var(--line);color:var(--text-soft);transition:background var(--dur-1),border-color var(--dur-1)}
+.qr:hover{background:var(--secondary);border-color:color-mix(in srgb,var(--primary) 35%,var(--line));color:var(--text)}
+.tabs{background:var(--raised);border-color:var(--line);box-shadow:var(--shadow-2)}
+.tabs button{color:var(--text-mute);font-weight:600;transition:color var(--dur-2),transform var(--dur-1)}
+.tabs button.on{background:none;color:var(--primary)}
+.tabs button svg{width:22px;height:22px}
+/* empty state starters */
+.chip{border-color:var(--line);border-radius:var(--r-md);background:var(--raised)}
+.chips .chip svg{color:var(--primary)}
+.chips .chip:hover{border-color:color-mix(in srgb,var(--primary) 40%,var(--line))}
+/* sheets, chips, switches */
+.sheet{background:var(--elev);border-radius:var(--r-sheet) var(--r-sheet) 0 0;animation-duration:var(--dur-3)}
+@media (min-width:600px){.sheet{border-radius:var(--r-sheet) var(--r-sheet) 0 0}}
+.jump{background:var(--elev)}
+.opts .chip{border-color:var(--line)}.opts .chip.on{background:var(--primary);color:var(--primary-ink);border-color:var(--primary)}
+.sw input:checked+i{background:var(--primary)}
+.slider input{accent-color:var(--primary)}
+.actions .yes{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.stopbtn.go{background:var(--primary);color:var(--primary-ink)}
+.badge{background:var(--accent);color:#fff}
+/* charts: copper line, petrol for us */
+.rk{--chart:var(--accent)}
+.hb .us em,.vr.us .vbar em,.cmp .us em{background:var(--chart-us)}.vr.us .vl b{color:var(--chart-us)}
+.mt2 em,.mt em{background:var(--primary)}
+/* harness: the hour as a dot matrix, empty minutes as faint dots */
+.bars{gap:2px;border-bottom:0;height:auto;min-height:56px}
+.bars span{gap:2px;justify-content:flex-start}
+.bars i{height:auto;aspect-ratio:1;border-radius:50%}
+.bars span:empty::before{content:"";display:block;aspect-ratio:1;border-radius:50%;background:var(--line)}
+.hr.tile,.setcard,.csum div,.lims div{border-color:var(--line)}
+.cav{background:var(--secondary);color:var(--primary)}
+.t-loyal{background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--primary)}
+.funnel{flex-wrap:nowrap}
+@media (max-width:400px){.funnel{gap:2px}.funnel .st{padding:2px 2px}.funnel .st small{font-size:11px}.funnel .st b{font-size:15px}
+  .funnel .arr{min-width:20px}.kpis>span{padding:2px 8px}.kpis>span:last-child b i{display:none}.fcap{font-size:10.5px}}
+.csum{gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0}
+.csum div{background:none;border:0;border-radius:0;padding:2px 10px}.csum div+div{border-left:1px solid var(--line)}
+.tiles{gap:0;border-top:1px solid var(--line)}
+.hr.tile{border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0;background:none}
+.tiles .hr.tile:nth-child(2n){border-left:1px solid var(--line)!important}.tiles .hr.tile[open]{border-left:0!important}
+.hr.tile summary{padding:10px 12px}.hr.tile summary b{font-size:16px}
+.hr.tile summary b{overflow:hidden;text-overflow:ellipsis}.hr.tile summary{min-width:0}
 </style>
 </head>
 <body>
@@ -530,6 +639,7 @@ header .avatar:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
   <header>
     <div class="avatar" id="av" role="button" tabindex="0" aria-label="가게 현황 열기" title="가게 현황"><svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 9.5 6.5 6H13l3 3.5-3 3.5H6.5z"/><path d="M9 12.5 13.5 9H20l3 3.5-3 3.5h-6.5z" opacity=".85"/><circle cx="5.2" cy="9.5" r=".9" fill="var(--raised)"/></svg></div>
     <div class="status" id="st"><span class="dot"></span><b>호가</b><span id="stt" class="sr">연결하는 중</span></div>
+    <p class="doing" id="doing" aria-live="polite"></p>
     <b id="nm" hidden>Agent</b>
     <button class="btn" id="askbtn" type="button" hidden>질문<span class="badge" id="askn">1</span></button>
     <button id="dashbtn" type="button" hidden></button>
@@ -546,11 +656,11 @@ header .avatar:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
       </button>
     </form>
-    <nav class="tabs">
-      <button type="button" class="on" aria-current="page"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3h8A2.5 2.5 0 0 1 16 5.5v5a2.5 2.5 0 0 1-2.5 2.5H8l-3.5 3v-3A2.5 2.5 0 0 1 3 10.5z"/><path d="M18 8h.5A2.5 2.5 0 0 1 21 10.5v5a2.5 2.5 0 0 1-2 2.45V21l-3.5-3H11a2.5 2.5 0 0 1-2.45-2H13.5A4.5 4.5 0 0 0 18 11.5z"/></svg><span>대화</span></button>
-      <button type="button" id="hbtn"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg><span>하네스</span></button>
-      <button type="button" id="act"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8zM18 2l.9 2.1L21 5l-2.1.9L18 8l-.9-2.1L15 5l2.1-.9zM18 15l.7 1.6 1.6.7-1.6.7L18 20l-.7-1.6-1.6-.7 1.6-.7z"/></svg><span>활동</span></button>
-      <button type="button" id="set"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 14a8 8 0 0 1-6-2.7c.9-1.9 3.3-3.3 6-3.3s5.1 1.4 6 3.3A8 8 0 0 1 12 20z"/></svg><span>나</span></button>
+    <nav class="tabs" aria-label="화면">
+      <button type="button" class="on" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span>대화</span></button>
+      <button type="button" id="hbtn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>하네스</span></button>
+      <button type="button" id="act"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>활동</span></button>
+      <button type="button" id="set"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg><span>나</span></button>
     </nav>
   </footer>
 </div>
@@ -700,6 +810,7 @@ function drawDesk() {
       return (i ? `<span class="arr"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>${r != null ? `<small>${r}%</small>` : ''}</span>` : '') +
         `<span class="st st-${k}${f.blocked === k ? ' bad' : ''}"><small>${esc(label)}</small><b>${num(f[k])}</b></span>` }).join('') + '</button>'
     : '<div class="meter">FUNNEL 줄이 아직 없습니다. 에이전트의 다음 실행 뒤에 보입니다.</div>';
+  if (f) h += `<p class="fcap">최근 60분 집계 · ${esc(String(f.at || '').slice(11, 16))} 기준 · 화살표 아래는 앞 단계 대비 비율</p>`;
   const mk = desk.market || {}, hi = mk.history || [], prev = hi.length > 1 ? hi[hi.length - 2][1] : null, d = prev && mk.rank ? prev - mk.rank : 0;
   const pct = t.cap ? Math.min(100, t.today / t.cap * 100) : 0, end = untilEnd(l.round_end_estimate);
   h += `<button type="button" class="kpis" id="kpis" aria-label="가게 현황 열기">` +
@@ -1129,7 +1240,7 @@ function draw() {
   if (!items.length && !pending.length) {
     $('log').innerHTML = `<div class="empty"><h2>안녕하세요, 호가예요</h2>
       <p>Hermes Shop을 대신 운영하고 있어요.<br>궁금한 걸 물어보거나 아래에서 골라 주세요.</p>
-      <div class="chips">${SUGGEST.map(([s, d]) => `<button class="chip" type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><span>${s}</span></button>`).join('')}</div></div>`;
+      <div class="chips">${suggestions().map(([s, d]) => `<button class="chip" type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><span>${s}</span></button>`).join('')}</div></div>`;
     $('log').querySelectorAll('.chip').forEach(b => b.onclick = () => send(b.querySelector('span').textContent));
     shown = [];
     return;
@@ -1222,14 +1333,37 @@ function quickReplies(items) {
   q.querySelectorAll('button').forEach(b => b.onclick = () => send(b.textContent));
 }
 
+function suggestions() {
+  const out = [], f = desk && desk.funnel, mk = desk && desk.market || {}, hi = mk.history || [];
+  const prev = hi.length > 1 ? hi[hi.length - 2][1] : null;
+  if (prev && mk.rank > prev) out.push([`순위가 ${prev}위에서 ${mk.rank}위로 내려간 이유는?`, SUGGEST[0][1]]);
+  if (f && f.blocked) { const st = desk.stages.find(x => x[0] === f.blocked); if (st) out.push([`${st[1]} 단계에서 막힌 이유는?`, SUGGEST[2][1]]) }
+  if (desk && (desk.experiments || []).some(e => e.state === 'open')) out.push(['진행 중인 실험 어떻게 돼 가?', SUGGEST[3][1]]);
+  for (const x of SUGGEST) if (out.length < 4 && !out.some(o => o[0] === x[0])) out.push(x);
+  return out.slice(0, 4);
+}
 const SUGGEST = [['오늘 장사 어때?', '<path d="M3 4v16h18"/><path d="m6 15 4-4 3 3 6-6"/><path d="M15 8h4v4"/>'],
   ['잔고와 순위 알려줘', '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h3"/>'],
   ['최근에 실패한 건?', '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>'],
   ['만든 도구 보여줘', '<path d="m14 6 4 4M4 20l9.5-9.5M13 4l7 7-2 2-7-7z"/>']];
+{ const ring = Array.from({length: 18}, (_, i) => { const a = i / 18 * 2 * Math.PI - Math.PI / 2;
+    return `<circle cx="${(42 + 39 * Math.cos(a)).toFixed(2)}" cy="${(42 + 39 * Math.sin(a)).toFixed(2)}" r="1.7" style="--i:${i}"/>` }).join('');
+  $('av').insertAdjacentHTML('beforeend', `<svg class="ring" viewBox="0 0 84 84" aria-hidden="true">${ring}</svg>`) }
+// idle, busy (writing a reply), sleep (its last step was sleep), paused (buying stopped), off (no state for 6 s)
+function agentState(on) {
+  if (!on) return 'off';
+  if (waiting) return 'busy';
+  if (desk && stopped(desk.limits || {})) return 'paused';
+  return ((view.moves || [])[0] || {}).action === 'sleep' ? 'sleep' : 'idle';
+}
+const STATE = {off: '연결 끊김', busy: '답을 쓰는 중', paused: '매입 정지 중', sleep: '쉬는 중', idle: '시장에서 거래 중'};
 function status() {
-  const st = $('st'), on = Date.now() - seen < 6000;
+  const st = $('st'), on = Date.now() - seen < 6000, k = agentState(on);
   st.className = 'status ' + (!on ? 'off' : waiting ? 'busy' : 'on');
-  $('stt').textContent = !on ? '연결 끊김' : waiting ? '답을 쓰는 중' : '시장에서 거래 중';
+  $('stt').textContent = STATE[k];
+  if ($('av').dataset.state !== k) $('av').dataset.state = k;
+  const mv = (view.moves || [])[0], line = !on ? '연결 끊김. 다시 연결하는 중' : mv ? `${STATE[k]} · 최근 ${act(mv.action)[0]}` : STATE[k];
+  if ($('doing').textContent !== line) { $('doing').textContent = line; $('doing').title = mv ? mv.thought : '' }
 }
 setInterval(status, 1000);
 
