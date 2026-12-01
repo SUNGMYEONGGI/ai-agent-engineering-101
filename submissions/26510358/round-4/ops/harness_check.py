@@ -966,7 +966,7 @@ def run(now=None, ledger=None, catalog=None):
         pr = json.loads((R / "ops" / "shelf_probe.json").read_text(encoding="utf-8"))
         out["shelf_probe"] = {"at": pr.get("at"), "ok": len(pr.get("ok") or []), "fail": pr.get("fail") or [],
                               "cases": pr.get("cases") or []}
-        if pr.get("fail"):
+        if pr.get("fail") and not shim_off(now):
             out["problems"].append(f"진열품 {len(pr['fail'])}개가 결제서를 못 냄(상품명 그대로 문의해도): "
                                    + " | ".join(f"{f['item']} → {f['why']}" for f in pr["fail"][:4])
                                    + ". a2a_handler를 다시 forge할 것, 이 상품들이 test.py에서 결제서를 받게. 손님은 전체 상품명이 아니라 "
@@ -974,7 +974,7 @@ def run(now=None, ledger=None, catalog=None):
                                    "핵심 단어(대괄호·괄호·숫자를 뺀 앞 2~3단어, 또는 그중 2단어 이상 일치)로도 찾게 할 것. "
                                    "12:58 '아텔라 포테이토 크래커 228g 한 팩'에 '일치하는 상품 없음'으로 답해 손님을 놓침")
         missing = [c for c in pr.get("cases") or [] if all(str(x).endswith("결제서 없음") for x in c["sent"])]
-        if missing:     # 11-30 22:15: 'must' cases, a listed product the buyer named got no checkout
+        if missing and not shim_off(now):     # 11-30 22:15: 'must' cases, a listed product the buyer named got no checkout
             out["problems"].append(f"진열한 상품을 손님이 말한 크기·포장 표현 때문에 '재고 없음'으로 답함 {len(missing)}건(재현됨): "
                                    + " | ".join(f"{c['at']} {c['why']}" for c in missing[:3])
                                    + ". a2a_handler를 다시 forge할 것: 상품명의 '2Lx6병', '500mlx20', '35mX24롤'처럼 x로 붙은 규격에서도 용량(2L=2000ml)을 읽을 것. "
@@ -992,7 +992,10 @@ def run(now=None, ledger=None, catalog=None):
                                    + ". 10:54 조동욱 손님은 포럼의 '계란 B 7,118'을 보고 그 등급·가격과 일치하는 결제서를 달라고 했는데 C 4,520을 받음(24h 등급 지정 문의 25건 중 5건). "
                                    "a2a_handler를 다시 forge할 것: 문장에 'A/B/C등급'이나 그 등급의 우리 가격이 있으면 그 등급 재고를 먼저 고르고, 없을 때만 다른 등급을 "
                                    "'원하시면 이것도 있어요'로 덧붙일 것. test.py에 이 문장(ops/shelf_probe.py CASES 12-01 10:54) → 첫 계란 결제서가 B등급임을 assert")
-        wrong = [c for c in pr.get("cases") or [] if c not in missing and c not in grade]
+        wrong = [c for c in pr.get("cases") or [] if c not in missing and not any("등급 요청에" in str(x) for x in c["sent"])]
+        if shim_off(now):       # every branch below asks for an a2a_handler forge; not safe without the shim (13:09)
+            out["handler_wrong_pending"] = [c["sent"] for c in wrong]
+            wrong = []
         if wrong:
             out["problems"].append(f"손님이 묻지 않은 상품으로 결제서 발급 {len(wrong)}건(재현됨): "
                                    + " | ".join(f"{c['at']} {c['why']} → {', '.join(c['sent'])}" for c in wrong[:3])
