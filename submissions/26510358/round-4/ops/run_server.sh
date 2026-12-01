@@ -64,7 +64,7 @@ unit() {                                        # name, env... : write ~/.config
 }
 
 sd() { systemctl --user "$@"; }
-names() { for n in shim kit desk mesh; do [ -f "$UNITS/shop-$n.service" ] && echo "shop-$n"; done; }
+names() { for n in shim kit desk front mesh; do [ -f "$UNITS/shop-$n.service" ] && echo "shop-$n"; done; }
 
 if [ "$BACKEND" = systemd ]; then case "${1:-}" in
   up)
@@ -75,6 +75,7 @@ if [ "$BACKEND" = systemd ]; then case "${1:-}" in
     unit kit "LLM=$LLM" "NAME=$NAME" "MARKET=$MARKET" "PY=$PY" "APP_FLAGS=${APP[*]}" "KIT_FLAGS=${EXTRA[*]:-}"
     AFTER=
     RESTART_SEC=10 unit desk "PY=$PY"; U="$U shop-desk"   # /owner/* for the app: funnel, experiments, limits
+    RESTART_SEC=5 unit front "PY=$PY"; U="$U shop-front"  # shop.hermes-market.shop: page on browser GET /, rest -> kit (12-01)
     if ss -ltn 2>/dev/null | grep -q ':18765 '; then echo "mesh: port 18765 is already served by another process, no shop-mesh"
     elif [ -d "$HOME/meshkit/meshkit-py" ]; then unit mesh "PY=$PY"; U="$U shop-mesh"; fi
     sd daemon-reload && sd enable --now $U
@@ -109,6 +110,8 @@ case "${1:-}" in
     set -a; . "$S/.env"; set +a
     [ "${LLM:-}" = claude ] && export SHIM_BACKEND=claude
     forever shim "$PY" "$R/ops/llm_shim.py" ;;
+  front)                                        # shop.hermes-market.shop -> 127.0.0.1:8889 -> kit 8890 (ops/shop_front.py)
+    forever front "$PY" "$R/ops/shop_front.py" ;;
   desk)                                         # app.hermes-market.shop/owner/* -> 127.0.0.1:8801 (tunnel path rule)
     forever desk "$PY" "$R/ops/owner_desk.py" ;;
   mesh)
