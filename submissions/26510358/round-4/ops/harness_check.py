@@ -632,6 +632,44 @@ def profit_pool(now, ledger):
     return out[:HERO_N]
 
 
+def demand_targets(now, ledger, catalog):
+    """12-01 22:00 owner ('쿠팡식 수요 예측'): per-SKU stock targets from ops/demand_signal.py (market settles x our
+    visit share, forum posts where buyers found nothing, regulars due to rebuy, newsvendor on margin vs storage+expiry).
+    Starts the background forum extraction for the next run. DEMAND_TARGETS=0 turns it off (old fixed staple goals)."""
+    import os
+    if os.environ.get("DEMAND_TARGETS", "1") == "0":
+        return {}
+    try:
+        sys.path.insert(0, str(R / "ops"))
+        import demand_signal as ds
+        ds.refresh_async(get)
+        return {r["sku"]: r for r in ds.write(now, ledger, catalog).get("rows") or []}
+    except Exception as e:      # the harness must still write its file
+        print(f"[harness] demand_signal: {type(e).__name__}: {e}", flush=True)
+        return {}
+
+
+def overstock():
+    """12-01 22:00: SKUs we hold 2+ above the demand target (ops/demand_signal.json), with the storage they burn per
+    hour, so the agent sells them first (time sale, forum pitch) and stops buying them."""
+    try:
+        d = json.loads((R / "ops" / "demand_signal.json").read_text(encoding="utf-8"))
+        me = next(x for x in get("/api/shops")["shops"] if x.get("name") == SHOP_NAME)
+    except (OSError, ValueError, StopIteration, KeyError):
+        return []
+    stock = {k: int(v or 0) for k, v in (me.get("stock") or {}).items()}
+    over = []
+    for r in d.get("rows") or []:
+        x = stock.get(r["sku"], 0) - r["target"]
+        if x >= 2:
+            over.append((x * r["unit_cost"] * 0.005, f"{r['name'][:14]} {stock[r['sku']]}개(목표 {r['target']})"))
+    over.sort(reverse=True)
+    if not over:
+        return []
+    return [f"수요 예측보다 많이 보유(시간당 보관료 약 {int(sum(c for c, _ in over))}): " + ", ".join(t for _, t in over[:5])
+            + " → 이 SKU는 매입 말고 먼저 팔 것(포럼 답글, 12시간 내 만료분은 타임세일)"]
+
+
 def restock(now, ledger, catalog):
     asks = Counter()
     for r in lines(R / "wanted.jsonl"):
@@ -690,6 +728,7 @@ def restock(now, ledger, catalog):
     except (StopIteration, KeyError, OSError, ValueError):
         mine = {}
     ours = sold_recent(now, ledger)
+    dem = demand_targets(now, ledger, catalog)
     for k, nb in missed_asks(now).most_common(5):
         cand = [(n, sku) for sku, n in by_sku.items() if k in ledger_name.get(sku, names.get(sku, ""))]
         if not cand or nb < 4:        # 12-01 14:40: was 2; a new item needs 4+ buyers asking us, and gets 1 unit
@@ -711,6 +750,9 @@ def restock(now, ledger, catalog):
             continue
         h = mine.get(sku, 0)
         goal = 5 if n >= 200 else 4 if n >= 100 else 3
+        d = dem.get(sku)
+        if d:       # 12-01 22:00: demand target replaces the fixed 3-5; a staple keeps 1 on the shelf (always in stock)
+            goal = max(1, d["target"]) if d["net_margin"] > 0 else 0
         if hours_left is not None and hours_left <= 36:      # close taper: inventory left at the close scores 0
             goal = 0 if hours_left <= 12 else min(goal, 2)
         fskus.add(sku)
@@ -718,8 +760,28 @@ def restock(now, ledger, catalog):
             continue
         front.append({"item": sku, "sku": sku, "name": nm[:60], "market_settles_24h": n, "held_now": h,
                       "target_held": goal, "ask_demand": min(goal, 3), "staple": True,
+                      **({"median_b": d["median_b"], "demand": d["why"]} if d else {}),
                       "verdict": f"인기 상시 진열 → 목표 보유 {goal}개 (시장 24h {n}건 판매, 보유 {h}개): 공급창마다 채울 것, A·B등급 우선, "
-                                 f"폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)"})
+                                 + (f"수요 예측: {d['why']}" if d else "폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)")})
+    for sku, d in dem.items():
+        # 12-01 22:00: SKUs the demand model wants on the shelf that no staple/missed row covers. Only SKUs we sold in
+        # 48 h (14:40 owner rule), or a new SKU that 3+ forum buyers could not find in 6 h and the market sells 20+/day: 1 unit.
+        if sku in fskus or d["target"] < 1 or d["net_margin"] <= 0:
+            continue
+        new = sku not in ours
+        if new and not (d["forum_unmet_6h"] >= 3 and d["market_24h"] >= 20):
+            continue
+        goal = 1 if new else d["target"]
+        if hours_left is not None and hours_left <= 36:
+            goal = 0 if hours_left <= 12 else min(goal, 2)
+        h = mine.get(sku, 0)
+        fskus.add(sku)
+        if h >= goal:
+            continue
+        front.append({"item": sku, "sku": sku, "name": d["name"], "held_now": h, "target_held": goal,
+                      "ask_demand": min(goal, 3), "median_b": d["median_b"], "our_sold_24h": d["ours_24h"],
+                      "forum_unmet_6h": d["forum_unmet_6h"], "demand": d["why"],
+                      "verdict": f"수요 예측 매입 → 목표 보유 {goal}개 (보유 {h}개){' · 새 품목 1개 시험' if new else ''}: {d['why']}"})
     rows += front
     for k, n in asks.most_common(8):
         p = int(statistics.median(price[k])) if price.get(k) else None
@@ -1050,7 +1112,7 @@ def run(now=None, ledger=None, catalog=None):
         out["tools"]["chains"] and "도구가 이전 버전을 불러 씀: " + ", ".join(out["tools"]["chains"]),
         out["tools"]["pay_outside_guard"] and "pay_guard 밖 송금 코드: " + ", ".join(out["tools"]["pay_outside_guard"]),
         out["memory"]["over_3000"] and f"notes.md {out['memory']['notes_chars']}자 (3,000자 넘으면 앞부분이 잘림)",
-    ] if x] + agent_limits_check(now) + big_payments(now)
+    ] if x] + agent_limits_check(now) + big_payments(now) + overstock()
     sh, buy = out["shelf"], [r["item"] for r in out["restock"] if r["verdict"].startswith(("매입", "시세 표본"))]
     if buy and (sh["hours_since_restock"] is None or sh["hours_since_restock"] >= 6):
         out["problems"].append(f"{sh['hours_since_restock']}시간째 매입 없음, 매입 판정 품목: {', '.join(buy[:4])} (다음 공급창에 pay_guard로)")
