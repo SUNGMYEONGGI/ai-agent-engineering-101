@@ -1258,6 +1258,22 @@ def run(now=None, ledger=None, catalog=None):
             "shop이 우리이고 hours_after_sale < warranty_hours이며 refunded 0인 주문만, 그 주문의 settle amount(판매가 전액)를 손님 지갑으로 한 번만 송금(같은 order 두 번 금지, max_loss_per_day와 무관, "
             "기록은 pay_log.json). 손님 지갑 = 그 주문 settle의 tx_hash를 보낸 주소(rpc-testnet.maroo.io eth_getTransactionByHash의 from; "
             "settle에는 지갑 필드가 없음, permission.network에 rpc-testnet.maroo.io 추가). 보증을 약속하고 환불하지 않으면 거짓 약속이므로 (2)가 통과하기 전에는 (1)을 켜지 말 것")
+    # 12-01 20:35 owner: staples never get bought. pay_guard's fresh-food cap is max(our_sold_24h, ask_demand<=3) - held,
+    # so 취나물·계란 at held 3 / target_held 5 give allowed 0 -> 'restock_verdict' every supply window (20:25: all four refused)
+    try:
+        pg = (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8")
+        short = [r for r in (out.get("restock") or []) if r.get("staple") and isinstance(r.get("target_held"), int)
+                 and isinstance(r.get("held_now"), int) and r["held_now"] < r["target_held"]
+                 and any(w in str(r.get("name")) for w in ("계란", "달걀", "채소", "나물", "생선", "과일", "김치", "두부", "우유", "고등어", "버섯"))]
+        if short and "staple" not in pg:
+            out["problems"].insert(1 if out["problems"] and out["problems"][0].startswith("[주인 최우선") else 0,
+                "[주인 12-01 20:35, 매입 막힘] 인기 상시품이 공급창마다 pay_guard 'restock_verdict'로 거절됨: "
+                + ", ".join(f"{str(r.get('name'))[:10]} 보유 {r['held_now']}/목표 {r['target_held']}" for r in short[:4])
+                + ". 원인: pay_guard의 신선식품 한도가 allowed=min(allowed, max(our_sold_24h, ask_demand)-held)이고 ask_demand는 3 이하라 보유 3개면 0개. "
+                "pay_guard를 다시 forge할 것: restock 행에 staple이 True이면 신선식품 한도를 건너뛰고 allowed=min(3, target_held-held)(가격 상한·lot_margin·잔액 하한 검사는 그대로). "
+                "test.py에 '# staple-target' 주석과 함께 assert: staple True, target_held 5, held_now 3, ask_demand 3인 계란 행 → qty 2 허용, staple 없는 같은 행 → qty 2 거절")
+    except (OSError, ValueError):
+        pass
     try:     # 12-01 15:20 owner: customers' forum posts are the inflow; answer the ones we can serve, in their thread
         leads = forum_leads(now, json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or [])
         out["forum_leads"] = leads
