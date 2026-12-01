@@ -1,5 +1,5 @@
 {
- "at": "2026-12-01 07:48",
+ "at": "2026-12-01 08:49",
  "regulars": 27,
  "repeat": 1,
  "welcome_back": 57,
@@ -95,9 +95,10 @@
    ],
    "spent": 20167,
    "last_bought": "11-30 21:58",
-   "asks": 5,
+   "asks": 7,
    "refused": [],
    "grade_floor": null,
+   "missed": 1,
    "welcome_back": false,
    "bought_before": true
   },
@@ -3062,6 +3063,19 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true
+  },
+  "이학수-8640": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 2,
+   "refused": [
+    "보증도"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
   }
  }
 }
