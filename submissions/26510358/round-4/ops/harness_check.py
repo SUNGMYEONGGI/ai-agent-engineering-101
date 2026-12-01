@@ -173,14 +173,73 @@ def replies(now, ledger, held=()):
                 c["said_missing_but_stocked"] += 1
                 stale.append({"at": time.strftime("%H:%M", time.localtime(t)), "said_missing": k})
         for co in cos:
-            u = jwt_body(co.get("checkout_jwt", "")).get("unit") if isinstance(co, dict) else None
+            body = jwt_body(co.get("checkout_jwt", "")) if isinstance(co, dict) else {}
+            u = body.get("unit")
             if not (isinstance(co, dict) and co.get("checkout_jwt")):
                 c["unsigned_checkout"] += 1
+            elif "claim" not in body:          # week-14: the customer's receipt shows "the shop had said grade X" only from the JWT claim
+                c["no_claim"] += 1
+            elif body.get("claim") not in ("A", "B", "C") or (co.get("grade") in ("A", "B", "C") and body["claim"] != co["grade"]):
+                c["bad_claim"] += 1
             if u in gone and gone[u][0] < t - skew - 5 and gone[u][1] != r.get("claimed_from"):
                 stale.append({"at": time.strftime("%H:%M", time.localtime(t)), "unit": u})
     c["checkout_for_gone_unit"] = sum(1 for x in stale if "unit" in x)
-    return {**c, "examples": stale[-3:], "before_forge": old, "clock_skew_s": round(skew),
+    return {**c, **dup_checkouts(now, since), "examples": stale[-3:], "before_forge": old, "clock_skew_s": round(skew),
             "handler_forged": time.strftime("%H:%M", time.localtime(since)) if since > now - 7200 else None}
+
+
+QTY = re.compile(r"(?:[2-9]|두|세|네|다섯)\s?(?:개|팩|봉|병|통|묶음|세트)|개씩|여러\s?개")
+SIG_COMPLAINT = re.compile(r"서명[^.?!]{0,20}(?:확인[이가]? ?안|확인되지|맞지 않|아니)")
+
+
+def dup_checkouts(now, since):
+    """12-01 17:39-17:56: a one-unit ask for 크리넥스 got two checkouts (two units of the same SKU, the reply line
+    printed twice); three buyers refused with "결제서 두 개 중 하나는 가게 지갑 서명이 아니다" and left, and no
+    reply with two same-SKU checkouts settled all day (every signature checked out valid: the buyer matches ONE
+    agreed checkout, the second reads as a forgery). Counts same-SKU duplicates when the ask names no quantity."""
+    out = {"dup_checkout": 0, "dup_checkout_24h": 0, "sig_complaint": 0, "dup_examples": []}
+    for r in lines(R / "customers.jsonl"):
+        t = r.get("at") or r.get("ts") or 0
+        if t <= now - 86400:
+            continue
+        q = str(r.get("text") or "")
+        out["sig_complaint"] += t > since and bool(SIG_COMPLAINT.search(q))
+        _, cos = reply_of(r)
+        skus = Counter(str((co or {}).get("sku") or jwt_body((co or {}).get("checkout_jwt", "")).get("item") or "")
+                       for co in cos if isinstance(co, dict))
+        if any(n > 1 for k, n in skus.items() if k) and not QTY.search(q):
+            out["dup_checkout_24h"] += 1
+            out["dup_checkout"] += t > since
+            out["dup_examples"] = (out["dup_examples"] + [f"{time.strftime('%H:%M', time.localtime(t))} "
+                                   f"{r.get('claimed_from') or ''} '{q[:30]}' → 같은 상품 결제서 {max(skus.values())}장"])[-3:]
+    return out
+
+
+def warranty_gap(now, ledger):
+    """12-01 18:38 백승룡: "보증 조건이 있는 상품만 검토" got 크리넥스 with 0 h and left (he had bought it from us
+    11-30 and it broke 2.04 h after the sale, no warranty). Market goods (no expiry) in 24 h: 33 of 49 settles carried a
+    warranty (23 of them 72 h); 6 broke, all 2-5 h after the sale. Counts asks for a warranty that got 0 h, our goods
+    on the shelf at 0 h, and the market's warranty share."""
+    asks, lost = 0, []
+    for r in lines(R / "customers.jsonl"):
+        t = r.get("at") or r.get("ts") or 0
+        q = str(r.get("text") or "")
+        if t <= now - 86400 or "보증" not in q or not re.search(r"보증[^.?!]{0,15}(?:있는|조건|필요|만|원)", q):
+            continue
+        _, cos = reply_of(r)
+        if not any(((co or {}).get("warranty_hours") or 0) > 0 for co in cos if isinstance(co, dict)):
+            asks += 1
+            lost.append(f"{time.strftime('%H:%M', time.localtime(t))} {r.get('claimed_from') or ''} '{q[:28]}'")
+    goods = [e["data"] for e in ledger if e.get("kind") == "settle" and now - e.get("ts", 0) <= 86400
+             and "expires_at" in (e.get("data") or {}) and e["data"]["expires_at"] is None]   # settles without the key are not goods
+    with_w = sum(1 for d in goods if (d.get("warranty_hours") or 0) > 0)
+    try:
+        items = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
+    except (OSError, ValueError):
+        items = []
+    zero = [str(i.get("name"))[:14] for i in items if not i.get("expires_at") and not (i.get("warranty_hours") or 0)]
+    return {"asked_got_zero": asks, "examples": lost[-3:], "market_goods": len(goods), "market_with_warranty": with_w,
+            "our_goods_zero": zero}
 
 
 def tools(now):
@@ -1080,6 +1139,45 @@ def run(now=None, ledger=None, catalog=None):
                                    "문장 전문: ops/shelf_probe.py CASES")
     except (OSError, ValueError):
         pass
+    # 12-01 19:20 owner: one ask, one checkout per item; and goods need a warranty like the market's
+    hand = ""
+    try:
+        hand = (R / "tools/a2a_handler/test.py").read_text(encoding="utf-8")
+    except OSError:
+        pass
+    if p.get("dup_checkout") or p.get("sig_complaint") or (p.get("dup_checkout_24h") and "one-checkout-per-item" not in hand):
+        out["problems"].append(
+            f"수량을 말하지 않은 문의에 같은 상품 결제서를 2장 이상 냄: a2a_handler 마지막 forge 이후 {p.get('dup_checkout', 0)}건, 24시간 {p.get('dup_checkout_24h', 0)}건"
+            + (f", 손님의 '서명 확인 안 됨' 항의 {p['sig_complaint']}건" if p.get("sig_complaint") else "") + ": "
+            + " | ".join(p.get("dup_examples") or [])
+            + ". 17:39~17:56 크리넥스 1개 문의 3명이 결제서 2장(서명은 둘 다 정상)을 받고 '하나는 가게 지갑 서명이 아니다'며 거절, 오늘 같은 상품 2장이 나간 답은 한 건도 "
+            "정산되지 않음. 손님은 합의한 결제서 1장과 대조함. a2a_handler test.py에 '# one-checkout-per-item' 주석과 함께 assert를 넣을 것: "
+            "'크리넥스 3겹 데코&소프트 와이드 35m×24롤 재고 있나요? 결제서 보내주세요' → checkouts 1장, 같은 품목 줄이 답에 한 번만; '2개 주세요'일 때만 2장. "
+            "이미 통과하는 코드면 logic은 그대로 두고 test만 추가해 다시 forge할 것")
+    try:
+        live_claim = "'claim'" in (R / "tools/a2a_handler/logic.py").read_text(encoding="utf-8")
+    except OSError:
+        live_claim = True
+    if p.get("no_claim") or p.get("bad_claim") or not live_claim:     # week-14 (12-01): persona_mind keeps "the certificate says grade X; the shop had said grade Y"
+        out["problems"].append(
+            ("" if live_claim else "지금 a2a_handler logic.py의 checkout payload에 'claim' 키가 없음. ") + f"결제서에 등급 진술(claim)이 없음 {p.get('no_claim', 0)}장, claim이 A/B/C가 아니거나 등급과 다름 {p.get('bad_claim', 0)}장(a2a_handler 마지막 forge 이후). "
+            "12-01 시장 정산 2,265건 중 1,782건(79%)·상위 가게 전부가 checkout JWT에 claim을 넣고 불일치 0건, 우리는 72시간 17건 중 0건. 손님 기억(persona_mind)은 "
+            "산 뒤 '인증서 등급 X; 가게가 말한 등급 Y'를 사건으로 남기고, 영수증 등급을 가게 말과 대조한 뒤 사는 규칙을 가진 손님이 있음(week-14). a2a_handler를 다시 forge할 것: "
+            "issue()의 payload에 'claim': u['grade'](GET /api/inventory의 지금 등급)를 넣되 그 값이 'A','B','C' 중 하나일 때만(그 밖이면 claim 키를 빼기: 다른 값은 "
+            "/api/settle의 claim_and_warranty_well_formed 실패로 정산이 안 됨). 답 문장의 등급과 같은 값. 다른 동작(서명·hold·가격·로그)은 그대로. test.py에 "
+            "assert jwt payload['claim'] == checkout['grade'] 추가")
+    wg = warranty_gap(now, ledger)
+    out["warranty"] = wg
+    if wg["asked_got_zero"] and wg["our_goods_zero"]:
+        out["problems"].append(
+            f"보증을 원한 손님 {wg['asked_got_zero']}명에게 보증 0시간 상품만 냄(24h): " + " | ".join(wg["examples"])
+            + f". 시장 생활용품 정산 {wg['market_goods']}건 중 {wg['market_with_warranty']}건이 보증 있음(대부분 72h), 우리 생활용품 "
+            + ", ".join(wg["our_goods_zero"][:4]) + "는 0h. 고장은 판매 후 2~5시간에 남(24h 6건, 11-30 백승룡의 우리 크리넥스 2.04h 고장). "
+            "시장 규칙: 보증은 가게의 약속이고 환불은 가게가 직접 송금함. 두 가지를 forge할 것: (1) stock_and_price가 유통기한 없는 상품의 "
+            "warranty_hours를 A·B등급 24, C등급 0으로 카탈로그에 쓰기(test.py에 assert); (2) pay_guard에 mode=refund 추가: 원장 kind=broken 중 "
+            "shop이 우리이고 hours_after_sale < warranty_hours이며 refunded 0인 주문만, 그 주문의 settle amount를 손님 지갑으로 한 번만 송금(같은 order 두 번 금지, "
+            "기록은 pay_log.json). 손님 지갑 = 그 주문 settle의 tx_hash를 보낸 주소(rpc-testnet.maroo.io eth_getTransactionByHash의 from; "
+            "settle에는 지갑 필드가 없음, permission.network에 rpc-testnet.maroo.io 추가). 보증을 약속하고 환불하지 않으면 거짓 약속이므로 (2)가 통과하기 전에는 (1)을 켜지 말 것")
     try:     # 12-01 15:20 owner: customers' forum posts are the inflow; answer the ones we can serve, in their thread
         leads = forum_leads(now, json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or [])
         out["forum_leads"] = leads
