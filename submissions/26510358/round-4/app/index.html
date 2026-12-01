@@ -897,6 +897,17 @@ b.pos,.aff b.pos{color:var(--ok)}b.neg,.aff b.neg{color:var(--fail)}
 .claims{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .claims li{display:flex;gap:var(--s2);align-items:baseline;font-size:var(--fs-sm)}.claims li>span:last-child{min-width:0}
 .claims .badge2{min-width:44px;justify-content:center;flex:none}
+.prop{margin-top:2px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--primary) 35%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--primary) 6%,var(--raised));min-width:0}
+.prop .ph{display:flex;gap:8px;align-items:baseline;min-width:0}
+.prop .ph b{font-size:15px;font-weight:650;overflow-wrap:anywhere;min-width:0}
+.prop .pk{flex:none;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--primary);color:var(--primary-ink)}
+.prop .pb{margin-top:6px;font-size:14px;color:var(--text-soft);overflow-wrap:anywhere}
+.prop .pcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.prop .pc{min-height:34px;padding:6px 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--raised);color:var(--text);font-size:13.5px;font-weight:550;max-width:100%;overflow-wrap:anywhere;text-align:left;cursor:pointer}
+.prop .pc:not(:disabled):hover{border-color:var(--primary)}
+.prop .pc.on{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.prop .pc:disabled{cursor:default}.prop .pc:disabled:not(.on){opacity:.45}
+.prop .pdone{margin-top:8px;font-size:12px;color:var(--text-mute)}
 .claims small{display:block;font-size:11px;color:var(--text-mute)}
 </style>
 </head>
@@ -1564,6 +1575,29 @@ function cardHtml(m, extra = '') {
   return `<article class="card${extra}"><div class="ch"><b>${esc(m.title)}</b><time>${hhmm(m.ts)}</time></div>` +
     `<ul>${String(m.text).split('\n').filter(Boolean).map(l => `<li>${esc(l)}</li>`).join('')}</ul></article>`;
 }
+// A proposal: the agent speaks first (app_say) with "[제안]" on its first line, a title, the reason and numbered
+// choices. It shows as a card with its choices as buttons; a choice goes back as a thread reply to that message, so the
+// agent knows which proposal it answers, and the card then shows what the owner picked.
+const PROP = /^\s*\[제안\]\s*/;
+function proposal(m) {
+  if (m.who !== 'agent' || !m.first || !PROP.test(m.text || '')) return null;
+  const choices = [], body = [];
+  m.text.replace(PROP, '').split('\n').forEach(l => { const c = l.match(/^\s*\d+[.)]\s+(.{1,40})$/); c ? choices.push(c[1].replace(/\*\*/g, '').trim()) : l.trim() && body.push(l) });
+  return {title: body[0] || '제안', text: body.slice(1).join('\n'), choices: choices.slice(0, 4)};
+}
+function propHtml(m, p, threads) {
+  const k = rootKey(m), mine = (threads.get(k) || []).find(isMine), sending = pending.find(x => x.thread === k);
+  const picked = mine ? String(mine.text).split('\n').at(-1).trim() : sending ? sending.text : '';
+  return `<article class="prop"><div class="ph"><span class="pk">제안</span><b>${esc(p.title)}</b></div>` +
+    (p.text ? `<div class="pb">${md(p.text)}</div>` : '') +
+    (p.choices.length ? `<div class="pcs">${p.choices.map(c => `<button type="button" class="pc${picked === c ? ' on' : ''}" data-root="${esc(k)}"` +
+      `${picked ? ' disabled' : ''}>${esc(c)}</button>`).join('')}</div>` : '') +
+    (picked ? `<div class="pdone">${sending && !mine ? '보내는 중' : '답함'}: ${esc(picked)}</div>` : '') + '</article>';
+}
+function answerProposal(root, choice) {
+  const r = split(allItems()).main.find(m => rootKey(m) === root);
+  if (r) send(`[스레드 답장 · ${rootTag(r)}]\n${choice}`, root, choice);
+}
 function repliesLink(key, threads) {
   const rs = (threads.get(key) || []).filter(r => r.text !== BUSY);
   return rs.length ? `<button type="button" class="thlink" data-root="${esc(key)}"><b>답글 ${rs.length}개</b><span>${hhmm(rs.at(-1).ts)}</span></button>` : '';
@@ -1633,10 +1667,11 @@ function draw() {
       const prevMine = items[i - 1] && isMine(items[i - 1]) && m.who === 'agent' && m.ts - items[i - 1].ts < 600 ? items[i - 1] : null;
       const live = m.who === 'card' ? '' : traceFor(m);
       const past = !live && prevMine ? `<details class="xt" data-from="${Math.floor(prevMine.ts)}" data-to="${Math.ceil(m.ts)}"><summary>그 사이 에이전트 기록</summary></details>` : '';
-      const body = m.who === 'card' ? cardHtml(m) : live + past + `<div class="bub">${md(m.text)}</div>`;
+      const prop = proposal(m);
+      const body = m.who === 'card' ? cardHtml(m) : prop ? live + propHtml(m, prop, threads) : live + past + `<div class="bub">${md(m.text)}</div>`;
       h = `<div class="item msgrow ag${cont ? ' cont' : ''}" data-root="${k}" data-text="${esc(m.text || '')}">` + `<div class="mrow"><span class="av">${cont ? '' : AV}</span><div class="mcol">` +
         (cont ? '' : `<div class="mname">${esc(other ? m.who : '호가')}</div>`) +
-        (m.first ? `<div class="mk first"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a6 6 0 0 0-6 6v4l-2 3v1h16v-1l-2-3V8a6 6 0 0 0-6-6zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z"/></svg>먼저 알림</div>` : '') +
+        (m.first && !prop ? `<div class="mk first"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a6 6 0 0 0-6 6v4l-2 3v1h16v-1l-2-3V8a6 6 0 0 0-6-6zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z"/></svg>먼저 알림</div>` : '') +
         body + foot + repliesLink(rootKey(m), threads) + '</div></div></div>';
     }
     parts.push([ckey(m), h]);
@@ -1669,7 +1704,7 @@ function notifyNew(newParts, items) {
   if (!document.hidden || !notifyOn() || !('Notification' in window) || Notification.permission !== 'granted') return;
   const keys = new Set(newParts.map(x => x[0]));
   for (const m of items.filter(m => keys.has(ckey(m)) && (m.who === 'agent' || m.who === 'card') && m.text !== BUSY)) {
-    try { const n = new Notification(m.first ? '호가가 먼저 알림' : m.who === 'card' ? m.title : '호가', {body: String(m.text).slice(0, 140), tag: ckey(m), icon: '/icon.svg'});
+    try { const n = new Notification(proposal(m) ? '호가의 제안' : m.first ? '호가가 먼저 알림' : m.who === 'card' ? m.title : '호가', {body: String(m.text).slice(0, 140), tag: ckey(m), icon: '/icon.svg'});
           n.onclick = () => { window.focus(); n.close() } } catch (e) {}
   }
 }
@@ -1695,9 +1730,10 @@ $('log').addEventListener('toggle', async e => {
 }, true);
 // one delegated handler for the log: threads, copy, send again, a customer's name
 $('log').addEventListener('click', e => {
-  const t = e.target.closest('.thlink,.cp,.again,.custlink');
+  const t = e.target.closest('.thlink,.cp,.again,.custlink,.pc');
   if (!t) return;
-  if (t.classList.contains('thlink')) openThread(t.dataset.root);
+  if (t.classList.contains('pc')) { if (!t.disabled) answerProposal(t.dataset.root, t.textContent) }
+  else if (t.classList.contains('thlink')) openThread(t.dataset.root);
   else if (t.classList.contains('again')) { if (t.dataset.fail) { const x = failed.splice(+t.dataset.fail, 1)[0]; drawn = ''; send(x.text) } else if (t.dataset.ask) send(t.dataset.ask) }
   else if (t.classList.contains('custlink')) openCustomer(t.dataset.w);
   else { const it = t.closest('.item'); navigator.clipboard && navigator.clipboard.writeText(it.dataset.text || it.innerText); t.classList.add('done'); setTimeout(() => t.classList.remove('done'), 1200) }
@@ -1706,7 +1742,7 @@ $('log').addEventListener('click', e => {
 function quickReplies(items) {
   const q = $('quick'), last = items.at(-1);
   let opts = [];
-  if (last && last.who === 'agent' && !pending.length && !waiting && /[?？]|까요|골라|선택/.test(last.text)) {
+  if (last && last.who === 'agent' && !proposal(last) && !pending.length && !waiting && /[?？]|까요|골라|선택/.test(last.text)) {
     const pick = re => last.text.split('\n').map(l => l.match(re)).filter(Boolean).map(m => m[1].replace(/\*\*/g, '').trim());
     let lines = pick(/^\s*(?:\d+[.)]|[A-C][.)])\s+(.{1,40})$/);   // numbered choices first; bullets only when there are none
     if (lines.length < 2) lines = pick(/^\s*[-•*·]\s+(.{1,40})$/);
