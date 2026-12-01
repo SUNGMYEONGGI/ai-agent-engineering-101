@@ -83,32 +83,29 @@ def run(a,kit):
   nouns=list(dict.fromkeys(noun(p['name']) for p,_,_,_ in eligible))[:8];flash=any(z[3] for z in eligible)
   kinds=len({p['sku'] for p in products});scope='식품 %d종'%len(foods) if foods else '진열 %d종'%kinds
   headline=[DISCOUNT];cheapest={}
+  verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
   for p in products:
    key=(noun(p['name']),p['grade']);old=cheapest.get(key)
-   if old is None or p['price']<old['price']:cheapest[key]=p
-  rice=min((p for p in products if '쌀' in p['name']),key=lambda p:p['price'],default=None)
-  verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
+   if old is None or (((p['sku'],p['grade']) not in verified,p['price'])<((old['sku'],old['grade']) not in verified,old['price'])):cheapest[key]=p
   def priority(p):
    n=p['name'];popular=any(w in n for w in ('쌀','계란','취나물','둥굴레차')) or p['sku'] in top or p['sku'] in heroes
    return ((p['sku'],p['grade']) not in verified,not popular,0 if p['grade']=='B' else 1 if p['grade']=='A' else 2,p['price'])
   featured=sorted((p for p in cheapest.values() if p['grade'] in ('A','B')),key=priority)
-  lead=next((p for p in featured if (p['sku'],p['grade']) in verified),None)
   shown=set()
   def add_product(p):
    key=(noun(p['name']),p['grade'])
    if key not in shown:
     headline.append('%s %s등급 %s원'%(key[0],p['grade'],p['price']));shown.add(key)
-  if lead:add_product(lead)
-  if rice:add_product(rice)
   for p in featured:
    if len(shown)>=5:break
+   if not shown and (p['sku'],p['grade']) not in verified:break
    add_product(p)
   clear=sorted((p for p in cheapest.values() if p['grade']=='C'),key=lambda p:(p['expires_at'] or float('inf'),p['price']))
   if clear:
    parts=[]
    for p in clear[:3]:
     remaining='남은 %d시간'%max(0,int((p['expires_at']-now)/3600)) if p['expires_at'] else '기한 정보 없음'
-    if (noun(p['name']),p['grade']) in shown:parts.append('%s %s원 (%s)'%('위 쌀' if p is rice else '위 상품',p['price'],remaining))
+    if (noun(p['name']),p['grade']) in shown:parts.append('위 상품 %s원 (%s)'%(p['price'],remaining))
     else:parts.append('%s C등급 %s원 (%s)'%(noun(p['name']),p['price'],remaining));shown.add((noun(p['name']),p['grade']))
    headline.append('떨이 · '+' · '.join(parts))
   headline.append(scope)
