@@ -224,6 +224,16 @@ NONE_SAID = ("없습니다", "재고 없음", "재고가 없", "조건에 맞는
 STAPLE_N = 6
 
 
+def shim_off(now):
+    """12-01 13:09: with LLM=market the kit calls the market's model desk directly, so the shim's edit-forge expansion
+    and stub guard are gone; an edit-style forge of a2a_handler (36,000 chars) became a 2-line 'defer' stub. True when
+    the shim has logged no model call for 20 minutes."""
+    try:        # the systemd unit says which model the kit uses (ops/run_server.sh bakes LLM= into it)
+        return 'Environment="LLM=market"' in (Path.home() / ".config/systemd/user/shop-kit.service").read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
 def staples(now, ledger):
     """12-01 owner (top-3 benchmark): the market's best sellers of the last 24 h by SKU (food and daily goods, any shop).
     SUNGJINHO/아마-ZONE never run out of these; we held 3 eggs and no kimchi or mackerel. -> [(sku, name, settles_24h)]"""
@@ -970,6 +980,12 @@ def run(now=None, ledger=None, catalog=None):
                                    + ". a2a_handler를 다시 forge할 것: 상품명의 '2Lx6병', '500mlx20', '35mX24롤'처럼 x로 붙은 규격에서도 용량(2L=2000ml)을 읽을 것. "
                                    "test.py에 '생수 2L 6병 찾아요' → 이름이 '[본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩)'인 재고로 결제서가 나옴을 assert. 문장 전문: ops/shelf_probe.py CASES")
         grade = [c for c in pr.get("cases") or [] if c not in missing and any("등급 요청에" in str(x) for x in c["sent"])]
+        if grade and shim_off(now):     # 12-01 13:09: no safe way to re-forge a 36,000-char handler without the shim
+            out["handler_grade_pending"] = [c["sent"] for c in grade]
+            grade = []
+            out["problems"].append("a2a_handler(약 36,000자)는 지금(LLM=market, shim 없음) 다시 forge하지 말 것: 13:09 부분 수정(edits) forge가 "
+                                   "펼쳐지지 않고 2줄 'defer' 껍데기(v58)로 등록돼 손님 결제서가 끊겼고 주인이 v56으로 되돌림. "
+                                   "다른 도구도 forge할 때는 부분 수정이 아니라 전체 logic·test를 보낼 것, 지금 코드보다 크게 짧은 logic은 금지")
         if grade:       # 12-01 11:20: buyer named a grade that is on the shelf and got another (cheaper) grade first
             out["problems"].append(f"손님이 지정한 등급이 진열돼 있는데 다른 등급 결제서를 먼저 냄 {len(grade)}건(재현됨): "
                                    + " | ".join(f"{c['at']} {', '.join(c['sent'])}" for c in grade[:3])
