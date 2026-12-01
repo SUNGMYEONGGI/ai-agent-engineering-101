@@ -632,6 +632,40 @@ form:focus-within{border-color:var(--primary)}
 .tiles .hr.tile:nth-child(2n){border-left:1px solid var(--line)!important}.tiles .hr.tile[open]{border-left:0!important}
 .hr.tile summary{padding:10px 12px}.hr.tile summary b{font-size:16px}
 .hr.tile summary b{overflow:hidden;text-overflow:ellipsis}.hr.tile summary{min-width:0}
+.hr.tile[open] summary b{white-space:normal;overflow-wrap:anywhere}
+/* execution trace kept under the reply it led to, folded */
+.xt{font-size:12.5px;color:var(--text-mute);margin:0 0 2px}
+.xt summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:2px 8px 2px 6px;border-radius:999px;
+  border:1px solid var(--line);font-weight:600;transition:background var(--dur-1)}
+.xt summary::-webkit-details-marker{display:none}
+.xt summary::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--primary)}
+.xt summary::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform var(--dur-2) var(--ease)}
+.xt[open] summary::after{transform:rotate(45deg)}.xt summary:hover{background:var(--secondary)}
+.xt ol{list-style:none;margin:6px 0 4px;padding:0 0 0 10px;border-left:1px solid var(--line);display:grid;gap:3px}
+.xt li{display:flex;align-items:center;gap:8px;min-width:0}.xt li i{width:6px;height:6px;border-radius:50%;flex:none}
+.xt li b{flex:none;font-weight:600;color:var(--text-soft)}.xt li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xt small{display:block;font-size:11px;margin-top:2px}
+/* the strip folds to one summary line */
+.fcap{display:flex;align-items:center;justify-content:center;gap:4px}
+.dfold{flex:none;width:28px;height:28px;margin:-6px -6px -6px 0;display:grid;place-items:center;border:0;background:none;border-radius:8px;color:var(--text-mute)}
+.dfold:hover{background:var(--hover)}
+#desk.fold>*{display:none}
+#desk.fold>.mini,#desk.fold>.alert{display:flex}
+.mini{align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;border:0;background:none;padding:4px 0;font-size:13px;color:var(--text-mute);width:100%}
+.mini::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+.kpis>span{cursor:pointer;transition:background var(--dur-1)}.kpis>span:hover{background:var(--hover)}
+#desk .funnel{cursor:pointer}
+/* harness: legend filters the dot matrix */
+.legend button{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line);background:none;border-radius:999px;padding:3px 10px;font-size:12px;color:var(--text-soft);min-height:28px}
+.legend button[aria-pressed=true]{border-color:var(--primary);color:var(--primary)}
+.legend button.off{opacity:.5}
+.bars i.dim{opacity:.18}
+.step summary b small{font-weight:500;color:var(--text-mute)}
+/* experiments: rows split by rules, opened for detail */
+.exp{background:none;border-radius:0;padding:12px 0;margin:0;border-top:1px solid var(--line)}
+.exp summary{list-style:none;cursor:pointer;display:grid;gap:3px}.exp summary::-webkit-details-marker{display:none}
+.exp summary b{font-weight:600}.exp summary small{font-size:13px;color:var(--text-mute)}
+.exp[open] summary small{display:none}
 </style>
 </head>
 <body>
@@ -810,7 +844,8 @@ function drawDesk() {
       return (i ? `<span class="arr"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>${r != null ? `<small>${r}%</small>` : ''}</span>` : '') +
         `<span class="st st-${k}${f.blocked === k ? ' bad' : ''}"><small>${esc(label)}</small><b>${num(f[k])}</b></span>` }).join('') + '</button>'
     : '<div class="meter">FUNNEL 줄이 아직 없습니다. 에이전트의 다음 실행 뒤에 보입니다.</div>';
-  if (f) h += `<p class="fcap">최근 60분 집계 · ${esc(String(f.at || '').slice(11, 16))} 기준 · 화살표 아래는 앞 단계 대비 비율</p>`;
+  h += `<p class="fcap">${f ? `최근 60분 집계 · ${esc(String(f.at || '').slice(11, 16))} 기준 · 화살표 아래는 앞 단계 대비 비율` : ''}` +
+    `<button type="button" class="dfold" id="dfold" aria-label="지표 접기"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button></p>`;
   const mk = desk.market || {}, hi = mk.history || [], prev = hi.length > 1 ? hi[hi.length - 2][1] : null, d = prev && mk.rank ? prev - mk.rank : 0;
   const pct = t.cap ? Math.min(100, t.today / t.cap * 100) : 0, end = untilEnd(l.round_end_estimate);
   h += `<button type="button" class="kpis" id="kpis" aria-label="가게 현황 열기">` +
@@ -823,7 +858,13 @@ function drawDesk() {
     `<span>토큰 <b>${Math.round(pct)}%</b></span>${end ? `<span>${esc(end)}</span>` : ''}</button>`;
   if (desk.stale) h += '<div class="meter">현황 서버에 닿지 못해 마지막 값을 보여 줍니다.</div>';
   $('desk').innerHTML = h;
+  $('desk').classList.toggle('fold', deskFold);
   if ($('stopband')) $('stopband').onclick = openSettings;
+  const fold = v => { deskFold = v; $('desk').classList.toggle('fold', v); try { localStorage.setItem('hermes-desk-fold', v ? '1' : '') } catch (e) {} };
+  $('dfold').onclick = () => fold(true);
+  $('mini').onclick = () => fold(false);
+  if ($('fun')) $('fun').onclick = () => openDashAt('chk');
+  $('kpis').querySelectorAll(':scope>span').forEach((s, i) => s.onclick = () => openDashAt(['rank', 'toks', 'toks'][i]));
   notifyAlerts((desk.alerts || []).concat(stopped(l) ? [{key: 'stop|' + (l.set_at || ''), text: '매입이 정지되었습니다. 에이전트는 송금하지 않습니다.'}] : []));
 }
 
@@ -936,16 +977,20 @@ function fillDash() {
   $('dashsub').textContent = (f ? `FUNNEL ${f.at} 기준 (최근 60분)` : 'FUNNEL 없음') +
     `, 처분 손실 ${num(desk.loss_today)} / ${num(l.max_loss_per_day)}`;
   const exps = (desk.experiments || []).slice().reverse();
+  const opened = new Set([...$('exps').querySelectorAll('details[open]')].map(d => d.dataset.at));
   $('exps').innerHTML = exps.length ? exps.map(e => {
     const tag = e.veto ? `<span class="tag veto">주인 거부: ${e.veto === 'stop' ? '중단' : '되돌리기'}</span>`
                        : `<span class="tag ${e.state}">${EXP_STATE[e.state] || e.state}</span>`;
     const live = e.state === 'open' && !e.veto;
-    return `<div class="exp"><div class="top"><span>${esc(e.at)} · ${esc((Object.fromEntries(desk.stages)[e.stage]) || e.stage || '')}</span>${tag}</div>` +
+    // list row: status and what changed; open it for the hypothesis, the judgement and the result
+    return `<details class="exp" data-at="${esc(e.at)}"${live || opened.has(e.at) ? ' open' : ''}><summary><span class="top"><span>${esc(e.at)} · ${esc((Object.fromEntries(desk.stages)[e.stage]) || e.stage || '')}</span>${tag}</span>` +
+      `<b>${esc(e.change || e.diff || '-')}</b>${live ? '' : `<small>${esc(e.result || '결과 없음')}</small>`}</summary>` +
       `<p><span>가설</span>${esc(e.diff || '-')}</p><p><span>바꾼 것</span>${esc(e.change || '-')}</p>` +
       (live ? `<p><span>판정</span>${esc(judgeLeft(e))}</p>` : `<p><span>결과</span>${esc(e.result || '-')}</p>`) +
       (live ? `<div class="veto"><button type="button" data-exp="${esc(e.at)}" data-act="stop">중단</button>` +
-              `<button type="button" data-exp="${esc(e.at)}" data-act="revert">되돌리기</button></div>` : '') + '</div>';
-  }).join('') : '<div class="none">아직 없습니다. 에이전트가 EXP 줄을 쓰면 여기에 보입니다.</div>';
+              `<button type="button" data-exp="${esc(e.at)}" data-act="revert">되돌리기</button></div>` : '') + '</details>';
+  }).join('') + '<p class="cap">결과는 실험 기간의 수치 변화입니다. 다른 원인이 섞였을 수 있어 실험 때문이라고 단정하지 않습니다.</p>'
+    : '<div class="none">아직 없습니다. 에이전트가 EXP 줄을 쓰면 여기에 보입니다.</div>';
   $('exps').querySelectorAll('.veto button').forEach(b => b.onclick = () => veto(b));
   const w = desk.winners || [], maxU = Math.max(1, ...w.map(r => parseInt(r.units) || 0));
   $('wins').innerHTML = w.length ? `<div class="vb">` + w.map(r => { const u = parseInt(r.units) || 0, us = r.shop === '우리';
@@ -994,6 +1039,14 @@ async function veto(b) {
   loadDesk();
 }
 function openDash() { fillDash(); $('dash').hidden = false }
+// a metric on the strip opens 가게 현황 at the section that explains it
+function openDashAt(id) {
+  openDash();
+  const sheet = $('dash').querySelector('.sheet'), el = $(id), h = el && el.previousElementSibling;
+  if (el) requestAnimationFrame(() => sheet.scrollTo({top: (id === 'rank' ? el : h || el).offsetTop - $('djump').offsetHeight - 12}));
+}
+let deskFold = false;
+try { deskFold = localStorage.getItem('hermes-desk-fold') === '1' } catch (e) {}
 $('dashbtn').onclick = openDash;
 $('av').onclick = openDash;
 $('av').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDash() } };
@@ -1263,7 +1316,7 @@ function draw() {
     } else if (isMine(m)) h = `<div class="item mine msgrow me${cont ? ' cont' : ''}" data-text="${esc(m.text)}"><div class="mcol"><div class="bub">${esc(m.text)}</div>${foot}</div></div>`;
     else {
       const other = m.who !== 'agent' && m.who !== 'card';
-      const body = m.who === 'card' ? cardHtml(m) : `<div class="bub">${md(m.text)}</div>`;
+      const body = m.who === 'card' ? cardHtml(m) : traceFor(m) + `<div class="bub">${md(m.text)}</div>`;
       h = `<div class="item msgrow ag${cont ? ' cont' : ''}" data-root="${k}" data-text="${esc(m.text || '')}">` + `<div class="mrow"><span class="av">${cont ? '' : AV}</span><div class="mcol">` +
         (cont ? '' : `<div class="mname">${esc(other ? m.who : '호가')}</div>`) +
         (m.first ? `<div class="mk first"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a6 6 0 0 0-6 6v4l-2 3v1h16v-1l-2-3V8a6 6 0 0 0-6-6zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z"/></svg>먼저 알림</div>` : '') +
@@ -1382,6 +1435,10 @@ function showConsent() {
   const args = Object.entries(c.args || {});
   $('cargs').innerHTML = args.length ? args.map(([k, v]) => `<div><span>${esc(k)}</span><span>${esc(typeof v === 'string' ? v : JSON.stringify(v))}</span></div>`).join('')
                                      : '<div><span>인자</span><span>없음</span></div>';
+  // money moves get the owner's current ceilings next to them, so the answer is made against the same numbers the agent sees
+  if (/pay|transfer|send|buy/i.test(c.name)) { const l = readLimits();
+    $('cargs').insertAdjacentHTML('beforeend', `<div><span>회당 한도</span><span>${num(l.max_pay_per_call)}</span></div>` +
+      `<div><span>하루 한도</span><span>${num(l.max_pay_per_day)}</span></div><div><span>되돌리기</span><span>송금 뒤에는 취소할 수 없습니다</span></div>`) }
   const answer = ok => { handled.add(c.id); miniapp.consent(c.id, ok); $('consent').hidden = true; $('consent').dataset.id = ''; };
   $('yes').onclick = () => answer(true);
   $('no').onclick = () => answer(false);
@@ -1389,7 +1446,7 @@ function showConsent() {
 
 miniapp.onState(s => {
   seen = Date.now();
-  view = s;
+  view = s; trackRuns();
   const name = s.agent || 'Agent';
   if ($('nm').textContent !== name) { $('nm').textContent = name; document.title = name; }
   draw(); status(); showConsent(); saveHist();
@@ -1419,6 +1476,7 @@ async function drawCustomers() {
     `<div><b>${pc(sm.returning)}</b><span>다시 온 손님 ${num(sm.returning)}</span></div>` +
     `<div><b>${pc(sm.bought)}</b><span>결제서 받음 ${num(sm.bought)}</span></div>` +
     `<div class="${sm.repeats ? 'bad' : ''}"><b>${num(sm.repeats)}</b><span>같은 답 반복</span></div></div>` +
+    `<p class="cap">라운드 전체 기록 기준. 다시 온 손님은 대화 2번 이상, 비율의 분모는 손님 ${num(sm.customers)}명</p>` +
     `<div class="opts csort">${Object.entries(CSORT).map(([k, v]) => `<button type="button" class="chip${k === csort ? ' on' : ''}" data-k="${k}" aria-pressed="${k === csort}">${v}</button>`).join('')}</div>` +
     (rows.length ? `<div class="clist">${rows.map((r, i) => `<button type="button" class="cust${i >= 25 ? ' more' : ''}" data-w="${esc(r.who)}">` +
       `<span class="cav">${esc(pname(r.who).slice(0, 1))}</span><span class="cbody"><span class="ctop"><b>${esc(pname(r.who))}</b>` +
@@ -1509,9 +1567,16 @@ function beat(h) {
     `<span>${loop.wake ? hhmm(loop.wake) + '에 깨어남' : (h.pulse || []).length + '걸음 / 1시간'}</span></div>` +
     (!(h.pulse || []).length ? `<p class="none bempty">지난 1시간 동안 움직임이 없습니다. ${loop.wake ? hhmm(loop.wake) + '에 다시 깨어납니다.' : ''}</p>` :
     `<div class="bars" role="img" aria-label="지난 60분 동안 ${(h.pulse || []).length}걸음">` +
-    cols.map(c => `<span>${c.slice(0, 8).map(k => `<i class="c-${k}"></i>`).join('')}</span>`).join('') + '</div>' +
-    `<div class="baxis"><span>60분 전</span><span>지금</span></div>` +
-    `<div class="legend">${used.map(k => `<span><i class="c-${k}"></i>${CAT[k]}</span>`).join('')}</div>`);
+    cols.map((c, i) => `<span title="${59 - i ? (59 - i) + '분 전' : '지금'}${c.length ? ', ' + [...new Set(c)].map(k => CAT[k] + ' ' + c.filter(x => x === k).length).join(' · ') : ', 움직임 없음'}">` +
+      c.slice(0, 8).map(k => `<i class="c-${k}${hcat && hcat !== k ? ' dim' : ''}"></i>`).join('') + '</span>').join('') + '</div>' +
+    `<div class="baxis"><span>60분 전</span><span>30분 전</span><span>지금</span></div>` +
+    `<div class="legend" role="group" aria-label="활동 유형으로 거르기">${used.map(k => `<button type="button" data-c="${k}" aria-pressed="${hcat === k}"${hcat && hcat !== k ? ' class="off"' : ''}>` +
+      `<i class="c-${k}"></i>${CAT[k]} ${cols.flat().filter(x => x === k).length}</button>`).join('')}</div>`);
+}
+let hcat = '';
+function drawBeat() {
+  $('hbeat').innerHTML = beat(hdata);
+  $('hbeat').querySelectorAll('.legend button').forEach(b => b.onclick = () => { hcat = hcat === b.dataset.c ? '' : b.dataset.c; drawBeat() });
 }
 function healthRow(r) {
   const bars = r.bars ? (() => { const max = Math.max(1, ...r.bars.map(b => b.n));
@@ -1524,14 +1589,18 @@ async function loadHarness() {
   try { hdata = await deskCall('harness') }
   catch (e) { $('hbeat').innerHTML = `<p class="none">하네스를 읽지 못했습니다: ${esc(e.message || e)}. 서버에서 run_server.sh restart 후 다시 열어 주세요.</p>`; return }
   $('hsub').textContent = hhmm(hdata.ts) + ' 기준, 열려 있는 동안 1분마다 갱신';
-  $('hbeat').innerHTML = beat(hdata);
+  drawBeat();
   const open = new Set([...document.querySelectorAll('#hhealth details[open]')].map(d => d.dataset.k));
   $('hhealth').className = 'tiles';
   $('hhealth').innerHTML = hdata.health.map(r => healthRow(r).replace('<details', `<details data-k="${esc(r.key)}"${open.has(r.key) ? ' open' : ''}`)).join('');
   let prev = '';
-  $('hsteps').innerHTML = hdata.steps.map((x, i) => { const [label, k] = act(x.action), t = hhmm(x.ts), show = t !== prev; prev = t;
-    return `<details class="step${i >= 6 ? ' more' : ''}"><summary><time>${show ? t : ''}</time><i class="c-${k}"></i><b>${esc(label)}</b><span>${esc(x.thought)}</span></summary>` +
-      `<p>${esc(x.thought)}${x.why ? '<br>이유: ' + esc(x.why) : ''}<br><small>${esc(x.action)}</small></p></details>` }).join('') + moreBtn(hdata.steps.length - 6);
+  // the same action back to back folds into one row with a count; opening it lists each step
+  const groups = [];
+  for (const x of hdata.steps) { const g = groups.at(-1); if (g && g[0].action === x.action) g.push(x); else groups.push([x]) }
+  $('hsteps').innerHTML = groups.map((g, i) => { const x = g[0], [label, k] = act(x.action), t = hhmm(x.ts), show = t !== prev; prev = t;
+    return `<details class="step${i >= 6 ? ' more' : ''}"><summary><time>${show ? t : ''}</time><i class="c-${k}"></i><b>${esc(label)}${g.length > 1 ? ` <small>×${g.length}</small>` : ''}</b><span>${esc(x.thought)}</span></summary>` +
+      g.map(y => `<p>${g.length > 1 ? `<small>${hhmm(y.ts)}</small> ` : ''}${esc(y.thought)}${y.why ? '<br>이유: ' + esc(y.why) : ''}</p>`).join('') +
+      `<p><small>${esc(x.action)}</small></p></details>` }).join('') + moreBtn(groups.length - 6);
   wireMore($('hsteps'));
   const top = Math.sqrt(Math.max(1, ...hdata.tools.map(t => t.uses || 0)));
   $('htools').innerHTML = hdata.tools.map(t => `<div class="tl"><span title="${esc(t.name)}"><i class="c-${act(t.name)[1]}"></i>${esc(act(t.name)[0])}</span>` +
@@ -1556,13 +1625,36 @@ function wireMore(root) { const b = root.querySelector('.morebtn'); if (b) b.onc
 $('hbtn').onclick = () => { if (!hdata) ['hbeat', 'hhealth', 'hsteps'].forEach(id => $(id).innerHTML = skel()); $('harness').hidden = false; loadHarness(); clearInterval(htimer); htimer = setInterval(loadHarness, 60000) };
 $('act').onclick = () => { fillActivity(); $('activity').hidden = false; loadActivity(); clearInterval(atimer); atimer = setInterval(() => document.hidden || loadActivity(), 15000) };
 
+// Execution trace that stays: the moves the page saw while the agent worked on a reply are kept and folded under that
+// reply. Only moves seen live in this page (react.jsonl has no per-reply link), so a reload shows none.
+const runs = [];
+const mvKey = x => x.action + '|' + x.thought;
+function trackRuns() {
+  for (const r of runs) if (!r.done) for (const x of (view.moves || []).slice().reverse())
+    if (!r.base.has(mvKey(x)) && !r.steps.some(s => mvKey(s) === mvKey(x))) r.steps.push(Object.assign({seen: Date.now() / 1000}, x));
+}
+function traceFor(m) {
+  for (const r of runs) if (r.done && !r.at && r.steps.length) {
+    const reply = allItems().find(x => x.who === 'agent' && x.text !== BUSY && x.ts >= r.t0 - 2 && x.ts <= r.t1 + 5);
+    if (reply) r.at = ckey(reply); else if (Date.now() / 1000 > r.t1 + 30) r.at = '-';   // no reply (busy): stop looking
+  }
+  const r = runs.find(r => r.at === ckey(m));
+  if (!r) return '';
+  const sec = Math.max(1, Math.round(r.t1 - r.t0));
+  return `<details class="xt"><summary>${r.steps.length}단계 실행 · ${sec < 60 ? sec + '초' : Math.round(sec / 60) + '분'}</summary><ol>` +
+    r.steps.map(s => { const [label, k] = act(s.action); return `<li><i class="c-${k}"></i><b>${esc(label)}</b><span>${esc(s.thought)}</span></li>` }).join('') +
+    `</ol><small>이 화면이 열려 있던 동안 본 움직임만 보입니다</small></details>`;
+}
 async function send(text, thread, shown) {
   text = text.trim();
   if (!text) return;
   pending.push({text: shown || text, thread, base: view.chat.filter(m => m.who === me).length + pending.length});
+  const run = thread ? null : {t0: Date.now() / 1000, base: new Set((view.moves || []).map(mvKey)), steps: []};
+  if (run) runs.push(run);
   waiting++; if (thread) waitingThread++; draw(); status();
   try { await miniapp.chat(text, me) } catch (e) {}
-  waiting--; if (thread) waitingThread--; draw(); status();
+  if (run) { trackRuns(); run.done = true; run.t1 = Date.now() / 1000 }
+  waiting--; if (thread) waitingThread--; drawn = ''; draw(); status();
 }
 
 const t = $('t');
