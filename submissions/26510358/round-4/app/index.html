@@ -670,22 +670,224 @@ form:focus-within{border-color:var(--primary)}
 .evd code{display:block;margin-top:4px;font:11.5px/1.5 var(--mono);color:var(--text-soft);overflow-wrap:anywhere}
 .rs .mono{font-size:11px;color:var(--text-mute)}
 .rs .vd{grid-row:auto;grid-column:1/3;justify-self:start;border-radius:10px;font-weight:500;line-height:1.45}
+/* ===== v3 design system (12-01 owner review): neutral text, petrol only for interaction, clear surface vs page,
+   8-12px radius, 4/8/12/16/24/32 spacing, one type scale, roles for button / segmented filter / chip / badge ===== */
+:root{--bg:#F2F4F3;--raised:#FFFFFF;--elev:#FFFFFF;--card:#F6F7F7;--hover:#EDF0EF;--line:#E1E5E3;--line-strong:#C9D0CD;
+  --text:#161C1B;--text-soft:#39423F;--text-mute:#59625F;--text-dis:#8A928F;
+  --primary:#146C70;--primary-hover:#10595D;--primary-ink:#FFFFFF;--secondary:#E3EFED;--accent:#B5652D;
+  --ok:#15803D;--warn:#B45309;--fail:#C53030;--info:#2563EB;--focus:#146C70;
+  --ev-customer:#2563EB;--ev-agent:#B5652D;--ev-tool:#7C3AED;--ev-exp:#B45309;--ev-owner:#146C70;--ev-review:#0F766E;
+  --st-m:#39423F;--st-i:#2563EB;--st-c:#B5652D;--st-s:#15803D;
+  --r-xs:6px;--r-sm:8px;--r-md:12px;--r-lg:16px;--r-sheet:20px;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--page-x:16px;
+  --fs-cap:12px;--fs-sm:13px;--fs-body:15px;--fs-lg:17px;--fs-xl:22px;--fs-metric:28px;
+  --shadow-1:0 1px 2px rgb(16 24 22/.06),0 1px 1px rgb(16 24 22/.04);--shadow-2:0 8px 24px -10px rgb(16 24 22/.22)}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1211;--raised:#161B1A;--elev:#1A201F;--card:#1D2322;--hover:#232A29;--line:#2A3230;
+  --line-strong:#3A4441;--text:#ECF0EF;--text-soft:#C6CECB;--text-mute:#9BA5A2;--text-dis:#6C7673;--primary:#5BBDB9;--primary-hover:#7ACDC9;
+  --primary-ink:#06201F;--secondary:#17302E;--accent:#E0A070;--ok:#4ADE80;--warn:#F5A524;--fail:#F87171;--info:#7AA7FF;--focus:#7ACDC9;
+  --ev-customer:#7AA7FF;--ev-agent:#E0A070;--ev-tool:#B79CFF;--ev-exp:#F5A524;--ev-owner:#5BBDB9;--ev-review:#5EEAD4;
+  --st-m:#C6CECB;--st-i:#7AA7FF;--st-c:#E0A070;--st-s:#4ADE80}}
+body{background:var(--bg);font-size:var(--fs-body);line-height:1.6;color:var(--text)}
+@media (min-width:600px){body{background:color-mix(in srgb,var(--bg) 85%,#000 15%)}}
+.app{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* sheets: page container, inner scroll, no scroll bleed to the page behind */
+body:has(.shade:not([hidden])) #scroll{overflow:hidden}
+.sheet{padding:var(--s2) var(--page-x) calc(var(--s5) + env(safe-area-inset-bottom));max-height:88dvh;overscroll-behavior:contain;
+  background:var(--bg);border-radius:var(--r-sheet) var(--r-sheet) 0 0}
+.sheet h3{font-size:var(--fs-xl);font-weight:700;letter-spacing:-.02em;margin:var(--s1) 0 var(--s1)}
+.sheet .sub{font-size:var(--fs-sm);color:var(--text-mute);margin:0 0 var(--s4)}
+.hs h4,.sheet h4{font-size:var(--fs-lg);font-weight:650;margin:var(--s5) 0 var(--s3);letter-spacing:-.01em}
+.cap,.cap2,.hfoot,.none{font-size:var(--fs-cap);color:var(--text-mute)}
+.box{background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s3) var(--s4)}
+/* header: compact row, state / current work / next run kept apart */
+header{flex-direction:row!important;align-items:center;gap:var(--s3);padding:calc(var(--s2) + env(safe-area-inset-top)) var(--page-x) var(--s2);
+  background:var(--raised);border-bottom:1px solid var(--line);position:relative}
+header .avatar{width:44px;height:44px;flex:none}header .avatar svg:first-child{width:28px;height:28px}
+header .ring{inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px)}
+.who{flex:1;min-width:0;display:grid;gap:1px}
+.hl{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.hl b{font-size:var(--fs-lg);font-weight:700;letter-spacing:-.01em;flex:none}
+header .status{border:0!important;background:none!important;padding:0!important;font-size:var(--fs-sm);color:var(--text-soft);gap:6px;min-width:0}
+header .status span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .doing{padding:0;text-align:left;font-size:var(--fs-cap);color:var(--text-mute)}
+header #askbtn{position:static}
+.hbtn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 var(--s3);border:1px solid var(--line-strong);border-radius:var(--r-sm);
+  background:var(--raised);font-size:var(--fs-sm);font-weight:600;color:var(--text-soft)}
+.hbtn b{font-variant-numeric:tabular-nums;color:var(--text)}.hbtn:hover{background:var(--hover)}
+/* status panel */
+#desk{padding:var(--s3) var(--page-x);gap:var(--s2);border-bottom:0;background:var(--bg)}
+.panel{background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s3);display:grid;gap:var(--s3)}
+.phead{display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-sm)}
+.phead b{font-weight:650;color:var(--text)}.phead .when{margin:0 0 0 auto;font-size:var(--fs-cap);color:var(--text-mute)}
+.phead button{border:0;background:none;padding:6px;margin:-6px;border-radius:var(--r-xs);color:var(--text-mute);display:grid;place-items:center;min-width:32px;min-height:32px}
+.phead button:hover,.pgo:hover{background:var(--hover)}
+.pgo{white-space:nowrap;display:inline-flex;align-items:center;gap:2px;border:0;background:none;font-size:var(--fs-cap);color:var(--text-mute);padding:4px 6px;border-radius:var(--r-xs);margin-left:auto}
+.fbox{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2)}
+.fbox button{display:grid;gap:2px;text-align:left;padding:var(--s2) 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--raised);min-width:0}
+.fbox button:hover{border-color:var(--line-strong);background:var(--card)}
+.fbox small{font-size:var(--fs-cap);color:var(--text-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbox b{font-size:22px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;color:var(--c)}
+.fbox .bad{border-color:color-mix(in srgb,var(--fail) 55%,transparent);background:color-mix(in srgb,var(--fail) 6%,var(--raised))}
+.fbox .bad small{color:var(--fail);font-weight:600}
+.conv{display:flex;justify-content:center;flex-wrap:wrap;gap:var(--s1) var(--s4);font-size:var(--fs-cap);color:var(--text-mute);font-variant-numeric:tabular-nums}
+.conv b{color:var(--text-soft);font-weight:650}.conv .bad b{color:var(--fail)}
+.mets{display:grid;grid-template-columns:1.1fr 1.2fr 1fr;gap:var(--s3);border-top:1px solid var(--line);padding-top:var(--s3)}
+.mets button{display:grid;gap:2px;align-content:start;text-align:left;border:0;background:none;padding:0;min-width:0;border-radius:var(--r-xs)}
+.mets small{font-size:var(--fs-cap);color:var(--text-mute);display:flex;align-items:center;gap:2px}
+.mets small svg{opacity:.7}
+.mets b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.mets b.big{font-size:var(--fs-metric);line-height:1.1}
+.mets b i{font-style:normal;font-size:var(--fs-sm);font-weight:500;color:var(--text-mute);margin-left:2px}
+.mets em{font-style:normal;font-size:var(--fs-cap);font-weight:700;margin-left:4px}.mets em.up{color:var(--ok)}.mets em.down{color:var(--fail)}
+.mets .note{font-size:11px;color:var(--text-mute)}
+.bar6{height:6px;border-radius:3px;background:var(--hover);overflow:hidden;margin-top:4px}.bar6 i{display:block;height:100%;background:var(--primary);border-radius:3px}
+.bar6.hot i{background:var(--fail)}
+.mini{background:var(--raised);border:1px solid var(--line)!important;border-radius:var(--r-md);padding:var(--s2) var(--s3)!important;color:var(--text-soft)}
+/* chat */
+#scroll{padding:var(--s4) var(--page-x) var(--s2)}
+.msgrow{margin-top:var(--s4)}.msgrow.cont{margin-top:var(--s1)}
+.me .bub,.me .bubble{border-radius:14px 14px 4px 14px;background:var(--secondary);color:var(--text);max-width:80%}
+.ag .mcol{max-width:90%}
+.mfoot{padding:2px 2px 0;font-size:var(--fs-cap)}
+.mk.sep{margin:var(--s5) 0 var(--s2);font-size:var(--fs-cap);font-weight:600;color:var(--text-soft)}
+.mk.sep::before,.mk.sep::after{background:var(--line-strong)}
+.mk.fail{color:var(--fail);font-weight:600;justify-content:flex-end}
+.card{border-radius:var(--r-md)}
+.xt summary{border-radius:var(--r-xs);border-color:var(--line);background:var(--raised)}
+/* input */
+footer{padding:var(--s2) var(--page-x) calc(var(--s2) + env(safe-area-inset-bottom));background:var(--bg);display:grid;gap:var(--s2)}
+form#f{border-radius:var(--r-md);border:1px solid var(--line-strong);background:var(--raised);padding:6px 6px 6px 14px;box-shadow:var(--shadow-1);transition:border-color var(--dur-1),box-shadow var(--dur-1)}
+form#f:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 16%,transparent)}
+textarea:focus,textarea:focus-visible{outline:none!important}
+#t{padding:7px 0;line-height:1.45}
+.send{width:36px;height:36px;border-radius:var(--r-sm)}
+.send:disabled{opacity:1;background:var(--hover);color:var(--text-dis)}
+.nowrun{display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-sm);color:var(--text-soft);padding:0 2px;min-width:0}
+.nowrun i{width:8px;height:8px;border-radius:50%;background:var(--primary);flex:none;animation:pulse 1.2s ease-in-out infinite}
+.nowrun span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nowrun button{border:0;background:none;padding:4px 6px;font-size:var(--fs-sm);font-weight:600;color:var(--primary);border-radius:var(--r-xs)}
+.quick{padding:0}.qr{border-radius:var(--r-sm);min-height:34px}
+.qr.sg{border-style:dashed;color:var(--text-mute)}
+.newmsg{top:-48px;border-radius:var(--r-sm)}
+/* floating tab bar */
+.tabs{margin:0;max-width:none;padding:4px;border-radius:var(--r-lg);gap:4px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow-2)}
+.tabs button{border-radius:var(--r-md);padding:6px 0 5px;min-height:48px;font-size:var(--fs-cap);font-weight:500;color:var(--text-mute)}
+.tabs button svg{width:22px;height:22px}
+.tabs button.on{background:var(--secondary);color:var(--primary);font-weight:700}
+/* roles: primary / secondary button, segmented filter, chip, badge */
+.btn2{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 var(--s4);border:1px solid var(--line-strong);
+  border-radius:var(--r-sm);background:var(--raised);font-size:var(--fs-sm);font-weight:600;color:var(--text)}
+.btn2:hover{background:var(--hover)}.btn2.wide{width:100%;margin-top:var(--s3)}
+.btn1{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;border:0;border-radius:var(--r-sm);background:var(--primary);color:var(--primary-ink);font-weight:650}
+.btn1:hover{background:var(--primary-hover)}.btn1:disabled{background:var(--hover);color:var(--text-dis)}
+.seg{display:flex;gap:2px;padding:3px;background:var(--hover);border-radius:var(--r-sm);overflow-x:auto;scrollbar-width:none;margin-bottom:var(--s3)}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:1 0 auto;min-height:34px;padding:0 var(--s3);border:0;background:none;border-radius:var(--r-xs);font-size:var(--fs-sm);font-weight:600;color:var(--text-mute);white-space:nowrap}
+.seg button[aria-selected=true]{background:var(--raised);color:var(--text);box-shadow:var(--shadow-1)}
+.opts .chip,.legend button{border-radius:var(--r-xs);min-height:32px;padding:4px 10px;font-size:var(--fs-cap)}
+.opts .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.badge2{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:650;padding:1px 6px;border-radius:var(--r-xs);white-space:nowrap}
+.b-ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}.b-warn{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.b-fail{background:color-mix(in srgb,var(--fail) 12%,transparent);color:var(--fail)}.b-mute{background:var(--hover);color:var(--text-soft)}
+.b-pri{background:var(--secondary);color:var(--primary)}
+.search{width:100%;min-height:40px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--raised);color:var(--text);font:inherit;font-size:var(--fs-sm);padding:0 var(--s3);margin-bottom:var(--s3)}
+.search:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 16%,transparent)}
+.jump{background:var(--bg);margin:0 calc(-1 * var(--page-x));padding:var(--s2) var(--page-x)}
+/* harness: health tiles as small containers */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);border:0}
+.hr.tile{border:1px solid var(--line)!important;border-radius:var(--r-sm);background:var(--raised)}
+.tiles .hr.tile:nth-child(2n){border-left:1px solid var(--line)!important}
+/* product recommendation */
+.recs{display:grid;gap:var(--s3)}
+.rec{background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s4);display:grid;gap:var(--s3)}
+.rec .rt{display:flex;gap:var(--s2);align-items:flex-start}.rec .rt div{flex:1;min-width:0}
+.rec .rt b{display:block;font-size:var(--fs-body);font-weight:650;line-height:1.4}.rec .rt code{font:11px var(--mono);color:var(--text-mute)}
+.rec .m3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2)}
+.rec .m3 div{display:grid;gap:0}.rec .m3 small{font-size:var(--fs-cap);color:var(--text-mute)}
+.rec .m3 b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.rec .m3 b.low{color:var(--warn)}
+.rec .m3 i{font-style:normal;font-size:11px;color:var(--text-mute)}
+.rec h5{margin:0 0 2px;font-size:var(--fs-sm);font-weight:650;color:var(--text-soft)}
+.rec p{margin:0;font-size:var(--fs-sm);color:var(--text-soft);line-height:1.55}
+.rec .why{border-top:1px solid var(--line);padding-top:var(--s3);display:grid;gap:var(--s2)}
+.unc{display:flex;gap:6px;align-items:center;font-size:var(--fs-sm);color:var(--warn);font-weight:600}
+.rec details summary{font-size:var(--fs-cap);color:var(--text-mute);cursor:pointer}.rec details p{font:11.5px/1.5 var(--mono);margin-top:4px}
+/* activity timeline */
+.tlv{position:relative}
+.tday{font-size:var(--fs-sm);font-weight:700;color:var(--text);margin:var(--s4) 0 var(--s2)}
+.tev{display:grid;grid-template-columns:28px 1fr;gap:var(--s3);position:relative;padding-bottom:var(--s4)}
+.tev::before{content:"";position:absolute;left:13px;top:30px;bottom:2px;width:1.5px;background:var(--line)}
+.tev:last-child::before{display:none}
+.tev .ic{width:28px;height:28px;border-radius:var(--r-sm);display:grid;place-items:center;color:var(--k);background:color-mix(in srgb,var(--k) 11%,var(--raised))}
+.tev .ic svg{width:16px;height:16px}
+.tev .tb{min-width:0}
+.tev .evh{display:flex;align-items:baseline;gap:var(--s2)}.tev .evh b{font-size:var(--fs-sm);font-weight:650;color:var(--k)}
+.tev .evh time{margin-left:auto;font-size:var(--fs-cap);color:var(--text-mute);font-variant-numeric:tabular-nums}
+.tev .evt{font-size:var(--fs-body);font-weight:600;margin-top:1px;overflow-wrap:anywhere}.tev .evt small{font:11px var(--mono);color:var(--text-mute);margin-left:6px;font-weight:400}
+.tev .tx{font-size:var(--fs-sm);color:var(--text-soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+.tev.open .tx{display:block}
+.tev .more+.more{margin-left:var(--s3);text-decoration:none}
+.tev .more{border:0;background:none;padding:4px 0;font-size:var(--fs-cap);font-weight:600;color:var(--primary)}
+.tev q{display:block;margin-top:6px;padding:6px 10px;border-radius:var(--r-sm);background:var(--card);color:var(--text-soft);quotes:none;font-size:var(--fs-sm);white-space:pre-wrap}
+.tev .ok{color:var(--ok);font-size:var(--fs-cap);font-weight:600}.tev .bad{color:var(--fail);font-size:var(--fs-cap);font-weight:600}
+.k-customer{--k:var(--ev-customer)}.k-say,.k-card{--k:var(--ev-agent)}.k-review{--k:var(--ev-review)}.k-tool{--k:var(--ev-tool)}.k-exp{--k:var(--ev-exp)}.k-owner{--k:var(--ev-owner)}
+/* customers */
+.csum{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);border:0;padding:0;margin-bottom:var(--s2)}
+.csum div{background:var(--raised)!important;border:1px solid var(--line)!important;border-radius:var(--r-sm)!important;padding:10px var(--s3)!important}
+.csum div+div{border-left:1px solid var(--line)!important}
+.csum b{font-size:22px}.csum span{font-size:var(--fs-cap)}.csum .bad{border-color:color-mix(in srgb,var(--warn) 50%,transparent)!important}
+.crow{display:flex;gap:var(--s2);align-items:center;margin-bottom:var(--s2)}.crow .opts{flex:1;margin:0;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+.crow select{min-height:32px;border:1px solid var(--line-strong);border-radius:var(--r-xs);background:var(--raised);color:var(--text);font:inherit;font-size:var(--fs-cap);padding:0 6px}
+.cust{align-items:center;border-top:1px solid var(--line);padding:var(--s3) 2px;border-radius:0}
+.cust::after{content:"";flex:none;width:7px;height:7px;border-right:1.5px solid var(--text-mute);border-bottom:1.5px solid var(--text-mute);transform:rotate(-45deg);margin-left:4px}
+.cav{width:36px;height:36px;font-size:15px;background:hsl(var(--h) 45% 92%);color:hsl(var(--h) 45% 30%)}
+@media (prefers-color-scheme:dark){.cav{background:hsl(var(--h) 30% 22%);color:hsl(var(--h) 60% 80%)}}
+.ctop b{font-size:var(--fs-body);font-weight:650}.ctop small{font:11px var(--mono);color:var(--text-mute)}
+.clast{font-size:var(--fs-sm);color:var(--text);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cmeta{font-size:var(--fs-cap)}
+/* tools */
+.tsum{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2);margin-bottom:var(--s3)}
+.tsum div{background:var(--raised);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px var(--s3);display:grid}
+.tsum small{font-size:var(--fs-cap);color:var(--text-mute)}.tsum b{font-size:22px;font-variant-numeric:tabular-nums}
+.tcard{background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);margin-bottom:var(--s2)}
+.tcard>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:32px 1fr auto;gap:var(--s3);padding:var(--s3) var(--s4)}
+.tcard>summary::-webkit-details-marker{display:none}
+.tcard .ti{width:32px;height:32px;border-radius:var(--r-sm);display:grid;place-items:center;background:var(--secondary);color:var(--primary)}
+.tcard .tn b{display:block;font-weight:650}.tcard .tn code{font:11px var(--mono);color:var(--text-mute)}
+.tcard .tn p{margin:4px 0 0;font-size:var(--fs-sm);color:var(--text-soft);line-height:1.5}
+.tcard .tst{display:grid;justify-items:end;gap:4px;align-content:start}
+.tcard .tfoot{grid-column:2/4;display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);font-size:var(--fs-cap);color:var(--text-mute);font-variant-numeric:tabular-nums}
+.tdet{border-top:1px solid var(--line);padding:var(--s3) var(--s4);display:grid;gap:var(--s3);font-size:var(--fs-sm)}
+.tdet h5{margin:0 0 4px;font-size:var(--fs-cap);font-weight:650;color:var(--text-mute)}
+.tdet ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.tdet li{display:flex;gap:var(--s2);align-items:baseline;overflow-wrap:anywhere}
+.tdet li time{flex:none;font-size:var(--fs-cap);color:var(--text-mute);font-variant-numeric:tabular-nums;min-width:72px}
+/* limits / usage */
+.use{display:grid;gap:var(--s2)}
+.use div{background:var(--raised);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px var(--s3);display:grid;gap:4px}
+.use .ut{display:flex;justify-content:space-between;font-size:var(--fs-sm)}.use .ut b{font-variant-numeric:tabular-nums}
+.use small{font-size:var(--fs-cap);color:var(--text-mute)}
+#sdiff{margin:4px 0 0;padding-left:18px;font-size:var(--fs-sm)}
+.setcard{border-radius:var(--r-md)}.stopbtn{border-radius:var(--r-sm)}.confirm{border-radius:var(--r-sm)}
+.actions button{border-radius:var(--r-sm)}
+.exp{padding:var(--s3) 0}
+.lims,.lmode{display:none}
 </style>
 </head>
 <body>
 <div class="app">
   <header>
     <div class="avatar" id="av" role="button" tabindex="0" aria-label="가게 현황 열기" title="가게 현황"><svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 9.5 6.5 6H13l3 3.5-3 3.5H6.5z"/><path d="M9 12.5 13.5 9H20l3 3.5-3 3.5h-6.5z" opacity=".85"/><circle cx="5.2" cy="9.5" r=".9" fill="var(--raised)"/></svg></div>
-    <div class="status" id="st"><span class="dot"></span><b>호가</b><span id="stt" class="sr">연결하는 중</span></div>
-    <p class="doing" id="doing" aria-live="polite"></p>
-    <b id="nm" hidden>Agent</b>
+    <div class="who"><div class="hl"><b id="nm">호가</b><span class="status" id="st"><span class="dot"></span><span id="stt">연결하는 중</span></span></div>
+      <p class="doing" id="doing" aria-live="polite"></p></div>
     <button class="btn" id="askbtn" type="button" hidden>질문<span class="badge" id="askn">1</span></button>
+    <button class="hbtn" id="toolsbtn" type="button" aria-label="도구 목록"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>도구</span><b id="toolsn"></b></button>
     <button id="dashbtn" type="button" hidden></button>
   </header>
   <div id="desk"></div>
   <div id="scroll"><div id="log"></div></div>
   <footer>
     <button type="button" class="newmsg" id="newmsg" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg><span></span></button>
+    <div class="nowrun" id="nowrun" hidden aria-live="polite"><i></i><span></span><button type="button" id="nowmore">상세 보기</button></div>
     <div class="quick" id="quick" hidden></div>
     <div class="replying" id="rp" hidden><span id="rpt"></span><button type="button" id="rpx" aria-label="답장 취소">✕</button></div>
     <form id="f">
@@ -696,8 +898,8 @@ form:focus-within{border-color:var(--primary)}
     </form>
     <nav class="tabs" aria-label="화면">
       <button type="button" class="on" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span>대화</span></button>
-      <button type="button" id="hbtn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>하네스</span></button>
-      <button type="button" id="act"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>활동</span></button>
+      <button type="button" id="hbtn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 14l3-3 3 3 4-5"/></svg><span>실행</span></button>
+      <button type="button" id="act"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>활동</span></button>
       <button type="button" id="set"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg><span>나</span></button>
     </nav>
   </footer>
@@ -719,12 +921,10 @@ form:focus-within{border-color:var(--primary)}
 <div class="shade" id="activity" hidden><div class="sheet hs" role="dialog" aria-modal="true" aria-labelledby="atitle">
   <div class="grip"></div>
   <h3 id="atitle">활동</h3>
-  <p class="sub" id="asub">이틀 동안 가게에서 일어난 일, 최근 것부터</p>
-  <div class="opts" id="afilter"></div>
+  <p class="sub" id="asub">에이전트의 최근 실행과 손님과의 대화</p>
+  <div class="seg" id="afilter" role="tablist" aria-label="활동 유형"></div>
+  <input type="search" class="search" id="aq" placeholder="활동 검색" aria-label="활동 검색">
   <div id="afeed"></div>
-  <h4>한도</h4>
-  <div class="lims" id="limitsview"></div>
-  <details class="fold"><summary><h4>이 앱이 에이전트에게 준 일</h4></summary><div id="apptools"></div></details>
   <div class="credit">Built with the agent market mini app kit, inspired by
     <a href="https://github.com/Q00/meshkit" target="_blank" rel="noopener">MeshKit</a> and
     <a href="https://github.com/Q00/ouroboros" target="_blank" rel="noopener">Ouroboros</a></div>
@@ -737,11 +937,12 @@ form:focus-within{border-color:var(--primary)}
 </div></div>
 <div class="shade" id="harness" hidden><div class="sheet hs" role="dialog" aria-modal="true" aria-labelledby="htitle">
   <div class="grip"></div>
-  <h3 id="htitle">하네스</h3>
+  <h3 id="htitle">실행 현황</h3>
+  <p class="sub">에이전트 루프(하네스)가 살아 있는지, 무엇을 했고 무엇이 바뀌었는지</p>
   <div class="beat" id="hbeat"></div>
   <h4>지금 상태</h4><div id="hhealth"></div>
   <h4>방금 한 일</h4><div id="hsteps"></div>
-  <h4>도구 사용</h4><div id="htools"></div>
+  <h4>도구 사용</h4><div id="htools"></div><button type="button" class="btn2" id="alltools">전체 도구 보기</button>
   <h4>바뀐 것</h4><div class="opts" id="hfilter"></div><div id="hchanges"></div>
   <p class="hfoot" id="hsub"></p>
 </div></div>
@@ -770,12 +971,23 @@ form:focus-within{border-color:var(--primary)}
 </div></div>
 <div class="shade" id="settings" hidden><div class="sheet hs" role="dialog" aria-modal="true" aria-labelledby="stitle">
   <div class="grip"></div>
-  <h3 id="stitle">주인 설정</h3>
-  <p class="sub">서버에 저장됩니다. 에이전트는 다음 실행 때 읽고, 토큰 상한은 바로 적용됩니다.</p>
+  <h3 id="stitle">나</h3>
+  <p class="sub">한도와 지시는 서버에 저장됩니다. 에이전트는 다음 실행 때 읽고, 토큰 상한은 바로 적용됩니다.</p>
+  <h4>오늘 사용량</h4><div id="usage"></div>
   <div id="sliders"></div>
   <p class="sub" id="lerr" hidden></p>
   <label class="field"><span>에이전트에게 남길 말</span><textarea id="lnote" placeholder="예: 오늘은 가구 재고를 늘리지 말 것"></textarea></label>
+  <div class="confirm" id="sconf" hidden><p><b>이렇게 바뀝니다</b></p><ul id="sdiff"></ul></div>
   <div class="actions"><button type="button" id="lcancel">닫기</button><button type="button" class="yes" id="lsave">저장</button></div>
+  <details class="fold"><summary><h4>앱이 에이전트에게 연 기능</h4></summary><p class="cap">이 앱이 열려 있는 동안 에이전트가 쓸 수 있는 기능입니다.</p><div id="apptools"></div></details>
+</div></div>
+<div class="shade" id="tools" hidden><div class="sheet hs" role="dialog" aria-modal="true" aria-labelledby="ttitle">
+  <div class="grip"></div>
+  <h3 id="ttitle">도구</h3>
+  <p class="sub" id="tsub">에이전트가 만든 도구와 상태</p>
+  <div id="tsum"></div>
+  <input type="search" class="search" id="tq" placeholder="도구 검색" aria-label="도구 검색">
+  <div id="tlist"></div>
 </div></div>
 <script src="/miniapp.js"></script>
 <script>
@@ -842,22 +1054,28 @@ function drawDesk() {
   const f = desk.funnel, t = desk.tokens || {}, l = desk.limits || {};
   let h = stopped(l) ? '<button type="button" class="alert stopband" id="stopband">매입 정지 중입니다. 에이전트는 송금하지 않습니다. 눌러서 다시 시작</button>' : '';
   h += (desk.alerts || []).map(a => `<div class="alert">${esc(a.text)}</div>`).join('');
-  // the funnel with the share that made it to the next stage between the steps
-  h += f ? `<button class="funnel" type="button" id="fun" aria-label="FUNNEL, 최근 60분">` + desk.stages.map(([k, label], i) => {
-      const pk = i ? desk.stages[i - 1][0] : null, r = pk && f[pk] ? Math.round(100 * f[k] / f[pk]) : null;
-      return (i ? `<span class="arr"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>${r != null ? `<small>${r}%</small>` : ''}</span>` : '') +
-        `<span class="st st-${k}${f.blocked === k ? ' bad' : ''}"><small>${esc(label)}</small><b>${num(f[k])}</b></span>` }).join('') + '</button>'
-    : '<div class="meter">FUNNEL 줄이 아직 없습니다. 에이전트의 다음 실행 뒤에 보입니다.</div>';
-  h += `<p class="fcap">${f ? `최근 60분 집계 · ${esc(String(f.at || '').slice(11, 16))} 기준 · 화살표 아래는 앞 단계 대비 비율` : ''}` +
-    `<button type="button" class="dfold" id="dfold" aria-label="지표 접기"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button></p>`;
-  const mk = desk.market || {}, hi = mk.history || [], prev = hi.length > 1 ? hi[hi.length - 2][1] : null, d = prev && mk.rank ? prev - mk.rank : 0;
+  // one panel: the 60-minute funnel as four numbers with the step-to-step rates under them, then rank / tokens / round
+  const mk = desk.market || {}, hi = mk.history || [], prev = hi.length > 1 ? hi[hi.length - 2] : null, d = prev && mk.rank ? prev[1] - mk.rank : 0;
   const pct = t.cap ? Math.min(100, t.today / t.cap * 100) : 0, end = untilEnd(l.round_end_estimate);
-  h += `<button type="button" class="kpis" id="kpis" aria-label="가게 현황 열기">` +
-    `<span><small>순위</small><b>${mk.rank ? num(mk.rank) : '-'}<i>/${num(mk.of)}</i>${d ? `<em class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</em>` : ''}</b></span>` +
-    `<span class="tok${pct >= 80 ? ' hot' : ''}"><small>토큰 ${t.cap ? Math.round(pct) + '%' : ''}</small><b>${(t.today / 1e6 || 0).toFixed(1)}<i>/${(t.cap / 1e6 || 0).toFixed(0)}M</i></b><u><i style="width:${pct.toFixed(1)}%"></i></u></span>` +
-    `<span><small>${end ? '라운드' : '정산당 토큰'}</small><b class="sm">${end ? esc(end.replace('종료까지 ', '')) + '<i> 남음</i>' : t.per_settle ? (t.per_settle / 1e6).toFixed(2) + '<i>M</i>' : '-'}</b></span></button>`;
+  const RATE = {i: '문의율', c: '결제서율', s: '정산율'};
+  h += `<section class="panel" aria-label="시장 현황"><div class="phead"><b>시장 현황</b>` +
+    `<button type="button" class="pgo" id="pgo">${f ? '최근 60분 · ' + esc(String(f.at || '').slice(11, 16)) : '자세히'}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>` +
+    `<button type="button" id="dfold" aria-label="현황 접기" title="접기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button></div>` +
+    (f ? `<div class="fbox">` + desk.stages.map(([k, label]) => `<button type="button" data-k="${k}" class="${f.blocked === k ? 'bad' : ''}" style="--c:var(--st-${k})"` +
+        ` aria-label="${esc(label)} ${num(f[k])}${f.blocked === k ? ', 여기서 막힘' : ''}"><small>${esc(label)}${f.blocked === k ? ' · 막힘' : ''}</small><b>${num(f[k])}</b></button>`).join('') + '</div>' +
+      `<div class="conv">` + desk.stages.slice(1).map(([k], i) => { const pk = desk.stages[i][0], r = f[pk] ? Math.round(100 * f[k] / f[pk]) : null;
+        return `<span class="${f.blocked === k ? 'bad' : ''}">${RATE[k] || k} <b>${r == null ? '-' : r + '%'}</b></span>` }).join('') + '</div>'
+      : '<p class="cap">FUNNEL 줄이 아직 없습니다. 에이전트의 다음 실행 뒤에 보입니다.</p>') +
+    `<div class="mets"><button type="button" data-go="rank"><small>현재 순위<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></small><b class="big">${mk.rank ? num(mk.rank) + `<i>/${num(mk.of)}</i>` : '-'}` +
+      `${d ? `<em class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</em>` : ''}</b>` +
+      `<span class="note">${prev ? hhmm(prev[0]) + ' ' + prev[1] + '위 대비' : '비교 기록 없음'}</span></button>` +
+    `<button type="button" data-go="toks"><small>토큰 사용량<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></small><b>${(t.today / 1e6 || 0).toFixed(1)}<i>/${(t.cap / 1e6 || 0).toFixed(0)}M</i></b>` +
+      `<span class="bar6${pct >= 80 ? ' hot' : ''}" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(pct ? 2 : 0, pct).toFixed(1)}%"></i></span>` +
+      `<span class="note">오늘 ${Math.round(pct)}%</span></button>` +
+    `<button type="button" data-go="toks"><small>${end ? '라운드 종료' : '정산당 토큰'}</small><b>${end ? esc(end.replace('종료까지 ', '')) : t.per_settle ? (t.per_settle / 1e6).toFixed(2) + '<i>M</i>' : '-'}</b>` +
+      `<span class="note">${end ? '남은 시간' : '오늘 기준'}</span></button></div></section>`;
   const blocked = f && f.blocked ? desk.stages.find(x => x[0] === f.blocked) : null;
-  h += `<button type="button" class="mini" id="mini" aria-label="가게 현황 열기"><span>순위 <b>${mk.rank ? num(mk.rank) : '-'}</b></span>` +
+  h += `<button type="button" class="mini" id="mini" aria-label="시장 현황 펼치기"><span>순위 <b>${mk.rank ? num(mk.rank) : '-'}</b></span>` +
     (f ? `<span>정산 <b>${num(f.s)}</b></span>` : '') + (blocked ? `<span class="bad">${esc(blocked[1])}에서 막힘</span>` : '') +
     `<span>토큰 <b>${Math.round(pct)}%</b></span>${end ? `<span>${esc(end)}</span>` : ''}</button>`;
   if (desk.stale) h += '<div class="meter">현황 서버에 닿지 못해 마지막 값을 보여 줍니다.</div>';
@@ -867,8 +1085,9 @@ function drawDesk() {
   const fold = v => { deskFold = v; $('desk').classList.toggle('fold', v); try { localStorage.setItem('hermes-desk-fold', v ? '1' : '') } catch (e) {} };
   $('dfold').onclick = () => fold(true);
   $('mini').onclick = () => fold(false);
-  if ($('fun')) $('fun').onclick = () => openDashAt('chk');
-  $('kpis').querySelectorAll(':scope>span').forEach((s, i) => s.onclick = () => openDashAt(['rank', 'toks', 'toks'][i]));
+  $('pgo').onclick = () => openDashAt('chk');
+  $('desk').querySelectorAll('.fbox button').forEach(b => b.onclick = () => openDashAt('chk'));
+  $('desk').querySelectorAll('.mets button').forEach(b => b.onclick = () => openDashAt(b.dataset.go));
   notifyAlerts((desk.alerts || []).concat(stopped(l) ? [{key: 'stop|' + (l.set_at || ''), text: '매입이 정지되었습니다. 에이전트는 송금하지 않습니다.'}] : []));
 }
 
@@ -1027,18 +1246,36 @@ function fillDash() {
   $('chk').innerHTML = ck.at ? `<div class="ck ${probs.length ? 'bad' : 'ok'}"><i></i><div><b>${probs.length ? '문제 ' + probs.length + '개' : '문제 없음'}</b>` +
     `<span>${esc(ck.at)} 기준 최근 2시간, 문의 ${num(rp.inquiries)}건 중 결제서 없는 답 ${num(rp.no_checkout)}건</span>` +
     (probs.length ? `<ul>${probs.map(x => `<li${/5만 넘는 송금/.test(x) ? ' class="warn"' : ''}>${esc(x)}</li>`).join('')}</ul>` : '') + '</div></div>' : '<p class="none">아직 점검 전입니다. 코드가 10분마다 확인합니다.</p>';
-  $('rst').innerHTML = (ck.restock || []).length ? ck.restock.map(r => {
-    const buy = /매입|buy|사/.test(r.verdict || '');
-    const facts = [r.asks_24h != null && `손님이 24시간 ${num(r.asks_24h)}번 찾음`, r.market_settles_24h != null && `시장 24시간 판매 ${num(r.market_settles_24h)}건`,
-      r.held_now != null && `보유 ${num(r.held_now)}${r.target_held != null ? ' / 목표 ' + num(r.target_held) : ''}개`, r.our_expired_24h && `폐기 ${r.our_expired_24h}개`].filter(Boolean);
-    const low = r.held_now != null && r.target_held != null && r.held_now < r.target_held;
-    return `<div class="rs"><div><b>${esc(r.name || r.item)}</b>${low ? ' <small class="warnt">재고 부족</small>' : ''}<span>${facts.map(esc).join(' · ')}</span>` +
-      (r.name && r.item ? `<span class="mono">${esc(r.item)}</span>` : '') + `</div>` +
-      (r.net_margin != null ? `<div class="mg"><span>원가 ${num(r.unit_cost)}</span><em style="--w:${Math.max(4, Math.min(100, 100 * r.unit_cost / Math.max(1, r.median_b)))}%"></em><span>중간가 ${num(r.median_b)}</span></div>` : '<div class="mg none">시세 표본 부족</div>') +
-      `<small class="vd ${buy ? 'go' : ''}">${esc(r.verdict)}</small></div>` }).join('') : '<p class="none">없습니다.</p>';
+  // restock: one card per product - name first, three numbers, then why (recommendation), what backs it (evidence),
+  // what bounds it (constraint); the button asks the agent in the chat, nothing is bought from here
+  const rs = ck.restock || [];
+  $('rst').innerHTML = rs.length ? `<p class="cap">매입 추천 ${rs.length}건 · 하네스 점검 ${esc(ck.at || '')} 기준</p><div class="recs">` + rs.map((r, i) => {
+    const buy = /매입|buy|채울|목표 보유/.test(r.verdict || ''), low = r.held_now != null && r.target_held != null && r.held_now < r.target_held;
+    const [why, ...rest] = String(r.verdict || '').split(/:\s/), cond = rest.join(': ');
+    const m = [r.market_settles_24h != null ? ['시장 판매', num(r.market_settles_24h), '24시간'] : r.asks_24h != null ? ['손님 요청', num(r.asks_24h), '24시간'] : null,
+      r.held_now != null ? ['현재 보유', num(r.held_now), '개', low] : null, r.target_held != null ? ['목표 보유', num(r.target_held), '개'] : null].filter(Boolean);
+    const caps = r.price_caps ? Object.entries(r.price_caps).map(([g, v]) => `${g}등급 ${num(v)}`).join(' · ') : '';
+    return `<article class="rec"><div class="rt"><div><b>${esc(r.name || r.item)}</b>${r.name && r.item ? `<code>${esc(r.item)}</code>` : ''}</div>` +
+      `<span class="badge2 ${buy ? 'b-pri' : 'b-mute'}">${buy ? '매입 추천' : '보류'}</span>${low ? '<span class="badge2 b-warn">재고 부족</span>' : ''}</div>` +
+      (m.length ? `<div class="m3">${m.map(([k, v, u, w]) => `<div><small>${k}</small><b class="${w ? 'low' : ''}">${v}</b><i>${u}</i></div>`).join('')}</div>` : '') +
+      `<div class="why"><div><h5>추천</h5><p>${esc(humanVars(why))}</p></div>` +
+      (cond ? `<div><h5>조건</h5><p>${esc(humanVars(cond))}</p></div>` : '') +
+      (caps ? `<div><h5>가격 상한</h5><p>${esc(caps)}</p></div>` : '') +
+      (r.net_margin != null ? `<div><h5>근거</h5><p>원가 ${num(r.unit_cost)} · 시장 중간가 ${num(r.median_b)}</p></div>`
+        : `<p class="unc"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>시세 표본 부족: 원가와 시장 중간가를 비교할 수 없습니다</p>`) +
+      `<details><summary>원문 보기</summary><p>${esc(r.verdict || '')}</p></details></div>` +
+      `<button type="button" class="btn2 wide" data-rec="${i}">호가에게 매입 검토 요청</button></article>` }).join('') + '</div>'
+    : '<p class="none">지금은 매입 추천이 없습니다.</p>';
+  $('rst').querySelectorAll('[data-rec]').forEach(b => b.onclick = () => { const r = rs[+b.dataset.rec];
+    send(`[매입 검토 요청] ${r.name || r.item}${r.name ? ` (${r.item})` : ''}: 보유 ${r.held_now ?? '-'} / 목표 ${r.target_held ?? '-'}. 지금 매입할지 한도 안에서 판단해 줘`);
+    $('dash').hidden = true });
 
   drawJump();
 }
+// internal setting names in the agent's words, shown in the owner's words (the original stays under 원문 보기)
+const VARS = {max_loss_per_day: '하루 처분 손실 한도', max_pay_per_day: '하루 매입 한도', max_pay_per_call: '회당 매입 한도', daily_tokens: '하루 토큰 상한',
+  ask_demand: '손님 요청 수', target_held: '목표 보유', held_now: '현재 보유', '24h': '24시간'};
+const humanVars = t => String(t).replace(/max_loss_per_day|max_pay_per_day|max_pay_per_call|daily_tokens|ask_demand|target_held|held_now|\b24h\b/g, k => VARS[k]);
 async function veto(b) {
   if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = '한 번 더 눌러 확정'; return; }
   const exp = b.dataset.exp, act = b.dataset.act;
@@ -1160,6 +1397,17 @@ function openSettings() {
     nsub() };
   nsub();
   $('lnote').value = v.note || ''; $('lerr').hidden = true;
+  // today against each limit: used and what is left, where the desk counts usage (money in 크레딧, model in 토큰)
+  const tk = (desk && desk.tokens) || {}, loss = desk ? +desk.loss_today || 0 : null;
+  const useRow = (name, used, cap, unit, fmt = num) => { const p = cap ? Math.min(100, 100 * used / cap) : 0;
+    return `<div><span class="ut"><span>${name}</span><b>${used == null ? '집계 없음' : fmt(used)} / ${fmt(cap)} ${unit}</b></span>` +
+      (used == null ? '<small>이 항목은 사용량을 따로 세지 않습니다. 한도만 적용됩니다</small>'
+        : `<span class="bar6${p >= 80 ? ' hot' : ''}"><i style="width:${p.toFixed(1)}%"></i></span><small>남음 ${fmt(Math.max(0, cap - used))} ${unit}</small>`) + '</div>' };
+  $('usage').innerHTML = `<div class="use">` + useRow('모델 토큰', +tk.today || 0, +v.daily_tokens || 0, '토큰', x => (x / 1e6).toFixed(1) + 'M') +
+    useRow('원가 아래 처분 손실', loss, +v.max_loss_per_day || 0, '크레딧') + useRow('하루 매입', null, +v.max_pay_per_day || 0, '크레딧') + '</div>' +
+    `<p class="cap">${v.mode === 'auto' && v.auto_from_credits ? `매입·손실 한도는 잔액 ${num(v.auto_from_credits)} 크레딧의 비율로 10분마다 다시 계산됩니다. ` : ''}${v.set_at ? '마지막 변경 ' + esc(v.set_at) : ''}</p>`;
+  fillAppTools();
+  $('sconf').hidden = true; $('lsave').textContent = '저장'; delete $('lsave').dataset.armed;
   $('settings').hidden = false;
 }
 async function setLimits(body, close) {
@@ -1176,6 +1424,18 @@ $('lsave').onclick = () => {
   const body = {note: $('lnote').value.trim().slice(0, 500), mode: $('lauto').checked ? 'auto' : 'fixed',
                 auto_pct: draftPct, daily_tokens: +$('s-daily_tokens').value};
   if ($('floorin')) body.min_balance = Math.max(0, Math.min(5000000, Math.round(+$('floorin').value || 0)));
+  // first press shows what changes (before -> after); the second saves
+  const v = readLimits(), pct = Object.assign({max_pay_per_day: 13, max_pay_per_call: 10, max_loss_per_day: 0.6}, v.auto_pct), d = [];
+  if (body.mode !== (v.mode === 'auto' ? 'auto' : 'fixed')) d.push(`한도 방식: ${v.mode === 'auto' ? '잔액 비례 자동' : '고정'} → ${body.mode === 'auto' ? '잔액 비례 자동' : '고정'}`);
+  PCT.forEach(([k, l]) => { if ((+pct[k]).toFixed(1) !== (+draftPct[k]).toFixed(1)) d.push(`${l} 비율: ${(+pct[k]).toFixed(1)}% → ${(+draftPct[k]).toFixed(1)}%`) });
+  if (+body.daily_tokens !== +v.daily_tokens) d.push(`하루 토큰 상한: ${num(v.daily_tokens)} → ${num(body.daily_tokens)} 토큰 (바로 적용)`);
+  if (body.min_balance != null && body.min_balance !== +v.min_balance) d.push(`잔액 하한: ${num(v.min_balance)} → ${num(body.min_balance)} 크레딧`);
+  if (body.note !== (v.note || '')) d.push('에이전트에게 남길 말 변경');
+  if (!d.length) { $('settings').hidden = true; return }
+  if ($('lsave').dataset.armed !== '1') {
+    $('sdiff').innerHTML = d.map(x => `<li>${esc(x)}</li>`).join(''); $('sconf').hidden = false;
+    $('lsave').dataset.armed = '1'; $('lsave').textContent = '확인하고 저장'; return;
+  }
   setLimits(body, true);
 };
 
@@ -1296,7 +1556,7 @@ function draw() {
   const all = allItems(), {main, threads} = split(all), items = main;
   const mine = view.chat.filter(m => m.who === me).length;
   pending = pending.filter(p => mine <= p.base);
-  const key = JSON.stringify([all.length, all.at(-1), pending, waiting, view.agent, waiting && view.moves && view.moves[0]]);
+  const key = JSON.stringify([all.length, all.at(-1), pending, failed, waiting, view.agent, waiting && view.moves && view.moves[0]]);
   if (key === drawn) return;
   drawn = key;
   drawThread();
@@ -1338,6 +1598,8 @@ function draw() {
     }
     parts.push([ckey(m), h]);
   });
+  failed.forEach((x, i) => parts.push(['f' + i + x.text, `<div class="msgrow me"><div class="mcol"><div class="bub" style="opacity:.6">${esc(x.text)}</div>` +
+    `<div class="mk fail">보내지 못했습니다${x.err ? ' (' + esc(x.err) + ')' : ''} · <button type="button" class="again" data-fail="${i}">다시 보내기</button></div></div></div>`]));
   pending.filter(p => !p.thread).forEach((p, i) => parts.push(['p' + i + p.text, `<div class="msgrow me pending"><div class="mcol"><div class="bub">${esc(p.text)}</div><div class="mfoot">보내는 중</div></div></div>`]));
   if (waiting > waitingThread) parts.push(['trace' + JSON.stringify(view.moves && view.moves[0]), traceHtml()]);
   // keep the rows that did not change (selection, scroll and animations stay); rebuild from the first difference
@@ -1357,7 +1619,8 @@ function draw() {
   showUnread(); quickReplies(items);
   if (!firstPaint) notifyNew(parts.slice(at), items);
 }
-let shown = [], unread = 0;
+let shown = [], unread = 0, far = false;
+const failed = [];
 const notifyOn = () => { try { return localStorage.getItem('hermes-notify') !== 'off' } catch (e) { return true } };
 function notifyNew(newParts, items) {
   if (!document.hidden || !notifyOn() || !('Notification' in window) || Notification.permission !== 'granted') return;
@@ -1369,8 +1632,8 @@ function notifyNew(newParts, items) {
 }
 function showUnread() {
   const b = $('newmsg');
-  b.hidden = !unread;
-  b.querySelector('span').textContent = unread ? `새 메시지 ${unread}` : '';
+  b.hidden = !unread && !far;
+  b.querySelector('span').textContent = unread ? `새 메시지 ${unread}` : '최신 메시지로';
 }
 $('newmsg').onclick = () => { const sc = $('scroll'); sc.scrollTo({top: sc.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); unread = 0; showUnread() };
 // a folded trace from the server opens: read the loop's steps between the owner's message and the reply (/owner/trace)
@@ -1392,7 +1655,7 @@ $('log').addEventListener('click', e => {
   const t = e.target.closest('.thlink,.cp,.again,.custlink');
   if (!t) return;
   if (t.classList.contains('thlink')) openThread(t.dataset.root);
-  else if (t.classList.contains('again')) { if (t.dataset.ask) send(t.dataset.ask) }
+  else if (t.classList.contains('again')) { if (t.dataset.fail) { const x = failed.splice(+t.dataset.fail, 1)[0]; drawn = ''; send(x.text) } else if (t.dataset.ask) send(t.dataset.ask) }
   else if (t.classList.contains('custlink')) openCustomer(t.dataset.w);
   else { const it = t.closest('.item'); navigator.clipboard && navigator.clipboard.writeText(it.dataset.text || it.innerText); t.classList.add('done'); setTimeout(() => t.classList.remove('done'), 1200) }
 });
@@ -1407,10 +1670,13 @@ function quickReplies(items) {
     if (lines.length >= 2 && lines.length <= 5) opts = lines;
     else if (/(할까요|될까요|괜찮을까요|좋을까요|진행할까요|바꿀까요|살까요|올릴까요|내릴까요)\??\s*$/.test(last.text.trim())) opts = ['네, 그렇게 해 주세요', '아니요, 하지 마세요'];
   }
-  const key = JSON.stringify(opts);
+  // nothing to pick: up to three follow-ups from the shop's state (rank drop, stuck stage, open experiment), while the box is empty
+  let sg = false;
+  if (!opts.length && items.length && !pending.length && !waiting && !t.value) { opts = suggestions().slice(0, 3).map(x => x[0]); sg = true }
+  const key = JSON.stringify([opts, sg]);
   if (q.dataset.k === key) return;
   q.dataset.k = key; q.hidden = !opts.length;
-  q.innerHTML = opts.map(o => `<button type="button" class="qr">${esc(o)}</button>`).join('');
+  q.innerHTML = opts.map(o => `<button type="button" class="qr${sg ? ' sg' : ''}">${esc(o)}</button>`).join('');
   q.querySelectorAll('button').forEach(b => b.onclick = () => send(b.textContent));
 }
 
@@ -1444,9 +1710,15 @@ function status() {
   $('stt').textContent = STATE[k];
   if ($('av').dataset.state !== k) $('av').dataset.state = k;
   const mv = (view.moves || [])[0], wake = k === 'sleep' && desk && desk.wake > Date.now() / 1000 ? desk.wake : 0;
-  const line = !on ? '연결 끊김. 다시 연결하는 중' : wake ? `${STATE[k]} · ${hhmm(wake)}에 깨어남` : mv ? `${STATE[k]} · 최근 ${act(mv.action)[0]}` : STATE[k];
+  // state sits next to the name; this line keeps the latest step and the next run apart
+  const line = !on ? '다시 연결하는 중' : [mv ? `최근 단계: ${act(mv.action)[0]}` : '', wake ? `다음 실행 ${hhmm(wake)}` : ''].filter(Boolean).join(' · ');
   if ($('doing').textContent !== line) { $('doing').textContent = line; $('doing').title = mv ? mv.thought : '' }
+  // above the box while a reply is being written: the newest step the loop logged (the kit reports no live tool call)
+  const nr = $('nowrun'), show = on && waiting > waitingThread && mv;
+  nr.hidden = !show;
+  if (show) { const txt = `작업 중 · 최근 단계 ${act(mv.action)[0]}`; if (nr.querySelector('span').textContent !== txt) nr.querySelector('span').textContent = txt }
 }
+$('nowmore').onclick = () => $('hbtn').click();
 setInterval(status, 1000);
 
 function list(el, rows) {
@@ -1479,18 +1751,19 @@ miniapp.onState(s => {
   const name = s.agent || 'Agent';
   if ($('nm').textContent !== name) { $('nm').textContent = name; document.title = name; }
   draw(); status(); showConsent(); saveHist();
-  if (!$('activity').hidden) fillActivity();
+  if (!$('settings').hidden) fillAppTools();
 });
 
-const AKINDS = {all: '전체', customer: '손님', say: '먼저 말함', card: '카드', exp: '실험', tool: '도구', owner: '주인'};
+const AKINDS = {all: '전체', customer: '손님', agent: '에이전트', exp: '실험', tool: '도구', owner: '주인'};
 const APPTOOLS = {app_show_card: ['카드 보내기', 'REVIEW 요약이나 경고를 대화에 카드로 띄웁니다. 카드에 답장하면 에이전트가 이어서 처리합니다.'],
   app_owner_limits: ['한도 읽기', '돈을 쓰거나 손절하기 전에 이 앱에서 정한 한도를 읽습니다.'],
   app_ask_owner: ['주인에게 묻기', '위험하거나 애매한 결정은 선택지를 붙여 물어봅니다.'],
   app_say: ['먼저 말하기', '첫 정산, 실험 판정, 멈춘 FUNNEL 같은 일이 생기면 묻지 않아도 알려 줍니다.']};
 let adata = null, akind = 'all';
 // 손님: grouped by buyer instead of a timeline - who came back, who got a checkout, where the reply repeated itself.
-let cdata = null, csort = 'recent';
-const CSORT = {recent: '최근', loyal: '다시 온 손님', lost: '결제 못 한 손님', stuck: '같은 답 반복'};
+let cdata = null, csort = 'recent', corder = 'recent';
+const hue = w => [...String(w)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const CSORT = {recent: '전체', stuck: '주의 필요', loyal: '다시 온 손님', lost: '결제 못 한 손님'};
 const pname = w => String(w).replace(/-[0-9a-f]{4}$/i, '');
 const loyal = r => r.convs > 1 && r.days > 1 || r.convs >= 3;
 async function drawCustomers() {
@@ -1501,20 +1774,26 @@ async function drawCustomers() {
   if (csort === 'loyal') rows = rows.filter(r => r.convs > 1).sort((a, b) => b.convs - a.convs || b.days - a.days);
   if (csort === 'lost') rows = rows.filter(r => !r.checkouts && r.msgs > 1);
   if (csort === 'stuck') rows = rows.filter(r => r.repeats).sort((a, b) => b.repeats - a.repeats);
-  $('afeed').innerHTML = `<div class="csum"><div><b>${num(sm.customers)}</b><span>손님</span></div>` +
-    `<div><b>${pc(sm.returning)}</b><span>다시 온 손님 ${num(sm.returning)}</span></div>` +
-    `<div><b>${pc(sm.bought)}</b><span>결제서 받음 ${num(sm.bought)}</span></div>` +
-    `<div class="${sm.repeats ? 'bad' : ''}"><b>${num(sm.repeats)}</b><span>같은 답 반복</span></div></div>` +
-    `<p class="cap">라운드 전체 기록 기준. 다시 온 손님은 대화 2번 이상, 비율의 분모는 손님 ${num(sm.customers)}명</p>` +
-    `<div class="opts csort">${Object.entries(CSORT).map(([k, v]) => `<button type="button" class="chip${k === csort ? ' on' : ''}" data-k="${k}" aria-pressed="${k === csort}">${v}</button>`).join('')}</div>` +
-    (rows.length ? `<div class="clist">${rows.map((r, i) => `<button type="button" class="cust${i >= 25 ? ' more' : ''}" data-w="${esc(r.who)}">` +
-      `<span class="cav">${esc(pname(r.who).slice(0, 1))}</span><span class="cbody"><span class="ctop"><b>${esc(pname(r.who))}</b>` +
-      (loyal(r) ? '<em class="t-loyal">단골</em>' : '') + (r.checkouts ? `<em class="t-buy">결제서 ${r.checkouts}</em>` : '') +
-      (r.repeats ? `<em class="t-stuck">같은 답 ${r.repeats}번</em>` : '') + `<time>${rel(r.last)}</time></span>` +
-      `<span class="cmeta">대화 ${r.convs}번, ${r.days}일, 메시지 ${r.msgs}개</span><span class="clast">${esc(r.last_text)}</span></span></button>`).join('')}` +
+  if (corder === 'convs') rows.sort((a, b) => b.convs - a.convs || b.last - a.last);
+  else if (corder === 'msgs') rows.sort((a, b) => b.msgs - a.msgs || b.last - a.last);
+  else if (csort !== 'loyal' && csort !== 'stuck') rows.sort((a, b) => b.last - a.last);
+  $('afeed').innerHTML = `<div class="csum"><div><b>${num(sm.customers)}</b><span>전체 손님</span></div>` +
+    `<div class="${sm.repeats ? 'bad' : ''}"><b>${num(sm.repeats)}</b><span>같은 답 반복 (주의 필요)</span></div>` +
+    `<div><b>${pc(sm.returning)}</b><span>다시 온 손님 ${num(sm.returning)}명 / ${num(sm.customers)}명</span></div>` +
+    `<div><b>${pc(sm.bought)}</b><span>결제서 받은 손님 ${num(sm.bought)}명 / ${num(sm.customers)}명</span></div></div>` +
+    `<p class="cap">라운드 전체 기록 기준. 다시 온 손님은 대화 2번 이상</p>` +
+    `<div class="crow"><div class="opts csort">${Object.entries(CSORT).map(([k, v]) => `<button type="button" class="chip${k === csort ? ' on' : ''}" data-k="${k}" aria-pressed="${k === csort}">${v}</button>`).join('')}</div>` +
+    `<select id="corder" aria-label="정렬"><option value="recent">최근 방문순</option><option value="convs">대화 많은 순</option><option value="msgs">메시지 많은 순</option></select></div>` +
+    (rows.length ? `<div class="clist">${rows.map((r, i) => { const id = (r.who.match(/-([0-9a-f]{4})$/i) || [])[1];
+      return `<button type="button" class="cust${i >= 25 ? ' more' : ''}" data-w="${esc(r.who)}">` +
+      `<span class="cav" style="--h:${hue(r.who)}">${esc(pname(r.who).slice(0, 1))}</span><span class="cbody"><span class="ctop"><b>${esc(pname(r.who))}</b>${id ? `<small>#${esc(id)}</small>` : ''}` +
+      (r.repeats ? `<span class="badge2 b-warn">주의 필요</span>` : '') + `<time>${rel(r.last)}</time></span>` +
+      `<span class="clast">${esc(r.last_text)}</span>` +
+      `<span class="cmeta">대화 ${r.convs}번 · 메시지 ${r.msgs}개${loyal(r) ? ' · 단골' : ''}${r.checkouts ? ` · 결제서 ${r.checkouts}장` : ''}${r.repeats ? ` · <span class="warnt">같은 답 ${r.repeats}번</span>` : ''}</span></span></button>` }).join('')}` +
       (rows.length > 25 ? `<button type="button" class="morebtn">${rows.length - 25}명 더 보기</button>` : '') + '</div>'
       : '<p class="none">해당하는 손님이 없습니다.</p>');
   $('afeed').querySelectorAll('.csort button').forEach(b => b.onclick = () => { csort = b.dataset.k; drawCustomers() });
+  $('corder').value = corder; $('corder').onchange = () => { corder = $('corder').value; drawCustomers() };
   $('afeed').querySelectorAll('.cust').forEach(b => b.onclick = () => openCustomer(b.dataset.w));
   const cl = $('afeed').querySelector('.clist'); if (cl) wireMore(cl);
 }
@@ -1543,32 +1822,52 @@ async function loadActivity() {
   try { adata = await deskCall('activity') } catch (e) { $('afeed').innerHTML = `<p class="none">활동을 읽지 못했습니다: ${esc(e.message || e)}</p>` }
   drawActivity();
 }
+// Activity as a timeline: an icon and a label per kind (not colour alone), the time, a title, two lines that open in place.
+// Back-to-back questions from one customer, and back-to-back versions of one tool, fold into one row.
+const EV_ICON = {customer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>', say: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-8v18L3 13z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>', card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>', review: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>', tool: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>', exp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4 20h16L14 9V3"/></svg>', owner: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>'};
+const EV_NAME = {customer: '손님 문의', say: '에이전트가 먼저 말함', card: '에이전트 보고', review: '시장 리뷰', tool: '도구', exp: '실험', owner: '주인'};
+const evKind = e => e.kind === 'card' && /^REVIEW\b/.test(e.title) ? 'review' : e.kind;
+const evGroup = e => ({customer: 'customer', say: 'agent', card: 'agent', review: 'agent', tool: 'tool', exp: 'exp', owner: 'owner'})[evKind(e)];
 function drawActivity() {
-  const evs = adata ? adata.events : [], have = new Set(evs.map(e => e.kind));
+  const evs = adata ? adata.events : [], have = new Set(evs.map(evGroup));
   $('afilter').innerHTML = Object.entries(AKINDS).filter(([k]) => k === 'all' || k === 'customer' || have.has(k)).map(([k, v]) =>
-    `<button type="button" class="chip${k === akind ? ' on' : ''}" data-k="${k}" aria-pressed="${k === akind}">${v}</button>`).join('');
+    `<button type="button" role="tab" data-k="${k}" aria-selected="${k === akind}">${v}</button>`).join('');
   $('afilter').querySelectorAll('button').forEach(b => b.onclick = () => { akind = b.dataset.k; drawActivity() });
-  $('asub').textContent = akind === 'customer' ? '문의한 손님 전체, 마지막으로 온 순서' : '이틀 동안 가게에서 일어난 일, 최근 것부터';
+  $('aq').hidden = akind === 'customer';
+  $('asub').textContent = akind === 'customer' ? '문의한 손님 전체, 마지막으로 온 순서' : '에이전트의 최근 실행과 손님과의 대화, 이틀치';
   if (akind === 'customer') return drawCustomers();
+  if (!adata) return;
+  const q = $('aq').value.trim().toLowerCase();
+  const rows = evs.filter(e => (akind === 'all' || evGroup(e) === akind) && (!q || (e.title + ' ' + e.text + ' ' + (e.more || '')).toLowerCase().includes(q)));
+  const groups = [];
+  for (const e of rows) {
+    const g = groups.at(-1), k = evKind(e);
+    const key = k === 'customer' ? e.title : k === 'tool' ? (e.title.match(/: (\S+) v/) || [])[1] : null;
+    if (g && key && g.key === key && g.kind === k && g.items.at(-1).ts - e.ts < 1800) g.items.push(e); else groups.push({key, kind: k, items: [e]});
+  }
   let day = '';
-  const rows = evs.filter(e => akind === 'all' || e.kind === akind).slice(0, 50);
-  $('afeed').innerHTML = rows.length ? rows.map(e => {
-    const d = new Date(e.ts * 1000).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric', weekday: 'short'});
-    const head = d !== day ? `<div class="aday">${d}</div>` : ''; day = d;
-    return head + `<details class="ev k-${esc(e.kind)}${e.state ? ' s-' + esc(e.state) : ''}"><summary><time>${hhmm(e.ts)}</time><i></i>` +
-      `<div><b>${esc(e.title)}</b><span>${esc(e.text)}</span></div></summary>` +
-      `<p>${esc(e.text)}${e.more ? `<q>${esc(e.more)}</q>` : ''}` +
-      (e.kind === 'customer' && /의 문의$/.test(e.title) ? `<br><button type="button" class="custlink" data-w="${esc(e.title.replace(/의 문의$/, ''))}">이 손님과의 대화 전체 보기</button>` : '') + `</p></details>` }).join('')
-    : '<p class="none">아직 없습니다.</p>';
+  $('afeed').innerHTML = groups.length ? '<div class="tlv">' + groups.slice(0, 60).map((g, gi) => {
+    const e = g.items[0], k = g.kind, d = new Date(e.ts * 1000).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric', weekday: 'long'});
+    const head = d !== day ? `<div class="tday">${d}</div>` : ''; day = d;
+    let title = e.title, sub = '';
+    if (k === 'customer') { const w = e.title.replace(/의 문의$/, ''); title = pname(w); sub = (w.match(/-([0-9a-f]{4})$/i) || [])[1] || '' }
+    else if (k === 'review') title = String(e.text).split(/[.\n]/)[0].slice(0, 60) || '시장 리뷰';
+    else if (k === 'tool') title = e.title.replace(/^도구 (제작|개선): /, '');
+    else if (k === 'say') title = '먼저 알림';
+    const n = g.items.length, body = g.items.map(x => esc(x.text) + (x.more ? `<q>${esc(x.more)}</q>` : '')).join('<hr style="border:0;border-top:1px solid var(--line);margin:8px 0">');
+    const extra = k === 'tool' ? `<div class="${/실패/.test(e.text) ? 'bad' : 'ok'}">${esc(e.text)}${n > 1 ? ` · 버전 ${n}개` : ''}</div>` : '';
+    return head + `<div class="tev k-${k}" data-i="${gi}"><span class="ic">${EV_ICON[k] || EV_ICON.say}</span><div class="tb">` +
+      `<div class="evh"><b>${EV_NAME[k] || k}${n > 1 ? ` ${n}건` : ''}</b><time>${hhmm(e.ts)}</time></div>` +
+      `<div class="evt">${esc(title)}${sub ? `<small>#${esc(sub)}</small>` : ''}</div>` +
+      (k === 'tool' ? extra : `<div class="tx">${body}</div><button type="button" class="more" aria-expanded="false">자세히</button>`) +
+      (k === 'customer' ? ` <button type="button" class="more custlink" data-w="${esc(e.title.replace(/의 문의$/, ''))}">대화 전체 보기</button>` : '') + '</div></div>' }).join('') + '</div>'
+    : `<p class="none">${q ? '검색 결과가 없습니다.' : '이틀 동안 기록된 활동이 없습니다.'}</p>`;
+  $('afeed').querySelectorAll('.tev .more:not(.custlink)').forEach(b => b.onclick = () => {
+    const t = b.closest('.tev'), o = t.classList.toggle('open'); b.textContent = o ? '접기' : '자세히'; b.setAttribute('aria-expanded', o) });
 }
-function fillActivity() {
-  const l = readLimits();
-  $('limitsview').innerHTML = `<p class="lmode${stopped(l) ? ' stop' : ''}">${stopped(l) ? '매입 정지 중' : l.mode === 'auto' ? `잔액 비례 자동${l.auto_from_credits ? ', 잔액 ' + num(l.auto_from_credits) + ' 기준' : ''}` : '고정 한도'}</p>` +
-    [['매입 1회', l.max_pay_per_call, 'credits'], ['매입 하루', l.max_pay_per_day, 'credits'],
-    ['처분 손실 하루', l.max_loss_per_day, 'credits'], ['토큰 하루', l.daily_tokens / 1e6, 'M']].map(([k, v, u]) =>
-    `<div><span>${k}</span><b>${num(v)}<small>${u}</small></b></div>`).join('') +
-    `<button type="button" class="lnk" id="limedit">한도 바꾸기</button>` + (l.note ? `<p class="note">${esc(l.note)}</p>` : '');
-  $('limedit').onclick = () => { $('activity').hidden = true; openSettings() };
+$('aq').oninput = () => drawActivity();
+// what the app lets the agent do while it is open (shown under 나)
+function fillAppTools() {
   const on = view.app_tools || {};
   $('apptools').innerHTML = Object.entries(APPTOOLS).map(([k, [n, d]]) =>
     `<div class="atool${k in on ? ' on' : ''}"><i></i><div><b>${n}</b><span>${d}</span></div><small>${k in on ? '연결됨' : '앱이 닫혀 있으면 꺼짐'}</small></div>`).join('');
@@ -1648,11 +1947,55 @@ function drawChanges() {
     : '<p class="none">아직 없습니다. 메모리와 스킬은 현황 서버가 켜진 뒤의 변경부터 쌓입니다.</p>';
   wireMore($('hchanges'));
 }
+// Tools (GET /owner/tools): what each tool is for, what it may touch, how it has been doing, its versions and failures.
+const TOOL_DESC = {market_call: '시장 순위, 주문, 도매, 포럼을 읽기만 합니다', recall: '가게 파일과 손님 기록을 찾아 읽습니다',
+  memory: '에이전트 메모(notes.md)의 섹션을 고칩니다', card_writer: '진열 카드를 다시 쓰고 포럼에 5분 간격으로 올립니다',
+  review_slice: '벤치마크 격차, 응대기 소스, 사건 기록을 잘라 봅니다', stock_and_price: '시세 중간값으로 가격을 갱신하고 타임세일을 적용합니다',
+  status: '실행 시작 때 퍼널, 정산, 잔고, 재고, 한도를 한 번에 확인합니다', a2a_handler: '손님 문의에 답하고 결제서를 발급합니다',
+  pay_guard: '한도와 시세를 확인한 뒤 도매 매입을 결제합니다', settle_trace: '발급한 결제서 전후의 판매, 폐기 기록을 찾습니다',
+  wholesale_card: '시장 기관(정산, 주문, 도매, 포럼)의 카드를 읽습니다', handler_recovery_scan: '응대기 복구용 파일 후보를 찾습니다 (읽기 전용)'};
+const ACCESS = {read: ['읽기 전용', 'b-mute'], write: ['파일 쓰기', 'b-pri'], pay: ['송금 가능', 'b-warn']};
+let tdata = null;
+async function loadTools() {
+  try { tdata = await deskCall('tools') } catch (e) { tdata = tdata || {error: e.message || String(e)} }
+  $('toolsn').textContent = tdata && tdata.tools ? tdata.tools.length : '';
+  if (!$('tools').hidden) drawTools();
+}
+function drawTools() {
+  if (!tdata) { $('tlist').innerHTML = skel(4); return }
+  if (tdata.error && !tdata.tools) { $('tlist').innerHTML = `<p class="none">도구 목록을 읽지 못했습니다: ${esc(tdata.error)}</p>`; return }
+  const all = tdata.tools, q = $('tq').value.trim().toLowerCase(), now = Date.now() / 1000;
+  const bad = all.filter(t => t.state !== 'ok').length;
+  $('tsub').textContent = `등록된 도구 ${all.length}개 · ${hhmm(tdata.ts)} 기준`;
+  $('tsum').innerHTML = `<div class="tsum"><div><small>사용 가능</small><b>${all.length - bad}</b></div>` +
+    `<div><small>점검 필요</small><b style="color:${bad ? 'var(--warn)' : 'inherit'}">${bad}</b></div>` +
+    `<div><small>최근 1시간 실행</small><b>${all.filter(t => t.last && now - t.last < 3600).length}</b></div></div>`;
+  const rows = all.filter(t => !q || (t.name + act(t.name)[0] + (TOOL_DESC[t.name] || '') + t.description).toLowerCase().includes(q));
+  $('tlist').innerHTML = rows.length ? rows.map(t => {
+    const [label, k] = act(t.name), [al, ac] = ACCESS[t.access] || ACCESS.read, rate = t.uses ? Math.round(100 * (t.uses - t.fails) / t.uses) : null;
+    const st = t.state === 'ok' ? (t.last && now - t.last < 120 ? ['방금 실행', 'b-ok'] : ['사용 가능', 'b-ok']) : ['점검 필요', 'b-warn'];
+    return `<details class="tcard"><summary><span class="ti"><i class="c-${k}" style="width:10px;height:10px;border-radius:50%"></i></span>` +
+      `<span class="tn"><b>${esc(label)}</b><code>${esc(t.name)}${t.version ? ' · v' + esc(t.version) : ''}</code><p>${esc(TOOL_DESC[t.name] || t.description)}</p></span>` +
+      `<span class="tst"><span class="badge2 ${st[1]}">${st[0]}</span><span class="badge2 ${ac}">${al}</span></span>` +
+      `<span class="tfoot"><span>${num(t.uses)}회 호출</span>${rate != null ? `<span>성공률 ${rate}%</span>` : ''}<span>최근 ${rel(t.last)}</span>${t.errors.length ? `<span style="color:var(--fail)">최근 오류 ${t.errors.length}건</span>` : ''}</span></summary>` +
+      `<div class="tdet"><div><h5>원래 설명</h5>${esc(t.description || '-')}</div>` +
+      `<div><h5>권한과 영향 범위</h5><ul><li>${al}${t.pay_limit ? `, 1회 최대 ${num(t.pay_limit)} 크레딧` : ''}</li>` +
+        `<li>네트워크: ${t.network.length ? esc(t.network.join(', ')) : '없음'}</li><li>쓰는 파일: ${t.write.length ? esc(t.write.join(', ')) : '없음'}</li></ul></div>` +
+      `<div><h5>버전 기록 (${t.versions.length})</h5>${t.versions.length ? '<ul>' + t.versions.map(v => `<li><time>${new Date(v.ts * 1000).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false})}</time>` +
+        `<span>v${esc(v.version)} · ${v.passed ? '<span style="color:var(--ok)">테스트 통과</span>' : `<span style="color:var(--fail)">테스트 실패</span>${v.error ? ': ' + esc(v.error) : ''}`}</span></li>`).join('') + '</ul>' : '<p class="none">기록 없음</p>'}</div>` +
+      `<div><h5>최근 오류</h5>${t.errors.length ? '<ul>' + t.errors.slice().reverse().map(e => `<li><time>${hhmm(e.ts)}</time><span>${esc(e.error)}</span></li>`).join('') + '</ul>' : '<p class="none">최근 600단계 안에 실패한 호출이 없습니다</p>'}</div></div></details>`;
+  }).join('') : '<p class="none">맞는 도구가 없습니다.</p>';
+}
+function openTools() { $('tools').hidden = false; drawTools(); loadTools() }
+$('toolsbtn').onclick = openTools;
+$('alltools').onclick = () => { $('harness').hidden = true; openTools() };
+$('tq').oninput = drawTools;
+setInterval(() => document.hidden || loadTools(), 300000);
 const skel = (n = 3) => `<div class="skel" aria-label="불러오는 중">${'<i></i>'.repeat(n)}</div>`;
 const moreBtn = n => n > 0 ? `<button type="button" class="morebtn">${n}개 더 보기</button>` : '';
 function wireMore(root) { const b = root.querySelector('.morebtn'); if (b) b.onclick = () => { root.classList.add('all'); b.remove() } }
 $('hbtn').onclick = () => { if (!hdata) ['hbeat', 'hhealth', 'hsteps'].forEach(id => $(id).innerHTML = skel()); $('harness').hidden = false; loadHarness(); clearInterval(htimer); htimer = setInterval(loadHarness, 60000) };
-$('act').onclick = () => { fillActivity(); $('activity').hidden = false; loadActivity(); clearInterval(atimer); atimer = setInterval(() => document.hidden || loadActivity(), 15000) };
+$('act').onclick = () => { $('activity').hidden = false; drawActivity(); loadActivity(); clearInterval(atimer); atimer = setInterval(() => document.hidden || loadActivity(), 15000) };
 
 // Execution trace that stays: the moves the page saw while the agent worked on a reply are kept and folded under that
 // reply. Only moves seen live in this page (react.jsonl has no per-reply link), so a reload shows none.
@@ -1681,7 +2024,10 @@ async function send(text, thread, shown) {
   const run = thread ? null : {t0: Date.now() / 1000, base: new Set((view.moves || []).map(mvKey)), steps: []};
   if (run) runs.push(run);
   waiting++; if (thread) waitingThread++; draw(); status();
-  try { await miniapp.chat(text, me) } catch (e) {}
+  try { await miniapp.chat(text, me) } catch (e) {
+    const i = pending.findIndex(p => p.text === (shown || text)); if (i >= 0) pending.splice(i, 1);
+    if (!thread) failed.push({text, err: String(e && e.message || e || '').slice(0, 80)});
+  }
   if (run) { trackRuns(); run.done = true; run.t1 = Date.now() / 1000 }
   waiting--; if (thread) waitingThread--; drawn = ''; draw(); status();
 }
@@ -1689,6 +2035,7 @@ async function send(text, thread, shown) {
 const t = $('t');
 function grow() { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; $('go').disabled = !t.value.trim(); }
 t.addEventListener('input', grow);
+t.addEventListener('input', () => { if (t.value && $('quick').querySelector('.sg')) { $('quick').hidden = true; $('quick').dataset.k = '' } else if (!t.value) quickReplies(split(allItems()).main) });
 // Enter sends, Shift+Enter breaks the line. Korean input: Enter while a syllable is still being composed commits it
 // first (compositionend), then sends; the browser's own second Enter right after is ignored.
 function enterSends(box, submit) {
@@ -1787,10 +2134,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') hideMenu() }
 $('scroll').addEventListener('scroll', hideMenu, {passive: true});
 { const app = document.querySelector('.app'), sc = $('scroll');
   sc.addEventListener('scroll', () => {
-    const y = sc.scrollTop, end = sc.scrollHeight - y - sc.clientHeight < 40;
-    if (end && unread) { unread = 0; showUnread() }
+    const y = sc.scrollTop, gap = sc.scrollHeight - y - sc.clientHeight, end = gap < 40, f2 = gap > 600;
+    if (end && unread) unread = 0;
+    if (f2 !== far || end) { far = f2; showUnread() }
   }, {passive: true}) }
-loadHist();
+loadHist(); loadTools();
 loadDesk().then(() => { if (location.hash === '#dash') openDash(); else if (location.hash === '#settings') openSettings(); else if (location.hash === '#harness') $('hbtn').click(); });
 </script>
 </body>
