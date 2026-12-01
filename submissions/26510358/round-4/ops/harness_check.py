@@ -285,7 +285,7 @@ def tools(now):
         name = d.parent.name
         if re.search(r"\bexec\(|\.deprecated", src):
             out["chains"].append(name)
-        if name != "pay_guard" and re.search(r"kit\.pay\(", src):
+        if name not in ("pay_guard", "warranty_refund") and re.search(r"kit\.pay\(", src):   # 12-01 20:55 owner: refunds pay too
             out["pay_outside_guard"].append(name)
     n = Counter(r.get("tool") for r in lines(R / "logs" / "forge.jsonl") if now - (r.get("ts") or 0) <= 86400)
     out["forges_24h"] = dict(n.most_common(6))
@@ -1246,7 +1246,7 @@ def run(now=None, ledger=None, catalog=None):
             f"보증 24시간 정책(12-01 20:05 주인, lee-sungsoo 벤치마크) 미적용: 카탈로그 {len(cat_items)}개 중 {len(cat_zero)}개가 24h 미만"
             + ("" if has_refund else (", 환불 tool(tools/warranty_refund)이 실제로 송금하지 않음. v1~v3이 '원장 형식·손님 주소·송금 방법 미확인'으로 거절만 했는데, "
                "세 가지 모두 ops/refund_spec.md에 실데이터로 확인돼 있음(recall {mode:read, path:'ops/refund_spec.md'}): 미확인은 더 이상 막는 이유가 아님, 그 사양대로 송금하는 tool을 forge할 것" + (": v1은 'refund_not_implemented_fail_closed'만 돌려주는 껍데기" if "not_implemented" in wl else "")
-               + ". 송금은 pay_guard 전용이 아님: 아무 tool이나 permission에 identity: [shop], wallet: [pay], pay_limit: 30000을 두면 kit.pay(to, wei, role='shop')로 "
+               + ". goal의 'pay_guard: the ONLY caller of kit.pay'는 12-01 20:55 주인이 고침: 이제 pay_guard와 warranty_refund 둘이 kit.pay를 부름(하네스 pay_outside_guard도 warranty_refund를 허용). 아무 tool이나 permission에 identity: [shop], wallet: [pay], pay_limit: 30000을 두면 kit.pay(to, wei, role='shop')로 "
                "가게 지갑에서 보낼 수 있음(wei = credits × 10**15, pay_guard도 같은 방식; 시험에서는 kit.pay가 아무것도 보내지 않고 0x0…0을 돌려줌). "
                "test.py에 '# refund-pays' 주석과 함께 assert: fixture 원장(우리 주문 settle amount 18,521 + broken hours_after_sale 2.0 < warranty 24, refunded 0) → "
                "kit.pay가 손님 주소로 18,521×10**15 wei 1번 호출되고 pay_log에 기록; 같은 order 두 번째 호출은 송금 0번; hours_after_sale 30이면 송금 0번"))
