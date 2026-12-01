@@ -550,7 +550,7 @@ header .avatar:hover{box-shadow:none;transform:scale(1.04)}
 [data-state=idle] .ring circle:nth-child(3n+1){fill:var(--primary)}
 [data-state=busy] .ring circle{animation:chase 1.8s linear infinite;animation-delay:calc(var(--i) * -.1s)}
 [data-state=sleep] .ring circle{opacity:.45}[data-state=sleep] .ring circle:nth-child(9n+1){fill:var(--text-mute);opacity:1}
-[data-state=paused] .ring circle:nth-child(2n){fill:var(--warn)}
+[data-state=paused] .ring circle:nth-child(2n),[data-state=hold] .ring circle{fill:var(--warn)}
 [data-state=off] .ring circle{fill:var(--fail);opacity:.75}
 @keyframes chase{0%{fill:var(--primary)}28%,100%{fill:var(--line-strong)}}
 @media (prefers-reduced-motion:reduce){[data-state=busy] .ring circle{animation:none;fill:var(--primary)}}
@@ -666,6 +666,10 @@ form:focus-within{border-color:var(--primary)}
 .exp summary{list-style:none;cursor:pointer;display:grid;gap:3px}.exp summary::-webkit-details-marker{display:none}
 .exp summary b{font-weight:600}.exp summary small{font-size:13px;color:var(--text-mute)}
 .exp[open] summary small{display:none}
+.evd{margin:6px 0 0}.evd summary{font-size:12px;color:var(--text-mute);cursor:pointer}
+.evd code{display:block;margin-top:4px;font:11.5px/1.5 var(--mono);color:var(--text-soft);overflow-wrap:anywhere}
+.rs .mono{font-size:11px;color:var(--text-mute)}
+.rs .vd{grid-row:auto;grid-column:1/3;justify-self:start;border-radius:10px;font-weight:500;line-height:1.45}
 </style>
 </head>
 <body>
@@ -987,6 +991,9 @@ function fillDash() {
       `<b>${esc(e.change || e.diff || '-')}</b>${live ? '' : `<small>${esc(e.result || '결과 없음')}</small>`}</summary>` +
       `<p><span>가설</span>${esc(e.diff || '-')}</p><p><span>바꾼 것</span>${esc(e.change || '-')}</p>` +
       (live ? `<p><span>판정</span>${esc(judgeLeft(e))}</p>` : `<p><span>결과</span>${esc(e.result || '-')}</p>`) +
+      `<p><span>기준</span>${e.baseline ? `${esc(e.baseline)} <small class="vm">(${esc(e.baseline_src)})</small>` : '기록 없음'}` +
+      (e.outcome ? ` → ${esc(e.outcome)}` : '') + `<br><small class="vm">시장 정산/문의/결제서/정산 수</small></p>` +
+      ((e.evidence || []).length ? `<details class="evd"><summary>근거 ${e.evidence.length}줄</summary>${e.evidence.map(x => `<code>${esc(x)}</code>`).join('')}</details>` : '') +
       (live ? `<div class="veto"><button type="button" data-exp="${esc(e.at)}" data-act="stop">중단</button>` +
               `<button type="button" data-exp="${esc(e.at)}" data-act="revert">되돌리기</button></div>` : '') + '</details>';
   }).join('') + '<p class="cap">결과는 실험 기간의 수치 변화입니다. 다른 원인이 섞였을 수 있어 실험 때문이라고 단정하지 않습니다.</p>'
@@ -1022,7 +1029,11 @@ function fillDash() {
     (probs.length ? `<ul>${probs.map(x => `<li${/5만 넘는 송금/.test(x) ? ' class="warn"' : ''}>${esc(x)}</li>`).join('')}</ul>` : '') + '</div></div>' : '<p class="none">아직 점검 전입니다. 코드가 10분마다 확인합니다.</p>';
   $('rst').innerHTML = (ck.restock || []).length ? ck.restock.map(r => {
     const buy = /매입|buy|사/.test(r.verdict || '');
-    return `<div class="rs"><div><b>${esc(r.item)}</b><span>24시간 ${num(r.asks_24h)}번 찾음${r.our_expired_24h ? `, 폐기 ${r.our_expired_24h}개` : ''}</span></div>` +
+    const facts = [r.asks_24h != null && `손님이 24시간 ${num(r.asks_24h)}번 찾음`, r.market_settles_24h != null && `시장 24시간 판매 ${num(r.market_settles_24h)}건`,
+      r.held_now != null && `보유 ${num(r.held_now)}${r.target_held != null ? ' / 목표 ' + num(r.target_held) : ''}개`, r.our_expired_24h && `폐기 ${r.our_expired_24h}개`].filter(Boolean);
+    const low = r.held_now != null && r.target_held != null && r.held_now < r.target_held;
+    return `<div class="rs"><div><b>${esc(r.name || r.item)}</b>${low ? ' <small class="warnt">재고 부족</small>' : ''}<span>${facts.map(esc).join(' · ')}</span>` +
+      (r.name && r.item ? `<span class="mono">${esc(r.item)}</span>` : '') + `</div>` +
       (r.net_margin != null ? `<div class="mg"><span>원가 ${num(r.unit_cost)}</span><em style="--w:${Math.max(4, Math.min(100, 100 * r.unit_cost / Math.max(1, r.median_b)))}%"></em><span>중간가 ${num(r.median_b)}</span></div>` : '<div class="mg none">시세 표본 부족</div>') +
       `<small class="vd ${buy ? 'go' : ''}">${esc(r.verdict)}</small></div>` }).join('') : '<p class="none">없습니다.</p>';
 
@@ -1118,6 +1129,10 @@ function openSettings() {
     `<button type="button" class="stopbtn${stop ? ' go' : ''}" id="lstop">${stop ? '매입 다시 시작' : '매입 즉시 정지'}</button>` +
     `<div class="confirm" id="lconf" hidden><p>매입을 지금 멈출까요? 회당·하루 매입 한도를 0으로 고정합니다. 다시 시작할 때까지 에이전트는 송금하지 않습니다.</p>` +
     `<div class="actions"><button type="button" id="lconfno">취소</button><button type="button" class="yes danger" id="lconfyes">매입 정지</button></div></div>` +
+    `<h4>에이전트</h4><div class="setcard">` + (desk && (desk.pause_ok || v.paused)
+      ? `<label class="sw"><span><b>일시정지</b><small>${v.paused ? (desk.pause_ok ? '멈춰 있습니다. 끄면 2분 안에 다시 움직입니다' : '켜져 있지만 지금은 효과가 없습니다: 에이전트가 시장 모델(LLM=market)을 직접 부릅니다') : '켜면 2분 안에 멈춥니다. 손님 응대(a2a_handler)는 계속됩니다'}</small></span>` +
+        `<input type="checkbox" role="switch" id="lpause"${v.paused ? ' checked' : ''}><i aria-hidden="true"></i></label>`
+      : `<p class="cap2" style="padding-top:12px">지금은 일시정지를 쓸 수 없습니다. 에이전트가 시장 모델(LLM=market)을 직접 불러 이 서버가 끼어들 수 없습니다.</p>`) + `</div>` +
     `<h4>알림</h4><div class="setcard"><label class="sw"><span><b>알림 받기</b><small id="nsub"></small></span>` +
     `<input type="checkbox" role="switch" id="lnotify"><i aria-hidden="true"></i></label></div>` +
     `<h4>토큰</h4><div class="slider"><label for="s-daily_tokens">하루 토큰 상한<b id="v-daily_tokens"></b></label>` +
@@ -1138,6 +1153,7 @@ function openSettings() {
   fl.oncontextmenu = e => e.preventDefault();
   $('lstop').onclick = () => stop ? setLimits({mode: 'auto'}) : ($('lconf').hidden = false, $('lconfyes').focus());
   $('lconfno').onclick = () => { $('lconf').hidden = true };
+  if ($('lpause')) $('lpause').onchange = () => setLimits({paused: $('lpause').checked});
   $('lconfyes').onclick = () => setLimits({mode: 'fixed', max_pay_per_call: 0, max_pay_per_day: 0});
   const nsub = () => { const p = 'Notification' in window ? Notification.permission : 'none';
     $('lnotify').checked = p === 'granted' && notifyOn(); $('lnotify').disabled = p === 'denied' || p === 'none';
@@ -1316,7 +1332,10 @@ function draw() {
     } else if (isMine(m)) h = `<div class="item mine msgrow me${cont ? ' cont' : ''}" data-text="${esc(m.text)}"><div class="mcol"><div class="bub">${esc(m.text)}</div>${foot}</div></div>`;
     else {
       const other = m.who !== 'agent' && m.who !== 'card';
-      const body = m.who === 'card' ? cardHtml(m) : traceFor(m) + `<div class="bub">${md(m.text)}</div>`;
+      const prevMine = items[i - 1] && isMine(items[i - 1]) && m.who === 'agent' && m.ts - items[i - 1].ts < 600 ? items[i - 1] : null;
+      const live = m.who === 'card' ? '' : traceFor(m);
+      const past = !live && prevMine ? `<details class="xt" data-from="${Math.floor(prevMine.ts)}" data-to="${Math.ceil(m.ts)}"><summary>이 답을 쓰는 동안 한 일</summary></details>` : '';
+      const body = m.who === 'card' ? cardHtml(m) : live + past + `<div class="bub">${md(m.text)}</div>`;
       h = `<div class="item msgrow ag${cont ? ' cont' : ''}" data-root="${k}" data-text="${esc(m.text || '')}">` + `<div class="mrow"><span class="av">${cont ? '' : AV}</span><div class="mcol">` +
         (cont ? '' : `<div class="mname">${esc(other ? m.who : '호가')}</div>`) +
         (m.first ? `<div class="mk first"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a6 6 0 0 0-6 6v4l-2 3v1h16v-1l-2-3V8a6 6 0 0 0-6-6zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z"/></svg>먼저 알림</div>` : '') +
@@ -1359,6 +1378,20 @@ function showUnread() {
   b.querySelector('span').textContent = unread ? `새 메시지 ${unread}` : '';
 }
 $('newmsg').onclick = () => { const sc = $('scroll'); sc.scrollTo({top: sc.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); unread = 0; showUnread() };
+// a folded trace from the server opens: read the loop's steps between the owner's message and the reply (/owner/trace)
+$('log').addEventListener('toggle', async e => {
+  const d = e.target;
+  if (!d.open || !d.dataset || !d.dataset.from || d.dataset.done) return;
+  d.dataset.done = '1';
+  d.insertAdjacentHTML('beforeend', '<ol><li><span>불러오는 중</span></li></ol>');
+  try {
+    const r = await deskCall(`trace?from=${d.dataset.from}&to=${d.dataset.to}`);
+    d.querySelector('ol').outerHTML = r.steps.length ? '<ol>' + r.steps.map(s => { const [label, k] = act(s.action);
+      return `<li><i class="c-${k}"></i><b>${esc(label)}</b><span>${esc(s.thought)}</span></li>` }).join('') + '</ol>' +
+      `<small>${hhmm(r.from)}~${hhmm(r.to)} 에이전트 루프 기록${r.more ? `, 앞의 ${r.more}단계 생략` : ''}. 다른 일과 섞여 있을 수 있습니다</small>`
+      : '<ol><li><span>이 사이에 기록된 단계가 없습니다</span></li></ol>';
+  } catch (err) { d.querySelector('ol').outerHTML = `<ol><li><span>기록을 읽지 못했습니다: ${esc(err.message)}</span></li></ol>`; delete d.dataset.done }
+}, true);
 // one delegated handler for the log: threads, copy, send again, a customer's name
 $('log').addEventListener('click', e => {
   const t = e.target.closest('.thlink,.cp,.again,.custlink');
@@ -1406,16 +1439,18 @@ const SUGGEST = [['오늘 장사 어때?', '<path d="M3 4v16h18"/><path d="m6 15
 function agentState(on) {
   if (!on) return 'off';
   if (waiting) return 'busy';
+  if (desk && desk.limits && desk.limits.paused && desk.pause_ok) return 'hold';   // a pause the model path ignores is not shown as one
   if (desk && stopped(desk.limits || {})) return 'paused';
   return ((view.moves || [])[0] || {}).action === 'sleep' ? 'sleep' : 'idle';
 }
-const STATE = {off: '연결 끊김', busy: '답을 쓰는 중', paused: '매입 정지 중', sleep: '쉬는 중', idle: '시장에서 거래 중'};
+const STATE = {off: '연결 끊김', busy: '답을 쓰는 중', hold: '주인이 일시정지함', paused: '매입 정지 중', sleep: '쉬는 중', idle: '시장에서 거래 중'};
 function status() {
   const st = $('st'), on = Date.now() - seen < 6000, k = agentState(on);
   st.className = 'status ' + (!on ? 'off' : waiting ? 'busy' : 'on');
   $('stt').textContent = STATE[k];
   if ($('av').dataset.state !== k) $('av').dataset.state = k;
-  const mv = (view.moves || [])[0], line = !on ? '연결 끊김. 다시 연결하는 중' : mv ? `${STATE[k]} · 최근 ${act(mv.action)[0]}` : STATE[k];
+  const mv = (view.moves || [])[0], wake = k === 'sleep' && desk && desk.wake > Date.now() / 1000 ? desk.wake : 0;
+  const line = !on ? '연결 끊김. 다시 연결하는 중' : wake ? `${STATE[k]} · ${hhmm(wake)}에 깨어남` : mv ? `${STATE[k]} · 최근 ${act(mv.action)[0]}` : STATE[k];
   if ($('doing').textContent !== line) { $('doing').textContent = line; $('doing').title = mv ? mv.thought : '' }
 }
 setInterval(status, 1000);
@@ -1547,7 +1582,7 @@ function fillActivity() {
 
 // Harness: is the loop alive, and what changed (tools, memory, skills, goal) - GET /owner/harness
 const KINDS = {all: '전체', tool: '도구', memory: '메모리', skill: '스킬', goal: '지시'};
-const ACT = {market_call: ['시장 조회', 'mk'], a2a_handler: ['손님 응대', 'sl'], reply: ['답장', 'sl'], card_writer: ['카드 게시', 'sl'],
+const ACT = {status: ['현황 확인', 'th'], review_slice: ['리뷰 요약', 'th'], settle_trace: ['정산 추적', 'mo'], market_call: ['시장 조회', 'mk'], a2a_handler: ['손님 응대', 'sl'], reply: ['답장', 'sl'], card_writer: ['카드 게시', 'sl'],
   stock_and_price: ['진열·가격', 'sl'], pay_guard: ['송금 검사', 'mo'], memory: ['메모 정리', 'th'], write_note: ['메모', 'th'],
   recall: ['기록 검색', 'th'], wholesale_card: ['도매 카드', 'sl'], read_tool: ['도구 읽기', 'th'], forge_tool: ['도구 제작', 'bd'], sleep: ['대기', 'zz'],
   app_say: ['먼저 말하기', 'ow'], app_show_card: ['카드 보내기', 'ow'], app_owner_limits: ['한도 확인', 'ow'], app_ask_owner: ['주인에게 질문', 'ow']};
