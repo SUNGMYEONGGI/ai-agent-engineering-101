@@ -1,23 +1,9 @@
 {
- "at": "2026-12-01 12:42",
+ "at": "2026-12-01 13:58",
  "regulars": 26,
  "repeat": 3,
  "welcome_back": 55,
  "buyers": {
-  "송석재-ed28": {
-   "settles": 1,
-   "skus": [
-    "G08f8a849"
-   ],
-   "spent": 15582,
-   "last_bought": "11-29 17:15",
-   "asks": 5,
-   "refused": [],
-   "grade_floor": null,
-   "missed": 2,
-   "welcome_back": false,
-   "bought_before": true
-  },
   "김원옥-5580": {
    "settles": 1,
    "skus": [
@@ -139,9 +125,12 @@
    ],
    "spent": 2494,
    "last_bought": "11-30 18:02",
-   "asks": 5,
-   "refused": [],
+   "asks": 8,
+   "refused": [
+    "기한도"
+   ],
    "grade_floor": null,
+   "missed": 1,
    "welcome_back": false,
    "bought_before": true
   },
@@ -168,7 +157,7 @@
    ],
    "spent": 21131,
    "last_bought": "12-01 08:53",
-   "asks": 3,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -367,6 +356,19 @@
    "welcome_back": false,
    "bought_before": true
   },
+  "김혜란-80e5": {
+   "settles": 1,
+   "skus": [
+    "Ge7c7a1f6"
+   ],
+   "spent": 18389,
+   "last_bought": "12-01 13:30",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
   "11im": {
    "settles": 0,
    "skus": [],
@@ -556,17 +558,6 @@
    "spent": 0,
    "last_bought": null,
    "asks": 4,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false
-  },
-  "김혜란-80e5": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -1034,11 +1025,12 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 2,
+   "asks": 3,
    "refused": [],
    "grade_floor": "B",
-   "welcome_back": false,
-   "bought_before": false
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
   },
   "김영준-7f81": {
    "settles": 0,
@@ -2096,6 +2088,18 @@
    "welcome_back": false,
    "bought_before": false
   },
+  "송석재-ed28": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 5,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 2,
+   "welcome_back": true,
+   "bought_before": true
+  },
   "정상돈-7ea3": {
    "settles": 0,
    "skus": [],
@@ -2448,9 +2452,8 @@
     "확인되지"
    ],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "김양진-2e73": {
    "settles": 0,
@@ -2460,9 +2463,8 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "이원준-840e": {
    "settles": 0,

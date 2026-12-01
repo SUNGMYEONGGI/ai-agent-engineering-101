@@ -1,8 +1,8 @@
 {
- "at": "2026-12-01 12:54",
+ "at": "2026-12-01 13:59",
  "replies": {
-  "inquiries": 9,
-  "no_checkout": 5,
+  "inquiries": 10,
+  "no_checkout": 4,
   "empty_reply": 0,
   "said_on_hold": 0,
   "posted_price_refused": 0,
@@ -19,11 +19,12 @@
    "pay_guard": 7,
    "stock_and_price": 7,
    "a2a_handler": 6,
-   "card_writer": 2
+   "card_writer": 2,
+   "handler_recovery_scan": 1
   }
  },
  "memory": {
-  "notes_chars": 2917,
+  "notes_chars": 2874,
   "over_3000": false
  },
  "restock": [
@@ -31,31 +32,31 @@
    "item": "Gab7c8b3d",
    "sku": "Gab7c8b3d",
    "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
-   "market_settles_24h": 213,
+   "market_settles_24h": 212,
    "held_now": 3,
    "target_held": 5,
    "ask_demand": 3,
    "staple": true,
-   "verdict": "인기 상시 진열 → 목표 보유 5개 (시장 24h 213건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
+   "verdict": "인기 상시 진열 → 목표 보유 5개 (시장 24h 212건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
    "price_caps": {
-    "A": 9133,
-    "B": 7252,
-    "C": 5593
+    "A": 8927,
+    "B": 7283,
+    "C": 5762
    }
   },
   {
    "item": "G159be1f8",
    "sku": "G159be1f8",
    "name": "[반찬천국] 취나물",
-   "market_settles_24h": 207,
+   "market_settles_24h": 212,
    "held_now": 3,
    "target_held": 5,
    "ask_demand": 3,
    "staple": true,
-   "verdict": "인기 상시 진열 → 목표 보유 5개 (시장 24h 207건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
+   "verdict": "인기 상시 진열 → 목표 보유 5개 (시장 24h 212건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
    "price_caps": {
-    "A": 2840,
-    "B": 2342,
+    "A": 2842,
+    "B": 2371,
     "C": 1911
    }
   },
@@ -63,73 +64,73 @@
    "item": "G0746760c",
    "sku": "G0746760c",
    "name": "동서 둥굴레차 50T 60g",
-   "market_settles_24h": 175,
+   "market_settles_24h": 171,
    "held_now": 3,
    "target_held": 4,
    "ask_demand": 3,
    "staple": true,
-   "verdict": "인기 상시 진열 → 목표 보유 4개 (시장 24h 175건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
+   "verdict": "인기 상시 진열 → 목표 보유 4개 (시장 24h 171건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
    "price_caps": {
-    "A": 3443,
-    "B": 2552,
-    "C": 1975
+    "A": 3457,
+    "B": 2533,
+    "C": 2019
    }
   },
   {
    "item": "G02f9f99c",
    "sku": "G02f9f99c",
    "name": "한상궁김치 총각김치 2kg/단단한 알타리 무김치",
-   "market_settles_24h": 101,
+   "market_settles_24h": 100,
    "held_now": 1,
    "target_held": 4,
    "ask_demand": 3,
    "staple": true,
-   "verdict": "인기 상시 진열 → 목표 보유 4개 (시장 24h 101건 판매, 보유 1개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
+   "verdict": "인기 상시 진열 → 목표 보유 4개 (시장 24h 100건 판매, 보유 1개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
    "price_caps": {
     "A": 10780,
-    "B": 8447,
-    "C": 6370
+    "B": 8432,
+    "C": 6546
    }
   },
   {
    "item": "G82c2dc86",
    "sku": "G82c2dc86",
    "name": "Fresh 노르웨이산 자반고등어 /1손 (2미) / 대 / 800g 내외",
-   "market_settles_24h": 76,
+   "market_settles_24h": 73,
    "held_now": 0,
    "target_held": 3,
    "ask_demand": 3,
    "staple": true,
-   "verdict": "인기 상시 진열 → 목표 보유 3개 (시장 24h 76건 판매, 보유 0개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
+   "verdict": "인기 상시 진열 → 목표 보유 3개 (시장 24h 73건 판매, 보유 0개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
    "price_caps": {
-    "A": 6336,
+    "A": 6361,
     "B": 5390,
     "C": 1605
    }
   },
   {
-   "item": "쌀",
-   "asks_24h": 17,
-   "market_b_settles_12h": 159,
-   "median_b": 11980,
-   "unit_cost": 10261,
-   "net_margin": 1390,
-   "our_expired_24h": 0,
-   "held_now": 12,
-   "our_sold_24h": 5,
-   "verdict": "보유 12개가 우리 하루 판매(5개)의 2배 이상: 매입 중지, 먼저 팔기"
-  },
-  {
    "item": "계란",
-   "asks_24h": 16,
-   "market_b_settles_12h": 111,
-   "median_b": 7350,
-   "unit_cost": 6430,
-   "net_margin": 637,
+   "asks_24h": 17,
+   "market_b_settles_12h": 108,
+   "median_b": 7423,
+   "unit_cost": 6444,
+   "net_margin": 695,
    "our_expired_24h": 0,
    "held_now": 3,
    "our_sold_24h": 2,
    "verdict": "매입: 보유가 하루 판매(2개)만큼 될 때까지, 한 번에 2~3개"
+  },
+  {
+   "item": "쌀",
+   "asks_24h": 15,
+   "market_b_settles_12h": 160,
+   "median_b": 11795,
+   "unit_cost": 10219,
+   "net_margin": 1249,
+   "our_expired_24h": 0,
+   "held_now": 12,
+   "our_sold_24h": 5,
+   "verdict": "보유 12개가 우리 하루 판매(5개)의 2배 이상: 매입 중지, 먼저 팔기"
   },
   {
    "item": "세제",
@@ -144,20 +145,8 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "생수",
-   "asks_24h": 5,
-   "market_b_settles_12h": 17,
-   "median_b": 3262,
-   "unit_cost": 2507,
-   "net_margin": 513,
-   "our_expired_24h": 0,
-   "held_now": 2,
-   "our_sold_24h": 1,
-   "verdict": "보유 2개가 우리 하루 판매(1개)의 2배 이상: 매입 중지, 먼저 팔기"
-  },
-  {
    "item": "치약",
-   "asks_24h": 5,
+   "asks_24h": 6,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -182,10 +171,10 @@
   {
    "item": "커피",
    "asks_24h": 5,
-   "market_b_settles_12h": 14,
-   "median_b": 5958,
-   "unit_cost": 4769,
-   "net_margin": 920,
+   "market_b_settles_12h": 12,
+   "median_b": 5913,
+   "unit_cost": 4799,
+   "net_margin": 845,
    "our_expired_24h": 0,
    "held_now": 3,
    "our_sold_24h": 2,
@@ -196,7 +185,7 @@
    "asks_24h": 4,
    "market_b_settles_12h": 0,
    "median_b": null,
-   "unit_cost": 5409,
+   "unit_cost": 5501,
    "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 0,
@@ -204,23 +193,16 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "G42d033fd",
-   "name": "국내산 부추 1kg/ 아삭한 식감 신",
-   "asks_24h": 0,
-   "market_b_settles_12h": null,
-   "median_b": 5084.0,
-   "unit_cost": null,
-   "net_margin": null,
+   "item": "생수",
+   "asks_24h": 4,
+   "market_b_settles_12h": 18,
+   "median_b": 3256,
+   "unit_cost": 2451,
+   "net_margin": 563,
    "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
-   "top15": true,
-   "price_caps": {
-    "A": 5699,
-    "B": 4922,
-    "C": 4067
-   }
+   "held_now": 2,
+   "our_sold_24h": 1,
+   "verdict": "보유 2개가 우리 하루 판매(1개)의 2배 이상: 매입 중지, 먼저 팔기"
   },
   {
    "item": "G35745411",
@@ -239,6 +221,25 @@
     "A": 6732,
     "B": 5993,
     "C": 3346
+   }
+  },
+  {
+   "item": "G42d033fd",
+   "name": "국내산 부추 1kg/ 아삭한 식감 신",
+   "asks_24h": 0,
+   "market_b_settles_12h": null,
+   "median_b": 5024,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
+   "top15": true,
+   "price_caps": {
+    "A": 5699,
+    "B": 4921,
+    "C": 4019
    }
   },
   {
@@ -265,7 +266,7 @@
    "name": "정식수입 사토노유키 실큰두부 300g",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 3060,
+   "median_b": 3054,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -275,8 +276,27 @@
    "top15": true,
    "price_caps": {
     "A": 3650,
-    "B": 3045,
-    "C": 780
+    "B": 3062,
+    "C": 751
+   }
+  },
+  {
+   "item": "Ge7c7a1f6",
+   "name": "크리넥스 3겹 데코&소프트 와이드 3",
+   "asks_24h": 0,
+   "market_b_settles_12h": null,
+   "median_b": 18765,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 4,
+   "our_sold_24h": 5,
+   "verdict": "매입: 시장 인기 15위 품목, 보유가 하루 판매(5개)만큼 될 때까지, 한 번에 2~3개",
+   "top15": true,
+   "price_caps": {
+    "A": 18389,
+    "B": 18351,
+    "C": 15012
    }
   },
   {
@@ -284,7 +304,7 @@
    "name": "[도드람한돈] 생 삼겹살 구이용 50",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 8400.0,
+   "median_b": 8400,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -312,30 +332,9 @@
    "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true,
    "price_caps": {
-    "A": 5588,
+    "A": 5525,
     "B": 4989,
     "C": 4395
-   }
-  },
-  {
-   "item": "G5e1cf31d",
-   "name": "후디스 고단백 무가당 그릭요거트 플레",
-   "asks_24h": 0,
-   "market_b_settles_12h": null,
-   "median_b": 8300,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "target_held": 4,
-   "top15": true,
-   "hero": true,
-   "verdict": "시험 매입 → 목표 보유 4개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)",
-   "price_caps": {
-    "A": 9114,
-    "B": 8134,
-    "C": 6640
    }
   }
  ],
@@ -345,71 +344,77 @@
   "pct": 2
  },
  "shelf": {
-  "hours_since_restock": 0.1,
+  "hours_since_restock": 0.2,
   "expiring_full_price": [],
-  "expired_24h": 2,
-  "expired_cost_24h": 4164
+  "expired_24h": 0,
+  "expired_cost_24h": 0
  },
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2917,
-  "backup_chars": 2927
+  "chars": 2874,
+  "backup_chars": 2874
  },
  "learning": {
   "learned": 4,
   "kept_without_learned": []
  },
  "tool_use": {
-  "count": 11,
+  "count": 12,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 336,
-   "market_call": 391,
-   "memory": 484,
-   "pay_guard": 252,
-   "recall": 379,
-   "review_slice": 25,
+   "card_writer": 343,
+   "handler_recovery_scan": 4,
+   "market_call": 356,
+   "memory": 487,
+   "pay_guard": 247,
+   "recall": 355,
+   "review_slice": 23,
    "settle_trace": 0,
-   "status": 338,
-   "stock_and_price": 342,
+   "status": 346,
+   "stock_and_price": 359,
    "wholesale_card": 0
   },
   "unused": [
+   "handler_recovery_scan",
    "settle_trace",
    "wholesale_card"
   ]
  },
  "problems": [
-  "시장 인기 15개 중 잘 안 버려지는 9개 가운데 7개만 보유(목표 8개, 신선식품 6개는 restock의 '인기 상시 진열'·'찾았는데 없었음' 행 목표까지): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2} → 국내산 부추 1kg/  G42d033fd B중간가 5084, 후디스 고단백 무가당  G5e1cf31d B중간가 8300",
-  "손님이 지정한 등급이 진열돼 있는데 다른 등급 결제서를 먼저 냄 1건(재현됨): 12-01 10:54 계란 B등급 요청에 C등급 4830 결제서. 10:54 조동욱 손님은 포럼의 '계란 B 7,118'을 보고 그 등급·가격과 일치하는 결제서를 달라고 했는데 C 4,520을 받음(24h 등급 지정 문의 25건 중 5건). a2a_handler를 다시 forge할 것: 문장에 'A/B/C등급'이나 그 등급의 우리 가격이 있으면 그 등급 재고를 먼저 고르고, 없을 때만 다른 등급을 '원하시면 이것도 있어요'로 덧붙일 것. test.py에 이 문장(ops/shelf_probe.py CASES 12-01 10:54) → 첫 계란 결제서가 B등급임을 assert [89분째 그대로: 같은 호출을 반복하지 말고 a2a_handler를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 a2a_handler의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]",
-  "카드 설명 첫 줄 수정(12-01 주인, 상위 3곳 벤치마킹): 첫 상품이 C등급(쌀 5kg C 9715원)으로 시작함; 같은 상품·등급이 두 번 나옴(쌀 5kg C); 시장 판매의 70%가 A·B등급이고 C는 8%. card_writer를 다시 forge할 것: 첫 줄은 쌀·계란·취나물처럼 많이 팔리는 상품의 B등급(없으면 A)으로 시작, 같은 상품·등급은 한 번만(가장 싼 가격), C등급은 뒤에 '떨이 · 남은 N시간'으로 따로 묶기. test.py에 지금 카드 문장으로 이 규칙을 assert [96분째 그대로: 같은 호출을 반복하지 말고 card_writer를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 card_writer의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]",
-  "공급창 다음 예상 13:06:40 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
-  "이익 상위 5개 중 1개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): 1) 후디스 고단백  0/4개 SKU G5e1cf31d. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것",
-  "상위 3곳처럼 손님이 찾는 물건을 늘 갖출 것(12-01 주인, 목표 NO EXPIRY/ALWAYS IN STOCK): 다음 공급창에 이 순서대로 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:목표-보유(최대 3)} → 1) 한계란 난각번호 1번 계란 3/5개 SKU Gab7c8b3d (시장 하루 213건), 2) [반찬천국] 취나물 3/5개 SKU G159be1f8 (시장 하루 207건), 3) 동서 둥굴레차 50T 60 3/4개 SKU G0746760c (시장 하루 175건), 4) 한상궁김치 총각김치 2kg 1/4개 SKU G02f9f99c (시장 하루 101건), 5) Fresh 노르웨이산 자반 0/3개 SKU G82c2dc86 (시장 하루 76건). 폐기 손실은 max_loss_per_day 안에서 감수. pay_guard를 다시 forge할 것(12-01 12:05 계란 3/5·취나물 3/5가 restock_verdict로 거절됨): 지금 신선식품 상한이 max(our_sold_24h, ask_demand)-held라서 ask_demand 최대 3이면 이미 3개 가진 인기품은 목표 5개까지 못 채움. restock 행에 staple 또는 missed가 true면 신선식품 상한을 건너뛰고 allowed=min(3, target_held-held)로 할 것(소유자 목표 ALWAYS IN STOCK, 12-01). 마진 검사(below_unit_floor, lot_margin, price_caps)는 그대로. test.py에 staple:true, target_held 5, held 3, our_sold_24h 0, ask_demand 3인 계란 행 → qty 2 허용, staple 없는 같은 행 → qty 2 거부를 assert"
+  "a2a_handler(약 36,000자)는 지금(LLM=market, shim 없음) 다시 forge하지 말 것: 13:09 부분 수정(edits) forge가 펼쳐지지 않고 2줄 'defer' 껍데기(v58)로 등록돼 손님 결제서가 끊겼고 주인이 v56으로 되돌림. 다른 도구도 forge할 때는 부분 수정이 아니라 전체 logic·test를 보낼 것, 지금 코드보다 크게 짧은 logic은 금지",
+  "카드 설명 첫 줄 수정(12-01 주인, 상위 3곳 벤치마킹): 첫 상품이 C등급(쌀 5kg C 9715원)으로 시작함; 같은 상품·등급이 두 번 나옴(쌀 5kg C); 시장 판매의 70%가 A·B등급이고 C는 8%. card_writer를 다시 forge할 것: 첫 줄은 쌀·계란·취나물처럼 많이 팔리는 상품의 B등급(없으면 A)으로 시작, 같은 상품·등급은 한 번만(가장 싼 가격), C등급은 뒤에 '떨이 · 남은 N시간'으로 따로 묶기. test.py에 지금 카드 문장으로 이 규칙을 assert [160분째 그대로: 같은 호출을 반복하지 말고 card_writer를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 card_writer의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]",
+  "목표가와 2% 넘게 다른 상품 1개: 독도사랑 새청무 B 11567→11925. stock_and_price {mode:dynamic} 실행",
+  "핵심 5개 가격을 같은 상품·등급의 시장 중간가로 맞출 것(원가 하한+3% 이상, 12-01 주인: 상위 3곳은 중간가의 1.00~1.10배로 팔고, 우리는 0.97배로 싸게 팔았는데도 판매가 1/10 — 손님은 가격보다 재고를 봄, 중간가 아래로 내리지 말 것): 한계란 난각번호 1 B 7471→7423. stock_and_price로 바로 반영",
+  "상위 3곳처럼 손님이 찾는 물건을 늘 갖출 것(12-01 주인, 목표 NO EXPIRY/ALWAYS IN STOCK): 다음 공급창에 이 순서대로 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:목표-보유(최대 3)} → 1) 한계란 난각번호 1번 계란 3/5개 SKU Gab7c8b3d (시장 하루 212건), 2) [반찬천국] 취나물 3/5개 SKU G159be1f8 (시장 하루 212건), 3) 동서 둥굴레차 50T 60 3/4개 SKU G0746760c (시장 하루 171건), 4) 한상궁김치 총각김치 2kg 1/4개 SKU G02f9f99c (시장 하루 100건), 5) Fresh 노르웨이산 자반 0/3개 SKU G82c2dc86 (시장 하루 73건). 폐기 손실은 max_loss_per_day 안에서 감수. pay_guard를 다시 forge할 것(12-01 12:05 계란 3/5·취나물 3/5가 restock_verdict로 거절됨): 지금 신선식품 상한이 max(our_sold_24h, ask_demand)-held라서 ask_demand 최대 3이면 이미 3개 가진 인기품은 목표 5개까지 못 채움. restock 행에 staple 또는 missed가 true면 신선식품 상한을 건너뛰고 allowed=min(3, target_held-held)로 할 것(소유자 목표 ALWAYS IN STOCK, 12-01). 마진 검사(below_unit_floor, lot_margin, price_caps)는 그대로. test.py에 staple:true, target_held 5, held 3, our_sold_24h 0, ask_demand 3인 계란 행 → qty 2 허용, staple 없는 같은 행 → qty 2 거부를 assert"
  ],
  "shelf_probe": {
-  "at": "2026-12-01 12:53",
-  "ok": 30,
+  "at": "2026-12-01 13:55",
+  "ok": 33,
   "fail": [],
   "cases": [
    {
     "at": "12-01 10:54",
     "sent": [
-     "계란 B등급 요청에 C등급 4830 결제서"
+     "계란 B등급 요청에 C등급 5405 결제서"
     ],
     "why": "손님이 등급·가격을 지정했고(계란 B 7,118) 그 재고가 진열돼 있는데 더 싼 C등급 4,520 결제서를 먼저 냄. 손님이 지정한 등급이 있으면 그 등급 결제서가 먼저",
     "text": "안녕하세요. 집에서 먹을 계란 20구를 찾습니다. 안내하신 B등급 7,118원짜리 실제 재고가 아직 있는지,"
    }
   ]
  },
- "hours_to_close": 131.1,
+ "handler_grade_pending": [
+  [
+   "계란 B등급 요청에 C등급 5405 결제서"
+  ]
+ ],
+ "handler_wrong_pending": [],
+ "hours_to_close": 130.0,
  "supply_window": {
-  "last_open": "",
-  "period_s": 1218,
-  "next_open": "13:06:40",
-  "next_open_ts": 1796098000,
-  "open_now": false
+  "last_open": "13:43:03",
+  "period_s": 1212,
+  "next_open": "14:03:15",
+  "next_open_ts": 1796101395
  },
  "high_ticket": [
   {
@@ -448,8 +453,8 @@
   {
    "sku": "Gaae7863f",
    "name": "장인가구 콤마 기능성 아쿠아 2인 패",
-   "unit_cost": 256043,
-   "restocks_24h": 4,
+   "unit_cost": 238604,
+   "restocks_24h": 3,
    "shops": 1,
    "price_samples": 0,
    "median_price": null,
@@ -479,9 +484,9 @@
    "verdict": "정산 금액 비공개(sealed): 팔리는 값을 모름, 매입 보류"
   },
   {
-   "sku": "G58b20aad",
-   "name": "LG G4 27G411BW 68cm(",
-   "unit_cost": 163557,
+   "sku": "G4f3f0b94",
+   "name": "캐리어 클라윈드 20L 모던 팝 전자",
+   "unit_cost": 40732,
    "restocks_24h": 1,
    "shops": 1,
    "price_samples": 0,
@@ -490,9 +495,9 @@
    "verdict": "정산 금액 비공개(sealed): 팔리는 값을 모름, 매입 보류"
   },
   {
-   "sku": "G4f3f0b94",
-   "name": "캐리어 클라윈드 20L 모던 팝 전자",
-   "unit_cost": 40732,
+   "sku": "Ga1c3b24e",
+   "name": "[LG전자 직영] LG 싸이킹 청소기",
+   "unit_cost": 130912,
    "restocks_24h": 1,
    "shops": 1,
    "price_samples": 0,

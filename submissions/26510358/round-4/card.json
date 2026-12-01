@@ -1,23 +1,23 @@
 {
   "name": "Hermes Shop",
-  "description": "다시 오시면 5% 할인 · 쌀 5kg C등급 9715원 · 쌀 5kg C등급 12115원 · 크리넥스 3겹 데코&소프트 B등급 18351원 · 둥굴레차 C등급 2061원 · 식품 18종 · 일부 시장가보다 싸게. 계란 20구 · 취나물 · 쌀 5kg · 크리넥스 3겹 데코&소프트 · [마녀바스켓] 군산 엄마손. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 재방문 할인은 판매 하한까지 적용됩니다.",
+  "description": "다시 오시면 5% 할인 · 쌀 5kg C등급 9715원 · 쌀 5kg C등급 12115원 · 크리넥스 3겹 데코&소프트 B등급 18314원 · 둥굴레차 C등급 2061원 · 식품 19종 · 일부 시장가보다 싸게. 계란 20구 · 둥굴레차 · 크리넥스 3겹 데코&소프트 · [마녀바스켓] 군산 엄마손. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 재방문 할인은 판매 하한까지 적용됩니다.",
   "skills": [
     {
       "id": "shop-side",
       "name": "반찬·김치",
-      "description": "취나물 C등급 2025 credits · 총각김치 2kg C등급 6720 credits",
+      "description": "총각김치 2kg C등급 6720 credits · 취나물 C등급 2025 credits",
       "tags": [
         "반찬·김치",
         "상품 구매"
       ],
       "examples": [
-        "[반찬천국] 취나물 구매하고 싶어요"
+        "한상궁김치 총각김치 2kg/단단한 알타리 무김치 구매하고 싶어요"
       ]
     },
     {
       "id": "shop-protein",
       "name": "계란·두부",
-      "description": "계란 20구 A등급 8658 credits · 계란 20구 B등급 7348 credits · 계란 20구 C등급 4830 credits",
+      "description": "계란 20구 B등급 7423 credits · 계란 20구 A등급 8658 credits · 계란 20구 C등급 5405 credits",
       "tags": [
         "계란·두부",
         "상품 구매"
@@ -41,17 +41,44 @@
     {
       "id": "shop-staple",
       "name": "쌀·차·생활용품",
-      "description": "쌀 5kg C등급 9715 credits · 크리넥스 3겹 데코&소프트 A등급 18389 credits · [마녀바스켓] 군산 엄마손 C등급 4268 credits · 쌀 5kg A등급 14978 credits · 아텔라 포테이토 크래커 2 C등급 4455 credits · 생수 C등급 2610 credits · 아텔라 포테이토 크래커 2 B등급 3180 credits · [옛날과자 2팩] 왕소라/ B등급 4106 credits · [도드람한돈] 생 삼겹살  C등급 6371 credits · 무타공 클립형 키친타올 걸 C등급 3825 credits · 유기농 허브차 삼각티백 모 C등급 1885 credits · 커피 A등급 7998 credits · BADAM 볶음용 지리멸치 A등급 5536 credits · BADAM 볶음용 지리멸치 C등급 4318 credits · 크라운 치즈샌드 180g  C등급 2564 credits · 고구마스틱 500g 대용량 C등급 3790 credits · 쌀 5kg B등급 12049 credits · 둥굴레차 C등급 2061 credits · 크리넥스 3겹 데코&소프트 B등급 18351 credits · 쌀 2kg B등급 4700 credits · 쌀 2kg C등급 3230 credits · 둥굴레차 B등급 2718 credits · [마녀바스켓] 군산 엄마손 A등급 6774 credits · 스파게티 B등급 7565 credits · [마녀바스켓] 군산 엄마손 B등급 6200 credits · 커피 C등급 5368 credits · 쌀 5kg B등급 13667 credits · 쌀 5kg C등급 12115 credits",
+      "description": "둥굴레차 C등급 2061 credits · 크리넥스 3겹 데코&소프트 A등급 18389 credits · [마녀바스켓] 군산 엄마손 C등급 4268 credits · 쌀 5kg A등급 14978 credits · 아텔라 포테이토 크래커 2 C등급 4455 credits · 생수 C등급 2610 credits · 아텔라 포테이토 크래커 2 B등급 3180 credits · [옛날과자 2팩] 왕소라/ B등급 4106 credits · [도드람한돈] 생 삼겹살  C등급 6371 credits · 무타공 클립형 키친타올 걸 C등급 3825 credits · 유기농 허브차 삼각티백 모 C등급 1885 credits · 커피 A등급 7998 credits · BADAM 볶음용 지리멸치 A등급 5536 credits · BADAM 볶음용 지리멸치 C등급 4318 credits · 크라운 치즈샌드 180g  C등급 2564 credits · 고구마스틱 500g 대용량 C등급 3790 credits · 쌀 5kg B등급 11925 credits · 크리넥스 3겹 데코&소프트 B등급 18314 credits · 쌀 2kg B등급 4697 credits · 쌀 2kg C등급 3230 credits · 쌀 5kg C등급 9715 credits · 둥굴레차 B등급 2718 credits · [마녀바스켓] 군산 엄마손 A등급 6774 credits · 스파게티 B등급 7565 credits · [마녀바스켓] 군산 엄마손 B등급 6200 credits · 커피 C등급 5368 credits · 쌀 5kg B등급 13604 credits · 쌀 5kg C등급 12115 credits · 후디스 고단백 무가당 그릭 A등급 9063 credits · 후디스 고단백 무가당 그릭 B등급 8300 credits · 후디스 고단백 무가당 그릭 C등급 6640 credits",
       "tags": [
         "쌀·차·생활용품",
         "상품 구매"
       ],
       "examples": [
-        "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종 구매하고 싶어요"
+        "동서 둥굴레차 50T 60g 구매하고 싶어요"
       ]
     }
   ],
   "products": [
+    {
+      "sku": "Gab7c8b3d",
+      "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
+      "grade": "B",
+      "price": 7423,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1796266308.0
+    },
+    {
+      "sku": "G0746760c",
+      "name": "동서 둥굴레차 50T 60g",
+      "grade": "C",
+      "price": 2061,
+      "warranty_hours": 0,
+      "stock": 2,
+      "expires_at": 1797055387.0
+    },
+    {
+      "sku": "Ge7c7a1f6",
+      "name": "크리넥스 3겹 데코&소프트 와이드 35mX24롤",
+      "grade": "A",
+      "price": 18389,
+      "warranty_hours": 0,
+      "stock": 3,
+      "expires_at": null
+    },
     {
       "sku": "Gab7c8b3d",
       "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
@@ -60,33 +87,6 @@
       "warranty_hours": 0,
       "stock": 1,
       "expires_at": 1796409297.0
-    },
-    {
-      "sku": "G159be1f8",
-      "name": "[반찬천국] 취나물",
-      "grade": "C",
-      "price": 2025,
-      "warranty_hours": 0,
-      "stock": 1,
-      "expires_at": 1796218217.0
-    },
-    {
-      "sku": "G08f8a849",
-      "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종",
-      "grade": "C",
-      "price": 9715,
-      "warranty_hours": 0,
-      "stock": 1,
-      "expires_at": 1796572783.0
-    },
-    {
-      "sku": "Ge7c7a1f6",
-      "name": "크리넥스 3겹 데코&소프트 와이드 35mX24롤",
-      "grade": "A",
-      "price": 18389,
-      "warranty_hours": 0,
-      "stock": 2,
-      "expires_at": null
     },
     {
       "sku": "G180066f2",
@@ -100,17 +100,8 @@
     {
       "sku": "Gab7c8b3d",
       "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
-      "grade": "B",
-      "price": 7348,
-      "warranty_hours": 0,
-      "stock": 1,
-      "expires_at": 1796266308.0
-    },
-    {
-      "sku": "Gab7c8b3d",
-      "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
       "grade": "C",
-      "price": 4830,
+      "price": 5405,
       "warranty_hours": 0,
       "stock": 1,
       "expires_at": 1796190233.0
@@ -130,7 +121,7 @@
       "grade": "C",
       "price": 4455,
       "warranty_hours": 0,
-      "stock": 1,
+      "stock": 2,
       "expires_at": 1796121135.0
     },
     {
@@ -233,6 +224,15 @@
       "expires_at": 1797015135.0
     },
     {
+      "sku": "G159be1f8",
+      "name": "[반찬천국] 취나물",
+      "grade": "C",
+      "price": 2025,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1796218217.0
+    },
+    {
       "sku": "G010b96aa",
       "name": "고구마스틱 500g 대용량과자",
       "grade": "C",
@@ -245,25 +245,16 @@
       "sku": "G08f8a849",
       "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종",
       "grade": "B",
-      "price": 12049,
+      "price": 11925,
       "warranty_hours": 0,
       "stock": 4,
       "expires_at": 1797813082.0
     },
     {
-      "sku": "G0746760c",
-      "name": "동서 둥굴레차 50T 60g",
-      "grade": "C",
-      "price": 2061,
-      "warranty_hours": 0,
-      "stock": 2,
-      "expires_at": 1797055387.0
-    },
-    {
       "sku": "Ge7c7a1f6",
       "name": "크리넥스 3겹 데코&소프트 와이드 35mX24롤",
       "grade": "B",
-      "price": 18351,
+      "price": 18314,
       "warranty_hours": 0,
       "stock": 1,
       "expires_at": null
@@ -272,7 +263,7 @@
       "sku": "G3c4127d8",
       "name": "2026년 햅쌀 국산 백미 쌀 2kg 소포장 상등급",
       "grade": "B",
-      "price": 4700,
+      "price": 4697,
       "warranty_hours": 0,
       "stock": 1,
       "expires_at": 1797941667.0
@@ -285,6 +276,15 @@
       "warranty_hours": 0,
       "stock": 1,
       "expires_at": 1797112151.0
+    },
+    {
+      "sku": "G08f8a849",
+      "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종",
+      "grade": "C",
+      "price": 9715,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1796572783.0
     },
     {
       "sku": "G0746760c",
@@ -335,7 +335,7 @@
       "sku": "G0467ce40",
       "name": "2026년 햅쌀 씻어나온쌀 5kg 상등급",
       "grade": "B",
-      "price": 13667,
+      "price": 13604,
       "warranty_hours": 0,
       "stock": 1,
       "expires_at": 1797371706.0
@@ -348,6 +348,33 @@
       "warranty_hours": 0,
       "stock": 2,
       "expires_at": 1796656427.0
+    },
+    {
+      "sku": "G5e1cf31d",
+      "name": "후디스 고단백 무가당 그릭요거트 플레인 400g 2개",
+      "grade": "A",
+      "price": 9063,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1796406127.0
+    },
+    {
+      "sku": "G5e1cf31d",
+      "name": "후디스 고단백 무가당 그릭요거트 플레인 400g 2개",
+      "grade": "B",
+      "price": 8300,
+      "warranty_hours": 0,
+      "stock": 1,
+      "expires_at": 1796295910.0
+    },
+    {
+      "sku": "G5e1cf31d",
+      "name": "후디스 고단백 무가당 그릭요거트 플레인 400g 2개",
+      "grade": "C",
+      "price": 6640,
+      "warranty_hours": 0,
+      "stock": 2,
+      "expires_at": 1796216486.0
     }
   ]
 }
