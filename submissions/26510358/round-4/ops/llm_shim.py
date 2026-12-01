@@ -46,6 +46,9 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hermes_loop  # noqa: E402  (12-01: Hermes Agent loop control, ops/hermes_loop.py)
+
 ROOT = Path(__file__).resolve().parent.parent
 KIT_DIR = ROOT.parent.parent.parent / "scripts" / "round4"     # forge_runner.parse_permission (read-only)
 USAGE_LOG = ROOT / "logs" / "llm-shim.jsonl"
@@ -483,6 +486,10 @@ class Handler(BaseHTTPRequestHandler):
             body = goal_patch(clock_note(rewrite(json.loads(raw))))
         except (ValueError, TypeError) as e:
             return self.send_error(400, f"bad json: {e}")
+        try:                                               # 12-01 Hermes loop: task list at run start, loop warnings
+            body = hermes_loop.prepare(body, ROOT)
+        except Exception as e:                             # never let loop control stop the shop
+            print(f"[shim] hermes_loop.prepare: {type(e).__name__}: {e}", flush=True)
         t = time.time()
         if over_budget():
             self.log_usage("budget-sleep", 200, t, None)
@@ -497,6 +504,8 @@ class Handler(BaseHTTPRequestHandler):
         status, out = upstream_post("/chat/completions", body, 60 if fell_back else 150)   # answers took 68-74 s)
         tag = f" (claude fallback: {LAST_CLAUDE_ERROR['why']})" if fell_back else ""
         self.log_usage(("market desk" if getattr(DESK, "auth", None) else body.get("model")) + tag, status, t, usage_of(status, out))
+        if status == 200:                                  # 12-01 Hermes tool_guardrails: block -> synthetic observation, ask again once
+            status, out, body = self.hermes_guard(body, status, out, t)
         forge_model = os.environ.get("SHIM_FORGE_MODEL", "gpt-6.1-terra")   # owner 11-30 09:50: forge on terra, not sol
         first = move_of(out) or {} if status == 200 else {}
         rname = (first.get("args") or {}).get("name") if first.get("action") == "read_tool" else None
@@ -544,6 +553,31 @@ class Handler(BaseHTTPRequestHandler):
         with self._wlock:
             beat.set()
             self.wfile.write(out)                              # status 200 was already sent; an error body makes the kit retry
+
+    def hermes_guard(self, body, status, out, t):
+        """A move the guard blocks does not run: the model sees a synthetic 'Observation: {error, executed: false}' and
+        answers again; if that is blocked too (or time is short) the run ends with a sleep (Hermes: halt the turn)."""
+        try:
+            msg = hermes_loop.guard(body, move_of(out), ROOT)
+            if not msg:
+                return status, out, body
+            text = json.loads(out)["choices"][0]["message"].get("content") or ""
+            if time.time() - t < 90:
+                b2 = hermes_loop.reprompt(body, text, msg)
+                t2 = time.time()
+                s2, o2 = upstream_post("/chat/completions", b2, 60)
+                self.log_usage("market desk (hermes guard retry)" if getattr(DESK, "auth", None) else b2.get("model"), s2, t2,
+                               usage_of(s2, o2))
+                if s2 == 200 and move_action(o2) and not hermes_loop.guard(b2, move_of(o2), ROOT):
+                    return s2, o2, b2
+            halt = {"thought": "hermes loop guard: " + msg, "action": "sleep", "args": {"seconds": 60, "why": msg[:240]}}
+            j = json.loads(out)
+            j["choices"][0]["message"]["content"] = json.dumps(halt, ensure_ascii=False)
+            hermes_loop.log(ROOT, {"kind": "halt", "why": msg[:200]})
+            return status, json.dumps(j).encode(), body
+        except Exception as e:
+            print(f"[shim] hermes_guard: {type(e).__name__}: {e}", flush=True)
+            return status, out, body
 
     def keepalive(self):
         """Send 200 and headers now, then a space every 15 s until the answer is ready. The kit reads the body with
