@@ -1,8 +1,8 @@
 {
- "at": "2026-12-01 18:55",
+ "at": "2026-12-01 19:54",
  "regulars": 31,
  "repeat": 3,
- "welcome_back": 50,
+ "welcome_back": 49,
  "buyers": {
   "김원옥-5580": {
    "settles": 1,
@@ -146,7 +146,7 @@
     "없거나"
    ],
    "grade_floor": null,
-   "missed": 6,
+   "missed": 5,
    "welcome_back": false,
    "bought_before": true
   },
@@ -1053,9 +1053,8 @@
     "오늘"
    ],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "홍한결-2466": {
    "settles": 0,
@@ -1084,10 +1083,10 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 3,
+   "asks": 4,
    "refused": [],
    "grade_floor": "B",
-   "missed": 1,
+   "missed": 2,
    "welcome_back": true,
    "bought_before": true
   },

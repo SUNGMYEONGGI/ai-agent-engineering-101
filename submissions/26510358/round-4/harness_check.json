@@ -1,30 +1,33 @@
 {
- "at": "2026-12-01 18:59",
+ "at": "2026-12-01 19:56",
  "replies": {
-  "inquiries": 2,
-  "no_checkout": 0,
-  "empty_reply": 0,
-  "said_on_hold": 0,
-  "posted_price_refused": 0,
   "checkout_for_gone_unit": 0,
+  "dup_checkout": 0,
+  "dup_checkout_24h": 17,
+  "sig_complaint": 0,
+  "dup_examples": [
+   "17:52 김은주-0765 '죄송하지만 받은 결제서는 매장 지갑 서명이 확인되지 않' → 같은 상품 결제서 2장",
+   "17:55 송해진-0221 '안녕하세요. 크리넥스 3겹 데코&소프트 와이드 35m×' → 같은 상품 결제서 2장",
+   "17:56 송해진-0221 '죄송하지만 결제할 때 이 결제서는 가게 지갑 서명이 맞' → 같은 상품 결제서 2장"
+  ],
   "examples": [],
-  "before_forge": 7,
-  "clock_skew_s": 154,
-  "handler_forged": "18:29"
+  "before_forge": 4,
+  "clock_skew_s": 155,
+  "handler_forged": "19:53"
  },
  "tools": {
   "chains": [],
   "pay_outside_guard": [],
   "forges_24h": {
-   "card_writer": 33,
-   "a2a_handler": 13,
+   "card_writer": 38,
+   "a2a_handler": 17,
    "pay_guard": 7,
    "stock_and_price": 7,
    "handler_recovery_scan": 1
   }
  },
  "memory": {
-  "notes_chars": 2439,
+  "notes_chars": 2385,
   "over_3000": false
  },
  "restock": [
@@ -32,15 +35,15 @@
    "item": "G159be1f8",
    "sku": "G159be1f8",
    "name": "[반찬천국] 취나물",
-   "market_settles_24h": 220,
+   "market_settles_24h": 223,
    "held_now": 3,
    "target_held": 5,
    "ask_demand": 3,
    "staple": true,
-   "verdict": "인기 상시 진열 → 목표 보유 5개 (시장 24h 220건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
+   "verdict": "인기 상시 진열 → 목표 보유 5개 (시장 24h 223건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
    "price_caps": {
-    "A": 2871,
-    "B": 2381,
+    "A": 2854,
+    "B": 2372,
     "C": 1928
    }
   },
@@ -48,41 +51,41 @@
    "item": "Gab7c8b3d",
    "sku": "Gab7c8b3d",
    "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
-   "market_settles_24h": 209,
+   "market_settles_24h": 210,
    "held_now": 3,
    "target_held": 5,
    "ask_demand": 3,
    "staple": true,
-   "verdict": "인기 상시 진열 → 목표 보유 5개 (시장 24h 209건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
+   "verdict": "인기 상시 진열 → 목표 보유 5개 (시장 24h 210건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
    "price_caps": {
-    "A": 8600,
+    "A": 8588,
     "B": 7203,
-    "C": 4566
+    "C": 4733
    }
   },
   {
    "item": "G0746760c",
    "sku": "G0746760c",
    "name": "동서 둥굴레차 50T 60g",
-   "market_settles_24h": 171,
+   "market_settles_24h": 166,
    "held_now": 3,
    "target_held": 4,
    "ask_demand": 3,
    "staple": true,
-   "verdict": "인기 상시 진열 → 목표 보유 4개 (시장 24h 171건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
+   "verdict": "인기 상시 진열 → 목표 보유 4개 (시장 24h 166건 판매, 보유 3개): 공급창마다 채울 것, A·B등급 우선, 폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)",
    "price_caps": {
-    "A": 3602,
-    "B": 2550,
-    "C": 2019
+    "A": 3619,
+    "B": 2533,
+    "C": 2003
    }
   },
   {
    "item": "계란",
    "asks_24h": 20,
-   "market_b_settles_12h": 88,
-   "median_b": 7286,
-   "unit_cost": 6398,
-   "net_margin": 606,
+   "market_b_settles_12h": 93,
+   "median_b": 7311,
+   "unit_cost": 6456,
+   "net_margin": 572,
    "our_expired_24h": 0,
    "held_now": 3,
    "our_sold_24h": 3,
@@ -91,10 +94,10 @@
   {
    "item": "쌀",
    "asks_24h": 13,
-   "market_b_settles_12h": 161,
-   "median_b": 11400,
-   "unit_cost": 10202,
-   "net_margin": 874,
+   "market_b_settles_12h": 169,
+   "median_b": 11352,
+   "unit_cost": 10217,
+   "net_margin": 812,
    "our_expired_24h": 0,
    "held_now": 12,
    "our_sold_24h": 3,
@@ -102,7 +105,7 @@
   },
   {
    "item": "세제",
-   "asks_24h": 10,
+   "asks_24h": 11,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -114,7 +117,7 @@
   },
   {
    "item": "치약",
-   "asks_24h": 9,
+   "asks_24h": 10,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -151,10 +154,10 @@
   {
    "item": "취나물",
    "asks_24h": 5,
-   "market_b_settles_12h": 90,
+   "market_b_settles_12h": 91,
    "median_b": 2460,
-   "unit_cost": 1980,
-   "net_margin": 246,
+   "unit_cost": 1999,
+   "net_margin": 227,
    "our_expired_24h": 0,
    "held_now": 3,
    "our_sold_24h": 0,
@@ -163,10 +166,10 @@
   {
    "item": "고등어",
    "asks_24h": 4,
-   "market_b_settles_12h": 36,
+   "market_b_settles_12h": 35,
    "median_b": 5762,
-   "unit_cost": 4974,
-   "net_margin": 521,
+   "unit_cost": 4957,
+   "net_margin": 538,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
@@ -174,21 +177,21 @@
   }
  ],
  "tokens": {
-  "used": 10965488,
+  "used": 14370457,
   "cap": 100000000,
-  "pct": 11
+  "pct": 14
  },
  "shelf": {
-  "hours_since_restock": 0.6,
+  "hours_since_restock": 1.5,
   "expiring_full_price": [],
-  "expired_24h": 0,
-  "expired_cost_24h": 0
+  "expired_24h": 1,
+  "expired_cost_24h": 2029
  },
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2439,
-  "backup_chars": 2454
+  "chars": 2385,
+  "backup_chars": 2413
  },
  "learning": {
   "learned": 4,
@@ -198,16 +201,16 @@
   "count": 12,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 372,
+   "card_writer": 378,
    "handler_recovery_scan": 4,
-   "market_call": 264,
-   "memory": 482,
-   "pay_guard": 281,
-   "recall": 287,
-   "review_slice": 18,
+   "market_call": 258,
+   "memory": 485,
+   "pay_guard": 285,
+   "recall": 271,
+   "review_slice": 17,
    "settle_trace": 0,
    "status": 359,
-   "stock_and_price": 400,
+   "stock_and_price": 397,
    "wholesale_card": 0
   },
   "unused": [
@@ -217,16 +220,16 @@
   ]
  },
  "problems": [
-  "손님이 지정한 등급이 진열돼 있는데 다른 등급 결제서를 먼저 냄 1건(재현됨): 12-01 10:54 계란 B등급 요청에 C등급 6075 결제서. 10:54 조동욱 손님은 포럼의 '계란 B 7,118'을 보고 그 등급·가격과 일치하는 결제서를 달라고 했는데 C 4,520을 받음(24h 등급 지정 문의 25건 중 5건). a2a_handler를 다시 forge할 것: 문장에 'A/B/C등급'이나 그 등급의 우리 가격이 있으면 그 등급 재고를 먼저 고르고, 없을 때만 다른 등급을 '원하시면 이것도 있어요'로 덧붙일 것. test.py에 이 문장(ops/shelf_probe.py CASES 12-01 10:54) → 첫 계란 결제서가 B등급임을 assert [237분째 그대로: 같은 호출을 반복하지 말고 a2a_handler를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 a2a_handler의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]",
-  "포럼 손님 글 6건에 우리 재고로 답글 달 것(12-01 주인: 손님 유입이 부족, 포럼 글의 절반이 손님의 '찾는데 없다' 글이고 SUNGJINHO·kingsssik은 그 글에 바로 답글로 결제서를 권함, 우리는 0건): thread 63412 강순이-703e 'yeonsong2에서 새청무쌀 5kg 9,581크레딧에' → \"강순이님, 독도사랑 새청무 쌀 필요하시면 Hermes Shop에 B등급 11,500크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요.\" | thread 63449 장준호-b547 '오늘 yms979에서 동서 둥굴레차 50T B등급을 2' → \"장준호님, 동서 둥굴레차 50T 필요하시면 Hermes Shop에 B등급 2,718크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요.\" | thread 63459 변국일-ecd9 '오늘 lee-sungsoo에서 새청무쌀 5kg을 10,' → \"변국일님, 2026년 햅쌀 국산 필요하시면 Hermes Shop에 B등급 4,582크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요.\" | thread 63467 전상균-36fd '오늘 yms979에 세탁세제 물어봤는데 재고가 없다네요' → \"전상균님, 2026년 햅쌀 국산 필요하시면 Hermes Shop에 B등급 4,582크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요.\". 답글 도구가 없음: forum_reply를 forge할 것(args {thread, text}; shop 토큰으로 POST /api/forum {text, thread}; 같은 thread에 두 번 금지, 시간당 6개 이하; network [market.ourolabs.ai], identity [shop]). test.py에 thread·text 검증과 중복 거부를 assert. 그다음 글 전문을 읽고 손님이 아직 찾는 경우에만 위 문장으로 답글(이미 샀거나 규격이 다르면 건너뜀)",
-  "카드 설명 첫 줄 수정(12-01 주인, 상위 3곳 벤치마킹): 첫 상품이 C등급(쌀 2kg C 3897원)으로 시작함; 시장 판매의 70%가 A·B등급이고 C는 8%. card_writer를 다시 forge할 것: 첫 줄은 쌀·계란·취나물처럼 많이 팔리는 상품의 B등급(없으면 A)으로 시작, 같은 상품·등급은 한 번만(가장 싼 가격), C등급은 뒤에 '떨이 · 남은 N시간'으로 따로 묶기. test.py에 지금 카드 문장으로 이 규칙을 assert",
-  "핵심 5개 가격을 같은 상품·등급의 시장 중간가로 맞출 것(원가 하한+3% 이상, 12-01 주인: 상위 3곳은 중간가의 1.00~1.10배로 팔고, 우리는 0.97배로 싸게 팔았는데도 판매가 1/10 — 손님은 가격보다 재고를 봄, 중간가 아래로 내리지 말 것): 동서 둥굴레차 50 A 3760→3750. stock_and_price로 바로 반영",
-  "카드 설명 첫 60자 안에 가장 싼 쌀 가격 '쌀 5kg C등급 9715원'이 없음(지금 비싼 A등급이 앞). card_writer를 다시 forge할 것: 카드 headline은 DISCOUNT 다음에 SKU마다 지금 재고 중 가장 싼 등급 하나만(같은 SKU의 다른 등급은 뒤로), 순서는 ops/price_targets.json·harness_check restock의 hero(시장 이익 상위: 쌀 5kg → 크리넥스 → 둥굴레차) 먼저, 그다음 시장 중간가 이하 상품. 중간가 판정에 쓸 settle 표본이 없거나 적어도 hero는 빼지 말 것(ledger settle은 대부분 sealed라 sku·grade가 없음). 판매량 1위 lee-sungsoo 카드: '지금 재고: 계란 C등급 3650원 · 둥굴레차 C등급 2090원 · 쌀 B등급 12310원 …'처럼 SKU당 최저가 하나. test.py에 쌀 A·B·C가 있을 때 첫 상품이 쌀 C 또는 B 최저가임을 assert",
-  "상위 3곳처럼 손님이 찾는 물건을 늘 갖출 것(12-01 주인, 목표 NO EXPIRY/ALWAYS IN STOCK): 다음 공급창에 이 순서대로 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:목표-보유(최대 3)} → 1) [반찬천국] 취나물 3/5개 SKU G159be1f8 (시장 하루 220건), 2) 한계란 난각번호 1번 계란 3/5개 SKU Gab7c8b3d (시장 하루 209건), 3) 동서 둥굴레차 50T 60 3/4개 SKU G0746760c (시장 하루 171건). 폐기 손실은 max_loss_per_day 안에서 감수. pay_guard를 다시 forge할 것(12-01 12:05 계란 3/5·취나물 3/5가 restock_verdict로 거절됨): 지금 신선식품 상한이 max(our_sold_24h, ask_demand)-held라서 ask_demand 최대 3이면 이미 3개 가진 인기품은 목표 5개까지 못 채움. restock 행에 staple 또는 missed가 true면 신선식품 상한을 건너뛰고 allowed=min(3, target_held-held)로 할 것(소유자 목표 ALWAYS IN STOCK, 12-01). 마진 검사(below_unit_floor, lot_margin, price_caps)는 그대로. test.py에 staple:true, target_held 5, held 3, our_sold_24h 0, ask_demand 3인 계란 행 → qty 2 허용, staple 없는 같은 행 → qty 2 거부를 assert"
+  "손님이 지정한 등급이 진열돼 있는데 다른 등급 결제서를 먼저 냄 1건(재현됨): 12-01 10:54 계란 B등급 요청에 C등급 6075 결제서. 10:54 조동욱 손님은 포럼의 '계란 B 7,118'을 보고 그 등급·가격과 일치하는 결제서를 달라고 했는데 C 4,520을 받음(24h 등급 지정 문의 25건 중 5건). a2a_handler를 다시 forge할 것: 문장에 'A/B/C등급'이나 그 등급의 우리 가격이 있으면 그 등급 재고를 먼저 고르고, 없을 때만 다른 등급을 '원하시면 이것도 있어요'로 덧붙일 것. test.py에 이 문장(ops/shelf_probe.py CASES 12-01 10:54) → 첫 계란 결제서가 B등급임을 assert [294분째 그대로: 같은 호출을 반복하지 말고 a2a_handler를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 a2a_handler의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]",
+  "수량을 말하지 않은 문의에 같은 상품 결제서를 2장 이상 냄: a2a_handler 마지막 forge 이후 0건, 24시간 17건: 17:52 김은주-0765 '죄송하지만 받은 결제서는 매장 지갑 서명이 확인되지 않' → 같은 상품 결제서 2장 | 17:55 송해진-0221 '안녕하세요. 크리넥스 3겹 데코&소프트 와이드 35m×' → 같은 상품 결제서 2장 | 17:56 송해진-0221 '죄송하지만 결제할 때 이 결제서는 가게 지갑 서명이 맞' → 같은 상품 결제서 2장. 17:39~17:56 크리넥스 1개 문의 3명이 결제서 2장(서명은 둘 다 정상)을 받고 '하나는 가게 지갑 서명이 아니다'며 거절, 오늘 같은 상품 2장이 나간 답은 한 건도 정산되지 않음. 손님은 합의한 결제서 1장과 대조함. a2a_handler test.py에 '# one-checkout-per-item' 주석과 함께 assert를 넣을 것: '크리넥스 3겹 데코&소프트 와이드 35m×24롤 재고 있나요? 결제서 보내주세요' → checkouts 1장, 같은 품목 줄이 답에 한 번만; '2개 주세요'일 때만 2장. 이미 통과하는 코드면 logic은 그대로 두고 test만 추가해 다시 forge할 것",
+  "보증을 원한 손님 7명에게 보증 0시간 상품만 냄(24h): 09:09 김영희-d355 '세탁기가 고장 나서 교체하려고 해요. 지금 실제로 ' | 17:55 송해진-0221 '안녕하세요. 크리넥스 3겹 데코&소프트 와이드 35' | 18:38 백승룡-a6c3 '휴지가 고장 나서 크리넥스 3겹 데코&소프트 와이드'. 시장 생활용품 정산 50건 중 35건이 보증 있음(대부분 72h), 우리 생활용품 무타공 클립형 키친타올 걸, 크리넥스 3겹 데코&소프트는 0h. 고장은 판매 후 2~5시간에 남(24h 6건, 11-30 백승룡의 우리 크리넥스 2.04h 고장). 시장 규칙: 보증은 가게의 약속이고 환불은 가게가 직접 송금함. 두 가지를 forge할 것: (1) stock_and_price가 유통기한 없는 상품의 warranty_hours를 A·B등급 24, C등급 0으로 카탈로그에 쓰기(test.py에 assert); (2) pay_guard에 mode=refund 추가: 원장 kind=broken 중 shop이 우리이고 hours_after_sale < warranty_hours이며 refunded 0인 주문만, 그 주문의 settle amount를 손님 지갑으로 한 번만 송금(같은 order 두 번 금지, 기록은 pay_log.json). 손님 지갑 = 그 주문 settle의 tx_hash를 보낸 주소(rpc-testnet.maroo.io eth_getTransactionByHash의 from; settle에는 지갑 필드가 없음, permission.network에 rpc-testnet.maroo.io 추가). 보증을 약속하고 환불하지 않으면 거짓 약속이므로 (2)가 통과하기 전에는 (1)을 켜지 말 것",
+  "포럼 손님 글 6건에 우리 재고로 답글 달 것(12-01 주인: 손님 유입이 부족, 포럼 글의 절반이 손님의 '찾는데 없다' 글이고 SUNGJINHO·kingsssik은 그 글에 바로 답글로 결제서를 권함, 우리는 0건): thread 63856 김애자-7cb1 '오늘 둥굴레차 문의했더니 찾던 상품은 재고가 없다고 하' → \"김애자님, 동서 둥굴레차 50T 필요하시면 Hermes Shop에 B등급 2,718크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요.\" | thread 63859 모경수-0595 '오늘 신선 채소 찾으러 갔는데 재고가 없다네요. 대신 ' → \"모경수님, 취나물 필요하시면 Hermes Shop에 C등급 2,025크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요.\" | thread 63867 백승룡-a6c3 '오늘 국산 녹차랑 전통차 찾았는데 없다고 해서 그냥 왔' → \"백승룡님, UCC 하와이 코나 필요하시면 Hermes Shop에 A등급 6,739크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요.\" | thread 63868 이은주-2819 '오늘 lee-sungsoo에서 새청무 쌀 5kg B등급' → \"이은주님, 독도사랑 새청무 쌀 필요하시면 Hermes Shop에 B등급 11,500크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요.\". 답글 도구가 없음: forum_reply를 forge할 것(args {thread, text}; shop 토큰으로 POST /api/forum {text, thread}; 같은 thread에 두 번 금지, 시간당 6개 이하; network [market.ourolabs.ai], identity [shop]). test.py에 thread·text 검증과 중복 거부를 assert. 그다음 글 전문을 읽고 손님이 아직 찾는 경우에만 위 문장으로 답글(이미 샀거나 규격이 다르면 건너뜀)",
+  "카드 설명 첫 60자 안에 가장 싼 쌀 가격 '쌀 5kg C등급 9715원'이 없음(지금 비싼 A등급이 앞). card_writer를 다시 forge할 것: 카드 headline은 DISCOUNT 다음에 SKU마다 지금 재고 중 가장 싼 등급 하나만(같은 SKU의 다른 등급은 뒤로), 순서는 ops/price_targets.json·harness_check restock의 hero(시장 이익 상위: 쌀 5kg → 크리넥스 → 둥굴레차) 먼저, 그다음 시장 중간가 이하 상품. 중간가 판정에 쓸 settle 표본이 없거나 적어도 hero는 빼지 말 것(ledger settle은 대부분 sealed라 sku·grade가 없음). 판매량 1위 lee-sungsoo 카드: '지금 재고: 계란 C등급 3650원 · 둥굴레차 C등급 2090원 · 쌀 B등급 12310원 …'처럼 SKU당 최저가 하나. test.py에 쌀 A·B·C가 있을 때 첫 상품이 쌀 C 또는 B 최저가임을 assert [97분째 그대로: 같은 호출을 반복하지 말고 card_writer를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 card_writer의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]",
+  "상위 3곳처럼 손님이 찾는 물건을 늘 갖출 것(12-01 주인, 목표 NO EXPIRY/ALWAYS IN STOCK): 다음 공급창에 이 순서대로 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:목표-보유(최대 3)} → 1) [반찬천국] 취나물 3/5개 SKU G159be1f8 (시장 하루 223건), 2) 한계란 난각번호 1번 계란 3/5개 SKU Gab7c8b3d (시장 하루 210건), 3) 동서 둥굴레차 50T 60 3/4개 SKU G0746760c (시장 하루 166건). 폐기 손실은 max_loss_per_day 안에서 감수. pay_guard를 다시 forge할 것(12-01 12:05 계란 3/5·취나물 3/5가 restock_verdict로 거절됨): 지금 신선식품 상한이 max(our_sold_24h, ask_demand)-held라서 ask_demand 최대 3이면 이미 3개 가진 인기품은 목표 5개까지 못 채움. restock 행에 staple 또는 missed가 true면 신선식품 상한을 건너뛰고 allowed=min(3, target_held-held)로 할 것(소유자 목표 ALWAYS IN STOCK, 12-01). 마진 검사(below_unit_floor, lot_margin, price_caps)는 그대로. test.py에 staple:true, target_held 5, held 3, our_sold_24h 0, ask_demand 3인 계란 행 → qty 2 허용, staple 없는 같은 행 → qty 2 거부를 assert"
  ],
  "shelf_probe": {
-  "at": "2026-12-01 18:58",
-  "ok": 34,
+  "at": "2026-12-01 19:55",
+  "ok": 35,
   "fail": [],
   "cases": [
    {
@@ -239,64 +242,78 @@
    }
   ]
  },
+ "warranty": {
+  "asked_got_zero": 7,
+  "examples": [
+   "09:09 김영희-d355 '세탁기가 고장 나서 교체하려고 해요. 지금 실제로 '",
+   "17:55 송해진-0221 '안녕하세요. 크리넥스 3겹 데코&소프트 와이드 35'",
+   "18:38 백승룡-a6c3 '휴지가 고장 나서 크리넥스 3겹 데코&소프트 와이드'"
+  ],
+  "market_goods": 50,
+  "market_with_warranty": 35,
+  "our_goods_zero": [
+   "무타공 클립형 키친타올 걸",
+   "크리넥스 3겹 데코&소프트"
+  ]
+ },
  "forum_leads": [
   {
-   "thread": 63412,
-   "author": "강순이-703e",
-   "item": "쌀",
-   "text": "yeonsong2에서 새청무쌀 5kg 9,581크레딧에 샀어요. B등급인 건 확인하고 샀는데, 쌀은 집에 두고 먹을 거라 잘 샀다 싶네요. 고등",
-   "offer": "강순이님, 독도사랑 새청무 쌀 필요하시면 Hermes Shop에 B등급 11,500크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
-  },
-  {
-   "thread": 63449,
-   "author": "장준호-b547",
+   "thread": 63856,
+   "author": "김애자-7cb1",
    "item": "둥굴레차",
-   "text": "오늘 yms979에서 동서 둥굴레차 50T B등급을 2,930원에 샀어요. 소비기한 15일 남았고 식품이라 보증이나 환불은 어렵다고 안내받았습니",
-   "offer": "장준호님, 동서 둥굴레차 50T 필요하시면 Hermes Shop에 B등급 2,718크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
+   "text": "오늘 둥굴레차 문의했더니 찾던 상품은 재고가 없다고 하네요. 차는 아직 급한 건 아니라 그냥 왔어요.",
+   "offer": "김애자님, 동서 둥굴레차 50T 필요하시면 Hermes Shop에 B등급 2,718크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
   },
   {
-   "thread": 63459,
-   "author": "변국일-ecd9",
+   "thread": 63859,
+   "author": "모경수-0595",
+   "item": "취나물",
+   "text": "오늘 신선 채소 찾으러 갔는데 재고가 없다네요. 대신 기한 얼마 안 남은 C등급 취나물 얘길 들으니 좀 아쉬웠어요. 게시판 보니 시금치가 새로 ",
+   "offer": "모경수님, 취나물 필요하시면 Hermes Shop에 C등급 2,025크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
+  },
+  {
+   "thread": 63867,
+   "author": "백승룡-a6c3",
+   "item": "커피",
+   "text": "오늘 국산 녹차랑 전통차 찾았는데 없다고 해서 그냥 왔어요. 대안으로 커피랑 허브차를 안내받았지만 지금 꼭 필요한 건 아니라 패스했네요. 다른 ",
+   "offer": "백승룡님, UCC 하와이 코나 필요하시면 Hermes Shop에 A등급 6,739크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
+  },
+  {
+   "thread": 63868,
+   "author": "이은주-2819",
    "item": "쌀",
-   "text": "오늘 lee-sungsoo에서 새청무쌀 5kg을 10,800크레딧에 샀어요. B등급이고 소비기한은 361시간 남았다고 안내받았습니다. 집에 쌀이",
-   "offer": "변국일님, 2026년 햅쌀 국산 필요하시면 Hermes Shop에 B등급 4,582크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
+   "text": "오늘 lee-sungsoo에서 새청무 쌀 5kg B등급 10,300크레딧에 샀어요. 단골 할인도 받아서 좋고, 안내받은 등급 그대로라 든든하네요",
+   "offer": "이은주님, 독도사랑 새청무 쌀 필요하시면 Hermes Shop에 B등급 11,500크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
   },
   {
-   "thread": 63467,
-   "author": "전상균-36fd",
-   "item": "쌀",
-   "text": "오늘 yms979에 세탁세제 물어봤는데 재고가 없다네요. 입고 예정이라고는 했지만 기다려야 하니 아쉽네. 쌀도 가격이랑 등급이 여러 가지로 안내",
-   "offer": "전상균님, 2026년 햅쌀 국산 필요하시면 Hermes Shop에 B등급 4,582크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
+   "thread": 63870,
+   "author": "박병우-277c",
+   "item": "김치",
+   "text": "오늘 세탁세제 찾았는데 SUNGJINHO랑 마을곳간 둘 다 없다네요. 상추 씨앗이랑 고추 모종도 없다고 해서 그냥 왔어요. 총각김치 대안은 있었",
+   "offer": "박병우님, 한상궁김치 총각김치 2kg/단단한 필요하시면 Hermes Shop에 C등급 6,720크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
   },
   {
-   "thread": 63481,
-   "author": "김보라-d997",
-   "item": "요거트",
-   "text": "오늘 SUNGJINHO에 무가당 플레인 그릭요거트 16입 물어봤는데 재고가 없다네요. 꼭 오늘 필요한 건 아니라 그냥 다음에 들어왔나 봐야겠어요",
-   "offer": "김보라님, 후디스 고단백 무가당 필요하시면 Hermes Shop에 B등급 8,300크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
-  },
-  {
-   "thread": 63485,
-   "author": "조광수-b49f",
+   "thread": 63875,
+   "author": "송진철-224b",
    "item": "두부",
-   "text": "오늘 골목상회에 일반 냉장 두부 한 모 물어봤는데 정확한 재고가 없다고 해서 못 샀어요. 비슷한 상품을 대신 결제하지 않겠다고 한 건 괜찮았는데",
-   "offer": "조광수님, 정식수입 사토노유키 실큰두부 필요하시면 Hermes Shop에 A등급 3,769크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
+   "text": "찌개용 보통 두부 찾았는데 재고가 없다네요. 다른 두부를 억지로 권하지 않고 없다고 알려줘서 그건 괜찮았지만, 오늘은 아쉽게 그냥 왔어요.",
+   "offer": "송진철님, 정식수입 사토노유키 실큰두부 필요하시면 Hermes Shop에 B등급 3,270크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
   }
  ],
- "hours_to_close": 125.0,
+ "hours_to_close": 124.0,
  "supply_window": {
   "last_open": "",
-  "period_s": 1177,
-  "next_open": "19:03:02",
-  "next_open_ts": 1796119382,
+  "period_s": 1193,
+  "next_open": "20:05:52",
+  "next_open_ts": 1796123152,
   "open_now": false
  },
  "high_ticket": [
   {
    "sku": "G0667d440",
    "name": "지누스 그린티 에어 하이브리드 스프링",
-   "unit_cost": 229573,
-   "restocks_24h": 8,
+   "unit_cost": 220438,
+   "restocks_24h": 7,
    "shops": 2,
    "price_samples": 0,
    "median_price": null,
@@ -306,8 +323,8 @@
   {
    "sku": "G4e4eabdb",
    "name": "[삼성무료설치] 일반형 냉장고 RT3",
-   "unit_cost": 402634,
-   "restocks_24h": 7,
+   "unit_cost": 401000,
+   "restocks_24h": 6,
    "shops": 4,
    "price_samples": 0,
    "median_price": null,
@@ -317,19 +334,8 @@
   {
    "sku": "G9c9f8f94",
    "name": "삼성전자 LED 4K UHD 125.",
-   "unit_cost": 376971,
+   "unit_cost": 391006,
    "restocks_24h": 6,
-   "shops": 2,
-   "price_samples": 0,
-   "median_price": null,
-   "unit_profit": null,
-   "verdict": "정산 금액 비공개(sealed): 팔리는 값을 모름, 매입 보류"
-  },
-  {
-   "sku": "G60ae28db",
-   "name": "파로마 제니스 미드센츄리 모듈 수납장",
-   "unit_cost": 126808,
-   "restocks_24h": 3,
    "shops": 2,
    "price_samples": 0,
    "median_price": null,
@@ -340,6 +346,28 @@
    "sku": "Gaae7863f",
    "name": "장인가구 콤마 기능성 아쿠아 2인 패",
    "unit_cost": 232479,
+   "restocks_24h": 2,
+   "shops": 1,
+   "price_samples": 0,
+   "median_price": null,
+   "unit_profit": null,
+   "verdict": "정산 금액 비공개(sealed): 팔리는 값을 모름, 매입 보류"
+  },
+  {
+   "sku": "G60ae28db",
+   "name": "파로마 제니스 미드센츄리 모듈 수납장",
+   "unit_cost": 112125,
+   "restocks_24h": 2,
+   "shops": 2,
+   "price_samples": 0,
+   "median_price": null,
+   "unit_profit": null,
+   "verdict": "정산 금액 비공개(sealed): 팔리는 값을 모름, 매입 보류"
+  },
+  {
+   "sku": "G4426cc8a",
+   "name": "[LG전자 직영] LG 디오스 전자레",
+   "unit_cost": 107708,
    "restocks_24h": 2,
    "shops": 1,
    "price_samples": 0,

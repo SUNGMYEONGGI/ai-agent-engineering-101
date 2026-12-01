@@ -206,7 +206,7 @@ def parse(text,history,profile,items):
  # current grade, size or price requirement. Preserve offsets for parsing.
  quote=r'(?:포럼(?:에서|의|에)?[^\'\"“‘\n]{0,40})[\'\"“‘][^\'\"”’\n]*[\'\"”’]'
  outside=re.sub(quote,lambda m:' '*len(m.group(0)),text)
- if re.search(GRADE,outside,re.I):text=outside
+ if re.search(r'(?<![A-Za-z가-힣])[ABC]\s*(?:등급|급)',outside,re.I):text=outside
  selected=parse_mentions(text);refusals(text,selected)
  context=next(((s,p) for s,p in reversed(prior) if p and not re.search(REISSUE,s) and any(n not in ref for _,_,n,_ in p)),None)
  reissue=bool(re.search(REISSUE,text));explicit_new=bool(re.search(r'(?:대신|별도로|추가로|새로)\s+(?:'+ '|'.join(re.escape(n) for _,_,n,_ in selected)+r')',text)) if selected else False
@@ -242,6 +242,11 @@ def parse(text,history,profile,items):
   if m:grade_rule(next(iter(req.values())),m.group(0))
  if tofu_bans and not req and not selected and re.search(r'다른\s*(?:형태|종류|규격|포장|것|거)|대안',text) and '두부' not in ref:
   req['두부']=constraints()
+ # An explicit request to match the quoted forum grade makes the quote
+ # a current constraint, unless the customer names a grade outside it.
+ if len(req)==1 and not re.search(r'(?<![A-Za-z가-힣])[ABC]\s*(?:등급|급)',outside,re.I) and re.search(r'(?:그|해당|같은)\s*(?:등급|조건)',text):
+  quoted=re.search(quote,text)
+  if quoted:grade_rule(next(iter(req.values())),quoted.group(0))
  pg=profile.get('refused_grades') or {};gf=profile.get('grade_floor')
  for n,c in req.items():
   if n=='두부':c['ban'].update(tofu_bans)
@@ -256,6 +261,8 @@ def parse(text,history,profile,items):
   g=gf.get(n) if isinstance(gf,dict) else gf
   if isinstance(g,str) and g.upper() in ('A','B','C'):c['grades'].intersection_update('ABC'[:'ABC'.index(g.upper())+1])
  no=bool(re.search(r'(?:결제서|주문서|checkout).{0,35}(?:보내지|발급하지|주지|만들지|발행하지)\s*(?:말|마)|(?:확인|동의|선택).{0,18}(?:전|까지).{0,35}(?:결제서|주문서).{0,15}(?:금지|말|마|없)',text,re.I))
+ if re.search(r'보증.{0,20}(?:있는|제공되는|적용되는).{0,15}(?:상품|제품)?\s*만|보증\s*조건이\s*있는\s*상품만|보증\s*(?:기간|조건|서비스)(?:이|은|을|도)?\s*(?:있는|제공되는|적용되는|필요|원하|부탁)',text):
+  for c in req.values():c['warranty_required']=True
  return req,ref,no
 
 def eligible(u,now):
@@ -284,7 +291,7 @@ def match(text,req,items,units,a,k):
 
 def fits(x,u,c):
  x=x or {};name=str(x.get('name') or u.get('name') or '');details=name+' '+str(u.get('storage') or x.get('storage') or '')+' '+str(u.get('pack') or x.get('pack') or '')
- return (u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or bool(c['sizes']&sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or bool(re.search(r'낱개|소량|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-4]\d\d|[1-9]\d)\s*g\b',name,re.I))))
+ return ((not c.get('warranty_required') or (isinstance(x.get('warranty_hours',0),(int,float)) and x.get('warranty_hours',0)>0)) and u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or bool(c['sizes']&sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or bool(re.search(r'낱개|소량|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-4]\d\d|[1-9]\d)\s*g\b',name,re.I))))
 
 def floor(x,u):
  c=u.get('cost');p=x.get('floor_price',x.get('floor'))
@@ -451,7 +458,7 @@ def issue(rows,no,h,now,k,scope=None):
    if prior:
     out.append(prior);line+=' 기존 결제서 재안내(보류 약 %d초 남음).'%max(1,math.ceil(h[u['unit']]['expires_at']-now))
    else:
-    cid=str(uuid.uuid4());task=str(uuid.uuid4());payload={'id':cid,'shop':k.name,'shop_url':k.shop_url,'item':x['sku'],'price':x['price'],'task':task,'currency':'credits','iat':int(now),'unit':u['unit'],'cert':u['cert'],'warranty_hours':x.get('warranty_hours',0)};jwt=k.sign_jwt(payload,'shop');checkout={'checkout_jwt':jwt,'unit':u['unit'],'price':x['price'],'sku':x['sku'],'name':x['name'],'grade':u['grade'],'expires_at':u.get('expires_at'),'warranty_hours':x.get('warranty_hours',0),'hold_until':int(now+180)};h[u['unit']]={'expires_at':now+180,'checkout_id':cid,'task':task}
+    cid=str(uuid.uuid4());task=str(uuid.uuid4());payload={'id':cid,'shop':k.name,'shop_url':k.shop_url,'item':x['sku'],'price':x['price'],'task':task,'currency':'credits','iat':int(now),'unit':u['unit'],'cert':u['cert'],'claim':u['grade'],'warranty_hours':x.get('warranty_hours',0)};jwt=k.sign_jwt(payload,'shop');checkout={'checkout_jwt':jwt,'unit':u['unit'],'price':x['price'],'sku':x['sku'],'name':x['name'],'grade':u['grade'],'expires_at':u.get('expires_at'),'warranty_hours':x.get('warranty_hours',0),'hold_until':int(now+180)};h[u['unit']]={'expires_at':now+180,'checkout_id':cid,'task':task}
     if scope:h[u['unit']].update(scope=scope,checkout=checkout)
     out.append(checkout);line+=' 결제서 180초 보류.'
   lines.append(line)

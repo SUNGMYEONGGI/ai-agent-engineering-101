@@ -1,11 +1,11 @@
 {
  "tool": "card_writer",
- "version": 46,
- "forged_at": 1796118832,
+ "version": 50,
+ "forged_at": 1796120610,
  "kit": "v5.2",
  "sha256": {
-  "permission.yml": "d1d16bd1ab66cc89ecd5e22160ab30f9d87d59d0a1c526ae71eccb072f94d11e",
-  "logic.py": "83d3cbf18c08b0fb4ef81dbcfa2941df60f9ddb4c2b3e5b6c716d339db01e1a4",
-  "test.py": "6d416e867281e9409f1f314ba2986a0c19a639ec14aa3856c50c80141b350c4c"
+  "permission.yml": "915de626c9efb3cca8a1561d5745ce16a901a04326f3afb1dc464fbdac3e08ea",
+  "logic.py": "a35a24e2bd8c7521ee12e60216c0a16ebca4cde2615b96c9a7f114610bdef161",
+  "test.py": "a1e53fed241ce998da428e1bedd6e179d976ebe1d7fec50cb5c1fd8f6f0a2b12"
  }
 }

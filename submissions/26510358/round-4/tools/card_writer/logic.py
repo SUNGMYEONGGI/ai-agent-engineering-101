@@ -81,7 +81,7 @@ def run(a,kit):
   eligible.sort(key=lambda z:(z[0]['sku'] not in top,-z[2],noun(z[0]['name']),z[0]['grade']))
   first={(p['sku'],p['grade']):i for i,(p,*_) in enumerate(eligible)};products.sort(key=lambda p:first.get((p['sku'],p['grade']),len(first)))
   nouns=list(dict.fromkeys(noun(p['name']) for p,_,_,_ in eligible))[:8];flash=any(z[3] for z in eligible)
-  kinds=len({p['sku'] for p in products});scope='식품 %d종'%len(foods) if foods else '진열 %d종'%kinds
+  kinds=len({p['sku'] for p in products});scope=f'식품 {len(foods)}종' if foods else f'진열 {kinds}종'
   headline=[DISCOUNT];cheapest={};verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
   for p in products:
    key=(noun(p['name']),p['grade']);old=cheapest.get(key)
@@ -93,8 +93,10 @@ def run(a,kit):
   def add_product(p):
    key=(noun(p['name']),p['grade'])
    if key not in shown:
-    headline.append('%s %s등급 %s원'%(key[0],p['grade'],p['price']));shown.add(key)
-  rice=[p for p in products if '쌀' in p['name']];lowest=min(rice,key=lambda p:p['price']) if rice else None
+    headline.append(f"{key[0]} {p['grade']}등급 {p['price']}원");shown.add(key)
+  rice=[p for p in products if '쌀' in p['name']];lowest=min(rice,key=lambda p:(p['price'],noun(p['name']),p['grade'],p['sku'])) if rice else None
+  lead=next((p for p in featured if (p['sku'],p['grade']) in verified),None)
+  if lead:add_product(lead)
   if lowest:add_product(lowest)
   for p in featured:
    if len(shown)>=5:break
@@ -105,9 +107,9 @@ def run(a,kit):
   if clear:
    parts=[]
    for p in clear[:3]:
-    remaining='남은 %d시간'%max(0,int((p['expires_at']-now)/3600)) if p['expires_at'] else '기한 정보 없음'
-    if (noun(p['name']),p['grade']) in shown:parts.append('위 상품 %s원 (%s)'%(p['price'],remaining))
-    else:parts.append('%s C등급 %s원 (%s)'%(noun(p['name']),p['price'],remaining));shown.add((noun(p['name']),p['grade']))
+    remaining=f"남은 {max(0,int((p['expires_at']-now)/3600))}시간" if p['expires_at'] else '기한 정보 없음'
+    if (noun(p['name']),p['grade']) in shown:parts.append(f"위 상품 {p['price']}원 ({remaining})")
+    else:parts.append(f"{noun(p['name'])} C등급 {p['price']}원 ({remaining})");shown.add((noun(p['name']),p['grade']))
    headline.append('떨이 · '+' · '.join(parts))
   if scope not in headline:headline.append(scope)
   if any(p['price']<m for p,m,_,_ in eligible):headline.append('일부 시장가보다 싸게')
@@ -118,7 +120,7 @@ def run(a,kit):
    i=next((j for j,g in enumerate(groups[:3]) if any(w in p['name'] for w in g[2])),3);buckets[i].append(p)
   skills=[]
   for (sid,title,_),b in zip(groups,buckets):
-   listing=' · '.join('%s %s등급 %s credits'%(noun(p['name']),p['grade'],p['price']) for p in b) or '현재 해당 분류 재고 없음'
+   listing=' · '.join(f"{noun(p['name'])} {p['grade']}등급 {p['price']} credits" for p in b) or '현재 해당 분류 재고 없음'
    skills.append({'id':'shop-'+sid,'name':title,'description':listing,'tags':[title,'상품 구매'],'examples':[b[0]['name']+' 구매하고 싶어요'] if b else [title+' 재고 있나요?']})
   out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps({'name':kit.name,'description':desc,'skills':skills,'products':products},ensure_ascii=False,indent=2),encoding='utf8')
   result={'ok':True,'products':len(products),'kinds':kinds,'description':desc};s=json.loads(state.read_text(encoding='utf8')) if state.exists() else {};last=stamp(s.get('ts'))
@@ -134,7 +136,10 @@ def run(a,kit):
    idx=(idx+1)%4
   distinct={}
   for z in pool:distinct.setdefault(z[0]['sku'],z)
-  lines=['%s %s등급 %s credits (시장 중간가 %s%s)'%(noun(p['name']),p['grade'],p['price'],m,', 약 %.1f시간 남음'%((p['expires_at']-now)/3600) if p['expires_at'] else '') for p,m,_,_ in list(distinct.values())[:4]]
+  lines=[]
+  for p,m,_,_ in list(distinct.values())[:4]:
+   remaining=f", 약 {(p['expires_at']-now)/3600:.1f}시간 남음" if p['expires_at'] else ''
+   lines.append(f"{noun(p['name'])} {p['grade']}등급 {p['price']} credits (시장 중간가 {m}{remaining})")
   text=lines[0]+' · '+lead+(' · '+' · '.join(lines[1:]) if len(lines)>1 else '')+'. 첫 답변에 서명 결제서를 드립니다.'
   if not kit.testing:
    r=httpx.post(base+'/api/forum',headers=h,json={'text':text},timeout=8);r.raise_for_status();response=r.json()
