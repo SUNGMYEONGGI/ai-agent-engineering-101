@@ -94,6 +94,7 @@ def run(a,k):
      merged['median_b']=min(meds)
      merged['name']=' '.join(str(x.get('name','')) for x in matches)
      merged['category']=' '.join(str(x.get('category','')) for x in matches)
+     merged['staple']=all(x.get('staple') is True for x in matches)
      matches=[merged]
     if len(matches)!=1:return fail('restock_verdict')
     verdict=matches[0];v=str(verdict.get('verdict',''))
@@ -111,7 +112,7 @@ def run(a,k):
      allowed=max(0,min(3,target-held))
      label=' '.join(str(verdict.get(key,'')) for key in ('item','name','category','sku'))+' '+item+' '+product_name
      shelf_stable_tofu='두부' in label and ('상온보관' in label or '상온 보관' in label) and '멸균' in label
-     if not shelf_stable_tofu and any(w in label for w in ('계란','달걀','채소','야채','생선','과일','김치','두부','우유','버섯','나물','부추','감귤','사과','배추','상추','오이','토마토','고등어','갈치')):
+     if verdict.get('staple') is not True and not shelf_stable_tofu and any(w in label for w in ('계란','달걀','채소','야채','생선','과일','김치','두부','우유','버섯','나물','부추','감귤','사과','배추','상추','오이','토마토','고등어','갈치')):
       sold=verdict.get('our_sold_24h',0); demand=verdict.get('ask_demand',0)
       if type(sold) is not int or sold<0:return fail('invalid_sales_count')
       if type(demand) is not int or not 0<=demand<=3:return fail('invalid_ask_demand')

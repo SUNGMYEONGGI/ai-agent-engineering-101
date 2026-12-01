@@ -1,38 +1,38 @@
 {
  "market_call": {
-  "uses": 4432,
+  "uses": 4454,
   "fails": 0,
-  "last": 1796122120
+  "last": 1796125847
  },
  "card_writer": {
-  "uses": 1654,
+  "uses": 1674,
   "fails": 0,
-  "last": 1796122784
+  "last": 1796126099
  },
  "memory": {
-  "uses": 2438,
+  "uses": 2468,
   "fails": 0,
-  "last": 1796122791
+  "last": 1796126116
  },
  "stock_and_price": {
-  "uses": 1229,
+  "uses": 1243,
   "fails": 1,
-  "last": 1796122806
+  "last": 1796126110
  },
  "pay_guard": {
-  "uses": 759,
+  "uses": 786,
   "fails": 0,
-  "last": 1796122219
+  "last": 1796125766
  },
  "a2a_handler": {
-  "uses": 653,
+  "uses": 656,
   "fails": 0,
-  "last": 1796120872
+  "last": 1796124228
  },
  "recall": {
-  "uses": 3212,
+  "uses": 3227,
   "fails": 0,
-  "last": 1796122415
+  "last": 1796126261
  },
  "wholesale_card": {
   "uses": 65,
@@ -40,9 +40,9 @@
   "last": 1795925241
  },
  "status": {
-  "uses": 1107,
+  "uses": 1126,
   "fails": 0,
-  "last": 1796122770
+  "last": 1796126252
  },
  "settle_trace": {
   "uses": 83,
@@ -50,13 +50,18 @@
   "last": 1795916149
  },
  "review_slice": {
-  "uses": 1193,
+  "uses": 1194,
   "fails": 0,
-  "last": 1796117999
+  "last": 1796123679
  },
  "handler_recovery_scan": {
   "uses": 4,
   "fails": 0,
   "last": 1796098892
+ },
+ "warranty_refund": {
+  "uses": 8,
+  "fails": 0,
+  "last": 1796125885
  }
 }
