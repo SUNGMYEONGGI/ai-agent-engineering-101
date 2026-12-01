@@ -7,7 +7,7 @@
 #   ops/run_server.sh down      stop and disable everything
 #   ops/run_server.sh status    services alive, recent kit events, model failures, today's tokens, disk
 # Env: LLM=own (default) the shim to OpenAI (agent.json llm.model, gpt-6.1-terra,
-#      AGENT_REASONING_EFFORT in .env), LLM=market the market's model desk (no shim, no key), LLM=claude the shim to `claude -p` Opus 5.5 medium with OpenAI as fallback,
+#      AGENT_REASONING_EFFORT in .env), LLM=market the market's model desk (no shim, no key), LLM=claude the shim to `claude -p` Opus 5.5 medium with OpenAI as fallback, LLM=desk the market's model desk through the shim (16k answers, edit forge),
 #      KIT_FLAGS="--with-buyer" adds kit flags. The mode is baked into the units at `up`: switch with down, then LLM=... up.
 # BACKEND=tmux keeps the old tmux session "shop" (for hosts without systemd, e.g. WSL).
 # systemd restarts a process 60 s after it exits (RESTART_SEC; quick tunnels answer 429 when asked too often; tmux: 10 s). Output goes to round-4/.kit/<name>.log,
@@ -109,6 +109,7 @@ case "${1:-}" in
   shim)
     set -a; . "$S/.env"; set +a
     [ "${LLM:-}" = claude ] && export SHIM_BACKEND=claude
+    if [ "${LLM:-}" = desk ]; then export SHIM_BACKEND=desk; set -a; . "$R/.kit/owner.env"; set +a; fi
     forever shim "$PY" "$R/ops/llm_shim.py" ;;
   front)                                        # shop.hermes-market.shop -> 127.0.0.1:8889 -> kit 8890 (ops/shop_front.py)
     forever front "$PY" "$R/ops/shop_front.py" ;;
@@ -119,6 +120,10 @@ case "${1:-}" in
   kit)
     set -a; [ -f "$S/.env" ] && . "$S/.env"; . "$R/.kit/owner.env"; set +a        # claim code: MARKET_OWNER=mk-... (.kit/ is git-ignored)
     [ "${LLM:-}" = market ] && export AGENT_LLM_BASE=market
+    # LLM=desk (12-01): the market's model desk (the professor's API) through ops/llm_shim.py: the kit talks to the shim
+    # as to its own model (agent.json llm.base), the shim forwards to <market>/llm/v1 with the shop's token, so answers
+    # get 16k tokens, edit forge, stub guard, goal patch and clock note. (LLM=relay, MARKET -> shim, was tried 14:57 and
+    # reverted: tools may only reach permission.network hosts, so 127.0.0.1 broke status/pay_guard.)
     # The kit checks its new trycloudflare URL from this host at once; the local resolver then caches "not found"
     # and the check fails for 120 s (11-24). Flushing the cache for the first 3 minutes needs no root.
     command -v resolvectl >/dev/null && ( for _ in $(seq 36); do resolvectl flush-caches 2>/dev/null; sleep 5; done ) &

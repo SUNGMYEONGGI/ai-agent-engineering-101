@@ -1,8 +1,8 @@
 {
- "at": "2026-12-01 13:58",
+ "at": "2026-12-01 14:59",
  "regulars": 26,
  "repeat": 3,
- "welcome_back": 55,
+ "welcome_back": 54,
  "buyers": {
   "김원옥-5580": {
    "settles": 1,
@@ -2476,9 +2476,8 @@
     "맞지"
    ],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "김소심-58cb": {
    "settles": 0,

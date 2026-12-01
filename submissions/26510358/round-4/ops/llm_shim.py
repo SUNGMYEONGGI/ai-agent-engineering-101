@@ -77,7 +77,7 @@ def goal_patch(body):
         c = m.get("content")
         if isinstance(c, str):
             for pt in pats:
-                if pt.get("old") and pt["old"] in c:
+                if pt.get("old") and pt["old"] in c and pt.get("new", "") not in c:   # 12-01: new may contain old
                     c = c.replace(pt["old"], pt.get("new", ""))
             m["content"] = c
     return body
@@ -236,6 +236,58 @@ def openai_post(path, body, timeout):
         return 502, json.dumps({"error": {"message": f"{type(e).__name__}: {e}"}}).encode()
 
 
+MARKET_UPSTREAM = os.environ.get("SHIM_MARKET_UPSTREAM", "https://market.ourolabs.ai").rstrip("/")
+DESK = threading.local()        # per request: the kit's Authorization header when it called /llm/v1 (the market's model desk)
+
+
+def desk_body(body):
+    """The desk is OpenAI-compatible and picks its own model: send max_tokens (raised like max_completion_tokens) and
+    no reasoning_effort, model 'market'."""
+    b = dict(body)
+    n = b.pop("max_completion_tokens", None)
+    b.pop("reasoning_effort", None)
+    b["max_tokens"] = int(n or b.get("max_tokens") or 4000)
+    b["model"] = "market"
+    return b
+
+
+_TOKEN = {"shop": None}
+
+
+def shop_token(fresh=False):
+    """SHIM_BACKEND=desk (12-01): the shop's own market token, from the same join the kit makes (same key, name, URL and
+    claim code; the market returns the same token, checked 14:59, so the kit's session is untouched)."""
+    if _TOKEN["shop"] and not fresh:
+        return _TOKEN["shop"]
+    sys.path.insert(0, str(KIT_DIR))
+    import market_kit as mk
+    m = mk.Market(MARKET_UPSTREAM, os.environ.get("MARKET_OWNER"))
+    m.join("shop", os.environ.get("NAME", "Hermes Shop"), mk.load_key(ROOT / "shop_wallet.key"),
+           os.environ.get("SHOP_PUBLIC_URL", "https://shop.hermes-market.shop"))
+    _TOKEN["shop"] = m.token["shop"]
+    return _TOKEN["shop"]
+
+
+def upstream_post(path, body, timeout):
+    """openai_post, or the market's model desk with the kit's own token when this request came in on /llm/v1."""
+    auth = getattr(DESK, "auth", None)
+    if not auth:
+        return openai_post(path, body, timeout)
+    req = urllib.request.Request(MARKET_UPSTREAM + "/llm/v1" + path, data=json.dumps(desk_body(body)).encode(),
+                                 headers={"authorization": auth, "content-type": "application/json",
+                                          "user-agent": DESK.ua or "hermes-shim"})
+    try:
+        with urllib.request.urlopen(req, timeout=max(1.0, timeout)) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        if e.code == 401 and os.environ.get("SHIM_BACKEND") == "desk" and not getattr(DESK, "retried", False):
+            DESK.retried, DESK.auth = True, "Bearer " + shop_token(fresh=True)     # the market forgot us (reset)
+            return upstream_post(path, body, timeout)
+        return e.code, e.read()
+    except Exception as e:
+        return 502, json.dumps({"error": {"message": f"{type(e).__name__}: {e}"}}).encode()
+
+
 def move_of(out):
     """The first JSON move object in a chat completion's answer, or None."""
     try:
@@ -373,7 +425,55 @@ def usage_of(status, out):
 
 
 class Handler(BaseHTTPRequestHandler):
+    # MARKET RELAY (12-01 owner): with the market's model desk (the professor's API) the kit called
+    # <market>/llm/v1 directly, so nothing of this shim ran: answers capped at the kit's 4,000 tokens, no edit-forge
+    # expansion and no stub guard (13:09 a2a_handler became a 2-line 'defer' stub), no goal patch, no clock note. The
+    # kit now runs with MARKET=http://127.0.0.1:<this port>: /llm/v1/chat/completions goes through the same pipeline as
+    # /v1 with the desk as upstream and the kit's own Authorization header; every other path is relayed to the real
+    # market byte for byte (the kit signs bodies, not URLs).
+    def do_GET(self):
+        self.relay()
+
+    def do_PUT(self):
+        self.relay()
+
+    def do_DELETE(self):
+        self.relay()
+
+    def relay(self, raw=None):
+        if raw is None:
+            n = int(self.headers.get("content-length") or 0)
+            raw = self.rfile.read(n) if n else None
+        hdrs = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length", "connection", "accept-encoding")}
+        req = urllib.request.Request(MARKET_UPSTREAM + self.path, data=raw, method=self.command, headers=hdrs)
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                status, out, ctype = r.status, r.read(), r.headers.get("content-type", "application/json")
+        except urllib.error.HTTPError as e:
+            status, out, ctype = e.code, e.read(), e.headers.get("content-type", "application/json")
+        except Exception as e:
+            status, out, ctype = 502, json.dumps({"error": f"market relay: {type(e).__name__}: {e}"}).encode(), "application/json"
+        self.send_response(status)
+        self.send_header("content-type", ctype)
+        self.send_header("content-length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
     def do_POST(self):
+        DESK.auth = DESK.ua = None
+        if self.path.startswith("/llm/v1/"):
+            DESK.auth, DESK.ua = self.headers.get("authorization"), self.headers.get("user-agent")
+            if not self.path.rstrip("/").endswith("/chat/completions"):
+                return self.relay()
+        elif not self.path.startswith("/v1/"):
+            return self.relay()
+        elif os.environ.get("SHIM_BACKEND") == "desk" and self.path.rstrip("/").endswith("/chat/completions"):
+            # the kit's agent loop -> the market's model desk with the shop's token and the kit's own user-agent
+            DESK.retried = False
+            try:
+                DESK.auth, DESK.ua = "Bearer " + shop_token(), self.headers.get("user-agent")
+            except (SystemExit, Exception) as e:
+                return self.answer(502, json.dumps({"error": {"message": f"desk token: {e}"}}).encode())
         if self.path.rstrip("/").endswith("/decisions"):
             return self.decisions()
         if not self.path.rstrip("/").endswith("/chat/completions"):
@@ -387,16 +487,16 @@ class Handler(BaseHTTPRequestHandler):
         if over_budget():
             self.log_usage("budget-sleep", 200, t, None)
             return self.answer(200, budget_sleep())
-        got = claude_complete(body) if os.environ.get("SHIM_BACKEND") == "claude" else None
+        got = claude_complete(body) if os.environ.get("SHIM_BACKEND") == "claude" and not getattr(DESK, "auth", None) else None
         if got:
             status, out, usage = got
             self.log_usage(os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"), status, t, usage)
             return self.answer(status, out)
-        fell_back = os.environ.get("SHIM_BACKEND") == "claude"
+        fell_back = os.environ.get("SHIM_BACKEND") == "claude" and not getattr(DESK, "auth", None)
         beat = self.keepalive()                            # the kit drops a socket silent for 60 s (11-28: 6,000-token
-        status, out = openai_post("/chat/completions", body, 60 if fell_back else 150)   # answers took 68-74 s)
+        status, out = upstream_post("/chat/completions", body, 60 if fell_back else 150)   # answers took 68-74 s)
         tag = f" (claude fallback: {LAST_CLAUDE_ERROR['why']})" if fell_back else ""
-        self.log_usage(body.get("model") + tag, status, t, usage_of(status, out))
+        self.log_usage(("market desk" if getattr(DESK, "auth", None) else body.get("model")) + tag, status, t, usage_of(status, out))
         forge_model = os.environ.get("SHIM_FORGE_MODEL", "gpt-6.1-terra")   # owner 11-30 09:50: forge on terra, not sol
         first = move_of(out) or {} if status == 200 else {}
         rname = (first.get("args") or {}).get("name") if first.get("action") == "read_tool" else None
@@ -428,7 +528,7 @@ class Handler(BaseHTTPRequestHandler):
                         + (" You asked to read this tool because harness_check has asked for its re-forge for over an hour: "
                            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
                         + json.dumps(files, ensure_ascii=False))}]
-                s2, o2 = openai_post("/chat/completions", b2, left)
+                s2, o2 = upstream_post("/chat/completions", b2, left)
                 ok = s2 == 200 and move_action(o2) is not None
                 self.log_usage(f"{forge_model} (forge{'' if ok else ' failed, first answer kept'})", s2, t2, usage_of(s2, o2))
                 if ok:
@@ -505,9 +605,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port", type=int, default=18790)
     a = ap.parse_args()
-    if not os.environ.get("OPENAI_API_KEY"):
+    if not os.environ.get("OPENAI_API_KEY") and os.environ.get("SHIM_BACKEND") != "desk":
         raise SystemExit("[shim] OPENAI_API_KEY is not set; load submissions/26510358/.env first")
     to = os.environ.get('OPENAI_BASE_URL', 'https://api.openai.com/v1')
+    if os.environ.get("SHIM_BACKEND") == "desk":
+        to = f"{MARKET_UPSTREAM}/llm/v1 (the market's model desk, shop token)"
     if os.environ.get("SHIM_BACKEND") == "claude":
         to = (f"claude -p {os.environ.get('CLAUDE_MODEL', 'claude-opus-5-5')} "
               f"effort {os.environ.get('CLAUDE_EFFORT', 'medium')}, fallback {to}")
