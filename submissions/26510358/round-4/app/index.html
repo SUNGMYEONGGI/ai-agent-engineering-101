@@ -1437,13 +1437,24 @@ function openSettings() {
   $('sconf').hidden = true; $('lsave').textContent = '저장'; delete $('lsave').dataset.armed;
   $('settings').hidden = false;
 }
+// Kit v5.3: the page saves app-data/owner_limits.json (only the page can call save), and the desk applies it on its
+// next /owner/dash read through the same bounds. An older kit has no save: POST /owner/limits as before.
 async function setLimits(body, close) {
   try {
-    const v = await deskCall('limits', body);
-    if (desk) desk.limits = v;
+    if (miniapp.save) {
+      const at = Date.now() / 1000, r = await miniapp.save('owner_limits', Object.assign({at}, body));
+      if (!r || r.error) throw new Error((r && r.error) || 'save failed');
+      let d;
+      try { d = await deskCall('dash') } catch (e) { throw new Error('저장은 됐지만 현황 서버가 꺼져 있어 켜지면 적용됩니다') }
+      if (d.limits_error && d.limits_error.at === at) throw new Error(d.limits_error.error);
+      desk = d; deskErr = '';
+    } else {
+      const v = await deskCall('limits', body);
+      if (desk) desk.limits = v;
+    }
     drawDesk(); loadDesk();
     if (close) $('settings').hidden = true; else openSettings();
-  } catch (e) { $('lerr').textContent = '저장하지 못했습니다: ' + e.message; $('lerr').hidden = false; }
+  } catch (e) { const m = e.message || String(e); $('lerr').textContent = m.startsWith('저장은') ? m : '저장하지 못했습니다: ' + m; $('lerr').hidden = false; }
 }
 $('set').onclick = openSettings;
 $('lcancel').onclick = () => { $('settings').hidden = true; };
@@ -1466,24 +1477,29 @@ $('lsave').onclick = () => {
   setLimits(body, true);
 };
 
-// Chat history lives on the owner desk (/owner/chatlog): the kit forgets its chat on a restart and cards live only in
-// this page, so the page saves what it shows and reads it back on load.
+// Chat history: kit v5.3 keeps the chat itself (.kit/chat.jsonl, in view.chat after a restart). The page keeps only
+// its own cards, with miniapp.save('cards') (app-data/cards.json). /owner/chatlog adds, read only, what pages saved
+// before v5.3 and the cards the agent sent while no page was open.
 let hist = [];
 const ckey = m => m.who === 'card' ? 'card|' + m.title : m.who + '|' + Math.floor(m.ts) + '|' + String(m.text).slice(0, 80);
-const histKeys = new Set();
+const CARDS_KEEP = 100;
 function allItems() {
   const out = new Map();
   for (const m of hist.concat(view.chat, cards)) out.set(ckey(m), m);
   return [...out.values()].sort((a, b) => a.ts - b.ts);
 }
 async function loadHist() {
-  try { hist = (await deskCall('chatlog')).items || []; hist.forEach(m => histKeys.add(ckey(m))); drawn = ''; draw() } catch (e) {}
+  const [old, mine] = await Promise.all([deskCall('chatlog').then(j => j.items || [], () => []),
+                                         miniapp.load ? miniapp.load('cards').catch(() => null) : null]);
+  hist = old.concat(Array.isArray(mine) ? mine : []); drawn = ''; draw();
 }
+let savedCards = 0;
 function saveHist() {
-  const fresh = view.chat.concat(cards).filter(m => !histKeys.has(ckey(m)));
-  if (!fresh.length) return;
-  fresh.forEach(m => histKeys.add(ckey(m)));
-  deskCall('chatlog', {items: fresh}).catch(() => fresh.forEach(m => histKeys.delete(ckey(m))));
+  if (!miniapp.save || cards.length === savedCards) return;   // kit before v5.3: cards live only in this page
+  const keep = hist.filter(m => m.who === 'card' && m.id && !m.id.startsWith('r')).concat(cards);
+  const n = cards.length; savedCards = n;
+  miniapp.save('cards', [...new Map(keep.map(m => [ckey(m), m])).values()].slice(-CARDS_KEEP))
+    .then(r => { if (r && r.error) throw new Error(r.error) }).catch(() => { if (savedCards === n) savedCards = 0 });
 }
 // Threads (Slack style). Any card or agent message can start one: right-click it (long-press on a phone) and pick
 // 스레드로 답하기. The owner's reply carries the root on its first line, so the agent knows what it answers; that reply
