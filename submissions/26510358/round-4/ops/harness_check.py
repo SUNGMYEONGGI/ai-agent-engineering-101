@@ -1306,6 +1306,22 @@ def run(now=None, ledger=None, catalog=None):
         # 사과". Inquiries were 5-14 an hour before (05-09시) and 0 from 09:55 to 12:00 while the market kept ~110 settles an hour
         # and our posts still listed eggs at half the market median. Customers read the first words of a post or card; an
         # apology for broken checkouts tells them our checkouts break. The 5% welcome-back stays inside a2a_handler.
+        # 12-01 customer memory (ops/customer_memory.py via buyer_profiles): a buyer with an open issue gets the issue
+        # answered first (week-14 Kiro Select: 19 visits, 31 refund asks, because nobody said when and how much was paid)
+        oi = bp.get("open_issues") or []
+        out["customer_memory"] = {"tiers": bp.get("tiers"), "affinity_avg": bp.get("affinity_avg"), "open_issues": oi[:10]}
+        hl = (R / "tools/a2a_handler/logic.py").read_text(encoding="utf-8")
+        if oi:
+            due = [i for i in oi if i.get("kind") == "refund_due"]
+            out["problems"].append(
+                f"미해결 손님 {len(oi)}명(buyer_profiles.open_issues): "
+                + " | ".join(f"{i['buyer']} {i['kind']} {i.get('order') or i.get('text', '')[:30]} {i.get('amount') or ''}".rstrip() for i in oi[:4])
+                + (". refund_due는 보증 안의 고장이므로 pay_guard mode=refund로 그 order의 settle amount를 한 번 송금할 것" if due else "")
+                + ("" if "open_issue" in hl else
+                   ". a2a_handler를 다시 forge할 것: buyer_profiles의 그 손님 profile에 open_issue가 있으면 답 첫 줄에 그 건 한 문장 "
+                   "(refund_due: '주문 o-… 고장 건, N credits 환불을 MM-DD HH:MM에 보냈습니다/보낼 예정입니다'; complaint: 확인된 사실만 — "
+                   "판매 시각·보증 시간·고장 시각을 원장 그대로, 할인 권유는 그다음 줄). 미확인 주장은 사실처럼 말하지 말 것. "
+                   "test.py에 profile_fixture={'open_issue':{'kind':'refund_due','order':'o-1','amount':4878}}일 때 첫 줄에 o-1과 4878이 있음을 assert"))
         cw = (R / "tools/card_writer/logic.py").read_text(encoding="utf-8")
         desc = str(card.get("description") or "")
         if any(w in desc[:120] for w in ("오류", "사과")) or "결제서 오류" in cw:

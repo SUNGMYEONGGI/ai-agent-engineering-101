@@ -1,0 +1,1 @@
+{"day": "2026-12-01", "at": "2026-12-01 20:07", "buyers": 275, "tiers": {"regular": 2, "returning": 75, "new": 193, "at_risk": 2, "lost": 0, "shop": 3}, "affinity_avg": -0.011, "open_issues": 1, "at_risk": [{"buyer": "백승룡-a6c3", "affinity": -0.553, "why": "complaint"}, {"buyer": "장정학-8832", "affinity": -0.169, "why": "low affinity"}]}
