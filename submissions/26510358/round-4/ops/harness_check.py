@@ -234,6 +234,26 @@ def shim_off(now):
         return False
 
 
+def sold_recent(now, ledger, hours=48):
+    """12-01 14:40 owner (stop the bleeding): SKUs WE sold in the last 48 h. Only these are restocked; new-item trial
+    buys stopped after 그릭요거트 4 units (24,390) bought 13:03-13:25 sat unsold while the rank fell 21 -> 30.
+    The 24 h ledger is extended with ops/our_sales.json (sku -> last sale ts)."""
+    p = R / "ops" / "our_sales.json"
+    try:
+        seen = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}
+    for e in ledger:
+        d = e.get("data") or {}
+        if e.get("kind") == "settle" and d.get("shop") == SHOP_URL and d.get("sku"):
+            seen[d["sku"]] = max(float(seen.get(d["sku"], 0)), e["ts"])
+    try:
+        p.write_text(json.dumps(seen), encoding="utf-8")
+    except OSError:
+        pass
+    return {k for k, t in seen.items() if now - float(t) <= hours * 3600}
+
+
 def staples(now, ledger):
     """12-01 owner (top-3 benchmark): the market's best sellers of the last 24 h by SKU (food and daily goods, any shop).
     SUNGJINHO/아마-ZONE never run out of these; we held 3 eggs and no kimchi or mackerel. -> [(sku, name, settles_24h)]"""
@@ -526,13 +546,14 @@ def restock(now, ledger, catalog):
         mine = {k: int(v or 0) for k, v in (next(x for x in get("/api/shops")["shops"] if x.get("name") == SHOP_NAME).get("stock") or {}).items()}
     except (StopIteration, KeyError, OSError, ValueError):
         mine = {}
+    ours = sold_recent(now, ledger)
     for k, nb in missed_asks(now).most_common(5):
         cand = [(n, sku) for sku, n in by_sku.items() if k in ledger_name.get(sku, names.get(sku, ""))]
-        if not cand or nb < 2:
+        if not cand or nb < 4:        # 12-01 14:40: was 2; a new item needs 4+ buyers asking us, and gets 1 unit
             continue
         sku = max(cand)[1]
         h = mine.get(sku, 0)
-        goal = min(3, max(2, -(-nb // 3)))
+        goal = 1
         if hours_left is not None and hours_left <= 36:
             goal = 0 if hours_left <= 12 else 1
         if h >= goal or sku in fskus:
@@ -543,7 +564,7 @@ def restock(now, ledger, catalog):
                       "verdict": f"손님 {nb}명이 찾았는데 없었음('{k}') → 목표 보유 {goal}개, 다음 공급창에 가장 먼저 매입 "
                                  f"(시장 24h {max(cand)[0]}건 팔린 SKU)"})
     for sku, nm, n in staples(now, ledger):
-        if sku in fskus:
+        if sku in fskus or sku not in ours:     # 12-01 14:40: only best sellers WE have sold in 48 h
             continue
         h = mine.get(sku, 0)
         goal = 5 if n >= 200 else 4 if n >= 100 else 3
@@ -622,6 +643,8 @@ def restock(now, ledger, catalog):
         if not sku or exp_sku.get(sku) or sku in taken:      # one row per SKU, or pay_guard sees two and refuses
             continue
         h, sd = int(stock.get(sku, 0) or 0), sold_sku.get(sku, 0)
+        if sku not in ours:      # 12-01 14:40 owner: no trial buys of items we have not sold in 48 h
+            continue
         goal = int(hero.get(sku, {}).get("hold") or HERO_HOLD)
         if sku in hero and h < goal:
             # 11-30 owner (benchmark): lee-sungsoo sold 75 rice, 46 둥굴레차, 38 취나물 in 12 h from 22 lines by never
@@ -906,6 +929,10 @@ def run(now=None, ledger=None, catalog=None):
                 elif e.get("kind") == "expire":
                     gone.update(d.get("skus") or [])
         safe = [t for t in top if gone[t.get("sku")] <= 0.15 * max(sold[t.get("sku")], 1)]
+        held = [t for t in safe if t.get("we_hold")]
+        need = max(0, len(safe) - 1)
+        mine48 = sold_recent(now, ledger)
+        safe = [t for t in safe if t.get("sku") in mine48 or t.get("we_hold")]     # 12-01 14:40: no new-item trial buys
         held = [t for t in safe if t.get("we_hold")]
         need = max(0, len(safe) - 1)
         if safe and len(held) < need:
