@@ -1089,8 +1089,13 @@ def run(now=None, ledger=None, catalog=None):
                                    + ", ".join(f"{i + 1}) {r['name'][:14]} {r['held_now']}/{r['target_held']}개 SKU {r['sku']}"
                                                + (f" (손님 {r['missed_buyers_24h']}명이 찾았는데 없었음)" if r.get("missed") else f" (시장 하루 {r['market_settles_24h']}건)")
                                                for i, r in enumerate(fr[:8]))
-                                   + ". 행의 ask_demand(최대 3, pay_guard 허용 범위)로 신선식품 제한을 통과. 폐기 손실은 max_loss_per_day 안에서 감수. "
-                                   "pay_guard가 이 행을 restock_verdict로 거절하면 pay_guard를 다시 forge할 것(행의 staple/missed 필드면 target_held까지 허용)")
+                                   + ". 폐기 손실은 max_loss_per_day 안에서 감수."
+                                   + ("" if "staple" in (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8") else
+                                      " pay_guard를 다시 forge할 것(12-01 12:05 계란 3/5·취나물 3/5가 restock_verdict로 거절됨): 지금 신선식품 상한이 "
+                                      "max(our_sold_24h, ask_demand)-held라서 ask_demand 최대 3이면 이미 3개 가진 인기품은 목표 5개까지 못 채움. "
+                                      "restock 행에 staple 또는 missed가 true면 신선식품 상한을 건너뛰고 allowed=min(3, target_held-held)로 할 것(소유자 목표 ALWAYS IN STOCK, 12-01). "
+                                      "마진 검사(below_unit_floor, lot_margin, price_caps)는 그대로. test.py에 staple:true, target_held 5, held 3, our_sold_24h 0, ask_demand 3인 계란 행 → qty 2 허용, "
+                                      "staple 없는 같은 행 → qty 2 거부를 assert"))
         dem = [r for r in out["restock"] if r.get("ask_demand") and not (r.get("missed") or r.get("staple")) and r["held_now"] < r["target_held"]]
         if dem:
             pg = (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8")
