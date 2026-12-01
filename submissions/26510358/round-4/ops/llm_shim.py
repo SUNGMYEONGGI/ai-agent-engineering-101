@@ -77,7 +77,7 @@ def goal_patch(body):
         c = m.get("content")
         if isinstance(c, str):
             for pt in pats:
-                if pt.get("old") and pt["old"] in c:
+                if pt.get("old") and pt["old"] in c and pt.get("new", "") not in c:   # 12-01: new may contain old
                     c = c.replace(pt["old"], pt.get("new", ""))
             m["content"] = c
     return body
