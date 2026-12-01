@@ -26,16 +26,25 @@ def fresh_report(report,now):
  except (KeyError,TypeError,ValueError):return False
 
 def name_starts(full,prefix):
- return re.sub(r'\s+',' ',str(full)).strip().startswith(re.sub(r'\s+',' ',str(prefix)).strip())
+ a=re.sub(r'\s+',' ',str(full)).strip();b=re.sub(r'\s+',' ',str(prefix)).strip()
+ return len(a)>=4 and len(b)>=4 and (a.startswith(b) or b.startswith(a))
 
-def harness_caps(report,groups,now):
+def harness_caps(report,groups,now,previous=None):
  if not fresh_report(report,now):return {}
- caps={}
- for row in report.get('shelf',{}).get('expiring_full_price',[]):
+ caps={};previous=previous or {}
+ rows=list(report.get('shelf',{}).get('expiring_full_price',[]))
+ for text in report.get('problems',[]):
+  if not isinstance(text,str) or not text.startswith('12시간 안 만료인데'):continue
+  body=text.split(':',1)[-1]
+  for n,old,v in re.findall(r'([^:：,;\n]+?)\s+(\d+)\s*→\s*(\d+)',body):
+   rows.append({'name':n.strip(),'price':int(old),'sale_price':int(v)})
+ for row in rows:
   n=row.get('name');v=row.get('sale_price');g=row.get('grade')
   if not isinstance(n,str) or len(n.strip())<4 or type(v)!=int or not 0<v<row.get('price',0):continue
-  keys=[k for k,us in groups.items() if (not g or k[1]==g) and any(0<float(u.get('expires_at') or 0)-now<=43200 and name_starts(u.get('name',''),n) for u in us)]
-  if len(keys)==1:caps[keys[0]]=min(v,caps.get(keys[0],v))
+  keys=[k for k,us in groups.items() if (not g or k[1]==g) and (not previous or previous.get(k,{}).get('price')==row.get('price')) and any(0<float(u.get('expires_at') or 0)-now<=43200 and name_starts(u.get('name') or previous.get(k,{}).get('name',''),n) for u in us)]
+  if len(keys)>1:
+   keys=[k for k in keys if previous.get(k,{}).get('price')==row.get('price')]
+  for k in keys:caps[k]=min(v,caps.get(k,v))
  return caps
 
 def leader_targets(report,groups,sales,now):
@@ -127,22 +136,25 @@ def run(args,kit):
    if e.get('kind')!='settle' or e.get('round',4)!=4 or not now-86400<=ts<=now+10 or not isinstance(v,(int,float)) or v<=0:continue
    if ts>=now-43200:sales[k].append(v)
    if d.get('shop') in (kit.name,kit.shop_url,kit.address('shop')):our[k].append(ts)
-  caps=harness_caps(report,groups,now);targets.update(harness_targets(report,groups,now));targets.update(leader_targets(report,groups,sales,now));stamp=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+32400));day=stamp[:10]
+  prev={(x['sku'],x['grade']):x for x in old}
+  caps=harness_caps(report,groups,now,prev);targets.update(harness_targets(report,groups,now));targets.update(leader_targets(report,groups,sales,now));stamp=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+32400));day=stamp[:10]
   cap=max(0,min(int(args.get('max_loss_per_day',30000)),*map(int,limits)));spent=sum(int(x['loss']) for x in res if x.get('day')==day)
   reserved={}
   for x in res:
    if x.get('day')==day and x.get('active'):reserved[x['unit']]=reserved.get(x['unit'],0)+int(x['loss'])
   allowed=set(args.get('loss_units',[]))|set(reserved)
-  prev={(x['sku'],x['grade']):x for x in old};priority={}
+  priority={}
   for x in args.get('featured',[])+old:priority.setdefault((x['sku'],x['grade']),len(priority))
   out=[];changed=[];nloss=0;norefs=[];applied=[];rejected=[]
-  keys=list(prev) if only else sorted(groups,key=lambda k:(priority.get(k,len(priority)),k))
+  keys=list(dict.fromkeys(list(prev)+list(caps)+list(groups))) if only else sorted(groups,key=lambda k:(priority.get(k,len(priority)),k))
   for k in keys:
    us=sorted(groups.get(k,[]),key=lambda u:(u.get('expires_at') or float('inf'),u.get('supplied_at') or 0));old_row=prev.get(k,{})
    def expiring(u):return soon(u,now) or (k in caps and 0<float(u.get('expires_at') or 0)-now<=43200)
    if only:
-    listed=set(old_row.get('units',[]));us=[u for u in us if u['unit'] in listed and expiring(u)]
-    if not us or (k not in caps and not any(sales[k[0],g] for g in ('A','B','C'))):out.append(old_row);continue
+    us=[u for u in us if expiring(u)]
+    if not us or (k not in caps and not any(sales[k[0],g] for g in ('A','B','C'))):
+     if old_row:out.append(old_row)
+     continue
    if not us:continue
    first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);slow=age>=86400 or len(us)>2*len(our[k]);eligible=age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med)
    desired=math.floor(med*(.97 if slow else .98)) if med else (math.floor(.8*statistics.median(b)) if k[1]=='C' and b else math.floor(.85*int(first.get('list_price') or low)))
@@ -154,7 +166,7 @@ def run(args,kit):
     if old_row.get('time_sale') and first['unit'] in old_row.get('units',[]) and isinstance(old_row.get('price'),(int,float)) and old_row['price']>0:opts.append(int(old_row['price']))
     if opts:tprice=min(opts)
     else:norefs.append(k[0])
-   if tprice is not None:price=min(tprice,int(old_row['price'])) if only else tprice
+   if tprice is not None:price=min(tprice,int(old_row['price'])) if only and old_row.get('price') else tprice
    elif not only and not expiring(first) and k in targets:
     target=targets[k]
     extra=max(0,max(0,int(first['cost'])-proceeds(target))-reserved.get(first['unit'],0))
@@ -178,7 +190,7 @@ def run(args,kit):
    if not chosen:
     applied=[x for x in applied if (x[0],x[1])!=k]
     continue
-   q=chosen[0];row={**old_row,'sku':k[0],'grade':k[1],'name':q.get('name',old_row.get('name',k[0])),'category':q.get('category',old_row.get('category','')),'price':price,'stock':len(chosen),'units':[u['unit'] for u in chosen],'expires_at':q.get('expires_at'),'warranty_hours':q.get('warranty_hours',old_row.get('warranty_hours',0))}
+   q=chosen[0];row={**old_row,'sku':k[0],'grade':k[1],'name':q.get('name',old_row.get('name',k[0])),'category':q.get('category',old_row.get('category','')),'price':price,'stock':len(chosen),'units':[u['unit'] for u in chosen],'expires_at':q.get('expires_at'),'warranty_hours':old_row.get('warranty_hours',0)}
    if tprice is not None:row['time_sale']=True
    else:row.pop('time_sale',None)
    if tprice is not None and old_row.get('price')!=price:changed.append([k[0],k[1],old_row.get('price'),price])
