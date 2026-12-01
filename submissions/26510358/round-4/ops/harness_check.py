@@ -1228,14 +1228,27 @@ def run(now=None, ledger=None, catalog=None):
         cat_items = []
     cat_zero = [i for i in cat_items if (i.get("warranty_hours") or 0) < 24]
     # 12-01 20:20 owner: build a refund TOOL (tools/warranty_refund), then turn on 24 h; this comes before every other problem
-    has_refund = (R / "tools/warranty_refund/forge.json").exists()
+    # 20:21 v1 was a fail-closed stub ("refund_not_implemented_fail_closed"; the agent believed only pay_guard may pay):
+    # count it only when it really sends money and its test says so
+    def _rd(f):
+        try:
+            return (R / "tools/warranty_refund" / f).read_text(encoding="utf-8")
+        except OSError:
+            return ""
+    wl, wp, wt = _rd("logic.py"), _rd("permission.yml"), _rd("test.py")
+    has_refund = bool((R / "tools/warranty_refund/forge.json").exists() and "kit.pay(" in wl and "not_implemented" not in wl
+                      and re.search(r"wallet:\s*\[[^\]]*pay", wp) and "shop" in wp and "# refund-pays" in wt)
     wg["catalog_under_24h"] = len(cat_zero)
     wg["pay_guard_refund"] = has_refund
     if cat_zero or not has_refund:
         out["problems"].insert(0,
             "[주인 최우선 12-01 20:20: 다른 문제보다 먼저, 이번 실행에서 바로 forge_tool. 순서: ① 새 tool warranty_refund ② 통과하면 stock_and_price 24h] "
             f"보증 24시간 정책(12-01 20:05 주인, lee-sungsoo 벤치마크) 미적용: 카탈로그 {len(cat_items)}개 중 {len(cat_zero)}개가 24h 미만"
-            + (", 환불 tool(tools/warranty_refund) 없음" if not has_refund else "")
+            + ("" if has_refund else (", 환불 tool(tools/warranty_refund)이 실제로 송금하지 않음" + (": v1은 'refund_not_implemented_fail_closed'만 돌려주는 껍데기" if "not_implemented" in wl else "")
+               + ". 송금은 pay_guard 전용이 아님: 아무 tool이나 permission에 identity: [shop], wallet: [pay], pay_limit: 30000을 두면 kit.pay(to, wei, role='shop')로 "
+               "가게 지갑에서 보낼 수 있음(wei = credits × 10**15, pay_guard도 같은 방식; 시험에서는 kit.pay가 아무것도 보내지 않고 0x0…0을 돌려줌). "
+               "test.py에 '# refund-pays' 주석과 함께 assert: fixture 원장(우리 주문 settle amount 18,521 + broken hours_after_sale 2.0 < warranty 24, refunded 0) → "
+               "kit.pay가 손님 주소로 18,521×10**15 wei 1번 호출되고 pay_log에 기록; 같은 order 두 번째 호출은 송금 0번; hours_after_sale 30이면 송금 0번"))
             + f". 보증을 원한 손님 {wg['asked_got_zero']}명이 0시간 답을 받음(24h): " + " | ".join(wg["examples"])
             + ". lee-sungsoo(정산 1위, 33시간 776건)는 A·B·C 전 등급, 식품·생활용품 전부 24h. 시장 크리넥스 정산 75건 중 72h 보증 가게 42건 평균 19,110, "
             "0h 가게 20건 평균 19,020: 가격은 같고 보증 있는 쪽이 두 배 팔림. 고장 8건은 모두 판매 후 0.1~4.8시간(72h는 위험만 늘림). "
