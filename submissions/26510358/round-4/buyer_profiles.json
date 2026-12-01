@@ -1,8 +1,8 @@
 {
- "at": "2026-12-01 10:52",
- "regulars": 25,
+ "at": "2026-12-01 11:58",
+ "regulars": 26,
  "repeat": 3,
- "welcome_back": 54,
+ "welcome_back": 55,
  "buyers": {
   "김소심-58cb": {
    "settles": 1,
@@ -347,6 +347,19 @@
    ],
    "spent": 7123,
    "last_bought": "12-01 05:28",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true
+  },
+  "장준철-c020": {
+   "settles": 1,
+   "skus": [
+    "G08f8a849"
+   ],
+   "spent": 14896,
+   "last_bought": "12-01 11:10",
    "asks": 1,
    "refused": [],
    "grade_floor": null,
@@ -1762,13 +1775,13 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 7,
+   "asks": 8,
    "refused": [
     "캔커피",
     "조건"
    ],
    "grade_floor": null,
-   "missed": 3,
+   "missed": 4,
    "welcome_back": true,
    "bought_before": true
   },
@@ -2716,10 +2729,10 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 3,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "missed": 3,
+   "missed": 4,
    "welcome_back": true,
    "bought_before": true
   },
@@ -3122,8 +3135,33 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
+  },
+  "이보라-245e": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
    "asks": 1,
    "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
+  },
+  "노웅태-d1c6": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [
+    "조건"
+   ],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false
