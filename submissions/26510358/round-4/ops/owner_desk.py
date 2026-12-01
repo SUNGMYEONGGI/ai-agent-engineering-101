@@ -89,6 +89,7 @@ def limits():
     out["mode"] = saved.get("mode", "fixed")
     out["min_balance"] = int(saved.get("min_balance", 1_000_000))
     out["round_end_estimate"] = str(saved.get("round_end_estimate", ""))
+    out["paused"] = bool(saved.get("paused"))           # the shim answers every model call with sleep while true
     pct = dict(AUTO_PCT, **(saved.get("auto_pct") or {}))
     out["auto_pct"] = pct
     cr = credits_now()
@@ -162,6 +163,8 @@ def clean_limits(body):
         out["min_balance"] = v
     if body.get("mode") in ("auto", "fixed"):
         out["mode"] = body["mode"]
+    if "paused" in body:
+        out["paused"] = body["paused"] is True
     if isinstance(body.get("auto_pct"), dict):
         pct = {}
         for k in AUTO_PCT:
@@ -198,12 +201,43 @@ def blocked_stage(f):
     return None
 
 
+FUNNEL_HIST = ".kit/funnel_history.jsonl"
+BEFORE = re.compile(r"이전 (\d+/\d+/\d+/\d+)")
+COUNTS = re.compile(r"^(\d+/\d+/\d+/\d+)")
+
+
+def record_funnel(notes):
+    """notes.md keeps one FUNNEL line (the agent rewrites it), so the desk keeps each one it sees: the baseline an
+    experiment started from. REVIEW lines still in notes seed it."""
+    seen = {r.get("at") for r in jsonl(FUNNEL_HIST)}
+    rows = [{"at": a, "f": f"{m}/{i}/{c}/{s}", "src": "REVIEW"} for a, m, i, c, s in REVIEW_FUNNEL.findall(notes)]
+    f = parse_funnel(notes)
+    if f:
+        rows.append({"at": f["at"], "f": f"{f['m']}/{f['i']}/{f['c']}/{f['s']}", "src": "FUNNEL"})
+    new = [r for r in rows if r["at"] not in seen]
+    if new:
+        (R / ".kit").mkdir(exist_ok=True)
+        with _lock, open(R / FUNNEL_HIST, "a", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(r) + "\n" for r in new)
+
+
 def parse_experiments(notes, vetoes):
-    out = []
+    out, hist = [], sorted(jsonl(FUNNEL_HIST), key=lambda r: r.get("at", ""))
     for at, rest in EXP.findall(notes):
         e = {"at": at, **{k: v.strip() for k, v in EXP_KEYS.findall(rest)}}
         res = e.get("result", "")
         e["state"] = "kept" if "kept" in res else "reverted" if "reverted" in res else "open"
+        # baseline: what the agent wrote as 이전 a/b/c/d, else the last funnel the desk saw at or before the start
+        b = BEFORE.search(res)
+        before = [r for r in hist if r.get("at", "") <= at]
+        if b:
+            e["baseline"], e["baseline_src"] = b.group(1), "에이전트가 적은 이전 값"
+        elif before:
+            e["baseline"], e["baseline_src"] = before[-1]["f"], f"{before[-1]['src']} {before[-1]['at']}"
+        r = COUNTS.match(res)
+        if r:
+            e["outcome"] = r.group(1)
+        e["evidence"] = [f"EXP {at} {rest.strip()}"[:300]] + [f"{x['src']} {x['at']} 시장/문의/결제서/정산 {x['f']}" for x in before[-1:]]
         if at in vetoes:
             e["veto"] = vetoes[at]
         out.append(e)
@@ -365,6 +399,7 @@ def dash(now=None, notes=None):
     day = time.strftime("%F", time.localtime(now))
     notes = read("notes.md") if notes is None else notes
     lim = limits()
+    record_funnel(notes)
     f = parse_funnel(notes)
     stage = blocked_stage(f)
     since = track_stuck(stage, now)
@@ -387,7 +422,33 @@ def dash(now=None, notes=None):
                        "per_settle": round(tok / settles) if settles else None, "settles_today": settles},
             "loss_today": loss, "limits": lim, "agent_limits": agent_limits(now), "alerts": alerts,
             "learned": parse_learned(notes), "wanted": wanted(now, notes), "checks": checks(), "benchmark": benchmark(),
-            "market": {k: _mkt.get(k) for k in ("at", "rank", "of", "history", "forum", "error")}}
+            "market": {k: _mkt.get(k) for k in ("at", "rank", "of", "history", "forum", "error")},
+            "wake": next_wake(now), "pause_ok": shim_in_path(now)}
+
+
+def next_wake(now):
+    """When the agent wakes if its last move was sleep (the header shows it), else None."""
+    last = (jsonl("logs/react.jsonl", 1) or [{}])[-1]
+    if last.get("action") != "sleep":
+        return None
+    wake = last.get("ts", 0) + float((last.get("args") or {}).get("seconds") or 0)
+    return int(wake) if wake > now else None
+
+
+def shim_in_path(now):
+    """A pause works only when the agent's model calls go through ops/llm_shim.py (LLM=openai/claude). With LLM=market
+    the kit calls the market directly and the shim never sees a call, so the app must not offer a pause that does nothing."""
+    s = jsonl("logs/llm-shim.jsonl", 1)
+    return bool(s) and now - s[-1].get("ts", 0) < 900
+
+
+def trace(frm, to):
+    """The loop's steps between two times (an owner's message and the agent's reply): action and thought only, no args
+    or observations (wallet ids, raw market data)."""
+    rows = [x for x in jsonl("logs/react.jsonl", 3000) if frm <= x.get("ts", 0) <= to]
+    return {"from": frm, "to": to, "steps": [{"ts": x.get("ts"), "action": str(x.get("action", ""))[:40],
+                                              "thought": str(x.get("thought", ""))[:200]} for x in rows[-30:]],
+            "more": max(0, len(rows) - 30)}
 
 
 def jsonl(name, last=None):
@@ -686,6 +747,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, customers(who=q["who"][0][:80] if "who" in q else None))
         if self.path.split("?")[0] == "/owner/harness":
             return self.reply(200, harness())
+        if self.path.split("?")[0] == "/owner/trace":
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                frm, to = int(float(q["from"][0])), int(float(q["to"][0]))
+            except (KeyError, ValueError):
+                return self.reply(400, {"error": "from and to (unix seconds) are required"})
+            if not 0 <= to - frm <= 6 * 3600:
+                return self.reply(400, {"error": "window must be 0..6 hours"})
+            return self.reply(200, trace(frm, to))
         self.reply(404, {"error": "not found"})
 
     def do_POST(self):

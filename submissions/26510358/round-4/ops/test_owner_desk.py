@@ -128,3 +128,22 @@ assert cu["summary"] == {"customers": 2, "returning": 1, "multi_day": 1, "bought
 assert cu["list"][0]["who"] == "b" and cu["list"][1]["convs"] == 2
 assert len(d.customers(who="a")["messages"]) == 3 and d.customers(who="zz")["messages"] == []
 print("customers ok")
+
+# 12-01: experiment baseline from the funnel history, trace window, next wake, pause flag, shim gate
+e2 = d.dash(now=day0, notes=NOTES)["experiments"]
+assert "baseline" not in e2[1], e2[1]                       # the only funnel seen (14:30) is after the 14:20 start
+assert e2[0]["outcome"] == "81/0/0/0" and e2[0]["evidence"][0].startswith("EXP 2026-11-26 13:00")
+e3 = d.parse_experiments(NOTES + "EXP 2026-11-26 15:00 stage=i diff=x change=y judge=16:00 result=90/2/1/0 kept\n", {})
+assert e3[-1]["baseline"] == "81/0/0/0" and e3[-1]["outcome"] == "90/2/1/0", e3[-1]
+e4 = d.parse_experiments("EXP 2026-11-26 15:00 stage=i diff=x change=y judge=16:00 result=9/2/1/0 kept (이전 5/1/0/0)\n", {})
+assert e4[0]["baseline"] == "5/1/0/0" and e4[0]["baseline_src"] == "에이전트가 적은 이전 값", e4[0]
+rows = [{"ts": day0 - 300, "action": "market_call", "thought": "a", "args": {"secret": 1}},
+        {"ts": day0 - 100, "action": "reply", "thought": "b"}, {"ts": day0 + 50, "action": "sleep", "args": {"seconds": 600}}]
+(tmp / "logs" / "react.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+tr = d.trace(day0 - 400, day0)
+assert [s["action"] for s in tr["steps"]] == ["market_call", "reply"] and "args" not in tr["steps"][0], tr
+assert d.next_wake(day0 + 60) == int(day0 + 650) and d.next_wake(day0 + 700) is None
+(tmp / "logs" / "llm-shim.jsonl").write_text(json.dumps({"ts": day0 - 60}) + "\n")
+assert d.shim_in_path(day0) and not d.shim_in_path(day0 + 3600)
+assert d.clean_limits({"paused": True})["paused"] is True and d.clean_limits({"paused": "yes"})["paused"] is False
+print("pass 2 ok")
