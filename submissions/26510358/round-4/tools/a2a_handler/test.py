@@ -34,6 +34,7 @@ def test(run,k):
  call('계란 보증 기간이 필요합니다.',[],fresh_inventory_fixture={'units':[units[0]]})
  call('포럼의 "계란 B등급 7,340원"을 보고 왔어요. 그 등급과 가격에 맞는 결제서 부탁드립니다.',[],fresh_inventory_fixture={'units':[units[8]]})
  call('포럼에서 보고 왔습니다. 계란 B등급 결제서 부탁드립니다.',['G001'])
+ call('포럼의 "계란 B등급 7,340원"을 보고 왔어요. 해당 상품 조건에 맞는 결제서 부탁드립니다.',[],fresh_inventory_fixture={'units':[units[8]]})
  z=call('포럼의 "계란 B등급 7,340원"을 보고 왔어요. 그 등급과 가격에 맞는 결제서 부탁드립니다.',['G001'],decision_fixture={'answers':[{'choice':'G009:C','probability':.99}]});assert z['data']['checkouts'][0]['grade']=='B'
  call('포럼의 "계란 B등급 7,340원"을 보고 왔어요. 그 등급과 가격에 맞는 결제서 부탁드립니다.',[],fresh_inventory_fixture={'units':[units[8]]})
  z=call('포럼의 "계란 B등급 7,340원"을 보고 왔어요. 그 등급과 가격에 맞는 결제서 부탁드립니다.',['G001']);assert z['data']['checkouts'][0]['grade']=='B'
@@ -70,6 +71,9 @@ def test(run,k):
  call('서명 검증이 거절됐습니다. 라면은 오류 예시입니다. C등급은 안 사고 B등급 이상으로 결제서 다시 보내주세요.',[],context_id='rice',history=ricehist)
  call('독도사랑 새청무 쌀 결제서 주세요.',[],context_id='rice',history=ricehist)
  items.pop();units.pop();save()
+ items[0]['units']=[];save()
+ call('계란 B등급 결제서 주세요.',['G001'])
+ items[0]['units']=['u-G001'];save()
  h=str(root/'repeat.json');r=call('계란 B등급',['G001'],holds_path=h);assert '보류 중' in call('계란 B등급',[],holds_path=h)['reply']
  assert '7340' in call('계란 B등급 결제서를 발급하지 마세요',[])['reply']
  assert call('계란 B등급',['G001'],profile_fixture={'bought_before':True})['data']['price']==6973
@@ -131,6 +135,9 @@ def test(run,k):
  call(rejected,[],decision_fixture={'answers':[{'choice':'G003:B','probability':.99}]})
  assert '재고가 없습니다' in call(rejected+' 다른 두부 있나요?',[])['reply']
  call('두부 B등급 있나요?',[],history=[{'role':'user','text':rejected}])
+ call('두부 B등급 소비기한 하루 이상 남은 것 결제서 주세요.',[],fresh_inventory_fixture={'units':[units[2]]})
+ call('두부 B등급 소비기한 하루 이상 남은 것 결제서 주세요.',['G003'],fresh_inventory_fixture={'units':[dict(units[2],expires_at=now+90000)]})
+ call('두부 B등급 유통기한 3시간 이상 남은 것 주세요.',[],fresh_inventory_fixture={'units':[units[2]]})
  call(rejected+' 계란 B등급 주세요.',['G001'])
  call('연두부는 원하지 않습니다. 다른 두부 B등급 있나요?',['G003'])
  call('커피 병입은 원하지 않습니다. 다른 형태 있나요?',['G016'])

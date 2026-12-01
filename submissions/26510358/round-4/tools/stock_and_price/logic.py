@@ -33,8 +33,8 @@ def harness_caps(report,groups,now):
  caps={}
  for row in report.get('shelf',{}).get('expiring_full_price',[]):
   n=row.get('name');v=row.get('sale_price');g=row.get('grade')
-  if not isinstance(n,str) or len(n)<4 or type(v)!=int or not 0<v<row.get('price',0):continue
-  keys=[k for k,us in groups.items() if k[1]==g and any(soon(u,now) and name_starts(u.get('name',''),n) for u in us)]
+  if not isinstance(n,str) or len(n.strip())<4 or type(v)!=int or not 0<v<row.get('price',0):continue
+  keys=[k for k,us in groups.items() if (not g or k[1]==g) and any(0<float(u.get('expires_at') or 0)-now<=43200 and name_starts(u.get('name',''),n) for u in us)]
   if len(keys)==1:caps[keys[0]]=min(v,caps.get(keys[0],v))
  return caps
 
@@ -139,14 +139,15 @@ def run(args,kit):
   keys=list(prev) if only else sorted(groups,key=lambda k:(priority.get(k,len(priority)),k))
   for k in keys:
    us=sorted(groups.get(k,[]),key=lambda u:(u.get('expires_at') or float('inf'),u.get('supplied_at') or 0));old_row=prev.get(k,{})
+   def expiring(u):return soon(u,now) or (k in caps and 0<float(u.get('expires_at') or 0)-now<=43200)
    if only:
-    listed=set(old_row.get('units',[]));us=[u for u in us if u['unit'] in listed and soon(u,now)]
+    listed=set(old_row.get('units',[]));us=[u for u in us if u['unit'] in listed and expiring(u)]
     if not us or (k not in caps and not any(sales[k[0],g] for g in ('A','B','C'))):out.append(old_row);continue
    if not us:continue
    first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);slow=age>=86400 or len(us)>2*len(our[k]);eligible=age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med)
    desired=math.floor(med*(.97 if slow else .98)) if med else (math.floor(.8*statistics.median(b)) if k[1]=='C' and b else math.floor(.85*int(first.get('list_price') or low)))
    price=max(low,desired);tprice=None
-   if soon(first,now):
+   if expiring(first):
     fallback=[v for g in ('A','B','C') for v in sales[k[0],g]]
     base=med or (statistics.median(fallback) if fallback else None)
     opts=([max(1,math.floor(base*.9))] if base else [])+([caps[k]] if k in caps else [])
@@ -154,7 +155,7 @@ def run(args,kit):
     if opts:tprice=min(opts)
     else:norefs.append(k[0])
    if tprice is not None:price=min(tprice,int(old_row['price'])) if only else tprice
-   elif not only and not soon(first,now) and k in targets:
+   elif not only and not expiring(first) and k in targets:
     target=targets[k]
     extra=max(0,max(0,int(first['cost'])-proceeds(target))-reserved.get(first['unit'],0))
     if target>=low:price=target;applied.append([k[0],k[1],target])
@@ -165,7 +166,7 @@ def run(args,kit):
    chosen=[]
    for u in us:
     uid=u['unit'];loss=max(0,int(u['cost'])-proceeds(price))
-    if tprice is not None and soon(u,now):
+    if tprice is not None and expiring(u):
      key=f'{uid}:{price}'
      if key not in logs:
       logs[key]={'unit':uid,'sku':k[0],'price':price,'loss':loss,'at':stamp,'line':f'LOSS {stamp} {k[0]} {loss}','time_sale':True};nloss+=1

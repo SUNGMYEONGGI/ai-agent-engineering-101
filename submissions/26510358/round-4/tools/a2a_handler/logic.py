@@ -195,6 +195,10 @@ def parse(text,history,profile,items):
    fmt=next((v for v in ('연두부','멸균두부','순두부') if s[:e].endswith(v)),None)
    if fmt:c['format'].add(fmt)
   grade_rule(c,t)
+  life=re.search(r'(?:소비기한|유통기한|기한|남은\s*기간)[^,.;!?\n]{0,35}?(?:(\d+(?:\.\d+)?)\s*(시간|일)|하루|이틀)\s*(?:이상|넘|이\s*상)',t)
+  if life:
+   hours=(float(life.group(1))*(24 if life.group(2)=='일' else 1)) if life.group(1) else (48 if '이틀' in life.group(0) else 24)
+   c['min_life_hours']=max(c.get('min_life_hours',0),hours)
   fees=[int(v.replace(',','')) for v in re.findall(r'(?<!\d)(\d[\d,]*)\s*(?:credits?|크레딧|원)(?![가-힣])',t,re.I)]
   if fees:c['cap']=min(fees) if c['cap'] is None else min(c['cap'],min(fees))
  prior=[]
@@ -244,7 +248,7 @@ def parse(text,history,profile,items):
   req['두부']=constraints()
  # An explicit request to match the quoted forum grade makes the quote
  # a current constraint, unless the customer names a grade outside it.
- if len(req)==1 and not re.search(r'(?<![A-Za-z가-힣])[ABC]\s*(?:등급|급)',outside,re.I) and re.search(r'(?:그|해당|같은)\s*(?:등급|조건)',text):
+ if len(req)==1 and not re.search(r'(?<![A-Za-z가-힣])[ABC]\s*(?:등급|급)',outside,re.I) and re.search(r'(?:그|해당|같은)\s*(?:등급|조건|상품|가격)',text):
   quoted=re.search(quote,text)
   if quoted:grade_rule(next(iter(req.values())),quoted.group(0))
  pg=profile.get('refused_grades') or {};gf=profile.get('grade_floor')
@@ -291,7 +295,7 @@ def match(text,req,items,units,a,k):
 
 def fits(x,u,c):
  x=x or {};name=str(x.get('name') or u.get('name') or '');details=name+' '+str(u.get('storage') or x.get('storage') or '')+' '+str(u.get('pack') or x.get('pack') or '')
- return ((not c.get('warranty_required') or (isinstance(x.get('warranty_hours',0),(int,float)) and x.get('warranty_hours',0)>0)) and u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or bool(c['sizes']&sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or bool(re.search(r'낱개|소량|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-4]\d\d|[1-9]\d)\s*g\b',name,re.I))))
+ return ((not c.get('min_life_hours') or (stamp(u.get('expires_at'))>0 and stamp(u.get('expires_at'))-time.time()>=c['min_life_hours']*3600)) and (not c.get('warranty_required') or (isinstance(x.get('warranty_hours',0),(int,float)) and x.get('warranty_hours',0)>0)) and u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or bool(c['sizes']&sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or bool(re.search(r'낱개|소량|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-4]\d\d|[1-9]\d)\s*g\b',name,re.I))))
 
 def floor(x,u):
  c=u.get('cost');p=x.get('floor_price',x.get('floor'))
@@ -370,7 +374,7 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
   x=by.get((u.get('sku'),u.get('grade')));uid=u['unit'];hold=h.get(uid) or {};active=stamp(hold.get('expires_at',hold.get('until')))>now
   if not x or active and not hold_matches(hold,scope) or any(product(n,x) for n in ref):continue
   sale=is_time_sale(u,x,time_sales,now)
-  if 'units' in x and (not isinstance(x['units'],list) or uid not in x['units']) and not sale:continue
+  # Live inventory and the settlement ledger are authoritative; catalog unit lists can lag.
   low=floor(x,u);p=x['price']
   if low is None and not sale:continue
   if low is not None and p<low and not sale and not any(r.get('unit')==uid and r.get('sku')==u.get('sku') and r.get('grade')==u.get('grade') and r.get('active') is True and r.get('day')==day and r.get('price')==p and type(r.get('loss')) is int and r['loss']>=low-p for r in res if isinstance(r,dict)):continue
