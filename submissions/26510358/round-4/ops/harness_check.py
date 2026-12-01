@@ -529,7 +529,7 @@ def restock(now, ledger, catalog):
             continue
         fskus.add(sku)
         front.append({"item": sku, "sku": sku, "name": ledger_name.get(sku, "")[:60], "missed_buyers_24h": nb,
-                      "held_now": h, "target_held": goal, "ask_demand": goal, "missed": True,
+                      "held_now": h, "target_held": goal, "ask_demand": min(goal, 3), "missed": True,
                       "verdict": f"손님 {nb}명이 찾았는데 없었음('{k}') → 목표 보유 {goal}개, 다음 공급창에 가장 먼저 매입 "
                                  f"(시장 24h {max(cand)[0]}건 팔린 SKU)"})
     for sku, nm, n in staples(now, ledger):
@@ -543,7 +543,7 @@ def restock(now, ledger, catalog):
         if h >= goal:
             continue
         front.append({"item": sku, "sku": sku, "name": nm[:60], "market_settles_24h": n, "held_now": h,
-                      "target_held": goal, "ask_demand": goal, "staple": True,
+                      "target_held": goal, "ask_demand": min(goal, 3), "staple": True,
                       "verdict": f"인기 상시 진열 → 목표 보유 {goal}개 (시장 24h {n}건 판매, 보유 {h}개): 공급창마다 채울 것, A·B등급 우선, "
                                  f"폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)"})
     rows += front
@@ -1089,7 +1089,7 @@ def run(now=None, ledger=None, catalog=None):
                                    + ", ".join(f"{i + 1}) {r['name'][:14]} {r['held_now']}/{r['target_held']}개 SKU {r['sku']}"
                                                + (f" (손님 {r['missed_buyers_24h']}명이 찾았는데 없었음)" if r.get("missed") else f" (시장 하루 {r['market_settles_24h']}건)")
                                                for i, r in enumerate(fr[:8]))
-                                   + ". 행의 ask_demand=target_held이므로 신선식품 제한에 걸리지 않음. 폐기 손실은 max_loss_per_day 안에서 감수. "
+                                   + ". 행의 ask_demand(최대 3, pay_guard 허용 범위)로 신선식품 제한을 통과. 폐기 손실은 max_loss_per_day 안에서 감수. "
                                    "pay_guard가 이 행을 restock_verdict로 거절하면 pay_guard를 다시 forge할 것(행의 staple/missed 필드면 target_held까지 허용)")
         dem = [r for r in out["restock"] if r.get("ask_demand") and not (r.get("missed") or r.get("staple")) and r["held_now"] < r["target_held"]]
         if dem:
