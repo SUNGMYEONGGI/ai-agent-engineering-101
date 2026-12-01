@@ -146,14 +146,18 @@ def task_id(text):
     return "t" + hashlib.sha1(key.encode()).hexdigest()[:6]
 
 
-def rank(text):
+def rank(text, overrides=()):
+    """overrides: ops/task_priority.json rows {match, rank, label}; the owner's order beats everything else."""
+    for o in overrides or ():
+        if isinstance(o, dict) and o.get("match") and o["match"] in text:
+            return int(o.get("rank", 0)), str(o.get("label") or "owner")
     if OWNER_FIRST.search(text[:80]):
         return 0, "owner"
     hits = [(m.start(), name) for name in TOOL_RANK for m in [re.search(rf"(?<![A-Za-z0-9_]){name}(?![A-Za-z0-9_])", text)] if m]
     return TOOL_RANK[min(hits)[1]] if hits else (5, "other")
 
 
-def update_tasks(problems, state, t=None):
+def update_tasks(problems, state, t=None, overrides=()):
     """state: {id: {text, rank, label, first_seen, last_seen, status, done_at}}. Open = still in the harness and not
     marked resolved by it. Order = (rank, first_seen); the first open item is in_progress, the rest pending."""
     t = t or now()
@@ -162,7 +166,7 @@ def update_tasks(problems, state, t=None):
         p = str(p)
         i = task_id(p)
         seen.add(i)
-        r, label = rank(p)
+        r, label = rank(p, overrides)
         it = state.setdefault(i, {"first_seen": t, "status": "pending"})
         it.update(text=p, rank=r, label=label, last_seen=t)
         if RESOLVED.search(p):
@@ -195,6 +199,7 @@ def format_tasks(state, open_, t=None, limit=6, chars=260):
         lines.append(f"- {mark} {i} ({it['label']}, open {age:.1f} h) {text}")
     if len(open_) > limit:
         lines.append(f"- ... {len(open_) - limit} more open items wait below these")
+    lines.append("This order is the owner's latest order: it overrides '최우선' / '먼저' / 'first' wording inside the items.")
     lines.append("Rule: work the [>] item first. A lower item waits until [>] is done or truly blocked; when blocked, "
                  "write the concrete blocker (tool, error, what would unblock it) and take the next item.")
     lines.append(MEMORY_RULE)
@@ -308,7 +313,7 @@ def prepare(body, root, t=None):
         except (OSError, ValueError):
             problems = None
         if problems is not None:
-            open_ = update_tasks(problems, state["items"], t)
+            open_ = update_tasks(problems, state["items"], t, load_overrides(root))
             save_state(root, state)
         else:
             open_ = [i for i, it in state["items"].items() if it["status"] in ("pending", "in_progress")]
@@ -359,6 +364,14 @@ def reprompt(body, answer_text, msg):
     return b
 
 
+def load_overrides(root):
+    try:
+        o = json.loads((root / "ops" / "task_priority.json").read_text(encoding="utf-8"))
+        return o if isinstance(o, list) else []
+    except (OSError, ValueError):
+        return []
+
+
 def load_state(root):
     try:
         s = json.loads((root / "ops" / "task_list.json").read_text(encoding="utf-8"))
@@ -392,6 +405,6 @@ if __name__ == "__main__":                  # dry run on the live files: what th
     state = load_state(R)
     probs = json.loads((R / "harness_check.json").read_text(encoding="utf-8")).get("problems") or []
     items = json.loads(json.dumps(state["items"]))        # a copy: the dry run does not save
-    op = update_tasks(probs, items)
+    op = update_tasks(probs, items, overrides=load_overrides(R))
     print(format_tasks(items, op) or "(no open tasks)")
     print("\n".join(warnings(ex, sm, ch, rs, items[op[0]]["text"] if op else "")) or "(no warnings)")

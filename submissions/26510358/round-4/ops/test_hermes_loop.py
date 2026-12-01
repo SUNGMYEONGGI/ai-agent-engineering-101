@@ -67,6 +67,11 @@ assert h.task_id("문제 12건 (3:20)") == h.task_id("문제 7건 (9:05)")      
 txt = h.format_tasks(st, op, T + 60)
 assert txt.startswith(h.HEADER) and "[>]" in txt and "Memory rule" in txt
 
+# owner overrides beat the "주인 최우선" mark and the tool rank
+st2 = {}
+op2 = h.update_tasks(P, st2, T, overrides=[{"match": "재입고", "rank": -1, "label": "owner: restock"}])
+assert st2[op2[0]]["label"] == "owner: restock" and st2[op2[1]]["label"] == "owner", [st2[i]["label"] for i in op2]
+
 # prepare: first step gets the list once; later steps get only in-run warnings
 (root / "harness_check.json").write_text(json.dumps({"problems": P}), encoding="utf-8")
 body = {"messages": [{"role": "system", "content": "S"}, {"role": "user", "content": "CTX"}]}
