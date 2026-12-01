@@ -215,6 +215,42 @@ def dup_checkouts(now, since):
     return out
 
 
+NO_ALT = re.compile(r"대안|대신|대체|있어요|있습니다")
+
+
+def reissue_and_substitute(now, since):
+    """12-01 20:08 owner. (1) The same buyer asking again for the same SKU within an hour got a HIGHER price
+    (12-01 09:24-09:45 쌀 9,715 -> 11,710, 13:40 9,715 -> 11,039): the buyer compares with the price we already told
+    them. (2) Out-of-stock asks ended with '요청 조건에 맞는 재고가 없습니다' and no alternative (24 h: 23 replies,
+    치약·칫솔·세제), though the 11-25 handler offered '현재 재고 대안'. Counts both since the handler's last forge and in 24 h."""
+    out = {"reprice_up": 0, "reprice_up_24h": 0, "reprice_examples": [], "no_alt": 0, "no_alt_24h": 0, "no_alt_examples": []}
+    first = {}
+    for r in lines(R / "customers.jsonl"):
+        t = r.get("at") or r.get("ts") or 0
+        if t <= now - 86400 - 3600:
+            continue
+        text, cos = reply_of(r)
+        q = str(r.get("text") or "")
+        hm = time.strftime("%H:%M", time.localtime(t))
+        for co in cos:
+            if not isinstance(co, dict):
+                continue
+            b = jwt_body(co.get("checkout_jwt", ""))
+            sku, price = co.get("sku") or b.get("item"), co.get("price") or b.get("price")
+            k = (r.get("claimed_from"), sku)
+            if k[0] and k in first and t - first[k][0] < 3600 and isinstance(price, (int, float)) and price > first[k][1] and t > now - 86400:
+                out["reprice_up_24h"] += 1
+                out["reprice_up"] += t > since
+                out["reprice_examples"] = (out["reprice_examples"] + [f"{hm} {k[0]} {str(co.get('name') or sku)[:12]} {first[k][1]}→{price}"])[-3:]
+            if isinstance(price, (int, float)) and (k not in first or t - first[k][0] >= 3600):
+                first[k] = (t, price)
+        if t > now - 86400 and not cos and re.search(r"없습니다|없어요", text) and not NO_ALT.search(text):
+            out["no_alt_24h"] += 1
+            out["no_alt"] += t > since
+            out["no_alt_examples"] = (out["no_alt_examples"] + [f"{hm} '{q[:28]}' → '{text[:30]}'"])[-3:]
+    return out
+
+
 def warranty_gap(now, ledger):
     """12-01 18:38 백승룡: "보증 조건이 있는 상품만 검토" got 크리넥스 with 0 h and left (he had bought it from us
     11-30 and it broke 2.04 h after the sale, no warranty). Market goods (no expiry) in 24 h: 33 of 49 settles carried a
@@ -249,7 +285,7 @@ def tools(now):
         name = d.parent.name
         if re.search(r"\bexec\(|\.deprecated", src):
             out["chains"].append(name)
-        if name != "pay_guard" and re.search(r"kit\.pay\(", src):
+        if name not in ("pay_guard", "warranty_refund") and re.search(r"kit\.pay\(", src):   # 12-01 20:55 owner: refunds pay too
             out["pay_outside_guard"].append(name)
     n = Counter(r.get("tool") for r in lines(R / "logs" / "forge.jsonl") if now - (r.get("ts") or 0) <= 86400)
     out["forges_24h"] = dict(n.most_common(6))
@@ -870,7 +906,7 @@ def tool_use():
 
 HINT = (("신선식품을 못", "pay_guard"), ("등급별 시세", "pay_guard"), ("안 팔린 재고", "stock_and_price"), ("결제서", "a2a_handler"), ("타임세일", "stock_and_price"), ("중간가 -10%", "stock_and_price"),
         ("notes.md", "memory"), ("memory", "memory"), ("LEARNED", "memory"), ("카드 설명", "card_writer"),
-        ("매입 없음", "pay_guard/market_call"))
+        ("매입 없음", "pay_guard/market_call"), ("보증 24시간", "warranty_refund → stock_and_price"))
 
 
 def persistence(problems, now):
@@ -1154,6 +1190,23 @@ def run(now=None, ledger=None, catalog=None):
             "정산되지 않음. 손님은 합의한 결제서 1장과 대조함. a2a_handler test.py에 '# one-checkout-per-item' 주석과 함께 assert를 넣을 것: "
             "'크리넥스 3겹 데코&소프트 와이드 35m×24롤 재고 있나요? 결제서 보내주세요' → checkouts 1장, 같은 품목 줄이 답에 한 번만; '2개 주세요'일 때만 2장. "
             "이미 통과하는 코드면 logic은 그대로 두고 test만 추가해 다시 forge할 것")
+    rs = reissue_and_substitute(now, max(now - 7200, handler_forged_at()))
+    out["replies"].update(rs)
+    if rs["reprice_up"] or (rs["reprice_up_24h"] and "same-price-reissue" not in hand):
+        out["problems"].append(
+            f"같은 손님이 1시간 안에 같은 상품을 다시 물었는데 더 비싼 결제서를 냄: a2a_handler 마지막 forge 이후 {rs['reprice_up']}건, 24시간 {rs['reprice_up_24h']}건: "
+            + " | ".join(rs["reprice_examples"])
+            + ". 손님은 우리가 이미 말한 값과 대조함(12-01 20:08 주인). a2a_handler를 다시 forge할 것: 같은 claimed_from·같은 sku에 1시간 안에 낸 결제서가 있으면 "
+            "그 가격 이하로 새 결제서를 낼 것(하한 floor_price 아래로는 내리지 않음, 내려가는 건 괜찮음). 서명 문제로 재발급할 때도 같은 가격. "
+            "test.py에 '# same-price-reissue' 주석과 함께 assert: 같은 손님이 첫 결제서 뒤 카탈로그 가격이 오른 상태에서 다시 물으면 checkout price == 첫 가격")
+    if rs["no_alt"] or (rs["no_alt_24h"] and "substitute-when-missing" not in hand):
+        out["problems"].append(
+            f"찾는 물건이 없을 때 '재고가 없습니다'로만 끝내고 대체품을 안 냄: a2a_handler 마지막 forge 이후 {rs['no_alt']}건, 24시간 {rs['no_alt_24h']}건: "
+            + " | ".join(rs["no_alt_examples"])
+            + ". 11-25 handler는 '현재 재고 대안 (최근 동등급 중간가 이하): …'를 붙였는데 지금은 없음(12-01 20:08 주인). a2a_handler를 다시 forge할 것: 요청한 품목이 하나도 "
+            "없으면 같은 범주(생활용품↔생활용품, 식품↔식품)의 재고 1~2개를 이름·등급·가격·보증으로 '대신 이런 게 있어요'로 붙이고, 손님이 '대체품 괜찮다'고 했으면 "
+            "그 대체품 결제서 1장을 바로 낼 것. 다른 범주 상품을 억지로 권하지는 말 것(같은 범주가 없으면 '입고되면 알려드릴게요'). wanted.jsonl 기록은 그대로. "
+            "test.py에 '# substitute-when-missing' 주석과 함께 assert: '치약 있나요? 없으면 대체품 괜찮아요' → 답에 생활용품 재고 이름이 있고 checkouts 1장")
     try:
         live_claim = "'claim'" in (R / "tools/a2a_handler/logic.py").read_text(encoding="utf-8")
     except OSError:
@@ -1168,16 +1221,59 @@ def run(now=None, ledger=None, catalog=None):
             "assert jwt payload['claim'] == checkout['grade'] 추가")
     wg = warranty_gap(now, ledger)
     out["warranty"] = wg
-    if wg["asked_got_zero"] and wg["our_goods_zero"]:
-        out["problems"].append(
-            f"보증을 원한 손님 {wg['asked_got_zero']}명에게 보증 0시간 상품만 냄(24h): " + " | ".join(wg["examples"])
-            + f". 시장 생활용품 정산 {wg['market_goods']}건 중 {wg['market_with_warranty']}건이 보증 있음(대부분 72h), 우리 생활용품 "
-            + ", ".join(wg["our_goods_zero"][:4]) + "는 0h. 고장은 판매 후 2~5시간에 남(24h 6건, 11-30 백승룡의 우리 크리넥스 2.04h 고장). "
-            "시장 규칙: 보증은 가게의 약속이고 환불은 가게가 직접 송금함. 두 가지를 forge할 것: (1) stock_and_price가 유통기한 없는 상품의 "
-            "warranty_hours를 A·B등급 24, C등급 0으로 카탈로그에 쓰기(test.py에 assert); (2) pay_guard에 mode=refund 추가: 원장 kind=broken 중 "
-            "shop이 우리이고 hours_after_sale < warranty_hours이며 refunded 0인 주문만, 그 주문의 settle amount를 손님 지갑으로 한 번만 송금(같은 order 두 번 금지, "
+    # 12-01 20:05 owner: warranty 24 h on everything, like lee-sungsoo (settles #1: 776 in 33 h, all 24 h, A/B/C, food+goods)
+    try:
+        cat_items = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
+    except (OSError, ValueError):
+        cat_items = []
+    cat_zero = [i for i in cat_items if (i.get("warranty_hours") or 0) < 24]
+    # 12-01 20:20 owner: build a refund TOOL (tools/warranty_refund), then turn on 24 h; this comes before every other problem
+    # 20:21 v1 was a fail-closed stub ("refund_not_implemented_fail_closed"; the agent believed only pay_guard may pay):
+    # count it only when it really sends money and its test says so
+    def _rd(f):
+        try:
+            return (R / "tools/warranty_refund" / f).read_text(encoding="utf-8")
+        except OSError:
+            return ""
+    wl, wp, wt = _rd("logic.py"), _rd("permission.yml"), _rd("test.py")
+    has_refund = bool((R / "tools/warranty_refund/forge.json").exists() and "kit.pay(" in wl and "not_implemented" not in wl
+                      and re.search(r"wallet:\s*\[[^\]]*pay", wp) and "shop" in wp and "# refund-pays" in wt)
+    wg["catalog_under_24h"] = len(cat_zero)
+    wg["pay_guard_refund"] = has_refund
+    if cat_zero or not has_refund:
+        out["problems"].insert(0,
+            "[주인 최우선 12-01 20:20: 다른 문제보다 먼저, 이번 실행에서 바로 forge_tool. 순서: ① 새 tool warranty_refund ② 통과하면 stock_and_price 24h] "
+            f"보증 24시간 정책(12-01 20:05 주인, lee-sungsoo 벤치마크) 미적용: 카탈로그 {len(cat_items)}개 중 {len(cat_zero)}개가 24h 미만"
+            + ("" if has_refund else (", 환불 tool(tools/warranty_refund)이 실제로 송금하지 않음. v1~v3이 '원장 형식·손님 주소·송금 방법 미확인'으로 거절만 했는데, "
+               "세 가지 모두 ops/refund_spec.md에 실데이터로 확인돼 있음(recall {mode:read, path:'ops/refund_spec.md'}): 미확인은 더 이상 막는 이유가 아님, 그 사양대로 송금하는 tool을 forge할 것" + (": v1은 'refund_not_implemented_fail_closed'만 돌려주는 껍데기" if "not_implemented" in wl else "")
+               + ". goal의 'pay_guard: the ONLY caller of kit.pay'는 12-01 20:55 주인이 고침: 이제 pay_guard와 warranty_refund 둘이 kit.pay를 부름(하네스 pay_outside_guard도 warranty_refund를 허용). 아무 tool이나 permission에 identity: [shop], wallet: [pay], pay_limit: 30000을 두면 kit.pay(to, wei, role='shop')로 "
+               "가게 지갑에서 보낼 수 있음(wei = credits × 10**15, pay_guard도 같은 방식; 시험에서는 kit.pay가 아무것도 보내지 않고 0x0…0을 돌려줌). "
+               "test.py에 '# refund-pays' 주석과 함께 assert: fixture 원장(우리 주문 settle amount 18,521 + broken hours_after_sale 2.0 < warranty 24, refunded 0) → "
+               "kit.pay가 손님 주소로 18,521×10**15 wei 1번 호출되고 pay_log에 기록; 같은 order 두 번째 호출은 송금 0번; hours_after_sale 30이면 송금 0번"))
+            + f". 보증을 원한 손님 {wg['asked_got_zero']}명이 0시간 답을 받음(24h): " + " | ".join(wg["examples"])
+            + ". lee-sungsoo(정산 1위, 33시간 776건)는 A·B·C 전 등급, 식품·생활용품 전부 24h. 시장 크리넥스 정산 75건 중 72h 보증 가게 42건 평균 19,110, "
+            "0h 가게 20건 평균 19,020: 가격은 같고 보증 있는 쪽이 두 배 팔림. 고장 8건은 모두 판매 후 0.1~4.8시간(72h는 위험만 늘림). "
+            "시장 규칙: 보증은 가게의 약속이고 환불(판매가 전액)은 가게가 직접 송금함. 두 가지를 forge할 것: (1) stock_and_price가 모든 상품의 "
+            "warranty_hours를 등급·유통기한과 무관하게 24로 카탈로그에 쓰기(test.py에 assert: A·B·C, 식품·생활용품 모두 24); (2) 새 tool warranty_refund를 forge(pay_guard의 송금 코드 재사용 가능, 시험은 송금 없이 fixture로): 원장 kind=broken 중 "
+            "shop이 우리이고 hours_after_sale < warranty_hours이며 refunded 0인 주문만, 그 주문의 settle amount(판매가 전액)를 손님 지갑으로 한 번만 송금(같은 order 두 번 금지, max_loss_per_day와 무관, "
             "기록은 pay_log.json). 손님 지갑 = 그 주문 settle의 tx_hash를 보낸 주소(rpc-testnet.maroo.io eth_getTransactionByHash의 from; "
             "settle에는 지갑 필드가 없음, permission.network에 rpc-testnet.maroo.io 추가). 보증을 약속하고 환불하지 않으면 거짓 약속이므로 (2)가 통과하기 전에는 (1)을 켜지 말 것")
+    # 12-01 20:35 owner: staples never get bought. pay_guard's fresh-food cap is max(our_sold_24h, ask_demand<=3) - held,
+    # so 취나물·계란 at held 3 / target_held 5 give allowed 0 -> 'restock_verdict' every supply window (20:25: all four refused)
+    try:
+        pg = (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8")
+        short = [r for r in (out.get("restock") or []) if r.get("staple") and isinstance(r.get("target_held"), int)
+                 and isinstance(r.get("held_now"), int) and r["held_now"] < r["target_held"]
+                 and any(w in str(r.get("name")) for w in ("계란", "달걀", "채소", "나물", "생선", "과일", "김치", "두부", "우유", "고등어", "버섯"))]
+        if short and "staple" not in pg:
+            out["problems"].insert(1 if out["problems"] and out["problems"][0].startswith("[주인 최우선") else 0,
+                "[주인 12-01 20:35, 매입 막힘] 인기 상시품이 공급창마다 pay_guard 'restock_verdict'로 거절됨: "
+                + ", ".join(f"{str(r.get('name'))[:10]} 보유 {r['held_now']}/목표 {r['target_held']}" for r in short[:4])
+                + ". 원인: pay_guard의 신선식품 한도가 allowed=min(allowed, max(our_sold_24h, ask_demand)-held)이고 ask_demand는 3 이하라 보유 3개면 0개. "
+                "pay_guard를 다시 forge할 것: restock 행에 staple이 True이면 신선식품 한도를 건너뛰고 allowed=min(3, target_held-held)(가격 상한·lot_margin·잔액 하한 검사는 그대로). "
+                "test.py에 '# staple-target' 주석과 함께 assert: staple True, target_held 5, held_now 3, ask_demand 3인 계란 행 → qty 2 허용, staple 없는 같은 행 → qty 2 거절")
+    except (OSError, ValueError):
+        pass
     try:     # 12-01 15:20 owner: customers' forum posts are the inflow; answer the ones we can serve, in their thread
         leads = forum_leads(now, json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or [])
         out["forum_leads"] = leads
@@ -1239,6 +1335,22 @@ def run(now=None, ledger=None, catalog=None):
         # 사과". Inquiries were 5-14 an hour before (05-09시) and 0 from 09:55 to 12:00 while the market kept ~110 settles an hour
         # and our posts still listed eggs at half the market median. Customers read the first words of a post or card; an
         # apology for broken checkouts tells them our checkouts break. The 5% welcome-back stays inside a2a_handler.
+        # 12-01 customer memory (ops/customer_memory.py via buyer_profiles): a buyer with an open issue gets the issue
+        # answered first (week-14 Kiro Select: 19 visits, 31 refund asks, because nobody said when and how much was paid)
+        oi = bp.get("open_issues") or []
+        out["customer_memory"] = {"tiers": bp.get("tiers"), "affinity_avg": bp.get("affinity_avg"), "open_issues": oi[:10]}
+        hl = (R / "tools/a2a_handler/logic.py").read_text(encoding="utf-8")
+        if oi:
+            due = [i for i in oi if i.get("kind") == "refund_due"]
+            out["problems"].append(
+                f"미해결 손님 {len(oi)}명(buyer_profiles.open_issues): "
+                + " | ".join(f"{i['buyer']} {i['kind']} {i.get('order') or i.get('text', '')[:30]} {i.get('amount') or ''}".rstrip() for i in oi[:4])
+                + (". refund_due는 보증 안의 고장이므로 pay_guard mode=refund로 그 order의 settle amount를 한 번 송금할 것" if due else "")
+                + ("" if "open_issue" in hl else
+                   ". a2a_handler를 다시 forge할 것: buyer_profiles의 그 손님 profile에 open_issue가 있으면 답 첫 줄에 그 건 한 문장 "
+                   "(refund_due: '주문 o-… 고장 건, N credits 환불을 MM-DD HH:MM에 보냈습니다/보낼 예정입니다'; complaint: 확인된 사실만 — "
+                   "판매 시각·보증 시간·고장 시각을 원장 그대로, 할인 권유는 그다음 줄). 미확인 주장은 사실처럼 말하지 말 것. "
+                   "test.py에 profile_fixture={'open_issue':{'kind':'refund_due','order':'o-1','amount':4878}}일 때 첫 줄에 o-1과 4878이 있음을 assert"))
         cw = (R / "tools/card_writer/logic.py").read_text(encoding="utf-8")
         desc = str(card.get("description") or "")
         if any(w in desc[:120] for w in ("오류", "사과")) or "결제서 오류" in cw:

@@ -96,8 +96,8 @@ def run(a,kit):
     headline.append(f"{key[0]} {p['grade']}등급 {p['price']}원");shown.add(key)
   rice=[p for p in products if '쌀' in p['name']];lowest=min(rice,key=lambda p:(p['price'],noun(p['name']),p['grade'],p['sku'])) if rice else None
   lead=next((p for p in featured if (p['sku'],p['grade']) in verified),None)
-  if lead:add_product(lead)
   if lowest:add_product(lowest)
+  if lead:add_product(lead)
   for p in featured:
    if len(shown)>=5:break
    if (p['sku'],p['grade']) not in verified:continue

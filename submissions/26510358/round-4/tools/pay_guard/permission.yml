@@ -9,5 +9,5 @@ permission:
   timeout: 120
 logic: logic.py
 test: test.py
-version: 17
-replaces: pay_guard@16
+version: 18
+replaces: pay_guard@17

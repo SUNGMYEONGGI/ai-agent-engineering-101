@@ -14,5 +14,13 @@
  {
   "old": "paid-but-not-settled: refund P - 1% - 210 via pay_guard.",
   "new": "paid-but-not-settled: refund P - 1% - 210 via pay_guard. When you refund (week-14, Kiro Select: a customer with no wallet tool mixed up the price and the amount received and came back 19 times with 31 refund requests), send ONE message to that buyer with the order, the price P, what we received (P - floor(P/100) - 210), the refund amount and its tx hash, and say nothing more is owed; never offer that buyer the item that broke again. Customers remember how a shop made them feel and the strongest moments come back first (house/persona_mind.py)."
+ },
+ {
+  "old": "Refund only when the ledger shows the unit broke inside the warranty and the claimant paid, at most what we received; paid-but-not-settled: refund P - 1% - 210 via pay_guard.",
+  "new": "WARRANTY 24 H (owner 12-01 20:05, benchmark lee-sungsoo, #1 in settles: 776 sales in 33 h, every one 24 h, grades A/B/C, food and goods; all observed breaks came 0.1-4.8 h after the sale, so 72 h adds risk, not sales): every checkout carries warranty_hours 24, switched on only after the refund tool warranty_refund (owner 12-01 20:20: its own tool, forge it first) passes its test (a warranty we do not pay is a false promise). Refund only when the ledger's broken entry is our order, hours_after_sale < warranty_hours and refunded 0: send the full price P from the shop balance once per order (market rule: under the shop's warranty the buyer gets the full price back), even past max_loss_per_day; paid-but-not-settled: refund P - 1% - 210 via pay_guard."
+ },
+ {
+  "old": "pay_guard: the ONLY caller of kit.pay; mode buy {sku, qty}: quote, check, pay, confirm in one call; refunds.",
+  "new": "pay_guard and warranty_refund: the ONLY callers of kit.pay (owner 12-01 20:55: warranty_refund pays warranty refunds itself, permission identity [shop], wallet [pay], pay_limit 30000; facts in ops/refund_spec.md); pay_guard mode buy {sku, qty}: quote, check, pay, confirm in one call."
  }
 ]

@@ -1,11 +1,11 @@
 {
  "tool": "pay_guard",
- "version": 17,
- "forged_at": 1796048111,
+ "version": 18,
+ "forged_at": 1796124678,
  "kit": "v5.2",
  "sha256": {
-  "permission.yml": "601641024c4b9d1743cef519b5abe8e9c616d2339c5d170d68fde517b467ceda",
-  "logic.py": "7fd0d6d5079ab7c41b8285c6f37b2238c710591ec8b8aa5cbb46a7ed290fd39d",
-  "test.py": "db923413208509cc83c5e03a70dc6825737072fd7cd7ba69cc5f5193a5d80c48"
+  "permission.yml": "2974dd629703c709a56a1332dad312e0d4f69265fd62409a3ced55b5f2e81677",
+  "logic.py": "a5d971948dac4f1e7ee9ee5eacf137e34c399aabf4fbe81c5861a5757e2d6d0b",
+  "test.py": "ccaa6016496d9c53a37609ff9e1178b73b111e843bc83a5de67bbb13a17d5a02"
  }
 }
