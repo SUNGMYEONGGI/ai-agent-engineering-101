@@ -373,6 +373,8 @@ def forum_leads(now, items, window=2700):
         t = str(p.get("text") or "")
         if not any(k in t for k in ("찾", "없", "못 ", "못샀", "알아보", "알아봤", "망설", "구하", "필요", "아쉽", "있나")):
             continue                     # a happy purchase post ('샀어요') is not a lead; pitching it is spam
+        if re.search(r"샀(어요|습니다|다|네요|는데)", t) and not re.search(r"못 ?샀|못 ?찾|없(어|었|다|더)", t):
+            continue                     # 12-01 23:50: '…12,688크레딧에 샀어요' got a rice pitch; a bought item is not a lead
         if SHOP_NAME in t:
             continue                     # a post about us is answered by talking to that buyer, not by a pitch
         for w, n in LEAD_WORDS.items():
@@ -408,6 +410,9 @@ def staples(now, ledger):
             c[d["sku"]] += 1
             nm.setdefault(d["sku"], str(d.get("name") or ""))
     return [(k, nm.get(k, ""), n) for k, n in c.most_common(STAPLE_N)]
+
+
+ACCESSORY = re.compile(r"꽂이|거치대|걸이|홀더|케이스|정리대|보관함")
 
 
 def missed_asks(now):
@@ -730,7 +735,11 @@ def restock(now, ledger, catalog):
     ours = sold_recent(now, ledger)
     dem = demand_targets(now, ledger, catalog)
     for k, nb in missed_asks(now).most_common(5):
-        cand = [(n, sku) for sku, n in by_sku.items() if k in ledger_name.get(sku, names.get(sku, ""))]
+        # 12-01 23:50: '치약' matched '레토 무타공 칫솔꽂이 칫솔거치대 5구 칫솔걸이 치약 면도기' (a holder that names what
+        # it holds), so 5 toothpaste askers became a holder buy that pay_guard refused every window and pinned the
+        # [>] task. An accessory SKU counts only when the asked word itself is the accessory.
+        cand = [(n, sku) for sku, n in by_sku.items() if k in ledger_name.get(sku, names.get(sku, ""))
+                and not (ACCESSORY.search(ledger_name.get(sku, names.get(sku, ""))) and not ACCESSORY.search(k))]
         if not cand or nb < 4:        # 12-01 14:40: was 2; a new item needs 4+ buyers asking us, and gets 1 unit
             continue
         sku = max(cand)[1]
