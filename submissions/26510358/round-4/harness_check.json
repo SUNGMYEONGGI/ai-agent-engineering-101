@@ -1,39 +1,39 @@
 {
- "at": "2026-12-01 09:56",
+ "at": "2026-12-01 10:55",
  "replies": {
-  "inquiries": 14,
-  "no_checkout": 3,
+  "inquiries": 12,
+  "no_checkout": 2,
   "empty_reply": 0,
   "said_on_hold": 0,
   "posted_price_refused": 0,
   "checkout_for_gone_unit": 0,
   "examples": [],
   "before_forge": 0,
-  "clock_skew_s": 154,
+  "clock_skew_s": 155,
   "handler_forged": null
  },
  "tools": {
   "chains": [],
   "pay_outside_guard": [],
   "forges_24h": {
-   "pay_guard": 12,
-   "stock_and_price": 9,
-   "card_writer": 6,
-   "a2a_handler": 6
+   "pay_guard": 7,
+   "stock_and_price": 7,
+   "a2a_handler": 6,
+   "card_writer": 5
   }
  },
  "memory": {
-  "notes_chars": 2689,
+  "notes_chars": 2638,
   "over_3000": false
  },
  "restock": [
   {
    "item": "계란",
-   "asks_24h": 15,
-   "market_b_settles_12h": 93,
-   "median_b": 7494,
-   "unit_cost": 6472,
-   "net_margin": 738,
+   "asks_24h": 17,
+   "market_b_settles_12h": 97,
+   "median_b": 7415,
+   "unit_cost": 6475,
+   "net_margin": 656,
    "our_expired_24h": 0,
    "held_now": 3,
    "our_sold_24h": 2,
@@ -41,11 +41,11 @@
   },
   {
    "item": "쌀",
-   "asks_24h": 15,
-   "market_b_settles_12h": 150,
-   "median_b": 12040,
-   "unit_cost": 10358,
-   "net_margin": 1352,
+   "asks_24h": 16,
+   "market_b_settles_12h": 154,
+   "median_b": 12010,
+   "unit_cost": 10403,
+   "net_margin": 1277,
    "our_expired_24h": 0,
    "held_now": 13,
    "our_sold_24h": 4,
@@ -67,9 +67,9 @@
    "item": "생수",
    "asks_24h": 5,
    "market_b_settles_12h": 13,
-   "median_b": 3363,
-   "unit_cost": 2397,
-   "net_margin": 723,
+   "median_b": 3348,
+   "unit_cost": 2415,
+   "net_margin": 690,
    "our_expired_24h": 0,
    "held_now": 2,
    "our_sold_24h": 1,
@@ -102,10 +102,10 @@
   {
    "item": "커피",
    "asks_24h": 5,
-   "market_b_settles_12h": 14,
+   "market_b_settles_12h": 12,
    "median_b": 5958,
-   "unit_cost": 4753,
-   "net_margin": 936,
+   "unit_cost": 4741,
+   "net_margin": 948,
    "our_expired_24h": 0,
    "held_now": 3,
    "our_sold_24h": 2,
@@ -116,7 +116,7 @@
    "asks_24h": 4,
    "market_b_settles_12h": 0,
    "median_b": null,
-   "unit_cost": 5584,
+   "unit_cost": 5409,
    "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 0,
@@ -128,7 +128,7 @@
    "name": "독도사랑 새청무 쌀 5kg / 26년",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 12175.0,
+   "median_b": 12145.0,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -140,8 +140,8 @@
    "verdict": "시험 매입 → 목표 보유 8개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)",
    "price_caps": {
     "A": 14807,
-    "B": 11975,
-    "C": 9623
+    "B": 11877,
+    "C": 9452
    }
   },
   {
@@ -154,34 +154,15 @@
    "net_margin": null,
    "our_expired_24h": 0,
    "held_now": 3,
-   "our_sold_24h": 2,
+   "our_sold_24h": 1,
    "target_held": 4,
    "top15": true,
    "hero": true,
    "verdict": "시험 매입 → 목표 보유 4개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)",
    "price_caps": {
     "A": 2842,
-    "B": 2328,
+    "B": 2339,
     "C": 1876
-   }
-  },
-  {
-   "item": "G0746760c",
-   "name": "동서 둥굴레차 50T 60g",
-   "asks_24h": 0,
-   "market_b_settles_12h": null,
-   "median_b": 2630,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 3,
-   "our_sold_24h": 4,
-   "verdict": "매입: 시장 인기 15위 품목, 보유가 하루 판매(4개)만큼 될 때까지, 한 번에 2~3개",
-   "top15": true,
-   "price_caps": {
-    "A": 3381,
-    "B": 2572,
-    "C": 1960
    }
   },
   {
@@ -189,7 +170,7 @@
    "name": "한상궁김치 총각김치 2kg/단단한 알",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 8330.0,
+   "median_b": 8411,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -199,8 +180,8 @@
    "top15": true,
    "price_caps": {
     "A": 10311,
-    "B": 8374,
-    "C": 6379
+    "B": 8418,
+    "C": 6321
    }
   },
   {
@@ -208,7 +189,7 @@
    "name": "Fresh 노르웨이산 자반고등어 /1",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5732.5,
+   "median_b": 5744,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -218,7 +199,7 @@
    "top15": true,
    "price_caps": {
     "A": 6357,
-    "B": 5429,
+    "B": 5414,
     "C": 1605
    }
   },
@@ -227,7 +208,7 @@
    "name": "국내산 부추 1kg/ 아삭한 식감 신",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 5126,
+   "median_b": 5121,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -236,9 +217,9 @@
    "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true,
    "price_caps": {
-    "A": 5937,
-    "B": 5018,
-    "C": 4100
+    "A": 5699,
+    "B": 4982,
+    "C": 4096
    }
   },
   {
@@ -255,8 +236,8 @@
    "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true,
    "price_caps": {
-    "A": 6636,
-    "B": 5733,
+    "A": 6594,
+    "B": 5719,
     "C": 3008
    }
   },
@@ -265,7 +246,7 @@
    "name": "국내산 시금치 1kg",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 6169.5,
+   "median_b": 6157,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -274,9 +255,9 @@
    "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true,
    "price_caps": {
-    "A": 6712,
+    "A": 6732,
     "B": 5998,
-    "C": 3118
+    "C": 1885
    }
   },
   {
@@ -284,7 +265,7 @@
    "name": "정식수입 사토노유키 실큰두부 300g",
    "asks_24h": 0,
    "market_b_settles_12h": null,
-   "median_b": 3054,
+   "median_b": 3054.0,
    "unit_cost": null,
    "net_margin": null,
    "our_expired_24h": 0,
@@ -293,9 +274,9 @@
    "verdict": "매입: 시장 인기 15위 품목, 보유가 하루 판매(1개)만큼 될 때까지, 한 번에 2~3개",
    "top15": true,
    "price_caps": {
-    "A": 3724,
-    "B": 2992,
-    "C": 808
+    "A": 3493,
+    "B": 3022,
+    "C": 751
    }
   },
   {
@@ -312,9 +293,30 @@
    "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true,
    "price_caps": {
-    "A": 11172,
+    "A": 11343,
     "B": 8232,
-    "C": 6507
+    "C": 6649
+   }
+  },
+  {
+   "item": "G5e1cf31d",
+   "name": "후디스 고단백 무가당 그릭요거트 플레",
+   "asks_24h": 0,
+   "market_b_settles_12h": null,
+   "median_b": 8300,
+   "unit_cost": null,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "target_held": 4,
+   "top15": true,
+   "hero": true,
+   "verdict": "시험 매입 → 목표 보유 4개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)",
+   "price_caps": {
+    "A": 9114,
+    "B": 8134,
+    "C": 6640
    }
   },
   {
@@ -331,30 +333,9 @@
    "verdict": "시험 매입: 시장 인기 15위 품목, 보유 2개까지",
    "top15": true,
    "price_caps": {
-    "A": 5463,
-    "B": 5384,
+    "A": 5494,
+    "B": 5123,
     "C": 4395
-   }
-  },
-  {
-   "item": "G5e1cf31d",
-   "name": "후디스 고단백 무가당 그릭요거트 플레",
-   "asks_24h": 0,
-   "market_b_settles_12h": null,
-   "median_b": null,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "target_held": 4,
-   "top15": true,
-   "hero": true,
-   "verdict": "시험 매입 → 목표 보유 4개: 시장 이익 상위 5개(시장 하루 이익 = 개당 이익 x 판매량)",
-   "price_caps": {
-    "A": 9114,
-    "B": 8134,
-    "C": 6640
    }
   }
  ],
@@ -364,7 +345,7 @@
   "pct": 2
  },
  "shelf": {
-  "hours_since_restock": 0.2,
+  "hours_since_restock": 1.1,
   "expiring_full_price": [],
   "expired_24h": 2,
   "expired_cost_24h": 4164
@@ -372,8 +353,8 @@
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 2689,
-  "backup_chars": 2734
+  "chars": 2638,
+  "backup_chars": 2638
  },
  "learning": {
   "learned": 4,
@@ -383,15 +364,15 @@
   "count": 11,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 321,
-   "market_call": 437,
-   "memory": 479,
-   "pay_guard": 268,
-   "recall": 425,
-   "review_slice": 28,
+   "card_writer": 324,
+   "market_call": 433,
+   "memory": 476,
+   "pay_guard": 261,
+   "recall": 415,
+   "review_slice": 27,
    "settle_trace": 0,
-   "status": 323,
-   "stock_and_price": 307,
+   "status": 327,
+   "stock_and_price": 313,
    "wholesale_card": 0
   },
   "unused": [
@@ -400,29 +381,29 @@
   ]
  },
  "problems": [
-  "목표가와 2% 넘게 다른 상품 2개: 한계란 난각번호 C 4391→4825, 독도사랑 새청무 A 14596→15033. stock_and_price {mode:dynamic} 실행",
-  "핵심 5개 가격을 그 상품 판매 1위 가게의 같은 등급 중간가-1%(시장 중간가×0.97 이하, 원가 하한+3% 이상)로 맞출 것: 독도사랑 새청무 쌀 B 12061→12008, 한계란 난각번호 1 B 7344→7128. stock_and_price로 바로 반영 (쌀 5kg: 1위 B 13,060원으로 하루 99개, 우리 13,974원으로 이틀 문의 5건)",
-  "공급창 다음 예상 10:03:13 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
+  "시장 인기 15개 중 잘 안 버려지는 8개 가운데 6개만 보유(목표 7개, 신선식품 7개는 우리 하루 판매량만큼만): 다음 공급창에 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2} → 국내산 부추 1kg/  G42d033fd B중간가 5121, 후디스 고단백 무가당  G5e1cf31d B중간가 8300",
+  "목표가와 2% 넘게 다른 상품 1개: 한계란 난각번호 C 4520→4685. stock_and_price {mode:dynamic} 실행",
+  "공급창 다음 예상 11:02:58 (주기 약 20분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 (10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)",
   "이익 상위 5개 중 3개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): 1) 독도사랑 새청무 7/8개 SKU G08f8a849, 2) [반찬천국] 취 3/4개 SKU G159be1f8, 3) 후디스 고단백  0/4개 SKU G5e1cf31d. 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
  ],
  "shelf_probe": {
-  "at": "2026-12-01 09:48",
+  "at": "2026-12-01 10:48",
   "ok": 30,
   "fail": [],
   "cases": []
  },
  "supply_window": {
-  "last_open": "09:43:05",
+  "last_open": "10:42:50",
   "period_s": 1208,
-  "next_open": "10:03:13",
-  "next_open_ts": 1796086993
+  "next_open": "11:02:58",
+  "next_open_ts": 1796090578
  },
  "high_ticket": [
   {
    "sku": "G4e4eabdb",
    "name": "[삼성무료설치] 일반형 냉장고 RT3",
-   "unit_cost": 410207,
-   "restocks_24h": 12,
+   "unit_cost": 417781,
+   "restocks_24h": 11,
    "shops": 4,
    "price_samples": 0,
    "median_price": null,
@@ -432,8 +413,8 @@
   {
    "sku": "G0667d440",
    "name": "지누스 그린티 에어 하이브리드 스프링",
-   "unit_cost": 220438,
-   "restocks_24h": 9,
+   "unit_cost": 229565,
+   "restocks_24h": 10,
    "shops": 2,
    "price_samples": 0,
    "median_price": null,
@@ -452,22 +433,22 @@
    "verdict": "정산 금액 비공개(sealed): 팔리는 값을 모름, 매입 보류"
   },
   {
-   "sku": "G60ae28db",
-   "name": "파로마 제니스 미드센츄리 모듈 수납장",
-   "unit_cost": 133379,
+   "sku": "Gaae7863f",
+   "name": "장인가구 콤마 기능성 아쿠아 2인 패",
+   "unit_cost": 256043,
    "restocks_24h": 4,
-   "shops": 2,
+   "shops": 1,
    "price_samples": 0,
    "median_price": null,
    "unit_profit": null,
    "verdict": "정산 금액 비공개(sealed): 팔리는 값을 모름, 매입 보류"
   },
   {
-   "sku": "Gaae7863f",
-   "name": "장인가구 콤마 기능성 아쿠아 2인 패",
-   "unit_cost": 256043,
-   "restocks_24h": 4,
-   "shops": 1,
+   "sku": "G60ae28db",
+   "name": "파로마 제니스 미드센츄리 모듈 수납장",
+   "unit_cost": 121680,
+   "restocks_24h": 2,
+   "shops": 2,
    "price_samples": 0,
    "median_price": null,
    "unit_profit": null,

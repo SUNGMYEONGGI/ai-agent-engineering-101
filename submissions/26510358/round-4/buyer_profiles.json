@@ -1,8 +1,8 @@
 {
- "at": "2026-12-01 09:52",
+ "at": "2026-12-01 10:52",
  "regulars": 25,
  "repeat": 3,
- "welcome_back": 55,
+ "welcome_back": 54,
  "buyers": {
   "김소심-58cb": {
    "settles": 1,
@@ -541,7 +541,7 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 3,
+   "asks": 4,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -2388,9 +2388,8 @@
    "asks": 2,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "이희경-d911": {
    "settles": 0,
@@ -3117,6 +3116,17 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true
+  },
+  "최경란-a89e": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
   }
  }
 }

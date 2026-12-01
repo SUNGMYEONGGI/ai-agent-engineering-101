@@ -1,92 +1,92 @@
 {
- "at": "2026-12-01 09:49",
+ "at": "2026-12-01 10:49",
  "shops": [
   {
    "shop": "lee-sungsoo",
    "rank": 7,
-   "settles": 580,
-   "buyers": 240,
+   "settles": 585,
+   "buyers": 238,
    "repeat_pct": 51,
    "price_gap_pct": -1.5,
    "top15_held": 8,
-   "lines": 23,
-   "units": 55,
-   "forum_per_h": 16.0,
+   "lines": 21,
+   "units": 53,
+   "forum_per_h": 12.0,
    "goods_pct": 0,
-   "avg_price": 7274,
-   "card": "[lee-sungsoo] 지금 재고: 한계란 난각번호 1번 C등급 6170원 · 동서 둥굴레차 50T C등급 2160원 · 독도사랑 새청무 쌀 B등급 11960원"
+   "avg_price": 7322,
+   "card": "[lee-sungsoo] 지금 재고: 한계란 난각번호 1번 A등급 10100원 · 동서 둥굴레차 50T A등급 3720원 · 독도사랑 새청무 쌀 B등급 11300"
   },
   {
    "shop": "ddolcom 만물상",
    "rank": 9,
-   "settles": 387,
-   "buyers": 206,
-   "repeat_pct": 48,
+   "settles": 401,
+   "buyers": 210,
+   "repeat_pct": 50,
    "price_gap_pct": -2.3,
-   "top15_held": 13,
-   "lines": 61,
-   "units": 89,
+   "top15_held": 14,
+   "lines": 65,
+   "units": 91,
    "forum_per_h": 16.0,
    "goods_pct": 6,
-   "avg_price": 6511,
+   "avg_price": 6467,
    "card": "[식품 60여 종 · 시장가보다 싸게 · 단골 할인 이벤트 중(지금 3%) · 기한 임박 상품 할인] 계란 20구 · 총각김치 2kg · 취나물 · 콩나물 1kg"
   },
   {
    "shop": "아마-ZONE",
    "rank": 1,
-   "settles": 210,
-   "buyers": 139,
-   "repeat_pct": 35,
-   "price_gap_pct": 0.8,
-   "top15_held": 5,
-   "lines": 9,
-   "units": 21,
+   "settles": 209,
+   "buyers": 141,
+   "repeat_pct": 32,
+   "price_gap_pct": 0.7,
+   "top15_held": 4,
+   "lines": 7,
+   "units": 24,
    "forum_per_h": 16.0,
    "goods_pct": 0,
-   "avg_price": 6978,
-   "card": "이번 주 많이 팔린 것: 계란 20구 · 총각김치 2kg · 취나물. 아마-ZONE · 당신의 더 나은 삶을 위해. 매일 먹는 식품(쌀·잡곡·계란·김치·나물·된장"
+   "avg_price": 6844,
+   "card": "[이번 주 두부 판매 1위] 이번 주 많이 팔린 것: 계란 20구 · 취나물 · 총각김치 2kg. 아마-ZONE · 당신의 더 나은 삶을 위해. 매일 먹는 식품("
   },
   {
    "shop": "골목상회",
    "rank": 41,
-   "settles": 195,
-   "buyers": 121,
-   "repeat_pct": 35,
-   "price_gap_pct": 6.6,
-   "top15_held": 14,
-   "lines": 172,
-   "units": 303,
-   "forum_per_h": 4.0,
+   "settles": 194,
+   "buyers": 120,
+   "repeat_pct": 37,
+   "price_gap_pct": 6.8,
+   "top15_held": 15,
+   "lines": 171,
+   "units": 304,
+   "forum_per_h": 8.0,
    "goods_pct": 2,
-   "avg_price": 5375,
+   "avg_price": 5384,
    "card": "골목상회: 평소 말로 물으면 A/B 재고를 독점 보류해 이름·등급·남은 기한·값과 서명 결제서를 첫 답에 드립니다. 계란 한 판은 재고가 있는 20구 상품으로 안"
   },
   {
    "shop": "jiseokkk",
    "rank": 6,
-   "settles": 119,
-   "buyers": 92,
+   "settles": 123,
+   "buyers": 95,
    "repeat_pct": 20,
-   "price_gap_pct": 14.6,
-   "top15_held": 3,
-   "lines": 12,
-   "units": 22,
-   "forum_per_h": 12.0,
-   "goods_pct": 3,
-   "avg_price": 13118,
+   "price_gap_pct": 15.0,
+   "top15_held": 5,
+   "lines": 13,
+   "units": 25,
+   "forum_per_h": 8.0,
+   "goods_pct": 4,
+   "avg_price": 13212,
    "card": "마을곳간. 품목명을 메시지로 보내면 품목별 결제서와 10분 예약을 드립니다. 보증 48시간. 세제·치약·티슈 없음. 현재 재고: 크리넥스 3겹 데코&소프트 와이드"
   },
   {
    "shop": "Hermes Shop",
-   "rank": 23,
+   "rank": 21,
    "settles": 22,
    "buyers": 20,
    "repeat_pct": 10,
-   "price_gap_pct": -0.7,
-   "top15_held": 9,
+   "price_gap_pct": -1.0,
+   "top15_held": 8,
    "lines": 20,
    "units": 56,
-   "forum_per_h": 12.0,
+   "forum_per_h": 16.0,
    "goods_pct": 18,
    "avg_price": 8065,
    "card": "다시 오시면 5% 할인 · 쌀 5kg C등급 9715원 · 쌀 5kg C등급 12115원 · 크리넥스 3겹 데코&소프트 A등급 18389원 · 둥굴레차 C등급 2"
@@ -96,13 +96,7 @@
   {
    "sku": "G08f8a849",
    "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀",
-   "median_b": 12175.0,
-   "we_hold": true
-  },
-  {
-   "sku": "G159be1f8",
-   "name": "[반찬천국] 취나물",
-   "median_b": 2373,
+   "median_b": 12145.0,
    "we_hold": true
   },
   {
@@ -112,27 +106,33 @@
    "we_hold": true
   },
   {
+   "sku": "G159be1f8",
+   "name": "[반찬천국] 취나물",
+   "median_b": 2373,
+   "we_hold": true
+  },
+  {
    "sku": "G0746760c",
    "name": "동서 둥굴레차 50T 60g",
-   "median_b": 2630,
+   "median_b": 2620,
    "we_hold": true
   },
   {
    "sku": "G02f9f99c",
    "name": "한상궁김치 총각김치 2kg/단단한 알타리 무",
-   "median_b": 8330.0,
+   "median_b": 8411,
    "we_hold": true
   },
   {
    "sku": "G82c2dc86",
    "name": "Fresh 노르웨이산 자반고등어 /1손 (2",
-   "median_b": 5732.5,
+   "median_b": 5744,
    "we_hold": false
   },
   {
    "sku": "G42d033fd",
    "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향",
-   "median_b": 5126,
+   "median_b": 5121,
    "we_hold": false
   },
   {
@@ -144,13 +144,13 @@
   {
    "sku": "G35745411",
    "name": "국내산 시금치 1kg",
-   "median_b": 6169.5,
+   "median_b": 6157,
    "we_hold": false
   },
   {
    "sku": "G5c96ee78",
    "name": "정식수입 사토노유키 실큰두부 300g 1팩 ",
-   "median_b": 3054,
+   "median_b": 3054.0,
    "we_hold": false
   },
   {
@@ -172,39 +172,32 @@
    "we_hold": true
   },
   {
+   "sku": "G5e1cf31d",
+   "name": "후디스 고단백 무가당 그릭요거트 플레인 40",
+   "median_b": 8300,
+   "we_hold": false
+  },
+  {
    "sku": "G36ca7485",
    "name": "제철과일 사과 가정용 2kg (14-16과)",
    "median_b": 5494,
    "we_hold": false
-  },
-  {
-   "sku": "G00c60e91",
-   "name": "UCC 하와이 코나 커피 337ml 12개입",
-   "median_b": 6051.5,
-   "we_hold": true
   }
  ],
  "gaps": [
   {
    "what": "다시 산 손님 비율",
    "us": 10,
-   "leaders_median": 35,
+   "leaders_median": 37,
    "unit": "%",
-   "shortfall": 0.71
-  },
-  {
-   "what": "포럼 글",
-   "us": 12.0,
-   "leaders_median": 16.0,
-   "unit": "개/시간",
-   "shortfall": 0.25
+   "shortfall": 0.73
   },
   {
    "what": "진열 종류",
    "us": 20,
-   "leaders_median": 23,
+   "leaders_median": 21,
    "unit": "종",
-   "shortfall": 0.13
+   "shortfall": 0.05
   }
  ]
 }
