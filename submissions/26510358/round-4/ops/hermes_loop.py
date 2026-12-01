@@ -1,0 +1,397 @@
+#!/usr/bin/env python3
+"""Hermes-style loop control for the kit's ReAct loop, applied in ops/llm_shim.py (the kit itself is read-only).
+
+Benchmarked from NousResearch/hermes-agent (v0.23.5, a428f5344f, 2026-11-27), read in ~/.hermes/hermes-agent:
+  - agent/tool_guardrails.py  ToolCallGuardrailController: per-signature failure counts, warn -> block -> halt,
+    a successful mutation resets the streak ("progress"), rate-limited calls are not replays, guidance is appended
+    to the tool result, a blocked call gets a synthetic result instead of running.
+  - tools/todo_tool.py  TodoStore: one ordered list, position = priority, exactly one in_progress, only
+    pending/in_progress items are injected, injected once per session (frozen) instead of on every step.
+  - agent/background_review.py  memory rules: never persist negative claims about tools ("X cannot be done"); they
+    harden into refusals the agent cites against itself after the cause is gone.
+
+Why here (12-01 20:xx diagnosis): in 12 h the agent forged card_writer 40 times (two harness asks contradict each
+other), never forged pay_guard although the harness asked since 12:11, and repeated pay_guard buys that failed
+with restock_verdict at every supply window. Hermes turns repeats like these into a warning, then a block.
+
+Differences from Hermes, because the kit's loop runs in short runs (8 min, 15 steps):
+  - counts span runs: logs/react.jsonl and logs/forge.jsonl, not one turn; a forge of tool X resets X's counts
+  - volatile args (price_caps, why, seconds) are left out of the signature so a retry with a nudged cap is a replay
+  - forge churn (the same tool forged again and again) is its own detector: Hermes' same_tool_failure for forge_tool
+"""
+import hashlib
+import json
+import re
+import time
+from pathlib import Path
+
+# Hermes ToolCallGuardrailConfig defaults
+EXACT_WARN, EXACT_BLOCK = 2, 5
+SAME_WARN = 3
+NO_PROGRESS_WARN, NO_PROGRESS_BLOCK = 2, 5
+# forge churn (ours): forges of one tool in FORGE_WINDOW
+FORGE_WARN, FORGE_BLOCK, FORGE_WINDOW = 4, 6, 3 * 3600
+HISTORY_WINDOW = 6 * 3600
+VOLATILE = {"price_caps", "why", "seconds", "thought"}
+IDEMPOTENT = {"recall", "status", "review_slice", "read_tool", "settle_trace", "handler_recovery_scan"}
+NEVER_GUARD = {"sleep", "reply", "write_note"}
+
+# task priority (lower first), by the tool the problem asks to forge or run (its first tool name): money that cannot
+# move > checkouts that fail > prices > card/forum > the rest. An owner's "최우선" mark goes first of all.
+TOOL_RANK = {"pay_guard": (1, "money"), "warranty_refund": (1, "money"), "a2a_handler": (2, "checkout"),
+             "stock_and_price": (3, "price"), "card_writer": (4, "card"), "wholesale_card": (4, "card"),
+             "memory": (5, "memory"), "market_call": (5, "other")}
+OWNER_FIRST = re.compile(r"주인 최우선|owner first")
+RESOLVED = re.compile(r"마지막 forge 이후 0건")      # the harness says the fix already holds
+HEADER = "[TASK LIST - Hermes todo: position is priority, only open items; the harness problems ranked]"
+MEMORY_RULE = ("Memory rule (Hermes): do not write negative claims about a tool ('cannot be implemented safely', "
+               "'does not work') to notes or memory; write the concrete blocker and the next step instead.")
+
+
+def now():
+    return time.time()
+
+
+# ---------------------------------------------------------------- signatures and results
+
+def signature(action, args):
+    a = {k: v for k, v in (args or {}).items() if k not in VOLATILE}
+    return action + " " + json.dumps(a, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def classify(obs):
+    """(failed, error_code, throttled) of a kit observation string."""
+    s = str(obs or "")
+    if re.search(r'"status":\s*429|\b429\b', s):
+        return True, "429", True
+    if s.startswith("error:") or '"test": "failed"' in s:
+        return True, s[:60], False
+    m = re.search(r'"ok":\s*false[^}]*?"error":\s*"([^"]{1,60})"', s)
+    if m:
+        return True, m.group(1), False
+    return False, "", False
+
+
+def tool_of(action, args):
+    """The tool a step works on: forge_tool/read_tool name their tool in args."""
+    return str((args or {}).get("name")) if action in ("forge_tool", "read_tool") else action
+
+
+# ---------------------------------------------------------------- history (across runs)
+
+def tail_jsonl(path, since, limit_bytes=3_000_000):
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - limit_bytes))
+            raw = f.read().splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in raw:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and (r.get("ts") or 0) >= since:
+            out.append(r)
+    return out
+
+
+def last_forge(forges):
+    """{tool: ts of its last passing forge}."""
+    out = {}
+    for f in forges:
+        if f.get("passed"):
+            out[f["tool"]] = max(out.get(f["tool"], 0), f.get("ts", 0))
+    return out
+
+
+def history(root, t=None):
+    t = t or now()
+    steps = tail_jsonl(root / "logs" / "react.jsonl", t - HISTORY_WINDOW)
+    forges = tail_jsonl(root / "logs" / "forge.jsonl", t - 7 * 86400, 600_000)
+    return steps, forges
+
+
+def counts(steps, forges, t=None):
+    """Failure counts per signature and per (tool, error) since that tool's last passing forge, and forges per tool
+    in FORGE_WINDOW. A forge is the 'progress' that restarts a tool's streak (Hermes PROGRESS_RESET)."""
+    t = t or now()
+    reset = last_forge(forges)
+    exact, same = {}, {}
+    for s in steps:
+        act = s.get("action")
+        if not act or act in NEVER_GUARD or act == "forge_tool":
+            continue
+        if s.get("ts", 0) <= reset.get(act, 0):
+            continue
+        failed, code, throttled = classify(s.get("observation"))
+        if not failed or throttled:
+            continue
+        sig = signature(act, s.get("args"))
+        exact[sig] = exact.get(sig, 0) + 1
+        same[(act, code)] = same.get((act, code), 0) + 1
+    churn = {}
+    for f in forges:
+        if t - f.get("ts", 0) <= FORGE_WINDOW:
+            churn[f["tool"]] = churn.get(f["tool"], 0) + 1
+    return exact, same, churn, reset
+
+
+# ---------------------------------------------------------------- task list (Hermes TodoStore)
+
+def task_id(text):
+    key = re.sub(r"[\d.,:~/%()+-]+", "", text[:48])
+    return "t" + hashlib.sha1(key.encode()).hexdigest()[:6]
+
+
+def rank(text):
+    if OWNER_FIRST.search(text[:80]):
+        return 0, "owner"
+    hits = [(m.start(), name) for name in TOOL_RANK for m in [re.search(rf"(?<![A-Za-z0-9_]){name}(?![A-Za-z0-9_])", text)] if m]
+    return TOOL_RANK[min(hits)[1]] if hits else (5, "other")
+
+
+def update_tasks(problems, state, t=None):
+    """state: {id: {text, rank, label, first_seen, last_seen, status, done_at}}. Open = still in the harness and not
+    marked resolved by it. Order = (rank, first_seen); the first open item is in_progress, the rest pending."""
+    t = t or now()
+    seen = set()
+    for p in problems:
+        p = str(p)
+        i = task_id(p)
+        seen.add(i)
+        r, label = rank(p)
+        it = state.setdefault(i, {"first_seen": t, "status": "pending"})
+        it.update(text=p, rank=r, label=label, last_seen=t)
+        if RESOLVED.search(p):
+            if it["status"] != "completed":
+                it.update(status="completed", done_at=t)
+        elif it["status"] == "completed":
+            it.update(status="pending", done_at=None)           # it came back
+    for i, it in state.items():
+        if i not in seen and it["status"] in ("pending", "in_progress"):
+            it.update(status="completed", done_at=t)
+    open_ = sorted((i for i, it in state.items() if it["status"] in ("pending", "in_progress")),
+                   key=lambda i: (state[i]["rank"], state[i]["first_seen"]))
+    for n, i in enumerate(open_):
+        state[i]["status"] = "in_progress" if n == 0 else "pending"
+    for i in [i for i, it in state.items() if it["status"] == "completed" and t - (it.get("done_at") or t) > 86400]:
+        del state[i]                                             # finished a day ago: gone
+    return open_
+
+
+def format_tasks(state, open_, t=None, limit=6, chars=260):
+    t = t or now()
+    if not open_:
+        return None
+    lines = [HEADER]
+    for i in open_[:limit]:
+        it = state[i]
+        mark = "[>]" if it["status"] == "in_progress" else "[ ]"
+        age = (t - it["first_seen"]) / 3600
+        text = re.sub(r"\s+", " ", it["text"])[:chars]
+        lines.append(f"- {mark} {i} ({it['label']}, open {age:.1f} h) {text}")
+    if len(open_) > limit:
+        lines.append(f"- ... {len(open_) - limit} more open items wait below these")
+    lines.append("Rule: work the [>] item first. A lower item waits until [>] is done or truly blocked; when blocked, "
+                 "write the concrete blocker (tool, error, what would unblock it) and take the next item.")
+    lines.append(MEMORY_RULE)
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- in-run steps (the request the kit sent)
+
+def run_steps(messages):
+    """[(action, args, observation)] of this run from the kit transcript: an assistant move, then 'Observation: ...'."""
+    out = []
+    msgs = messages or []
+    for k, m in enumerate(msgs):
+        if m.get("role") != "assistant":
+            continue
+        mv = first_move(m.get("content") or "")
+        if not mv:
+            continue
+        nxt = msgs[k + 1].get("content", "") if k + 1 < len(msgs) else ""
+        obs = nxt[len("Observation: "):] if isinstance(nxt, str) and nxt.startswith("Observation: ") else None
+        out.append((str(mv.get("action")), mv.get("args") if isinstance(mv.get("args"), dict) else {}, obs))
+    return out
+
+
+def first_move(text):
+    dec, i = json.JSONDecoder(), text.find("{")
+    while i >= 0:
+        try:
+            obj, _ = dec.raw_decode(text, i)
+            if isinstance(obj, dict) and "action" in obj:
+                return obj
+        except ValueError:
+            pass
+        i = text.find("{", i + 1)
+    return None
+
+
+def no_progress(steps):
+    """{signature: n} of consecutive identical (call, result) pairs at the end of this run, idempotent tools only."""
+    out = {}
+    prev, n = None, 0
+    for act, args, obs in steps:
+        if obs is None or act not in IDEMPOTENT:
+            prev, n = None, 0
+            continue
+        key = (signature(act, args), hashlib.sha1(str(obs).encode()).hexdigest())
+        n = n + 1 if key == prev else 1
+        prev = key
+        out[key[0]] = n
+    return out
+
+
+# ---------------------------------------------------------------- decisions
+
+def warnings(exact, same, churn, reset, top_task=""):
+    """Run-start guidance lines (Hermes 'Tool loop warning' appended to context)."""
+    out = []
+    for (tool, code), n in sorted(same.items(), key=lambda x: -x[1]):
+        if n >= SAME_WARN and tool not in top_task:
+            since = time.strftime("%m-%d %H:%M", time.localtime(reset[tool])) if tool in reset else "a while"
+            out.append(f"[Tool loop warning: same_tool_failure; {tool} failed with '{code}' {n} times since its last "
+                       f"forge ({since}). Retrying with other arguments will not help: the tool's own rule is the "
+                       f"blocker. Re-forge {tool} (the [>] task says what to change) or take the next task.]")
+    for tool, n in sorted(churn.items(), key=lambda x: -x[1]):
+        if n >= FORGE_WARN and tool not in top_task:
+            out.append(f"[Tool loop warning: forge_churn; {tool} was forged {n} times in "
+                       f"{FORGE_WINDOW // 3600} h. Another forge is not progress unless it changes what the harness "
+                       f"still flags; if two harness asks about {tool} contradict each other, write that conflict "
+                       f"down once and move to the next task.]")
+    return out[:4]
+
+
+def check_move(move, exact, same, churn, run_np, top_task=""):
+    """Hermes before_call for the move the model just chose: None (allow) or a block message."""
+    act = str(move.get("action"))
+    args = move.get("args") if isinstance(move.get("args"), dict) else {}
+    if act in NEVER_GUARD:
+        return None
+    if act == "forge_tool":
+        tool = str(args.get("name"))
+        n = churn.get(tool, 0)
+        if n >= FORGE_BLOCK and tool not in top_task:
+            return (f"Blocked forge_tool {tool}: it was forged {n} times in {FORGE_WINDOW // 3600} h and the harness "
+                    f"still flags it. Stop re-forging it unchanged; work the [>] task instead.")
+        return None
+    sig = signature(act, args)
+    n = exact.get(sig, 0)
+    if n >= EXACT_BLOCK:
+        return (f"Blocked {act}: the same call failed {n} times with identical arguments since the tool's last forge. "
+                "Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).")
+    m = run_np.get(sig, 0)
+    if act in IDEMPOTENT and m >= NO_PROGRESS_BLOCK:
+        return (f"Blocked {act}: this read-only call returned the same result {m} times. Use the result already "
+                "provided or try a different query.")
+    return None
+
+
+# ---------------------------------------------------------------- shim entry points
+
+def prepare(body, root, t=None):
+    """At the first step of a run (system + context only): inject the task list and loop warnings into the context,
+    once (Hermes: frozen at session start). Later steps: append in-run no-progress warnings to the last observation."""
+    t = t or now()
+    msgs = body.get("messages") or []
+    if len(msgs) == 2 and isinstance(msgs[1].get("content"), str):
+        steps, forges = history(root, t)
+        exact, same, churn, reset = counts(steps, forges, t)
+        state = load_state(root)
+        try:
+            problems = json.loads((root / "harness_check.json").read_text(encoding="utf-8")).get("problems") or []
+        except (OSError, ValueError):
+            problems = None
+        if problems is not None:
+            open_ = update_tasks(problems, state["items"], t)
+            save_state(root, state)
+        else:
+            open_ = [i for i, it in state["items"].items() if it["status"] in ("pending", "in_progress")]
+        top = state["items"][open_[0]]["text"] if open_ else ""
+        block = [x for x in [format_tasks(state["items"], open_, t)] + warnings(exact, same, churn, reset, top) if x]
+        if block:
+            body = dict(body)
+            body["messages"] = [msgs[0], dict(msgs[1], content=msgs[1]["content"] + "\n\n" + "\n".join(block))] + msgs[2:]
+            log(root, {"kind": "inject", "open": len(open_), "top": open_[0] if open_ else None,
+                       "warnings": len(block) - (1 if open_ else 0)})
+        return body
+    np_ = no_progress(run_steps(msgs))
+    hot = [(s, n) for s, n in np_.items() if n >= NO_PROGRESS_WARN]
+    if hot and msgs and msgs[-1].get("role") == "user" and isinstance(msgs[-1].get("content"), str):
+        s, n = max(hot, key=lambda x: x[1])
+        tool = s.split(" ", 1)[0]
+        body = dict(body)
+        body["messages"] = msgs[:-1] + [dict(msgs[-1], content=msgs[-1]["content"] + (
+            f"\n\n[Tool loop warning: idempotent_no_progress; count={n}; {tool} returned the same result {n} times. "
+            "Use the result already provided or change the query instead of repeating it unchanged.]"))]
+    return body
+
+
+def guard(body, move, root, t=None):
+    """None, or the block message for this move (Hermes toolguard_synthetic_result)."""
+    if not isinstance(move, dict) or not move.get("action"):
+        return None
+    t = t or now()
+    steps, forges = history(root, t)
+    exact, same, churn, _ = counts(steps, forges, t)
+    run = run_steps(body.get("messages"))
+    state = load_state(root)
+    top = next((it["text"] for it in state["items"].values() if it.get("status") == "in_progress"), "")
+    msg = check_move(move, exact, same, churn, no_progress(run), top)
+    if msg:
+        log(root, {"kind": "block", "action": move.get("action"), "name": (move.get("args") or {}).get("name")
+                   if isinstance(move.get("args"), dict) else None, "why": msg[:200]})
+    return msg
+
+
+def reprompt(body, answer_text, msg):
+    """The request again with the blocked move and a synthetic observation (the call did not run)."""
+    b = dict(body)
+    b["messages"] = list(body.get("messages") or []) + [
+        {"role": "assistant", "content": answer_text},
+        {"role": "user", "content": "Observation: " + json.dumps({"error": msg, "guardrail": "hermes_loop", "executed": False},
+                                                                  ensure_ascii=False)}]
+    return b
+
+
+def load_state(root):
+    try:
+        s = json.loads((root / "ops" / "task_list.json").read_text(encoding="utf-8"))
+        if isinstance(s.get("items"), dict):
+            return s
+    except (OSError, ValueError, AttributeError):
+        pass
+    return {"items": {}}
+
+
+def save_state(root, state):
+    state["at"] = time.strftime("%F %H:%M")
+    p = root / "ops" / "task_list.json"
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(p)
+
+
+def log(root, row):
+    try:
+        with open(root / "logs" / "hermes-loop.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(dict(row, ts=int(now())), ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+if __name__ == "__main__":                  # dry run on the live files: what the next run would be told
+    R = Path(__file__).resolve().parent.parent
+    st, fg = history(R)
+    ex, sm, ch, rs = counts(st, fg)
+    state = load_state(R)
+    probs = json.loads((R / "harness_check.json").read_text(encoding="utf-8")).get("problems") or []
+    items = json.loads(json.dumps(state["items"]))        # a copy: the dry run does not save
+    op = update_tasks(probs, items)
+    print(format_tasks(items, op) or "(no open tasks)")
+    print("\n".join(warnings(ex, sm, ch, rs, items[op[0]]["text"] if op else "")) or "(no warnings)")
