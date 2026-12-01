@@ -1,5 +1,5 @@
 name: card_writer
-description: 실재고·시세 검증 카드 및 300초 간격 포럼 게시; 가장 싼 검증 쌀 선두
+description: 실재고·시세 검증 카드 및 300초 간격 포럼 게시; 실재고 최저가 쌀 첫 60자 보장
 permission:
   network: [market.ourolabs.ai]
   write: [card.json, forum_publish_state.json, tmp/test/]
@@ -8,5 +8,5 @@ permission:
   timeout: 45
 logic: logic.py
 test: test.py
-version: 37
-replaces: card_writer@36
+version: 46
+replaces: card_writer@45

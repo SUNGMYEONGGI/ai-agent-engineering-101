@@ -1,8 +1,8 @@
 {
- "at": "2026-12-01 17:58",
+ "at": "2026-12-01 18:55",
  "regulars": 31,
  "repeat": 3,
- "welcome_back": 51,
+ "welcome_back": 50,
  "buyers": {
   "김원옥-5580": {
    "settles": 1,
@@ -42,7 +42,7 @@
    ],
    "spent": 20167,
    "last_bought": "11-30 21:58",
-   "asks": 7,
+   "asks": 8,
    "refused": [],
    "grade_floor": null,
    "missed": 1,
@@ -552,9 +552,8 @@
    "asks": 4,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "남성희-e954": {
    "settles": 0,
@@ -2556,9 +2555,8 @@
    "asks": 1,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true
+   "welcome_back": false,
+   "bought_before": false
   },
   "강채영-0bab": {
    "settles": 0,
@@ -3288,6 +3286,29 @@
    "spent": 0,
    "last_bought": null,
    "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": false
+  },
+  "sergiobuilds": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true
+  },
+  "김정현-0338": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,

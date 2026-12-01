@@ -202,6 +202,11 @@ def parse(text,history,profile,items):
   if isinstance(row,dict) and str(row.get('role','')).lower() not in ('assistant','agent','shop','system') and isinstance(row.get('text'),str):
    s=mask_refused_formats(row['text']);p=parse_mentions(s);refusals(s,p);prior.append((s,p))
  text=mask_refused_formats(text)
+ # Forum quotations describe an earlier advertisement, not the customer's
+ # current grade, size or price requirement. Preserve offsets for parsing.
+ quote=r'(?:포럼(?:에서|의|에)?[^\'\"“‘\n]{0,40})[\'\"“‘][^\'\"”’\n]*[\'\"”’]'
+ outside=re.sub(quote,lambda m:' '*len(m.group(0)),text)
+ if re.search(GRADE,outside,re.I):text=outside
  selected=parse_mentions(text);refusals(text,selected)
  context=next(((s,p) for s,p in reversed(prior) if p and not re.search(REISSUE,s) and any(n not in ref for _,_,n,_ in p)),None)
  reissue=bool(re.search(REISSUE,text));explicit_new=bool(re.search(r'(?:대신|별도로|추가로|새로)\s+(?:'+ '|'.join(re.escape(n) for _,_,n,_ in selected)+r')',text)) if selected else False
@@ -221,7 +226,8 @@ def parse(text,history,profile,items):
    c=req.setdefault(n,constraints());update(c,text,n,b,e,t)
    prefix=text[selected[i-1][1] if i else 0:b]
    if i:prefix=re.split(r'[,;.!?\n]|(?:그리고|또는|혹은|및|하고|이랑|랑|와|과)',prefix)[-1]
-   grade_rule(c,prefix)
+   m=re.search(r'(?<![a-z])([ABC])\s*(?:등급|급)\s*(?:이상\s*)?$',prefix,re.I)
+   if m:grade_rule(c,m.group(0))
  # A later generic category refusal also constrains an earlier explicit
  # catalog-name request for that same category, not unrelated items.
  for b,e,n,t in selected:
@@ -231,7 +237,9 @@ def parse(text,history,profile,items):
   for name,c in req.items():
    if name!=n and name not in WORDS and product(n,{'name':name}):
     allowed=generic['grades'] & c['grades'];generic['grades'].intersection_update(allowed);c['grades'].intersection_update(allowed)
- if len(req)==1 and selected:grade_rule(next(iter(req.values())),text[:selected[0][0]])
+ if len(req)==1 and selected:
+  m=re.search(r'(?<![a-z])([ABC])\s*(?:등급|급)\s*(?:이상\s*)?$',text[:selected[0][0]],re.I)
+  if m:grade_rule(next(iter(req.values())),m.group(0))
  if tofu_bans and not req and not selected and re.search(r'다른\s*(?:형태|종류|규격|포장|것|거)|대안',text) and '두부' not in ref:
   req['두부']=constraints()
  pg=profile.get('refused_grades') or {};gf=profile.get('grade_floor')
@@ -366,15 +374,16 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
    if any(prior.get(f)!=v for f,v in {'unit':uid,'sku':u.get('sku'),'grade':u.get('grade'),'price':y['price'],'name':y['name'],'expires_at':u.get('expires_at'),'warranty_hours':y.get('warranty_hours',0)}.items()):continue
    y['_replay']=prior
   pool.append((y,u))
- pool.sort(key=lambda p:(stamp(p[1].get('expires_at')) or float('inf'),stamp(p[1].get('supplied_at'))));rows=[];used=set();missing=[]
+ pool.sort(key=lambda p:(stamp(p[1].get('expires_at')) or float('inf'),stamp(p[1].get('supplied_at'))));rows=[];used=set();missing=[];answered=set()
  if not req and not ref and choices.get('sku'):
   x=next((x for x,u in pool if f"{x['sku']}:{x['grade']}"==choices['sku']),None)
   if x:
    c=constraints();grade_rule(c,text);c['sizes'],c['ban_size'],c['ban_pack']=size_constraints(text);req={x['name']:c}
  for n,c in req.items():
+  if any(product(n,{'name':name}) for name in answered):continue
   same=[(x,u) for x,u in pool if product(n,x) and u['unit'] not in used];good=[(x,u) for x,u in same if fits(x,u,c) and (c['cap'] is None or x['price']<=c['cap'])];key=choices.get(n);good.sort(key=lambda p:(not bool(p[0].get('_replay')),not (0<stamp(p[1].get('expires_at'))-now<=43200),f"{p[0]['sku']}:{p[0]['grade']}"!=key));got=good[:c['qty']]
   if got:
-   for x,u in got:used.add(u['unit']);rows.append((n,x,u))
+   for x,u in got:used.add(u['unit']);rows.append((n,x,u));answered.add(x['name'])
    if len(got)<c['qty']:missing.append((n,f'요청 {c["qty"]}개 중 지금 결제 가능한 수량은 {len(got)}개입니다.',True))
    continue
   over=[x['price'] for x,u in same if fits(x,u,c)]
@@ -501,7 +510,10 @@ def run(a,k):
     fresh=(a.get('fresh_inventory_fixture',inv) if k.testing else api(k,'/api/inventory'))['units'];now=time.time()
     for uid in list(h):
      if not uid.startswith('_') and (not isinstance(h[uid],dict) or stamp(h[uid].get('expires_at',h[uid].get('until')))<=now):del h[uid]
-    items=load(cp,{}).get('items',[]);res=a.get('loss_fixture',[]) if k.testing else load('loss_reservations.json',[]);ts=time_sale_entries(a.get('time_sale_fixture',[]) if k.testing else load('time_sale_losses.json',[]));rows,missing=decide(req,ref,choices,items,fresh,h,now,bool(profile.get('bought_before')),opens,res,text,ts,scope);out,lines=issue(rows,no,h,now,k,scope)
+    items=load(cp,{}).get('items',[]);res=a.get('loss_fixture',[]) if k.testing else load('loss_reservations.json',[]);ts=time_sale_entries(a.get('time_sale_fixture',[]) if k.testing else load('time_sale_losses.json',[]));rows,missing=decide(req,ref,choices,items,fresh,h,now,bool(profile.get('bought_before')),opens,res,text,ts,scope);
+    if re.search(REISSUE,text) and re.search(r'서명.{0,30}(?:거절|실패|오류|검증|확인)',text):
+     rows=[(n,dict(x,**{'_replay':None}),u) for n,x,u in rows]
+    out,lines=issue(rows,no,h,now,k,scope)
    for n,_,want in missing:
     if want:log(wp,{'at':now,'item':n,'text':text})
    r=reply(out,lines,rows,missing,ref,no)

@@ -31,6 +31,12 @@ def test(run,k):
  pairs=[('안녕하세요. 계란이 필요해서요. 한계란 난각번호 1번 계란 무항생제 유정란 20구가 지금 실제 재고인가요?',['G001']),('계란 B등급 결제서 주세요',['G001']),('둥굴레차 B등급은 대안으로 있나요?',['G002']),('두부 B등급 재고 확인해주세요',['G003']),('시금치 B등급 주세요',['G004']),('취나물 B등급 포장 중량과 결제서 부탁합니다',['G005']),('취나물 B등급 재고가 지금 실제로 구매 가능한가요?',['G005']),('취나물 B등급 2,374원 상품 아직 실제 재고 있나요?',['G005']),('총각김치 2kg C등급 인증서에 C등급과 가격이 명시되고 가게 지갑 서명이 검증되는 결제서를 부탁드립니다.',['G006']),('계란과 시금치 구매합니다',['G001','G004']),('계란과 두부 부탁드려요',['G001','G003']),('아이들 아침용 우유와 요거트가 필요해요. 두유는 찾는 게 아니고',['G007']),('고등어 등급과 가격 결제서 주세요',['G008']),('취나물이나 시금치 실재고 있나요',['G005','G004']),('두부 B등급과 둥굴레차 B등급 결제서 주세요',['G003','G002'])]
  for text,want in pairs:call(text,want)
  call('포럼에서 보고 왔습니다. 계란 B등급 결제서 부탁드립니다.',['G001'])
+ z=call('포럼의 "계란 B등급 7,340원"을 보고 왔어요. 그 등급과 가격에 맞는 결제서 부탁드립니다.',['G001']);assert z['data']['checkouts'][0]['grade']=='B'
+ call('포럼의 "계란 B등급 7,340원"을 보고 왔어요. 그 등급과 가격에 맞는 결제서 부탁드립니다.',[],fresh_inventory_fixture={'units':[units[8]]})
+ call('포럼의 "계란 C등급 6120원"을 봤습니다. 계란 B등급 결제서 부탁드립니다.',['G001'])
+ call('포럼에서 본 상품 안내 글의 "계란 C등급 6120원"을 봤습니다. 계란 B등급 결제서 부탁드립니다.',['G001'])
+ call('포럼의 C등급 6075원 안내를 봤습니다. 계란 B등급 결제서 부탁드립니다.',['G001'])
+ call('C등급 안내를 봤지만 B등급 계란 결제서 주세요.',['G001'])
  call('계란 B등급과 섬유유연제 B등급 결제서 부탁드립니다.',['G001','G013'])
  call('계란 B등급 결제서 부탁드립니다.',[],fresh_inventory_fixture={'units':[units[8]]})
  call('쌈채소 1kg은 필요 없다. 다른 규격 있나요?',[])
@@ -85,6 +91,7 @@ def test(run,k):
  follow='포장 중량이 얼마인가요?';same=call(follow,['G005'],holds_path=hh,context_id='c1',claimed_from='buyer',history=hist)
  assert first['data']['checkout_jwt']==same['data']['checkout_jwt'] and first['data']['hold_until']==same['data']['hold_until']
  repeat=call('취나물 B등급 재고가 아직 있나요?',['G005'],holds_path=hh,context_id='c1',claimed_from='buyer');assert repeat['data']['checkout_jwt']==first['data']['checkout_jwt']
+ renewed=call('서명 검증이 거절됐습니다. 결제서 다시 보내주세요.',['G005'],holds_path=hh,context_id='c1',claimed_from='buyer',history=hist);assert renewed['data']['checkout_jwt']!=first['data']['checkout_jwt']
  call(follow,[],holds_path=hh,context_id='c1',claimed_from='other',history=hist)
  call(follow,[],holds_path=hh,context_id='c1',claimed_from='buyer',history=hist,fresh_inventory_fixture={'units':[dict(units[4],sold=True)]})
  call('쌈채소 1kg은 필요 없어요.',[]);z=call('쌈채소 600g 있나요? 1kg은 필요 없어요.',[])['reply'];assert '부추' not in z

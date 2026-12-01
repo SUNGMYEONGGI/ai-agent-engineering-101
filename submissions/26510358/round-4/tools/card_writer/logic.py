@@ -68,7 +68,7 @@ def run(a,kit):
   products=[];eligible=[];foods=set()
   for x in items:
    if not isinstance(x,dict) or not x.get('sku') or not x.get('grade') or not isinstance(x.get('name'),str) or type(x.get('price')) is not int or x['price']<=0:continue
-   us=[live[u] for u in x.get('units',[]) if u in live and live[u].get('sku')==x['sku'] and live[u].get('grade')==x['grade']]
+   us=[u for u in live.values() if u.get('sku')==x['sku'] and u.get('grade')==x['grade']]
    if not us:continue
    p={k:x[k] for k in ('sku','name','grade','price','warranty_hours') if k in x};p['stock']=len(us);p['expires_at']=min((stamp(u['expires_at']) for u in us if u.get('expires_at')),default=None);products.append(p)
    if any(u.get('kind')=='food' for u in us):foods.add(p['sku'])
@@ -82,22 +82,20 @@ def run(a,kit):
   first={(p['sku'],p['grade']):i for i,(p,*_) in enumerate(eligible)};products.sort(key=lambda p:first.get((p['sku'],p['grade']),len(first)))
   nouns=list(dict.fromkeys(noun(p['name']) for p,_,_,_ in eligible))[:8];flash=any(z[3] for z in eligible)
   kinds=len({p['sku'] for p in products});scope='식품 %d종'%len(foods) if foods else '진열 %d종'%kinds
-  headline=[DISCOUNT];cheapest={}
-  verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
+  headline=[DISCOUNT];cheapest={};verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
   for p in products:
    key=(noun(p['name']),p['grade']);old=cheapest.get(key)
-   if old is None or (((p['sku'],p['grade']) not in verified,p['price'])<((old['sku'],old['grade']) not in verified,old['price'])):cheapest[key]=p
+   if old is None or p['price']<old['price']:cheapest[key]=p
   def priority(p):
    n=p['name'];popular=any(w in n for w in ('쌀','계란','취나물','둥굴레차')) or p['sku'] in top or p['sku'] in heroes
    return ((p['sku'],p['grade']) not in verified,not popular,0 if p['grade']=='B' else 1 if p['grade']=='A' else 2,p['price'])
-  featured=sorted((p for p in cheapest.values() if p['grade'] in ('A','B')),key=priority)
-  shown=set()
+  featured=sorted((p for p in cheapest.values() if p['grade'] in ('A','B')),key=priority);shown=set()
   def add_product(p):
    key=(noun(p['name']),p['grade'])
    if key not in shown:
     headline.append('%s %s등급 %s원'%(key[0],p['grade'],p['price']));shown.add(key)
-  rice=[p for p,m,n,f in eligible if '쌀' in p['name']]
-  if rice:add_product(min(rice,key=lambda p:p['price']))
+  rice=[p for p in products if '쌀' in p['name']];lowest=min(rice,key=lambda p:p['price']) if rice else None
+  if lowest:add_product(lowest)
   for p in featured:
    if len(shown)>=5:break
    if (p['sku'],p['grade']) not in verified:continue
