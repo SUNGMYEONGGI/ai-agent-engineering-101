@@ -1315,6 +1315,11 @@ def run(now=None, ledger=None, catalog=None):
         out["problems"].insert(0,
             "[주인 최우선 12-01 20:20: 다른 문제보다 먼저, 이번 실행에서 바로 forge_tool. 순서: ① 새 tool warranty_refund ② 통과하면 stock_and_price 24h] "
             f"보증 24시간 정책(12-01 20:05 주인, lee-sungsoo 벤치마크) 미적용: 카탈로그 {len(cat_items)}개 중 {len(cat_zero)}개가 24h 미만"
+            # 12-01 23:55: the agent gated step ② on 'customer notification after refund' (FAILED 20:57-23:50), which
+            # nobody asked for; its form passed the Hermes memory guard, so the harness names it.
+            + (". warranty_refund는 이미 통과(송금·중복 방지 시험 포함): 이제 ② stock_and_price 24h를 forge할 차례. "
+               "'환불 후 고객 자동통지·파손품 재제안 방지'는 주인도 하네스도 요구한 적 없는 조건이라 ②를 막는 이유가 아님(통지는 a2a_handler 답 첫 줄의 open_issue가 맡음, #11)"
+               if has_refund else "")
             + ("" if has_refund else (", 환불 tool(tools/warranty_refund)이 실제로 송금하지 않음. v1~v3이 '원장 형식·손님 주소·송금 방법 미확인'으로 거절만 했는데, "
                "세 가지 모두 ops/refund_spec.md에 실데이터로 확인돼 있음(recall {mode:read, path:'ops/refund_spec.md'}): 미확인은 더 이상 막는 이유가 아님, 그 사양대로 송금하는 tool을 forge할 것" + (": v1은 'refund_not_implemented_fail_closed'만 돌려주는 껍데기" if "not_implemented" in wl else "")
                + ". goal의 'pay_guard: the ONLY caller of kit.pay'는 12-01 20:55 주인이 고침: 이제 pay_guard와 warranty_refund 둘이 kit.pay를 부름(하네스 pay_outside_guard도 warranty_refund를 허용). 아무 tool이나 permission에 identity: [shop], wallet: [pay], pay_limit: 30000을 두면 kit.pay(to, wei, role='shop')로 "
