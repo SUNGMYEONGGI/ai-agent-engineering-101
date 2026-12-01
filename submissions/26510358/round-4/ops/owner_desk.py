@@ -695,6 +695,26 @@ def chatlog_add(items):
     return len(new)
 
 
+def profiles():
+    """buyer_profiles.json as written by the server (read only, nothing recomputed here). Missing or broken: {}."""
+    try:
+        d = json.loads(read("buyer_profiles.json") or "{}")
+    except ValueError:
+        return {}
+    return d if isinstance(d, dict) and isinstance(d.get("buyers", {}), dict) else {}
+
+
+def profile_of(b):
+    """The few fields the customer list shows, from one buyer_profiles entry."""
+    b = b if isinstance(b, dict) else {}
+    try:
+        aff = max(-1.0, min(1.0, float(b["affinity"]))) if b.get("affinity") is not None else None
+    except (TypeError, ValueError):
+        aff = None
+    mood = b.get("mood") if isinstance(b.get("mood"), dict) else None
+    return {"affinity": aff, "tier": b.get("tier"), "open_issue": b.get("open_issue") or None, "mood": mood}
+
+
 def customers(now=None, who=None):
     """customers.jsonl grouped by buyer (claimed_from): visits, conversations, days, checkouts and the replies that
     repeated themselves. With who, that buyer's whole conversation."""
@@ -705,8 +725,12 @@ def customers(now=None, who=None):
         by.setdefault(str(c.get("claimed_from") or "이름 없음"), []).append(c)
     reply = lambda c: str((c.get("reply") or {}).get("reply", "") if isinstance(c.get("reply"), dict) else c.get("reply") or "")
     checkouts = lambda c: len((c.get("response_data") or {}).get("checkouts") or [])
+    bp = profiles()
+    pb = bp.get("buyers") or {}
     if who is not None:
-        return {"who": who, "messages": [{"ts": c["at"], "text": str(c.get("text", ""))[:600], "reply": reply(c)[:600],
+        b = pb.get(who) if isinstance(pb.get(who), dict) else {}
+        claims = [c for c in b.get("claims") or [] if isinstance(c, dict)][-30:]
+        return {"who": who, **profile_of(b), "card": b.get("card"), "claims": claims, "messages": [{"ts": c["at"], "text": str(c.get("text", ""))[:600], "reply": reply(c)[:600],
                                           "checkouts": checkouts(c), "task": str(c.get("task_id") or "")[:8]} for c in by.get(who, [])[-60:]]}
     rows = []
     for name, cs in by.items():
@@ -716,11 +740,16 @@ def customers(now=None, who=None):
         repeats = sum(1 for a, b in zip(cs, cs[1:]) if reply(a) and reply(a) == reply(b) and a.get("task_id") == b.get("task_id"))
         rows.append({"who": name, "msgs": len(cs), "convs": len(convs), "days": len(days), "first": cs[0]["at"], "last": cs[-1]["at"],
                      "checkouts": sum(checkouts(c) for c in cs), "repeats": repeats,
-                     "last_text": str(cs[-1].get("text", ""))[:160], "last_reply": reply(cs[-1])[:160]})
+                     "last_text": str(cs[-1].get("text", ""))[:160], "last_reply": reply(cs[-1])[:160], **profile_of(pb.get(name))})
     rows.sort(key=lambda r: -r["last"])
     summary = {"customers": len(rows), "returning": sum(r["convs"] > 1 for r in rows), "multi_day": sum(r["days"] > 1 for r in rows),
                "bought": sum(r["checkouts"] > 0 for r in rows), "repeats": sum(r["repeats"] for r in rows),
                "today": sum(r["last"] > now - 86400 for r in rows)}
+    if bp:                                       # the server's own totals, as written; open_issues may be a count or a list
+        oi = bp.get("open_issues")
+        summary.update(tiers=bp.get("tiers") if isinstance(bp.get("tiers"), dict) else {}, affinity_avg=bp.get("affinity_avg"),
+                       open_issues=len(oi) if isinstance(oi, list) else oi, profiles_at=bp.get("at"))
+    summary["daily"] = jsonl("ops/customer_memory_daily.jsonl", 14)
     return {"summary": summary, "list": rows[:150]}
 
 

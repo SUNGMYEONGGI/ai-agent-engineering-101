@@ -124,9 +124,30 @@ print("thin ok")
     {"at": day0 - 30, "claimed_from": "a", "task_id": "t2", "text": "쌀 말고", "reply": "없음"},
     {"at": day0 - 10, "claimed_from": "b", "task_id": "t3", "text": "두부", "reply": "x"}]) + "\n")
 cu = d.customers(now=day0)
-assert cu["summary"] == {"customers": 2, "returning": 1, "multi_day": 1, "bought": 1, "repeats": 1, "today": 2}, cu["summary"]
+assert {k: cu["summary"][k] for k in ("customers", "returning", "multi_day", "bought", "repeats", "today")} == \
+    {"customers": 2, "returning": 1, "multi_day": 1, "bought": 1, "repeats": 1, "today": 2}, cu["summary"]
+assert cu["list"][0]["affinity"] is None and "tiers" not in cu["summary"] and cu["summary"]["daily"] == []   # no profiles file
 assert cu["list"][0]["who"] == "b" and cu["list"][1]["convs"] == 2
 assert len(d.customers(who="a")["messages"]) == 3 and d.customers(who="zz")["messages"] == []
+(tmp / "buyer_profiles.json").write_text("{broken")                    # broken file: same answer as none
+assert d.customers(now=day0)["list"][0]["tier"] is None
+(tmp / "buyer_profiles.json").write_text(json.dumps({"at": "2026-11-26 14:00", "tiers": {"regular": 1, "new": 1}, "affinity_avg": 0.1,
+    "open_issues": 1, "buyers": {"a": {"affinity": 0.42, "tier": "regular", "open_issue": "쌀 품절 안내 약속", "card": "쌀을 찾는 단골",
+                                       "claims": [{"since": "11-26", "text": "쌀 입고 알림", "status": "open"}],
+                                       "mood": {"word": "답답함", "until": "2026-11-26 18:00"}},
+                                 "b": {"affinity": -3, "tier": "at_risk"}}}, ensure_ascii=False))
+(tmp / "ops").mkdir(exist_ok=True)
+(tmp / "ops" / "customer_memory_daily.jsonl").write_text("".join(json.dumps({"day": f"11-{i:02d}", "affinity_avg": i / 100}) + "\n" for i in range(1, 21)))
+cu = d.customers(now=day0)
+ra, rb = {r["who"]: r for r in cu["list"]}["a"], {r["who"]: r for r in cu["list"]}["b"]
+assert (ra["affinity"], ra["tier"], ra["open_issue"]) == (0.42, "regular", "쌀 품절 안내 약속") and ra["mood"]["word"] == "답답함", ra
+assert (rb["affinity"], rb["tier"], rb["open_issue"]) == (-1.0, "at_risk", None), rb          # clamped to -1..+1
+s_ = cu["summary"]
+assert s_["tiers"] == {"regular": 1, "new": 1} and s_["affinity_avg"] == 0.1 and s_["open_issues"] == 1
+assert len(s_["daily"]) == 14 and s_["daily"][-1]["day"] == "11-20"
+wa = d.customers(who="a")
+assert wa["card"] == "쌀을 찾는 단골" and wa["claims"][0]["status"] == "open" and len(wa["messages"]) == 3
+assert d.customers(who="zz")["claims"] == []
 print("customers ok")
 
 # 12-01: experiment baseline from the funnel history, trace window, next wake, pause flag, shim gate
