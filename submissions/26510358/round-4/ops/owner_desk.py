@@ -442,6 +442,55 @@ def next_wake(now):
     return int(wake) if wake > now else None
 
 
+def permission_of(text):
+    """The few fields of a tool's permission.yml the app shows (flat keys and one-line [a, b] lists; no yaml module)."""
+    out = {}
+    for line in text.splitlines():
+        m = re.match(r"\s*(\w+):\s*(.*)$", line)
+        if not m or m.group(2) == "":
+            continue
+        k, v = m.groups()
+        out[k] = [x.strip() for x in v.strip("[]").split(",") if x.strip()] if v.startswith("[") else v.strip()
+    return out
+
+
+def tools_registry(now=None):
+    """Every tool the agent has: what it is for, what it may touch, how often it ran, its versions and test results,
+    and recent failed calls. Read only: tools/*/permission.yml, tools/index.json, logs/forge.jsonl, logs/react.jsonl."""
+    now = now or time.time()
+    try:
+        stats = json.loads(read("tools/index.json", "{}"))
+    except ValueError:
+        stats = {}
+    forges = {}
+    for f in jsonl("logs/forge.jsonl", 500):
+        forges.setdefault(str(f.get("tool")), []).append({"ts": f.get("ts"), "version": f.get("version"), "passed": bool(f.get("passed")),
+                                                          "error": str(f.get("error") or "")[:200] or None})
+    errors = {}
+    for x in jsonl("logs/react.jsonl", 600):
+        obs = str(x.get("observation", ""))
+        if '"ok": false' in obs[:200]:
+            m = re.search(r'"error":\s*"([^"]{0,160})', obs)
+            errors.setdefault(str(x.get("action")), []).append({"ts": x.get("ts"), "error": m.group(1) if m else "실패"})
+    out = []
+    for d in sorted((R / "tools").glob("*/permission.yml")):
+        p = permission_of(d.read_text(encoding="utf-8"))
+        name = d.parent.name
+        write = [w for w in p.get("write") or [] if not w.startswith("tmp/")]
+        access = "pay" if "pay" in (p.get("wallet") or []) else "write" if write else "read"
+        hist = sorted(forges.get(name, []), key=lambda f: f["ts"] or 0, reverse=True)[:12]
+        errs = errors.get(name, [])[-5:]
+        st = stats.get(name) or {}
+        state = "check" if (hist and not hist[0]["passed"]) or (errs and now - (errs[-1]["ts"] or 0) < 3600) else "ok"
+        out.append({"name": name, "description": str(p.get("description", ""))[:300], "version": p.get("version"),
+                    "access": access, "network": p.get("network") or [], "write": write,
+                    "pay_limit": int(p["pay_limit"]) if str(p.get("pay_limit", "")).isdigit() else None,
+                    "uses": st.get("uses", 0), "fails": st.get("fails", 0), "last": st.get("last"),
+                    "state": state, "versions": hist, "errors": errs})
+    out.sort(key=lambda t: -(t["uses"] or 0))
+    return {"ts": int(now), "tools": out}
+
+
 def trace(frm, to):
     """The loop's steps between two times (an owner's message and the agent's reply): action and thought only, no args
     or observations (wallet ids, raw market data)."""
@@ -747,6 +796,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, customers(who=q["who"][0][:80] if "who" in q else None))
         if self.path.split("?")[0] == "/owner/harness":
             return self.reply(200, harness())
+        if self.path.split("?")[0] == "/owner/tools":
+            return self.reply(200, tools_registry())
         if self.path.split("?")[0] == "/owner/trace":
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             try:

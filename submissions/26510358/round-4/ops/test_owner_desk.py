@@ -145,3 +145,12 @@ assert [s["action"] for s in tr["steps"]] == ["market_call", "reply"] and "args"
 assert d.next_wake(day0 + 60) == int(day0 + 650) and d.next_wake(day0 + 700) is None
 assert d.ANY_FUNNEL.search("FUNNEL 2026-11-26 14:47 KST 1h market≈58/inquiries=0/checkouts=0/settles=0; x").groups()[5:] == ("58", "0", "0", "0")
 print("pass 2 ok")
+
+pm = d.permission_of("name: pay_guard\ndescription: 송금\npermission:\n  network: [market.ourolabs.ai]\n  write: [pay_log.json, tmp/test/]\n  wallet: [pay]\n  pay_limit: 472180\nversion: 17\n")
+assert pm["wallet"] == ["pay"] and pm["pay_limit"] == "472180" and pm["write"] == ["pay_log.json", "tmp/test/"], pm
+(tmp / "tools" / "pay_guard").mkdir(parents=True)
+(tmp / "tools" / "pay_guard" / "permission.yml").write_text("description: 송금\npermission:\n  write: [tmp/test/]\n  wallet: [pay]\nversion: 2\n")
+(tmp / "logs" / "forge.jsonl").write_text(json.dumps({"ts": day0, "tool": "pay_guard", "version": 2, "passed": False, "error": "x"}) + "\n")
+tg = d.tools_registry(day0)["tools"][0]
+assert (tg["access"], tg["state"], tg["versions"][0]["version"]) == ("pay", "check", 2), tg
+print("tools ok")
