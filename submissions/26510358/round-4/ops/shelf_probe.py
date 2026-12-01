@@ -28,6 +28,12 @@ FIELD = {"kind": re.compile(r'\\?"kind\\?": \\?"(\w+)'), "cost": re.compile(r'\\
 # Real inquiries (11-30 02:28, 04:10, 07:59) that got a checkout for something the customer did not ask for. The customer
 # refused each one. A checkout naming any of "never" for this text is a failure; the handler may answer "없음" instead.
 CASES = [
+    # 12-01 10:54 조동욱: asked for the posted 계란 B 7,118 by grade and price; B was on the shelf, the handler sent C 4,520.
+    # 24h before that, 5 of 25 grade-named asks got another grade first. A named grade that is in stock must come first.
+    {"at": "12-01 10:54", "text": "안녕하세요. 집에서 먹을 계란 20구를 찾습니다. 안내하신 B등급 7,118원짜리 실제 재고가 아직 있는지, 정확한 "
+     "소비기한 날짜와 상품 조건을 알려주시고 이 상품·가격과 일치하는 서명 결제서 부탁드립니다.",
+     "never": [], "want_grade": {"계란": "B"},
+     "why": "손님이 등급·가격을 지정했고(계란 B 7,118) 그 재고가 진열돼 있는데 더 싼 C등급 4,520 결제서를 먼저 냄. 손님이 지정한 등급이 있으면 그 등급 결제서가 먼저"},
     {"at": "11-30 22:09", "text": "안녕하세요. 생수 2L 6병이랑 컵라면 소량 포장을 찾고 있어요. 실제 재고가 있으면 제품명, 가격, 등급, 남은 기한을 알려주세요.",
      "never": [], "must": ["생수"],
      "why": "진열한 '생수 2Lx6병(1팩)' B·C가 있는데 '2L'(2000ml) 크기를 상품명 '2Lx6병'에서 못 읽어 '조건에 맞는 재고 없음' (16:43에도 같음)"},
@@ -176,6 +182,12 @@ def run(now=None, logic=None, write=True):
             # 11-30 22:15: a case can also demand an item: a listed product the buyer named must get a checkout
             bad += [f"{w} 결제서 없음" for w in c.get("must") or []
                     if any(w in str(x.get("name")) and x.get("units") for x in items) and not any(w in str(r[1].get("name")) for r in rows)]
+            # 12-01 11:20: a grade the buyer named, when that grade is on the shelf, must be the first checkout for the item
+            for w, g in (c.get("want_grade") or {}).items():
+                if any(w in str(x.get("name")) and x.get("grade") == g and x.get("units") for x in items):
+                    first = next((r[1] for r in rows if w in str(r[1].get("name"))), None)
+                    if not first or first.get("grade") != g:
+                        bad.append(f"{w} {g}등급 요청에 " + (f"{first.get('grade')}등급 {first.get('price', '')} 결제서" if first else "결제서 없음"))
         except Exception as e:
             bad = [f"예외 {type(e).__name__}"]
         if bad:

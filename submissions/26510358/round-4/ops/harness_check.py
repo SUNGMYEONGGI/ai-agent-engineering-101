@@ -883,7 +883,14 @@ def run(now=None, ledger=None, catalog=None):
                                    + " | ".join(f"{c['at']} {c['why']}" for c in missing[:3])
                                    + ". a2a_handler를 다시 forge할 것: 상품명의 '2Lx6병', '500mlx20', '35mX24롤'처럼 x로 붙은 규격에서도 용량(2L=2000ml)을 읽을 것. "
                                    "test.py에 '생수 2L 6병 찾아요' → 이름이 '[본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩)'인 재고로 결제서가 나옴을 assert. 문장 전문: ops/shelf_probe.py CASES")
-        wrong = [c for c in pr.get("cases") or [] if c not in missing]
+        grade = [c for c in pr.get("cases") or [] if c not in missing and any("등급 요청에" in str(x) for x in c["sent"])]
+        if grade:       # 12-01 11:20: buyer named a grade that is on the shelf and got another (cheaper) grade first
+            out["problems"].append(f"손님이 지정한 등급이 진열돼 있는데 다른 등급 결제서를 먼저 냄 {len(grade)}건(재현됨): "
+                                   + " | ".join(f"{c['at']} {', '.join(c['sent'])}" for c in grade[:3])
+                                   + ". 10:54 조동욱 손님은 포럼의 '계란 B 7,118'을 보고 그 등급·가격과 일치하는 결제서를 달라고 했는데 C 4,520을 받음(24h 등급 지정 문의 25건 중 5건). "
+                                   "a2a_handler를 다시 forge할 것: 문장에 'A/B/C등급'이나 그 등급의 우리 가격이 있으면 그 등급 재고를 먼저 고르고, 없을 때만 다른 등급을 "
+                                   "'원하시면 이것도 있어요'로 덧붙일 것. test.py에 이 문장(ops/shelf_probe.py CASES 12-01 10:54) → 첫 계란 결제서가 B등급임을 assert")
+        wrong = [c for c in pr.get("cases") or [] if c not in missing and c not in grade]
         if wrong:
             out["problems"].append(f"손님이 묻지 않은 상품으로 결제서 발급 {len(wrong)}건(재현됨): "
                                    + " | ".join(f"{c['at']} {c['why']} → {', '.join(c['sent'])}" for c in wrong[:3])
