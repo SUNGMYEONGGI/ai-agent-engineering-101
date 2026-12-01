@@ -44,6 +44,14 @@ TOOL_RANK = {"pay_guard": (1, "money"), "warranty_refund": (1, "money"), "a2a_ha
 OWNER_FIRST = re.compile(r"주인 최우선|owner first")
 RESOLVED = re.compile(r"마지막 forge 이후 0건")      # the harness says the fix already holds
 HEADER = "[TASK LIST - Hermes todo: position is priority, only open items; the harness problems ranked]"
+# 12-01 23:50: MEMORY_RULE was only a prompt line. After it went in (21:06) the agent still wrote '고객 자동통지 미구현,
+# 보증 비활성 유지' to FAILED at 22:23 and 23:31 - a condition nobody asked for - then cited it against itself for 2.7 h
+# (no forge since 21:00, read_tool warranty_refund 15 times). Hermes' background_review enforces the rule where memory
+# is written, so here too: a note write with a negative claim and no next step is blocked, and FAILED lines that
+# already hold one are put back in front of the agent to rewrite.
+NEGATIVE = re.compile(r"미구현|비활성 ?유지|불가능|할 수 없|안 ?됨|미검증|cannot|can't|does not work|not possible|unsafe")
+NEXT_STEP = re.compile(r"다음[:=]| next[:=]|→|->|forge할|forge 할|하면 풀림|unblock")
+REREAD_WARN, REREAD_BLOCK = 4, 8
 MEMORY_RULE = ("Memory rule (Hermes): do not write negative claims about a tool ('cannot be implemented safely', "
                "'does not work') to notes or memory; write the concrete blocker and the next step instead.")
 
@@ -272,10 +280,17 @@ def warnings(exact, same, churn, reset, top_task=""):
     return out[:4]
 
 
-def check_move(move, exact, same, churn, run_np, top_task=""):
+def check_move(move, exact, same, churn, run_np, top_task="", reread=None):
     """Hermes before_call for the move the model just chose: None (allow) or a block message."""
     act = str(move.get("action"))
     args = move.get("args") if isinstance(move.get("args"), dict) else {}
+    if act in ("memory", "write_note"):
+        bad = memory_claim(args)
+        if bad:
+            return (f"Blocked {act}: the note line '{bad[:90]}' states a negative claim about a tool without the next "
+                    "step (Hermes memory rule). Such lines harden into refusals. Write it as: blocker = <tool, error or "
+                    "missing check>, 다음: <the forge or call that clears it>. If nobody asked for the condition, drop it.")
+        return None
     if act in NEVER_GUARD:
         return None
     if act == "forge_tool":
@@ -286,6 +301,9 @@ def check_move(move, exact, same, churn, run_np, top_task=""):
                     f"still flags it. Stop re-forging it unchanged; work the [>] task instead.")
         return None
     sig = signature(act, args)
+    if reread and reread.get(sig, 0) >= REREAD_BLOCK:
+        return (f"Blocked {act}: you read this {reread[sig]} times across runs since that tool was last forged and "
+                "nothing changed. Reading it again is not progress: forge it, or take the next task.")
     n = exact.get(sig, 0)
     if n >= EXACT_BLOCK:
         return (f"Blocked {act}: the same call failed {n} times with identical arguments since the tool's last forge. "
@@ -295,6 +313,64 @@ def check_move(move, exact, same, churn, run_np, top_task=""):
         return (f"Blocked {act}: this read-only call returned the same result {m} times. Use the result already "
                 "provided or try a different query.")
     return None
+
+
+# ---------------------------------------------------------------- memory (Hermes background_review rules)
+
+def memory_claim(args):
+    """The first note line in a memory/write_note call that makes a negative claim with no next step, else None."""
+    texts = [str(v) for k, v in (args or {}).items() if isinstance(v, str) and k not in ("mode", "section", "prefix")]
+    for line in "\n".join(texts).splitlines():
+        if NEGATIVE.search(line) and not NEXT_STEP.search(line):
+            return line.strip()
+    return None
+
+
+def stale_failed(root):
+    """FAILED lines in notes.md that hold a negative claim without a next step."""
+    try:
+        s = (root / "notes.md").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    sec = re.split(r"(?m)^FAILED\s*$", s)
+    if len(sec) < 2:
+        return []
+    body = re.split(r"(?m)^(RULES|NOW)\s*$", sec[1])[0]
+    return [l.strip() for l in body.splitlines() if NEGATIVE.search(l) and not NEXT_STEP.search(l)]
+
+
+def memory_review(root, limit=3):
+    bad = stale_failed(root)
+    if not bad:
+        return None
+    lines = [f"[Memory review (Hermes): {len(bad)} FAILED line(s) state a negative claim with no next step. They are "
+             "your own past words, not the owner's or the harness' rules; a condition that no harness problem asks for "
+             "is not a blocker. This run, rewrite each with memory {mode:patch, section:FAILED, prefix:<line start>, "
+             "line:'<MM-DD> blocker=<tool, error> 다음: <forge or call>'} or remove it if the cause is gone:]"]
+    lines += [f"- {l[:160]}" for l in bad[:limit]]
+    return "\n".join(lines)
+
+
+def rereads(steps, forges):
+    """{signature: n} of read_tool calls across runs since the read tool's last passing forge."""
+    reset = last_forge(forges)
+    out = {}
+    for s in steps:
+        act, args = s.get("action"), s.get("args") or {}
+        if act != "read_tool" or s.get("ts", 0) <= reset.get(str(args.get("name")), 0):
+            continue                      # recall reads of harness_check.json are fine: that file changes every run
+        sig = signature(act, args)
+        out[sig] = out.get(sig, 0) + 1
+    return out
+
+
+def reread_warnings(rr):
+    out = []
+    for sig, n in sorted(rr.items(), key=lambda x: -x[1]):
+        if n >= REREAD_WARN:
+            out.append(f"[Tool loop warning: reread; {sig[:80]} was read {n} times in {HISTORY_WINDOW // 3600} h with no "
+                       f"forge in between. You already have what it says; forge it or move on (blocked at {REREAD_BLOCK}).]")
+    return out[:2]
 
 
 # ---------------------------------------------------------------- shim entry points
@@ -318,7 +394,8 @@ def prepare(body, root, t=None):
         else:
             open_ = [i for i, it in state["items"].items() if it["status"] in ("pending", "in_progress")]
         top = state["items"][open_[0]]["text"] if open_ else ""
-        block = [x for x in [format_tasks(state["items"], open_, t)] + warnings(exact, same, churn, reset, top) if x]
+        block = [x for x in [format_tasks(state["items"], open_, t)] + warnings(exact, same, churn, reset, top)
+                 + reread_warnings(rereads(steps, forges)) + [memory_review(root)] if x]
         if block:
             body = dict(body)
             body["messages"] = [msgs[0], dict(msgs[1], content=msgs[1]["content"] + "\n\n" + "\n".join(block))] + msgs[2:]
@@ -347,7 +424,7 @@ def guard(body, move, root, t=None):
     run = run_steps(body.get("messages"))
     state = load_state(root)
     top = next((it["text"] for it in state["items"].values() if it.get("status") == "in_progress"), "")
-    msg = check_move(move, exact, same, churn, no_progress(run), top)
+    msg = check_move(move, exact, same, churn, no_progress(run), top, rereads(steps, forges))
     if msg:
         log(root, {"kind": "block", "action": move.get("action"), "name": (move.get("args") or {}).get("name")
                    if isinstance(move.get("args"), dict) else None, "why": msg[:200]})
@@ -408,3 +485,5 @@ if __name__ == "__main__":                  # dry run on the live files: what th
     op = update_tasks(probs, items, overrides=load_overrides(R))
     print(format_tasks(items, op) or "(no open tasks)")
     print("\n".join(warnings(ex, sm, ch, rs, items[op[0]]["text"] if op else "")) or "(no warnings)")
+    print("\n".join(reread_warnings(rereads(st, fg))) or "(no reread warnings)")
+    print(memory_review(R) or "(memory review: clean)")

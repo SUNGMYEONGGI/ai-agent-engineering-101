@@ -84,6 +84,27 @@ later = {"messages": body["messages"] + [{"role": "assistant", "content": step},
 b2 = h.prepare(later, root, T)
 assert b2["messages"][1]["content"] == "CTX" and "idempotent_no_progress" in b2["messages"][-1]["content"]
 
+
+# 12-01 23:50 memory rule enforced at write time: a negative claim with no next step is blocked, with one it passes
+neg = {"mode": "patch", "section": "FAILED", "prefix": "12-01 20:57",
+       "line": "12-01 20:57 warranty_refund v10 시험 통과; 고객 자동통지 미구현, 보증 비활성 유지."}
+assert h.check_move({"action": "memory", "args": neg}, {}, {}, {}, {}).startswith("Blocked memory")
+fixed = dict(neg, line="12-01 20:57 blocker=stock_and_price warranty_hours 24 미반영 다음: stock_and_price forge")
+assert h.check_move({"action": "memory", "args": fixed}, {}, {}, {}, {}) is None
+assert h.check_move({"action": "memory", "args": {"mode": "patch", "section": "NOW", "line": "FUNNEL m=1"}}, {}, {}, {}, {}) is None
+# stale FAILED lines come back as a memory review; clean notes give none
+(root / "notes.md").write_text("RULES\nr\n\nNOW\nFUNNEL x 미구현\n\nFAILED\n" + neg["line"] + "\n" + fixed["line"] + "\n", encoding="utf-8")
+assert h.stale_failed(root) == [neg["line"]]          # NOW lines are not FAILED; the line with a next step is fine
+assert "Memory review" in h.memory_review(root)
+(root / "notes.md").write_text("RULES\nr\n\nNOW\nn\n\nFAILED\n" + fixed["line"] + "\n", encoding="utf-8")
+assert h.memory_review(root) is None
+# reread across runs: read_tool of one tool 8 times since its last forge is blocked; a forge restarts the count
+rd = [{"ts": T - 5000 + i, "action": "read_tool", "args": {"name": "warranty_refund"}, "observation": "{}"} for i in range(8)]
+rr = h.rereads(rd, [])
+mv = {"action": "read_tool", "args": {"name": "warranty_refund"}}
+assert h.check_move(mv, {}, {}, {}, {}, "", rr).startswith("Blocked read_tool") and h.reread_warnings(rr)
+assert h.rereads(rd, [{"tool": "warranty_refund", "passed": True, "ts": T}]) == {}
+
 # reprompt: the blocked move and a synthetic observation that says it did not run
 rp = h.reprompt(body, step, "Blocked recall")
 assert rp["messages"][-2]["role"] == "assistant" and '"executed": false' in rp["messages"][-1]["content"]
