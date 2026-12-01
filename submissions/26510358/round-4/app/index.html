@@ -1040,7 +1040,7 @@ miniapp.offer('show_card', 'show the owner a card in the chat (a deal, a daily s
 let replyTo = null;
 const threadReply = (c, text) =>
   `[스레드 답장 · 카드 ${c.id}: ${c.title.replace(/\s+/g, ' ')} —${c.text.replace(/\s+/g, ' ').slice(0, 120)}]\n${text}`;
-const THREAD = /^\[스레드 답장 · (?:카드|메시지) [^:\]]*: ([^\n]*)\]\n/;
+const THREAD = /^\[스레드 답장 · (?:카드 [^:\]]*|메시지 \d\d:\d\d): ([^\n]*)\]\n/;   // HH:MM has its own colon
 function setReply(c) {
   replyTo = c;
   $('rp').hidden = !c;
