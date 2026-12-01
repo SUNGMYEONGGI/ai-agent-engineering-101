@@ -743,7 +743,7 @@ def checks():
 def tick():
     """Keep the stuck clock honest while nobody has the app open."""
     while True:
-        if time.time() - _mkt["at"] >= 300:
+        if time.time() - _mkt["at"] >= 60:                 # rank for the app, once a minute
             refresh_market()
         try:
             materialize_limits()

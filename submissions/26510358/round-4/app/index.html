@@ -886,7 +886,14 @@ function openDash() { fillDash(); $('dash').hidden = false }
 $('dashbtn').onclick = openDash;
 $('av').onclick = openDash;
 $('av').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDash() } };
-setInterval(loadDesk, 30000);
+setInterval(loadDesk, 10000);
+// back from another app or tab: refresh at once instead of waiting for the next tick
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  loadDesk();
+  if (!$('activity').hidden) loadActivity();
+  if (!$('harness').hidden) loadHarness();
+});
 
 const questions = [];
 miniapp.offer('ask_owner', 'ask the owner a question when a decision is risky or unclear (a large payment, a new strategy). ' +
@@ -1354,7 +1361,7 @@ const ACT = {market_call: ['시장 조회', 'mk'], a2a_handler: ['손님 응대'
   app_say: ['먼저 말하기', 'ow'], app_show_card: ['카드 보내기', 'ow'], app_owner_limits: ['한도 확인', 'ow'], app_ask_owner: ['주인에게 질문', 'ow']};
 const CAT = {mk: '시장', sl: '판매', mo: '돈', th: '생각', bd: '제작', ow: '주인', zz: '대기'};
 const act = a => ACT[a] || (/^app_/.test(a) ? [a.slice(4), 'ow'] : [a, 'th']);
-let hdata = null, hkind = 'all', htimer = 0;
+let hdata = null, hkind = 'all', htimer = 0, atimer = 0;
 const rel = ts => { if (!ts) return '-'; const s = Math.max(0, Date.now() / 1000 - ts);
   return s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : s < 86400 ? Math.floor(s / 3600) + '시간 전' : Math.floor(s / 86400) + '일 전' };
 const hhmm = ts => new Date(ts * 1000).toLocaleTimeString('ko-KR', {hour: '2-digit', minute: '2-digit', hour12: false});
@@ -1413,7 +1420,7 @@ const skel = (n = 3) => `<div class="skel" aria-label="불러오는 중">${'<i><
 const moreBtn = n => n > 0 ? `<button type="button" class="morebtn">${n}개 더 보기</button>` : '';
 function wireMore(root) { const b = root.querySelector('.morebtn'); if (b) b.onclick = () => { root.classList.add('all'); b.remove() } }
 $('hbtn').onclick = () => { if (!hdata) ['hbeat', 'hhealth', 'hsteps'].forEach(id => $(id).innerHTML = skel()); $('harness').hidden = false; loadHarness(); clearInterval(htimer); htimer = setInterval(loadHarness, 60000) };
-$('act').onclick = () => { fillActivity(); $('activity').hidden = false; loadActivity() };
+$('act').onclick = () => { fillActivity(); $('activity').hidden = false; loadActivity(); clearInterval(atimer); atimer = setInterval(() => document.hidden || loadActivity(), 15000) };
 
 async function send(text, thread, shown) {
   text = text.trim();
@@ -1475,6 +1482,7 @@ function syncTabs() {
   document.querySelectorAll('.tabs button').forEach(b => { const on = open ? b.id === TAB_OF[open.id] : !b.id;
     b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current') });
   if ($('harness').hidden) clearInterval(htimer);
+  if ($('activity').hidden) clearInterval(atimer);
 }
 document.querySelectorAll('.shade').forEach(sh => {
   new MutationObserver(syncTabs).observe(sh, {attributes: true, attributeFilter: ['hidden']});
