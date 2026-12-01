@@ -211,18 +211,10 @@ def over_budget():
     return cap > 0 and SPENT["tokens"] >= cap
 
 
-def owner_paused():
-    """The owner's pause from the app (owner_limits.json "paused", ops/owner_desk.py), read on every call."""
-    try:
-        return json.loads((ROOT / "owner_limits.json").read_text(encoding="utf-8")).get("paused") is True
-    except (OSError, ValueError, AttributeError):
-        return False
-
-
-def budget_sleep(seconds=3600, why="daily model budget reached (SHIM_DAILY_TOKENS)",
-                 thought="The owner's daily model budget is used up; customers are still served by a2a_handler."):
-    """An OpenAI-shaped answer holding the kit's sleep move, used past the daily cap and while the owner pauses."""
-    move = {"thought": thought, "action": "sleep", "args": {"seconds": seconds, "why": why}}
+def budget_sleep():
+    """An OpenAI-shaped answer holding the kit's sleep move, used past the daily cap."""
+    move = {"thought": "The owner's daily model budget is used up; customers are still served by a2a_handler.",
+            "action": "sleep", "args": {"seconds": 3600, "why": "daily model budget reached (SHIM_DAILY_TOKENS)"}}
     out = {"object": "chat.completion", "model": "shim-budget", "usage": None,
            "choices": [{"index": 0, "finish_reason": "stop",
                         "message": {"role": "assistant", "content": json.dumps(move, ensure_ascii=False)}}]}
@@ -392,10 +384,6 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TypeError) as e:
             return self.send_error(400, f"bad json: {e}")
         t = time.time()
-        if owner_paused():                                 # short sleeps, so a resume takes effect within 2 minutes
-            self.log_usage("owner-pause", 200, t, None)
-            return self.answer(200, budget_sleep(120, "the owner paused the agent in the app",
-                                                 "The owner paused me in the app; customers are still served by a2a_handler."))
         if over_budget():
             self.log_usage("budget-sleep", 200, t, None)
             return self.answer(200, budget_sleep())

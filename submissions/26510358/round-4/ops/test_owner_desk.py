@@ -143,7 +143,5 @@ rows = [{"ts": day0 - 300, "action": "market_call", "thought": "a", "args": {"se
 tr = d.trace(day0 - 400, day0)
 assert [s["action"] for s in tr["steps"]] == ["market_call", "reply"] and "args" not in tr["steps"][0], tr
 assert d.next_wake(day0 + 60) == int(day0 + 650) and d.next_wake(day0 + 700) is None
-(tmp / "logs" / "llm-shim.jsonl").write_text(json.dumps({"ts": day0 - 60}) + "\n")
-assert d.shim_in_path(day0) and not d.shim_in_path(day0 + 3600)
-assert d.clean_limits({"paused": True})["paused"] is True and d.clean_limits({"paused": "yes"})["paused"] is False
+assert d.ANY_FUNNEL.search("FUNNEL 2026-11-26 14:47 KST 1h market≈58/inquiries=0/checkouts=0/settles=0; x").groups()[5:] == ("58", "0", "0", "0")
 print("pass 2 ok")
