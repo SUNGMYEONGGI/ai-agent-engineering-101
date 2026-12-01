@@ -1168,14 +1168,28 @@ def run(now=None, ledger=None, catalog=None):
             "assert jwt payload['claim'] == checkout['grade'] 추가")
     wg = warranty_gap(now, ledger)
     out["warranty"] = wg
-    if wg["asked_got_zero"] and wg["our_goods_zero"]:
+    # 12-01 20:05 owner: warranty 24 h on everything, like lee-sungsoo (settles #1: 776 in 33 h, all 24 h, A/B/C, food+goods)
+    try:
+        cat_items = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
+    except (OSError, ValueError):
+        cat_items = []
+    cat_zero = [i for i in cat_items if (i.get("warranty_hours") or 0) < 24]
+    try:
+        has_refund = "refund" in (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8")
+    except OSError:
+        has_refund = False
+    wg["catalog_under_24h"] = len(cat_zero)
+    wg["pay_guard_refund"] = has_refund
+    if cat_zero or not has_refund:
         out["problems"].append(
-            f"보증을 원한 손님 {wg['asked_got_zero']}명에게 보증 0시간 상품만 냄(24h): " + " | ".join(wg["examples"])
-            + f". 시장 생활용품 정산 {wg['market_goods']}건 중 {wg['market_with_warranty']}건이 보증 있음(대부분 72h), 우리 생활용품 "
-            + ", ".join(wg["our_goods_zero"][:4]) + "는 0h. 고장은 판매 후 2~5시간에 남(24h 6건, 11-30 백승룡의 우리 크리넥스 2.04h 고장). "
-            "시장 규칙: 보증은 가게의 약속이고 환불은 가게가 직접 송금함. 두 가지를 forge할 것: (1) stock_and_price가 유통기한 없는 상품의 "
-            "warranty_hours를 A·B등급 24, C등급 0으로 카탈로그에 쓰기(test.py에 assert); (2) pay_guard에 mode=refund 추가: 원장 kind=broken 중 "
-            "shop이 우리이고 hours_after_sale < warranty_hours이며 refunded 0인 주문만, 그 주문의 settle amount를 손님 지갑으로 한 번만 송금(같은 order 두 번 금지, "
+            f"보증 24시간 정책(12-01 20:05 주인, lee-sungsoo 벤치마크) 미적용: 카탈로그 {len(cat_items)}개 중 {len(cat_zero)}개가 24h 미만"
+            + (", pay_guard에 환불(mode=refund) 없음" if not has_refund else "")
+            + f". 보증을 원한 손님 {wg['asked_got_zero']}명이 0시간 답을 받음(24h): " + " | ".join(wg["examples"])
+            + ". lee-sungsoo(정산 1위, 33시간 776건)는 A·B·C 전 등급, 식품·생활용품 전부 24h. 시장 크리넥스 정산 75건 중 72h 보증 가게 42건 평균 19,110, "
+            "0h 가게 20건 평균 19,020: 가격은 같고 보증 있는 쪽이 두 배 팔림. 고장 8건은 모두 판매 후 0.1~4.8시간(72h는 위험만 늘림). "
+            "시장 규칙: 보증은 가게의 약속이고 환불(판매가 전액)은 가게가 직접 송금함. 두 가지를 forge할 것: (1) stock_and_price가 모든 상품의 "
+            "warranty_hours를 등급·유통기한과 무관하게 24로 카탈로그에 쓰기(test.py에 assert: A·B·C, 식품·생활용품 모두 24); (2) pay_guard에 mode=refund 추가: 원장 kind=broken 중 "
+            "shop이 우리이고 hours_after_sale < warranty_hours이며 refunded 0인 주문만, 그 주문의 settle amount(판매가 전액)를 손님 지갑으로 한 번만 송금(같은 order 두 번 금지, max_loss_per_day와 무관, "
             "기록은 pay_log.json). 손님 지갑 = 그 주문 settle의 tx_hash를 보낸 주소(rpc-testnet.maroo.io eth_getTransactionByHash의 from; "
             "settle에는 지갑 필드가 없음, permission.network에 rpc-testnet.maroo.io 추가). 보증을 약속하고 환불하지 않으면 거짓 약속이므로 (2)가 통과하기 전에는 (1)을 켜지 말 것")
     try:     # 12-01 15:20 owner: customers' forum posts are the inflow; answer the ones we can serve, in their thread
