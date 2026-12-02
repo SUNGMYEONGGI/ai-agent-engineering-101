@@ -1,0 +1,71 @@
+"""Regression checks for the evidence behind buyer scenarios; no market requests."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import scenario_check as sc
+
+
+class ScenarioEvidenceTest(unittest.TestCase):
+    now = 1_800_000_000
+
+    def test_traffic_uses_one_buyer_sample(self):
+        now = self.now
+        talks = [{"ts": now, "from_role": "buyer", "to": shop} for shop in ["A"] * 4 + ["B"] * 2 + ["C"]]
+        talks += [{"ts": now, "to": "Hermes Shop", "from_role": "shop"},
+                  {"ts": now - 3601, "to": "Hermes Shop", "from_role": "buyer"}]
+        t = sc.traffic_sample(talks, now)
+        self.assertEqual((t["ours"], t["top_median"], t["sample"]), (0, 2, 7))
+        self.assertEqual(sc.i11_traffic({"report": {"traffic": t}, "now": now})["n"], 1)
+        self.assertEqual(sc.i11_traffic({"report": {"traffic": t}, "now": now + 1300})["status"], "skip")
+
+    def test_returns_count_dates_in_korea_and_load_legacy_rows(self):
+        midnight = sc.datetime(2026, 12, 2, tzinfo=sc.KST).timestamp()
+        def row(ts, text, buyer="손님-0001"):
+            return {"ts": ts, "them": text, "you": "확인", "claimed_from": buyer}
+        rows = [row(midnight - 5, "두유 있나요?"), row(midnight + 4, "재고 있나요?"),
+                row(midnight + 2, "서명이 안 맞아 재발급 부탁해요"), row(midnight + 3, "쌀 있어요?", "가게"),
+                row(midnight + 500, "미래 문의", "미래-0002")]
+        with tempfile.TemporaryDirectory() as d, patch.object(sc, "R", Path(d)):
+            (Path(d) / "customers.jsonl").write_text("\n".join(map(json.dumps, rows)))
+            ctx = {"now": midnight + 60, "cust": lambda h: sc._customers(midnight + 60, h)}
+            metrics = sc.return_visits(ctx)["metrics"]
+        self.assertEqual([metrics[k] for k in ("unique_buyers", "return_buyers", "return_days", "support", "shopping")],
+                         [1, 1, 1, 1, 0])
+
+    def test_feedback_only_latest_attributed_per_household(self):
+        def feeling(name, shop, age, positive):
+            return dict(name=name, feeling_about=shop, feeling_at=self.now - age, feeling_good=positive)
+        v = {"households": 500, "in_town": [feeling("가", "Hermes Shop", 30, False),
+             feeling("가", "Hermes Shop", 10, True), feeling("나", "다른 가게", 5, True),
+             feeling("다", "Hermes Shop", 90000, True)]}
+        f = sc.household_feedback(v, self.now)
+        self.assertEqual((f["positive"], f["negative"], f["attributed"]), (1, 0, 1))
+        self.assertEqual(sc.public_feedback({"report": {}, "now": self.now})["status"], "skip")
+
+    def test_decline_checks_issued_checkout_and_excludes_conditions(self):
+        def inquiry(text, co):
+            return dict(text=text, co=co, at=self.now, buyer="손님-0001")
+        co = [{"unit": "u-1"}]
+        rows = [inquiry("오늘은 안 사겠습니다.", co), inquiry("오늘은 안 사겠습니다.", []),
+                inquiry("안 되면 오늘은 안 사겠습니다.", co), inquiry("양 많은 건 안 사겠소.", co)]
+        with patch.object(sc, "_customers", return_value=rows):
+            self.assertEqual(sc.c9_declined(self.now)["n"], 1)
+
+    def test_settled_reissue_correlates_unit_with_clock_offset(self):
+        def message(ts, unit, text, context):
+            return dict(at=ts, text=text, buyer="A", co=[{"unit": unit}], context_id=context)
+        ledger = [{"ts": self.now - 170, "kind": "settle",
+                   "data": {"shop": sc.SHOP_URL, "buyer": "A", "order": "o-one", "unit": "u-one"}}]
+        rows = [message(self.now - 60, "u-one", "결제서 주세요", "first"),
+                message(self.now - 40, "u-one", "서명이 맞지 않습니다", "early"),
+                message(self.now - 5, "u-two", "서명이 맞지 않습니다", "other"),
+                message(self.now - 4, "u-two", "서명이 맞지 않습니다", "first")]
+        ctx = {"now": self.now, "ledger": ledger, "report": {"replies": {"clock_skew_s": 154}}, "cust": lambda h: rows}
+        self.assertEqual(sc.c11_settled_then_complains(ctx)["n"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -160,19 +160,24 @@ def b10_buy_by_name(now):
 
 
 def c9_declined(now):
-    """C-9: a buyer who says 'do not charge me' gets no checkout re-sent."""
-    hits = [r for r in _talk(now, 12) if DECLINE.search(str(r.get("text"))) and "결제서" in str(r.get("reply"))
-            and re.search(r"보류|재안내|결제서는 Hermes", str(r.get("reply")))
-            and not re.search(r"있으면|있다면|조건이 맞|맞으면|건 안 사|면 안 사|이면 안", str(r.get("text")))]
-    if not hits:
-        return None
-    return {"id": "C-9", "tool": "a2a_handler", "n": len(hits),
-            "action": f"[S C-9 a2a_handler] '안 사겠다'는 손님 {len(hits)}명에게 결제서를 다시 보냄",
-            "detail": " | ".join(f"{_hm(r['ts'])} {r.get('from')} '{str(r.get('text'))[:40]}'" for r in hits[-3:])}
+    """Look for an issued checkout after a final refusal. A conditional reissue request can authorize one."""
+    hits = []
+    for r in _customers(now, 12):
+        if not r["co"] or not DECLINE.search(r["text"]):
+            continue
+        conditional = re.search(r"(?:안 되면|안 맞으면|없으면|아니면|이면|라면|건 |것은 )[^.!?\n]{0,18}(?:안 사|보류|구매하지)", r["text"])
+        if conditional and not re.search(r"결제하지 말|결제서.{0,10}보내지 마", r["text"]):
+            continue
+        hits.append(r)
+    if hits:
+        return {"n": len(hits), "action": f"구매를 거절한 문의에 결제서 발행 {len(hits)}건",
+                "detail": _ex(hits, lambda r: f"{_hm(r['at'])} {r['buyer']}")}
 
 
 def d2_broken_unrefunded(now, ledger):
     """D-1/D-2: a sale of ours the ledger marks broken inside its warranty gets one refund, before the buyer asks."""
+    if not ledger:
+        return skip("정산 원장 입력 없음")
     ours = {e["data"]["order"]: e["data"] for e in ledger if e.get("kind") == "settle" and (e.get("data") or {}).get("shop") == SHOP_URL}
     log = json.dumps(_load("pay_log.json", []), ensure_ascii=False)
     bad = []
@@ -243,7 +248,7 @@ def _customers(now, hours):
                     continue
                 reply, checkouts = reply_of(r)
                 co = [_jwt(c.get("checkout_jwt", "")) for c in checkouts if isinstance(c, dict)]
-                out.append({"at": at, "buyer": r.get("claimed_from"), "text": str(r.get("text") or r.get("them") or ""),
+                out.append({"at": at, "buyer": r.get("claimed_from"), "context_id": r.get("context_id"), "text": str(r.get("text") or r.get("them") or ""),
                             "reply": reply, "co": [c for c in co if c]})
     except OSError:
         pass
@@ -404,7 +409,9 @@ def b5_reprice(ctx):
     seen, bad = {}, []
     for r in sorted(ctx["cust"](24), key=lambda r: r["at"]):
         for c in r["co"]:
-            k = (r["buyer"], c.get("item"))
+            k = (r["buyer"], c.get("item"), c.get("claim"))
+            if not all(k):
+                continue
             if k in seen and r["at"] - seen[k][0] <= 3600 and c.get("price", 0) > seen[k][1]:
                 bad.append(f"{_hm(r['at'])} {r['buyer']} {seen[k][1]}→{c['price']}")
             seen[k] = (r["at"], c.get("price", 0))
@@ -472,18 +479,36 @@ def b16_checkout_fields(ctx):
 
 @check("C-11", "audit", "a2a_handler", 2)
 def c11_settled_then_complains(ctx):
-    skew = (ctx["report"].get("replies") or {}).get("clock_skew_s") or 0
+    if not ctx["ledger"]:
+        return skip("정산 원장 입력 없음")
+    skew = (ctx["report"].get("replies") or {}).get("clock_skew_s")
+    if not isinstance(skew, (int, float)):
+        return skip("시장과 가게 시각 차이 미관측")
     settled = defaultdict(list)
     for e in ctx["ledger"]:
         d = e.get("data") or {}
-        if e.get("kind") == "settle" and d.get("shop") == SHOP_URL:
-            settled[d.get("buyer")].append(e["ts"] - skew)
-    bad = [r for r in ctx["cust"](6) if SIG.search(r["text"]) and r["co"]
-           and any(0 <= r["at"] - t <= 900 for t in settled.get(r["buyer"], []))]
+        if e.get("kind") == "settle" and d.get("shop") == SHOP_URL and d.get("order") and d.get("unit"):
+            settled[d.get("buyer")].append((e["ts"] + skew, d))
+    recent_units = defaultdict(set)
+    bad = []
+    for r in sorted(ctx["cust"](7), key=lambda r: r["at"]):
+        buyer = r["buyer"]
+        context = (buyer, r["context_id"])
+        if SIG.search(r["text"]) and r["co"] and ctx["now"] - r["at"] <= 6 * 3600:
+            for t, sale in settled.get(buyer, []):
+                if not 0 <= r["at"] - t <= 900:
+                    continue
+                units = {c.get("unit") for c in r["co"]}
+                if r["context_id"]:
+                    units.update(recent_units[context])
+                if sale["unit"] in units or sale["order"] in r["text"]:
+                    bad.append(f"{_hm(r['at'])} {buyer} {sale['order']}")
+                    break
+        if r["context_id"] and r["co"]:
+            recent_units[context] = {c.get("unit") for c in r["co"]}
     if bad:
-        return _fail(len(bad), f"[S C-11 a2a_handler] 정산 끝난 손님 서명 호소에 결제서 또 보냄 {len(bad)}건",
-                     f"시장 시계가 우리보다 {int(skew)}초 빠름. 원장(ledger)에 이 손님 settle이 15분 안에 있으면 새 결제서 대신 '방금 결제가 정산됐습니다'. 예: "
-                     + _ex(bad, lambda r: f"{_hm(r['at'])} {r['buyer']}"))
+        return _fail(len(bad), "이미 정산된 주문의 서명 문의에 결제서 재발행",
+                     "원장 주문 확인 후 정산 사실 안내: " + " | ".join(bad[-3:]))
 
 
 @check("A-16", "audit", "a2a_handler", 3)
@@ -558,6 +583,8 @@ def d8_double_refund(ctx):
 
 @check("E-8", "contract", "stock_and_price", 4)
 def e8_expiry_cost(ctx):
+    if not ctx["ledger"]:
+        return skip("폐기·매출 원장 입력 없음")
     exp = [e for e in ctx["ledger"] if e.get("kind") == "expire" and (e.get("data") or {}).get("shop") == "Hermes Shop"
            and ctx["now"] - e["ts"] <= 86400]
     cost = sum((e.get("data") or {}).get("cost") or 0 for e in exp)
@@ -742,9 +769,73 @@ def return_visits(ctx):
     metrics = {"unique_buyers": len(seen), "market_households": 500, "return_buyers": len(returning),
                "return_days": sum(purposes.values()), "support": purposes["support"],
                "shopping": purposes["shopping"], "unknown": purposes["unknown"]}
+    profiles = _load("buyer_profiles.json", {})
+    try:
+        stamp = datetime.strptime(profiles["at"], "%Y-%m-%d %H:%M").replace(tzinfo=KST).timestamp()
+    except (KeyError, TypeError, ValueError):
+        stamp = 0
+    if 0 <= ctx["now"] - stamp < 3600 and isinstance(profiles.get("buyers"), dict):
+        settles = [p.get("settles", 0) for b, p in profiles["buyers"].items() if re.search(r"-[0-9a-f]{4}$", b)]
+        metrics.update(profile_at=profiles["at"], purchasing_buyers=sum(n >= 1 for n in settles),
+                       repeat_purchasing_buyers=sum(n >= 2 for n in settles))
     return {"status": "pass", "problem": False, "metrics": metrics,
             "detail": f"7일 문의 {len(seen)}/500명, 다른 날 재문의 {len(returning)}명. 재문의일 첫 문장 기준 "
                       f"구매 문의 {purposes['shopping']}, 문제 해결 {purposes['support']}, 불명 {purposes['unknown']}일"}
+
+
+def household_feedback(village, now):
+    """Only public feelings explicitly attributed to this shop, latest per household in the sample."""
+    if not isinstance(village, dict) or not isinstance(village.get("in_town"), list):
+        return {}
+    latest = {}
+    for r in village["in_town"]:
+        if not isinstance(r, dict) or r.get("feeling_about") != "Hermes Shop" or not r.get("name"):
+            continue
+        ts = r.get("feeling_at")
+        if type(r.get("feeling_good")) is not bool or not isinstance(ts, (float, int)) or not 0 <= now - ts <= 86400:
+            continue
+        if r["name"] not in latest or ts > latest[r["name"]]["feeling_at"]:
+            latest[r["name"]] = r
+    positive = sum(r["feeling_good"] for r in latest.values())
+    return {"observed_at": now, "in_town_sample": len(village["in_town"]), "households": village.get("households"),
+            "attributed": len(latest), "positive": positive, "negative": len(latest) - positive}
+
+
+@check("G-9", "audit", "customer_memory", 4, problem=False)
+def public_feedback(ctx):
+    f = ctx["report"].get("household_feedback") or {}
+    if not f or not 0 <= ctx["now"] - f["observed_at"] <= 1200:
+        return skip("공개 마을의 최근 관측 없음")
+    if not f["attributed"]:
+        return {**skip("공개 표본에 우리 가게를 명시한 24시간 이내 감상 없음"), "metrics": f}
+    return {"status": "pass", "problem": False, "metrics": f,
+            "detail": f"공개 표본 중 우리 가게 감상 {f['attributed']}명: 긍정 {f['positive']}명, 부정 {f['negative']}명"}
+
+
+@check("F-4", "contract", "card_writer", 4)
+def repeat_stock_on_card(ctx):
+    signal = _load("ops/demand_signal.json", {})
+    try:
+        observed = datetime.strptime(signal["at"], "%Y-%m-%d %H:%M").replace(tzinfo=KST).timestamp()
+    except (KeyError, TypeError, ValueError):
+        return skip("단골 수요 관측 시각 없음")
+    if not 0 <= ctx["now"] - observed <= 1200:
+        return skip("단골 수요 관측 만료")
+    due = {r["sku"] for r in signal.get("rows", []) if r.get("regulars_due", 0) > 0}
+    eligible = [x for x in ctx["catalog"] if x.get("units") and x.get("sku") in due and x.get("grade") in ("A", "B")]
+    if not eligible:
+        return skip("재구매 시점이 된 A/B 진열품 없음")
+    desc = _load("card.json", {}).get("description")
+    if not desc:
+        return skip("가게 카드 원문 없음")
+    offers = re.findall(r"(?:^|·)\s*([^·]+?)\s+([AB])등급\s+([\d,]+)원", desc.split("떨이")[0])[:5]
+    for name, grade, price in offers:
+        for x in eligible:
+            if (grade == x["grade"] and int(price.replace(",", "")) == x.get("price")
+                    and all(word in x["name"] for word in name.split())):
+                return {"status": "pass", "problem": False, "detail": f"단골 수요 {x['sku']} 카드 노출: {name}"}
+    return _fail(1, "재구매 시점인 진열품을 카드 앞쪽에 등급·현재가와 함께 안내",
+                 ", ".join(sorted({x["name"] for x in eligible})[:3]))
 
 
 def run_all(now=None, ledger=(), report=None):

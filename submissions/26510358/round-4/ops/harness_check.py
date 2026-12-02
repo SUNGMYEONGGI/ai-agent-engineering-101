@@ -1568,6 +1568,10 @@ def run(now=None, ledger=None, catalog=None):
             out["traffic"] = scenario_check.traffic_sample(get("/api/talks?limit=500"), now)
         except (OSError, ValueError):
             out["traffic"] = {}
+        try:
+            out["household_feedback"] = scenario_check.household_feedback(get("/api/village"), now)
+        except (OSError, ValueError):
+            out["household_feedback"] = {}
         res = scenario_check.run_all(now, ledger, out)
         scenario_check.write(res, now)
         out["scenarios"] = {"summary": dict(Counter(r["status"] for r in res)),
