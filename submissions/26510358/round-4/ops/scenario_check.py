@@ -77,6 +77,16 @@ def h1_loss_reservations(now):
                 lacks = sorted({f for r in rows for f in ("grade", "price") if f not in r})
                 bad.append({"item": f"{str(x.get('name'))[:16]} {x.get('grade')} {p}", "unit": uid, "need": low - p,
                             "rows": len(rows), "loss_sum": total, "lacks": lacks})
+    # 12-02 16:58: judge by the live handler, not by the reservation format. shelf_probe runs the live a2a_handler
+    # parse()/decide() on every listed item; an item it sells is fixed (v81 sold all 7 while rows still lacked grade/price)
+    probe = _load("ops/shelf_probe.json", {})
+    try:
+        fresh = now - time.mktime(time.strptime(probe.get("at", ""), "%Y-%m-%d %H:%M")) < 900
+    except ValueError:
+        fresh = False
+    if fresh:
+        sold = set(probe.get("ok") or [])
+        bad = [b for b in bad if b["item"] not in sold]
     if not bad:
         return None
     ev = " | ".join(f"{b['item']} 필요 {b['need']} / 예약 {b['rows']}행 합 {b['loss_sum']}"
