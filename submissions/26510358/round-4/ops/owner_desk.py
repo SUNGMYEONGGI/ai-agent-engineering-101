@@ -210,6 +210,12 @@ def clean_limits(body):
 
 
 def parse_funnel(notes):
+    try:     # 12-02 16:50 change control: the harness computes the funnel (ops/funnel.json); notes FUNNEL only as fallback
+        f = json.loads((R / "ops" / "funnel.json").read_text(encoding="utf-8"))
+        if time.time() - time.mktime(time.strptime(f["at"], "%Y-%m-%d %H:%M")) < 1800:
+            return {k: f[k] for k in ("at", "m", "i", "c", "s", "today")}
+    except (OSError, ValueError, KeyError):
+        pass
     found = list(FUNNEL.finditer(notes))
     if found:
         at, m, i, c, s, today = found[-1].groups()

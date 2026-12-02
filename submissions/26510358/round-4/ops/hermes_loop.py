@@ -424,7 +424,18 @@ def guard(body, move, root, t=None):
     run = run_steps(body.get("messages"))
     state = load_state(root)
     top = next((it["text"] for it in state["items"].values() if it.get("status") == "in_progress"), "")
-    msg = check_move(move, exact, same, churn, no_progress(run), top, rereads(steps, forges))
+    msg = None
+    try:     # 12-02 16:50 change control (ops/change_control.py): forge only for a failed scenario, 2 per tool per 6 h;
+             # notes.md writes only when state changes, at most 2 an hour, FUNNEL/WANTED computed by the harness
+        import importlib
+        import sys as _sys
+        _sys.path.insert(0, str(root / "ops"))
+        import change_control
+        importlib.reload(change_control)
+        msg = change_control.gate(move, top, t)
+    except Exception as e:
+        log(root, {"kind": "change_control_error", "why": f"{type(e).__name__}: {e}"[:200]})
+    msg = msg or check_move(move, exact, same, churn, no_progress(run), top, rereads(steps, forges))
     if msg:
         log(root, {"kind": "block", "action": move.get("action"), "name": (move.get("args") or {}).get("name")
                    if isinstance(move.get("args"), dict) else None, "why": msg[:200]})

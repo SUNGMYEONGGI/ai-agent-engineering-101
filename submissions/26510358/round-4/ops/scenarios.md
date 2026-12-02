@@ -185,7 +185,7 @@ v1(같은 파일 이전 커밋)은 우리 가게 사례만 봤다. v2는 시장 
 
 ---
 
-## 자동 판정 현황 (12-02 17:30, `ops/scenario_check.py` → `ops/scenario_check.json`, 매 5분 desk)
+## 자동 판정 현황 (12-02 16:40, `ops/scenario_check.py` → `ops/scenario_check.json`, 매 5분 desk)
 
 | 종류 | 시나리오 | 방법 |
 |---|---|---|

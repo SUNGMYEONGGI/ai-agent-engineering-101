@@ -176,7 +176,7 @@ def d2_broken_unrefunded(now, ledger):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# v2 (12-02 17:10): every scenario in ops/scenarios.md that can be judged from code gets a check. Four kinds:
+# v2 (12-02 16:10): every scenario in ops/scenarios.md that can be judged from code gets a check. Four kinds:
 #   replay   the live a2a_handler's own parse()+decide() on a real buyer sentence (no market call, no hold)
 #   audit    what buyers actually got in the last hours (customers.jsonl checkouts, logs/talk.jsonl replies)
 #   contract files one tool writes and another reads; ledger events against our pay_log
@@ -575,6 +575,40 @@ def g7_owner_proposal(ctx):
     if issues and not props:
         return _fail(len(issues), f"[S G-7 app_say] 주인 결정 필요한 일 {len(issues)}건, 6시간 [제안] 0건",
                      "보증 0시간일 때 판 고장품(D-4) 같은 돈 문제는 REVIEW에서 app_say '[제안] 1) 일회성 보상 2) 보류'를 1건 보낼 것")
+
+
+@check("P-1", "contract", "stock_and_price", 2)
+def p1_price_churn(ctx):
+    """12-02 16:50 change control: a listed price changes at most once an hour and by 2% or more."""
+    rows = [d for d in _jsonl("ops/price_history.jsonl", ctx["now"], 1)]
+    if len(rows) < 3:
+        return None
+    rows.sort(key=lambda d: d["ts"])
+    bad = []
+    for k in rows[-1]["p"]:
+        seq = [d["p"][k] for d in rows if k in d["p"]]
+        ch = [(a, b) for a, b in zip(seq, seq[1:]) if a != b]
+        small = [(a, b) for a, b in ch if abs(b - a) < 0.02 * a]
+        if len(ch) > 1 or small:
+            bad.append(f"{k} " + "→".join(str(x) for x in [seq[0]] + [b for _, b in ch]))
+    if bad:
+        return _fail(len(bad), f"가격이 1시간에 2번 넘게 또는 2% 미만으로 바뀐 상품 {len(bad)}개",
+                     "손님은 견적·게시가와 결제서를 대조함(B-5·B-6). stock_and_price를 forge: 카탈로그 행에 price_set_at을 두고, 새 값은 "
+                     "|새-현재| >= 현재의 2% 이고 price_set_at이 60분 넘게 지났을 때만 적용(타임세일·12시간 내 만료·하한 미만 교정은 예외). "
+                     "test.py '# scenario P-1': 30분 전에 바뀐 행에 3% 다른 목표 → 가격 그대로, 90분 전 행에 1% 다른 목표 → 그대로, 90분 전 행에 3% → 적용. 예: "
+                     + " | ".join(bad[:4]))
+
+
+@check("M-1", "contract", "memory", 3)
+def m1_notes_computed(ctx):
+    try:
+        notes = (R / "notes.md").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    hits = re.findall(r"(?m)^(FUNNEL|WANTED)\b.*$", notes)
+    if hits:
+        return _fail(len(hits), f"notes.md에 하네스가 계산하는 줄 {len(hits)}개(FUNNEL·WANTED): 지울 것",
+                     "FUNNEL·WANTED는 harness_check.json funnel / ops/funnel.json에 5분마다 계산됨. notes.md(프롬프트 3,000자)는 결정·차단·교훈만")
 
 
 # ---- loop -------------------------------------------------------------------------------------------------------------

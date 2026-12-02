@@ -215,7 +215,7 @@ def regressions(logic_text):
         h1 = scenario_check.h1_loss_reservations(now) or {}
         still = [x for x in h1.get("expected") or [] if x not in new["ok"]]
         h1miss = [f"{x} → 시나리오 H-1: 예약 loss 합계가 cost-(p-p//100-210) 이상인데 결제서 없음" for x in still]
-        live_rp = scenario_check.replay(now)                # 12-02 17:20 REPLAY buyer sentences must not regress
+        live_rp = scenario_check.replay(now)                # 12-02 16:40 REPLAY buyer sentences must not regress
         new_rp = scenario_check.replay(now, logic=f.name)
         h1miss += [f"시나리오 {k} 재발: {new_rp[k][1]}"[:160] for k, v in live_rp.items() if v[0] == "pass" and new_rp.get(k, v)[0] == "fail"]
     except Exception:

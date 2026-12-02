@@ -527,6 +527,11 @@ def price_targets(now, ledger, catalog_items):
                      and (e.get("data") or {}).get("shop") == SHOP_URL and now - e["ts"] <= 86400)
     hero = {r["sku"] for r in profit_pool(now, ledger)}
     out = []
+    try:     # 12-02 16:50 change control: a target moves at most once an hour and by 2% or more (buyers saw re-quotes)
+        prev = {(t["sku"], t["grade"]): t for t in json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8")).get("targets", [])
+                if isinstance(t.get("target"), int)}
+    except (OSError, ValueError):
+        prev = {}
     for x in catalog_items or []:
         if not isinstance(x.get("price"), int) or x.get("time_sale") or not x.get("units"):
             continue
@@ -575,6 +580,18 @@ def price_targets(now, ledger, catalog_items):
         out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
                     "target": target, "why": why, "market_12h": len(sold), "median": int(statistics.median(amounts)),
                     "top_shop_median": int(statistics.median(lead)) if len(lead) >= 5 else None, "floor": floor})
+    for t in out:
+        p0 = prev.get((t["sku"], t["grade"]))
+        if not isinstance(t.get("target"), int) or t.get("slow") or not p0:
+            t["set_at"] = (p0 or {}).get("set_at", now) if p0 and p0.get("target") == t.get("target") else now
+            continue
+        age = now - float(p0.get("set_at") or 0)
+        if age < 3600 or abs(t["target"] - p0["target"]) < 0.02 * p0["target"]:
+            if t["target"] != p0["target"]:
+                t["why"] += f" (완충: 직전 목표 {p0['target']} 유지, 새 값 {t['target']})"
+            t["target"], t["set_at"] = p0["target"], p0.get("set_at") or now
+        else:
+            t["set_at"] = now
     doc = {"at": time.strftime("%F %H:%M", time.localtime(now)), "rule": price_targets.__doc__.strip().splitlines()[0], "targets": out}
     tmp = R / "ops" / "price_targets.json.tmp"
     tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -1535,6 +1552,18 @@ def run(now=None, ledger=None, catalog=None):
         import importlib
         import scenario_check
         importlib.reload(scenario_check)
+        import change_control
+        importlib.reload(change_control)
+        out["funnel"] = change_control.funnel(now, ledger, SHOP_URL)
+        try:     # price history for scenario P-1 (one compact row per tick, last 2 days)
+            ph = R / "ops" / "price_history.jsonl"
+            row = {"ts": now, "p": {f"{x['sku']}:{x.get('grade')}": x["price"] for x in json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items", [])
+                                    if isinstance(x.get("price"), int) and not x.get("time_sale")}}
+            keep = [l for l in (ph.read_text(encoding="utf-8").splitlines() if ph.exists() else [])
+                    if now - json.loads(l).get("ts", 0) <= 172800]
+            ph.write_text("\n".join(keep + [json.dumps(row, ensure_ascii=False)]) + "\n", encoding="utf-8")
+        except (OSError, ValueError):
+            pass
         res = scenario_check.run_all(now, ledger, out)
         scenario_check.write(res, now)
         out["scenarios"] = {"summary": dict(Counter(r["status"] for r in res)),
@@ -1544,7 +1573,12 @@ def run(now=None, ledger=None, catalog=None):
             left = [f for f in (out.get("shelf_probe") or {}).get("fail") or [] if f["item"] not in h1]
             if not left:
                 out["problems"] = [p for p in out["problems"] if not p.startswith("진열품 ")]
-        out["problems"] = scenario_check.problems(res) + out["problems"]
+        reg = change_control.regressions(res, now)
+        out["change_control"] = {"regressions": reg}
+        out["problems"] = [f"[S1 {g['tool']}] forge 뒤 시나리오 {', '.join(g['broke'][:4])} 깨짐: 직전 버전으로 되돌릴 것 :: "
+                           f"이 시나리오들은 마지막 forge 직전({g['snapshot']})에 통과했음. 그 폴더의 logic.py·test.py로 {g['tool']}를 다시 forge해 "
+                           "되돌리고, 고치려던 것은 깨진 시나리오를 test.py에 assert로 넣은 뒤 한 번에." for g in reg] \
+            + scenario_check.problems(res) + out["problems"]
     except Exception as e:
         out["problems"].append(f"harness_check 시나리오 점검 오류 {type(e).__name__}: {e}"[:160])
     out["problems"] = persistence(out["problems"], now)

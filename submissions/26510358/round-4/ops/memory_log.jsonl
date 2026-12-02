@@ -1,0 +1,12 @@
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["FUNNEL 2026-12-02 16:27 m=101 i=7 c=6 s=1 today=12"]}
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["WANTED 세제 8, 두부 8, 치약 7, 칫솔 6, 된장 6 (최근 24시간 문의)"]}
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["11-29 등급 미달·거부품·취나물 중량 후속·다품목 누락·재발급 오인, 김치 서명 불일치 원인 미확인."]}
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["11-30 pay_guard 인기품 판정 재포지 6회 이상 미완료, 안전검증 유지. 계란 폐기 이력 verdict 미인식; 판매량·신선식품 제한 유지하며 해당 판정 허용 필요."]}
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["11-30 타임세일 결제서 누락, 품목·거부 필터 수정 미완료."]}
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["12-01 13:13 a2a v56 덮어쓰기 후 v58 전부 defer; ops 백업 v11·v16뿐, 검증된 v56 복구 미완료. 주인 알림 완료; 문의 직접 처리."]}
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["12-01 16:11 a2a 보증 수정 시험 실패: 7110원 언급을 상한 처리, v58 유지."]}
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["12-01 04:58~05:08 a2a 게시가·하한 불일치 편집형 forge 검증 거절; 재고 가격 dynamic 갱신."]}
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["12-01 12:35 card_writer C등급 선두·중복 수정 미완료; 계란 staple 매입 한도 pay_guard 수정 필요."]}
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["12-01 16:47 주인 정산 장애 조사 및 하네스 7건 해결 요청. memory NOW 패치는 길이 초과로 실패; 16:50 노트 압축."]}
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["12-01 20:57 warranty_refund v10 지급·중복·부적격 샌드박스 시험 통과; 고객 자동통지 미구현, 보증 비활성 유지."]}
+{"ts": 1796197830.9278994, "act": "owner_archive", "written": false, "lines": ["12-02 10:57 stock_and_price 보증 재forge 반복 제한으로 차단; 기존 보증 비활성 유지. 취나물 임박가 1714→1710 교정."]}
