@@ -202,3 +202,29 @@ assert allowed("Cookie: _x=1\r\nCookie: miniapp_access=good-key\r\n")           
 assert allowed('Cookie: a=b; miniapp_access="good-key"\r\n')                         # quoted
 assert not allowed("Cookie: miniapp_access=bad\r\n") and not allowed("Cookie: x=1\r\n") and not allowed("")
 print("cookie ok")
+
+# income statement from our ledger rows: settles by shop URL (from our join), cost of each sold unit from its supply row
+pages = [[{"seq": 1, "ts": day0 - 90000, "kind": "join", "data": {"name": d.SHOP_NAME, "url": "https://s.example"}},
+          {"seq": 2, "ts": day0 - 90000, "kind": "grant", "data": {"shop": d.SHOP_NAME, "credits": 5000}},
+          {"seq": 3, "ts": day0 - 80000, "kind": "supply", "data": {"shop": d.SHOP_NAME, "qty": 2, "total": 600, "units": ["u1", "u2"],
+                                                                     "storage": 5, "fees": 5, "sku": "A"}},
+          {"seq": 4, "ts": day0 - 80000, "kind": "supply", "data": {"shop": "other", "qty": 1, "total": 999, "units": ["x"]}}],
+         [{"seq": 5, "ts": day0, "kind": "settle", "data": {"shop": "https://s.example", "amount": 500, "unit": "u1", "sku": "A", "name": "사과"}},
+          {"seq": 6, "ts": day0, "kind": "settle", "data": {"shop": "https://other", "amount": 900, "unit": "x"}},
+          {"seq": 7, "ts": day0, "kind": "expire", "data": {"shop": d.SHOP_NAME, "units": ["u2"], "cost": 300}},
+          {"seq": 8, "ts": day0, "kind": "broken", "data": {"shop": "https://s.example", "refunded": 50, "unit": "u1"}}], []]
+calls = []
+def fake(path):
+    calls.append(path)
+    return pages[len(calls) - 1] if len(calls) <= len(pages) else []
+d.sync_ledger(pages=1, fetch=fake)
+st = d.sync_ledger(fetch=fake)                                       # resumes from the cursor
+assert calls[:2] == ["/api/ledger?after=0", "/api/ledger?after=4"] and st["seq"] == 8 and len(st["rows"]) == 5, (calls, st)
+pl = d.pnl(0, now=day0)
+t = pl["total"]
+assert (t["revenue"], t["cogs"], t["gross"], t["expire"], t["fees"], t["refunds"], t["operating"]) == (500, 300, 200, 300, 10, 50, -160), t
+assert pl["stock_value"] == 0 and pl["start_credits"] == 5000 and pl["items"][0]["profit"] == 200, pl
+assert d.pnl(1, now=day0)["total"]["fees"] == 0                     # the supply was the day before
+d.sync_ledger(fetch=lambda p: (_ for _ in ()).throw(OSError("down")))
+assert "down" in d._led["error"] and len(json.loads(d.LEDGER.read_text())["rows"]) == 5
+print("pnl ok")

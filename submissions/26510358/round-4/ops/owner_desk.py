@@ -15,6 +15,10 @@ on the same origin with the same access cookie (miniapp_access = .kit/app.key).
                       with miniapp.save("cards").
   GET  /owner/activity what the shop did that the owner cares about, newest first: customers' messages, the agent
                       speaking first (app_say) and its cards, experiments, tools it made, the owner's limit changes
+  GET  /owner/pnl     income statement from the market's public ledger: our sales (settle), the cost of the units sold
+                      (from our supply rows), disposals (expire), storage and fees, refunds (broken); ?days=1|7|0 (0: round)
+  GET  /analysis      the analysis page (app/analysis.html) on the same origin and cookie; the named tunnel sends
+                      /analysis here as it sends /owner/*. The kit serves the same file at /analysis.html.
   GET  /owner/harness is the harness running: loop, model, customers' A2A, memory, tools, market (each ok/warn/fail),
                       the last ReAct steps, and a timeline of what changed: tools (forge.jsonl), memory (notes.md),
                       skills (card.json), goal (git log of agent.json)
@@ -801,6 +805,122 @@ def activity(now=None, notes=None):
     return {"ts": int(now), "events": ev[:80]}
 
 
+LEDGER = R / ".kit" / "desk_ledger.json"
+LEDGER_KINDS = ("supply", "settle", "expire", "broken", "grant")
+LEDGER_KEEP = {"supply": ("sku", "qty", "total", "storage", "fees", "units"), "settle": ("amount", "unit", "sku", "name", "grade"),
+               "expire": ("cost", "units", "skus"), "broken": ("refunded", "unit", "sku", "item"), "grant": ("credits", "why")}
+_led = {"error": "", "at": 0}
+
+
+def sync_ledger(pages=30, fetch=None):
+    """Our rows of the market's public ledger, kept in .kit/desk_ledger.json with the cursor. Supply, expire and grant
+    rows name the shop; settle and broken rows carry the shop's URL, learned from its join rows. pages x 500 rows a
+    call, so the first read of a long ledger spreads over a few ticks."""
+    fetch = fetch or get_json
+    try:
+        st = json.loads(LEDGER.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        st = {"seq": 0, "urls": [], "rows": []}
+    me, urls = {SHOP_NAME}, set(st["urls"])
+    try:
+        for _ in range(pages):
+            got = fetch(f"/api/ledger?after={st['seq']}")
+            if not isinstance(got, list) or not got:
+                break
+            for x in got:
+                k, dt = x.get("kind"), x.get("data") or {}
+                if k == "join" and dt.get("name") == SHOP_NAME and dt.get("url"):
+                    urls.add(dt["url"])
+                elif k in LEDGER_KINDS and (dt.get("shop") in me or dt.get("shop") in urls):
+                    st["rows"].append([float(x.get("ts") or 0), k, {f: dt[f] for f in LEDGER_KEEP[k] if f in dt}])
+            st["seq"] = int(got[-1].get("seq") or st["seq"])
+            if len(got) < 500:
+                break
+        _led["error"] = ""
+    except Exception as e:                                 # the market being slow must not break the desk
+        _led["error"] = f"{type(e).__name__}: {e}"[:120]
+    st["urls"] = sorted(urls)
+    _led["at"] = int(time.time())
+    LEDGER.parent.mkdir(exist_ok=True)
+    tmp = LEDGER.with_suffix(".tmp")
+    tmp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(LEDGER)
+    return st
+
+
+def pnl(days=0, now=None, st=None):
+    """Income statement over the last `days` local days (0: the whole round). Cost of goods sold is the supply price of
+    each unit sold (total/qty of the supply row that brought it in); what was bought and is neither sold nor expired
+    is stock (an asset, not a cost)."""
+    now = now or time.time()
+    if st is None:
+        try:
+            st = json.loads(LEDGER.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            st = {"seq": 0, "rows": []}
+    rows = st.get("rows") or []
+    since = 0
+    if days:
+        t = time.localtime(now)
+        since = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1)) - (days - 1) * 86400
+    cost, gone = {}, set()
+    for ts, k, dt in rows:
+        if k == "supply":
+            for u in dt.get("units") or []:
+                cost[u] = (dt.get("total") or 0) / max(1, dt.get("qty") or 1)
+        elif k == "settle" and dt.get("unit"):
+            gone.add(dt["unit"])
+        elif k == "expire":
+            gone.update(dt.get("units") or [])
+    keys = ("revenue", "cogs", "expire", "fees", "refunds")
+    tot = dict.fromkeys(keys, 0.0)
+    daily, items = {}, {}
+    n = {"sales": 0, "supplies": 0, "expires": 0, "purchases": 0.0}
+    for ts, k, dt in rows:
+        if ts < since:
+            continue
+        day = time.strftime("%F", time.localtime(ts))
+        d = daily.setdefault(day, dict.fromkeys(keys, 0.0))
+        add = {}
+        if k == "settle":
+            c = cost.get(dt.get("unit"), 0)
+            add = {"revenue": dt.get("amount") or 0, "cogs": c}
+            n["sales"] += 1
+            it = items.setdefault(dt.get("sku") or "?", {"sku": dt.get("sku"), "name": dt.get("name") or dt.get("sku"),
+                                                          "units": 0, "revenue": 0.0, "cogs": 0.0})
+            it["units"] += 1
+            it["revenue"] += dt.get("amount") or 0
+            it["cogs"] += c
+        elif k == "supply":
+            add = {"fees": (dt.get("storage") or 0) + (dt.get("fees") or 0)}
+            n["supplies"] += 1
+            n["purchases"] += dt.get("total") or 0
+        elif k == "expire":
+            add = {"expire": dt.get("cost") or 0}
+            n["expires"] += 1
+        elif k == "broken":
+            add = {"refunds": dt.get("refunded") or 0}
+        for kk, v in add.items():
+            tot[kk] += v
+            d[kk] += v
+    for d in [tot] + list(daily.values()):
+        d["gross"] = d["revenue"] - d["cogs"]
+        d["operating"] = d["gross"] - d["expire"] - d["fees"] - d["refunds"]
+        for kk in list(d):
+            d[kk] = round(d[kk])
+    top = sorted(items.values(), key=lambda x: -x["revenue"])[:12]
+    for it in top:
+        it["revenue"], it["cogs"] = round(it["revenue"]), round(it["cogs"])
+        it["profit"] = it["revenue"] - it["cogs"]
+    stock = round(sum(v for u, v in cost.items() if u not in gone))
+    grant = sum((dt.get("credits") or 0) for _, k, dt in rows if k == "grant")
+    return {"ts": int(now), "days": days, "since": int(since), "total": tot,
+            "daily": [dict(v, day=k) for k, v in sorted(daily.items())], "items": top,
+            "counts": dict(n, purchases=round(n["purchases"])), "stock_value": stock, "start_credits": grant,
+            "credits": credits_now(), "ledger": {"seq": st.get("seq", 0), "rows": len(rows), "at": _led["at"],
+                                                  "error": _led["error"]}}
+
+
 def app_key():
     try:
         return (R / ".kit" / "app.key").read_text(encoding="utf-8").strip()
@@ -834,7 +954,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.allowed():
+            if self.path.split("?")[0] == "/analysis":
+                return self.page(401, "<!doctype html><meta charset=utf-8><title>Hermes Shop</title><p style='font:16px system-ui;"
+                                      "padding:24px'>접근 코드가 필요합니다. 터미널에 찍힌 링크(?k=...)로 앱을 한 번 연 뒤 다시 열어 주세요.")
             return self.reply(401, {"error": "this app needs its access code"})
+        if self.path.split("?")[0] == "/analysis":
+            try:
+                return self.page(200, (R / "app" / "analysis.html").read_text(encoding="utf-8"))
+            except OSError:
+                return self.reply(404, {"error": "app/analysis.html is missing"})
+        if self.path.split("?")[0] == "/owner/pnl":
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                days = max(0, min(60, int(q.get("days", ["0"])[0])))
+            except ValueError:
+                return self.reply(400, {"error": "days must be a number"})
+            return self.reply(200, pnl(days))
         if self.path.split("?")[0] == "/owner/dash":
             apply_app_limits()                    # a save from the page shows up on its next read
             return self.reply(200, dict(dash(), limits_error=_app["limits_error"]))
@@ -859,6 +994,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, {"error": "window must be 0..6 hours"})
             return self.reply(200, trace(frm, to))
         self.reply(404, {"error": "not found"})
+
+    def page(self, code, html):
+        body = html.encode()
+        self.send_response(code)
+        self.send_header("content-type", "text/html; charset=utf-8")
+        self.send_header("cache-control", "no-store")
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self):
         if not self.allowed():
@@ -915,6 +1059,8 @@ def tick():
     while True:
         if time.time() - _mkt["at"] >= 60:                 # rank for the app, once a minute
             refresh_market()
+        if time.time() - _led["at"] >= 300:               # our ledger rows for the income statement, every 5 minutes
+            sync_ledger()
         try:
             apply_app_limits()
             materialize_limits()
