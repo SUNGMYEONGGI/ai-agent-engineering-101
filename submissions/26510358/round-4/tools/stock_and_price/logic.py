@@ -236,9 +236,16 @@ def run(args,kit):
   reserved={}
   for x in res:
    if x.get('day')==day and x.get('active'):reserved[x['unit']]=reserved.get(x['unit'],0)+int(x['loss'])
-  allowed=set(args.get('loss_units',[]))|set(reserved)
+  raw_loss_units=args.get('loss_units',[])
+  if isinstance(raw_loss_units,str):raw_loss_units=[raw_loss_units]
+  elif not isinstance(raw_loss_units,(list,tuple,set)):raw_loss_units=[]
+  allowed=set(raw_loss_units)|set(reserved)
+  raw_featured=args.get('featured',[])
+  if isinstance(raw_featured,dict):raw_featured=[raw_featured]
+  elif not isinstance(raw_featured,(list,tuple)):raw_featured=[]
   priority={}
-  for x in args.get('featured',[])+old:priority.setdefault((x['sku'],x['grade']),len(priority))
+  for x in list(raw_featured)+old:
+   if isinstance(x,dict) and x.get('sku') and x.get('grade'):priority.setdefault((x['sku'],x['grade']),len(priority))
   out=[];changed=[];nloss=0;norefs=[];applied=[];rejected=[]
   reported_overstock=harness_overstock(report,groups,now,prev)
   keys=list(dict.fromkeys(list(prev)+list(caps)+list(groups))) if only else sorted(groups,key=lambda k:(priority.get(k,len(priority)),k))
@@ -287,7 +294,7 @@ def run(args,kit):
     extra=max(0,max(0,int(first['cost'])-proceeds(candidate))-reserved.get(first['unit'],0))
     if candidate>=floor(first) or spent+extra<=cap:price=candidate
    prior=old_row.get('price');last=float(old_row.get('price_changed_at') or 0)
-   if isinstance(prior,(int,float)) and prior>0 and price!=prior and tprice is None and not (slow and price<prior) and prior>=low:
+   if isinstance(prior,(int,float)) and prior>0 and price!=prior and tprice is None and not (slow and price<prior):
     if (last and now-last<3600) or abs(price-prior)/prior<.02:
      price=int(prior);applied=[x for x in applied if (x[0],x[1])!=k]
    chosen=[]

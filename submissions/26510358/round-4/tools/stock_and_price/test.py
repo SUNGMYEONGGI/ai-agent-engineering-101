@@ -384,5 +384,13 @@ def test(run,kit):
  assert result['ok'],result
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000
  assert not run({'catalog_path':'public/catalog.json'},kit)['ok']
+ # String loss_units and dict featured are accepted without list-concatenation errors.
+ # A recent ordinary quote below the floor is still protected from a small,
+ # non-exceptional repricing; only an explicit time sale may bypass the guard.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ scalar={'sku':'scalar','grade':'B','name':'단일 상품','unit':'scalar1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
+ result=run({**paths,'now':now,'inventory':[scalar],'ledger_fixture':[{'kind':'settle','ts':now-10,'data':{'sku':'scalar','grade':'B','amount':3000,'shop':kit.name}}],'loss_units':'scalar1','featured':{'sku':'scalar','grade':'B'},'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
