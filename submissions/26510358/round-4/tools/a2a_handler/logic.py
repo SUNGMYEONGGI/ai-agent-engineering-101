@@ -541,6 +541,11 @@ def run(a,k):
    for n,_,want in missing:
     if want:log(wp,{'at':now,'item':n,'text':text})
    r=reply(out,lines,rows,missing,ref,no)
+   issue_info=profile.get('open_issue')
+   if isinstance(issue_info,dict) and issue_info.get('kind')=='refund_due':
+    order=str(issue_info.get('order') or '미확인');amount=issue_info.get('amount');paid=issue_info.get('refunded_at') or issue_info.get('paid_at')
+    note='주문 %s 고장 건, %s credits 환불을 %s.'%(order,amount if isinstance(amount,(int,float)) else '금액 확인 중',str(paid)+'에 보냈습니다' if paid else '확인 중입니다')
+    r['reply']=note+'\n'+r['reply']
   log(lp,{'at':now,'text':text,'data':d,'reply':r['reply'],'response_data':r.get('data'),'task_id':a.get('task_id'),'context_id':a.get('context_id'),'claimed_from':a.get('claimed_from')});return r
  except Exception as e:
   msg='판매 가능한 재고를 확인하지 못해 결제서를 발급하지 않았습니다. 잠시 뒤 다시 문의해 주세요.'

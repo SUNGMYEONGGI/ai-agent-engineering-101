@@ -17,6 +17,16 @@ def test(run,k):
   for c in out:
    assert c['name'] in r['reply'] and c['grade']+'등급' in r['reply'] and str(c['price']) in r['reply'];parts=c['checkout_jwt'].split('.');payload=json.loads(base64.urlsafe_b64decode(parts[1]+'='*((-len(parts[1]))%4)));assert payload['item']==c['sku'] and payload['unit']==c['unit'] and payload['price']==c['price'] and payload['shop_url']==k.shop_url and payload['claim']==c['grade'];assert c['checkout_jwt']==k.sign_jwt(payload,'shop') and k.address('shop')
   return r
+ # one-checkout-per-item: 상품명의 35m×24롤은 주문 수량이 아니다.
+ tissue={'sku':'GTISSUE','name':'크리넥스 3겹 데코&소프트 와이드 35m×24롤','grade':'B','price':5000,'floor_price':4500}
+ items.append(tissue)
+ tissue_units=[{'unit':'u-tissue-'+str(i),'sku':'GTISSUE','name':tissue['name'],'grade':'B','kind':'goods','expires_at':now+10000,'cert':{'cert':{'unit':'u-tissue-'+str(i)},'sig':'fixture'}} for i in range(2)]
+ units.extend(tissue_units);save()
+ one=run(args('크리넥스 3겹 데코&소프트 와이드 35m×24롤 재고 있나요? 결제서 보내주세요',fresh_inventory_fixture={'units':tissue_units}),k)
+ assert len(one['data']['checkouts'])==1 and one['reply'].count(tissue['name'])==1,one
+ two=run(args('크리넥스 2개 주세요',fresh_inventory_fixture={'units':tissue_units}),k)
+ assert len(two['data']['checkouts'])==2,two
+ items.pop();del units[-2:];save()
  packed=[('GW2','[본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩)','food'),('GW500','생수 500mlx20병','food'),('GT35','휴지 35mX24롤','goods')]
  for sku,name,kind in packed:
   uid='u-'+sku;items.append(dict(sku=sku,name=name,grade='B',price=4000,floor_price=3500,units=[uid]));units.append(dict(unit=uid,sku=sku,name=name,grade='B',kind=kind,expires_at=now+10000,cert={'cert':{'unit':uid},'sig':'fixture'}))
@@ -81,6 +91,7 @@ def test(run,k):
  assert '7340' in call('계란 B등급 결제서를 발급하지 마세요',[])['reply']
  assert call('계란 B등급',['G001'],profile_fixture={'bought_before':True})['data']['price']==6973
  call('계란 C등급',[],profile_fixture={'grade_floor':'B'});call('계란 B등급',[],profile_fixture={'refused_words':['계란']})
+ issue_reply=call('계란 B등급',['G001'],profile_fixture={'open_issue':{'kind':'refund_due','order':'o-1','amount':4878}})['reply'].split('\n')[0];assert 'o-1' in issue_reply and '4878' in issue_reply and '보냈습니다' not in issue_reply
  bad=dict(units[0],unit='excluded',cost=8000,expires_at=now+1000);assert call('계란 B등급',['G001'],fresh_inventory_fixture={'units':[bad,units[0]]})['data']['unit']==units[0]['unit']
  assert '판매가를 확인 중' in call('계란 B등급',[],fresh_inventory_fixture={'units':[bad]})['reply']
  items[0]['units'].append('excluded');save();call('계란 B등급',[],fresh_inventory_fixture={'units':[bad]})

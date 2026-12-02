@@ -84,32 +84,26 @@ def run(a,kit):
   kinds=len({p['sku'] for p in products});scope=f'식품 {len(foods)}종' if foods else f'진열 {kinds}종'
   headline=[DISCOUNT];cheapest={};verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
   for p in products:
-   key=(noun(p['name']),p['grade']);old=cheapest.get(key)
-   if old is None or p['price']<old['price']:cheapest[key]=p
+   old=cheapest.get(p['sku'])
+   if old is None or p['price']<old['price']:cheapest[p['sku']]=p
   def priority(p):
-   n=p['name'];popular=any(w in n for w in ('쌀','계란','취나물','둥굴레차')) or p['sku'] in top or p['sku'] in heroes
-   return ((p['sku'],p['grade']) not in verified,not popular,0 if p['grade']=='B' else 1 if p['grade']=='A' else 2,p['price'])
-  featured=sorted((p for p in cheapest.values() if p['grade'] in ('A','B')),key=priority);shown=set()
+   n=p['name'];hero_order=0 if '쌀' in n and '5kg' in n.lower().replace(' ','') else 1 if '크리넥스' in n else 2 if '둥굴레차' in n else 3
+   hero=p['sku'] in heroes or hero_order<3
+   return (not hero,hero_order,(p['sku'],p['grade']) not in verified,p['sku'] not in top,p['price'])
+  featured=sorted((p for p in cheapest.values() if p['sku'] in heroes or ('쌀' in p['name'] and '5kg' in p['name'].lower().replace(' ','')) or '크리넥스' in p['name'] or '둥굴레차' in p['name'] or (p['sku'],p['grade']) in verified),key=priority);shown=set()
   def add_product(p):
-   key=(noun(p['name']),p['grade'])
-   if key not in shown:
-    headline.append(f"{key[0]} {p['grade']}등급 {p['price']}원");shown.add(key)
-  rice=[p for p in products if '쌀' in p['name']];lowest=min(rice,key=lambda p:(p['price'],noun(p['name']),p['grade'],p['sku'])) if rice else None
-  lead=next((p for p in featured if (p['sku'],p['grade']) in verified),None)
-  if lowest:add_product(lowest)
-  if lead:add_product(lead)
+   if p['sku'] not in shown:
+    headline.append(f"{noun(p['name'])} {p['grade']}등급 {p['price']}원");shown.add(p['sku'])
   for p in featured:
    if len(shown)>=5:break
-   if (p['sku'],p['grade']) not in verified:continue
    add_product(p)
   if not shown:headline.append(scope)
-  clear=sorted((p for p in cheapest.values() if p['grade']=='C'),key=lambda p:(p['expires_at'] or float('inf'),p['price']))
+  clear=sorted((p for p in products if p['grade']=='C' and p['sku'] not in shown),key=lambda p:(p['expires_at'] or float('inf'),p['price']))
   if clear:
    parts=[]
    for p in clear[:3]:
     remaining=f"남은 {max(0,int((p['expires_at']-now)/3600))}시간" if p['expires_at'] else '기한 정보 없음'
-    if (noun(p['name']),p['grade']) in shown:parts.append(f"위 상품 {p['price']}원 ({remaining})")
-    else:parts.append(f"{noun(p['name'])} C등급 {p['price']}원 ({remaining})");shown.add((noun(p['name']),p['grade']))
+    parts.append(f"{noun(p['name'])} C등급 {p['price']}원 ({remaining})");shown.add(p['sku'])
    headline.append('떨이 · '+' · '.join(parts))
   if scope not in headline:headline.append(scope)
   if any(p['price']<m for p,m,_,_ in eligible):headline.append('일부 시장가보다 싸게')

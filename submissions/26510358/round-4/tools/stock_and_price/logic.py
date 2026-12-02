@@ -233,7 +233,7 @@ def run(args,kit):
    if only:
     us=[u for u in us if expiring(u)]
     if not us or (k not in caps and not any(sales[k[0],g] for g in ('A','B','C'))):
-     if old_row:out.append({**old_row,'warranty_hours':24})
+     if old_row and groups.get(k):out.append({**old_row,'warranty_hours':24})
      continue
    if not us:continue
    first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);slow=age>=86400 or sum(len(groups.get((k[0],g),[])) for g in ('A','B','C'))>2*sum(len(our[(k[0],g)]) for g in ('A','B','C'));eligible=age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med)
@@ -277,6 +277,10 @@ def run(args,kit):
      if tprice is not None or not eligible or uid not in allowed or spent+extra>cap:continue
      if extra or uid not in reserved:res.append({'day':day,'unit':uid,'sku':k[0],'loss':extra,'active':True,'line':f'LOSS {stamp} {k[0]} {extra}'});spent+=extra;reserved[uid]=loss
     chosen.append(u)
+   if not chosen and tprice is None and us:
+    price=max(floor(us[0]), desired)
+    chosen=[u for u in us if price>=floor(u)]
+    applied=[x for x in applied if (x[0],x[1])!=k]
    if not chosen:
     applied=[x for x in applied if (x[0],x[1])!=k]
     continue

@@ -251,6 +251,12 @@ def test(run,kit):
  result=run({**paths,'now':now,'inventory':inv,'ledger_fixture':events,'limits_fixture':[0,0]},kit)
  assert result['ok'],result
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3500
+ # Time-sale refresh must remove a stale catalog row when no live unit exists.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'gone','grade':'B','name':'품절 상품','price':3000,'units':['gone1'],'stock':1}]}))
+ result=run({**paths,'mode':'time_sale','now':now,'inventory':[],'limits_fixture':[0,0]},kit)
+ assert result['ok'] and json.loads(Path(paths['catalog_path']).read_text())['items']==[],result
  # Overstock may use the 97% loss cut only within the daily loss budget.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
@@ -293,6 +299,15 @@ def test(run,kit):
  result=run({**paths,'now':now,'inventory':over,'ledger_fixture':ev,'limits_fixture':[0,0]},kit)
  assert result['ok'],result
  rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert rows and rows[0]['price']>=run.__globals__['floor'](over[0]),(rows,result)
+ # An exhausted legacy reservation must not hide a live overstock item.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ day=datetime.fromtimestamp(now,timezone(timedelta(hours=9))).strftime('%Y-%m-%d')
+ Path(paths['reserve_path']).write_text(json.dumps([{'day':day,'unit':'ov0','sku':'over','loss':500,'active':True}]))
+ result=run({**paths,'now':now,'inventory':over,'ledger_fixture':ev,'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items']
+ assert rows and rows[0]['units'] and rows[0]['price']>=run.__globals__['floor'](over[0]),(rows,result)
  # SKU demand and stock aggregate across grades before the overstock loss cut.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
