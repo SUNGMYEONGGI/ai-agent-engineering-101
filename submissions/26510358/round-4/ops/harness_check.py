@@ -81,12 +81,16 @@ def jwt_body(tok):
         return {}
 
 
-def stocked_names(catalog):
-    """Names of goods we hold now (GET /api/shops stock x catalog names)."""
+def registered_shop():
+    """Public registration supplies inventory counts and the checkout verification address."""
     try:
-        me = next(x for x in get("/api/shops")["shops"] if x.get("name") == SHOP_NAME)
+        return next(x for x in get("/api/shops")["shops"] if x.get("name") == SHOP_NAME)
     except (StopIteration, KeyError, OSError, ValueError):
-        return []
+        return {}
+
+
+def stocked_names(catalog, shop=None):
+    me = registered_shop() if shop is None else shop
     names = {x["sku"]: x.get("name", "") for x in catalog}
     return [names.get(s, "") for s, n in (me.get("stock") or {}).items() if n]
 
@@ -1189,7 +1193,8 @@ def run(now=None, ledger=None, catalog=None):
     skew = clock_skew()
     ledger = ledger if ledger is not None else ledger_since(86400, now - skew)
     catalog = catalog if catalog is not None else get("/api/catalog")
-    held = stocked_names(catalog) if catalog else []
+    shop = registered_shop()
+    held = stocked_names(catalog, shop) if catalog else []
     out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "replies": replies(now, ledger, held, skew),
            "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog),
            "tokens": tokens_today(now), "shelf": shelf(now, ledger),
@@ -1599,7 +1604,8 @@ def run(now=None, ledger=None, catalog=None):
         importlib.reload(scenario_check)
         import change_control
         importlib.reload(change_control)
-        out["funnel"] = change_control.funnel(now, ledger, SHOP_URL, skew=skew)
+        from checkout_trace import signed_verifier
+        out["funnel"] = change_control.funnel(now, ledger, SHOP_URL, skew=skew, verify=signed_verifier(shop))
         try:     # price history for scenario P-1 (one compact row per tick, last 2 days)
             ph = R / "ops" / "price_history.jsonl"
             rows = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []

@@ -240,7 +240,8 @@ def gate(move, top_task="", now=None):
 
 
 # ---- funnel computed by code (replaces the agent's FUNNEL / WANTED lines) --------------------------------------------
-def funnel(now, ledger, shop_url, skew=0):
+def funnel(now, ledger, shop_url, skew=0, verify=None):
+    import checkout_trace
     hour = [e for e in ledger if 0 <= now - (e["ts"] + skew) <= 3600]
     m = sum(1 for e in hour if e.get("kind") == "settle")
     s = sum(1 for e in hour if e.get("kind") == "settle" and (e.get("data") or {}).get("shop") == shop_url)
@@ -248,10 +249,9 @@ def funnel(now, ledger, shop_url, skew=0):
     day0 = datetime.fromtimestamp(now, kst).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
     today = sum(1 for e in ledger if e.get("kind") == "settle" and day0 <= e["ts"] + skew <= now
                 and (e.get("data") or {}).get("shop") == shop_url)
-    i = c = 0
-    for d in _rows("customers.jsonl", now - 3600):
-        i += 1
-        c += len(((d.get("response_data") or {}).get("checkouts")) or [])
+    messages = [r for r in _rows("customers.jsonl", now - 3600) if (r.get("at") or r.get("ts")) <= now]
+    evidence = checkout_trace.trace(messages, hour, shop_url, verify)
+    i, c = len(messages), evidence["issued"]
     from collections import Counter
     wanted = Counter()
     for d in _rows("wanted.jsonl", now - 86400):
@@ -259,6 +259,7 @@ def funnel(now, ledger, shop_url, skew=0):
         if w:
             wanted[str(w)[:12]] += 1
     out = {"at": time.strftime("%Y-%m-%d %H:%M", time.localtime(now)), "m": m, "i": i, "c": c, "s": s, "today": today,
+           "observed_at": now, "checkout_trace": evidence, "trace_summary": checkout_trace.summary(evidence),
            "wanted": wanted.most_common(5),
            "line": f"FUNNEL {time.strftime('%Y-%m-%d %H:%M', time.localtime(now))} m={m} i={i} c={c} s={s} today={today}"}
     tmp = R / "ops" / "funnel.json.tmp"

@@ -470,6 +470,12 @@ def prepare(body, root, t=None):
         top = state["items"][open_[0]]["text"] if open_ else ""
         block = [x for x in [format_tasks(state["items"], open_, t)] + warnings(exact, same, churn, reset, top)
                  + reread_warnings(rereads(steps, forges)) + [memory_review(root)] if x]
+        funnel = report.get("funnel") or {}
+        if funnel.get("trace_summary") and 0 <= t - funnel.get("observed_at", 0) <= 900:
+            trace = funnel["checkout_trace"]
+            block.append(f"{funnel['trace_summary']}. 등록 지갑 서명·조건 일치 {trace['verified']}장, "
+                         f"검증 실패 {trace['invalid']}장, 조건 불일치 {trace['field_mismatch']}장, "
+                         f"미검증 {trace['unchecked']}장. 정산 0건의 원인은 손님 답장·시장 원장으로 확인하세요.")
         review = report.get("rank_review") or {}
         rank_context = (review.get("status") in ("open", "recovered") and
                         0 <= t - review.get("observed_at", 0) <= 900 and bool(review.get("guidance")))
