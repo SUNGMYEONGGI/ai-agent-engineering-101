@@ -249,6 +249,11 @@ def parse(text,history,profile,items):
    if name!=n and name not in WORDS and product(n,{'name':name}):
     allowed=generic['grades'] & c['grades'];generic['grades'].intersection_update(allowed);c['grades'].intersection_update(allowed)
  if len(req)==1 and selected:
+  prefix=text[:selected[0][0]]
+  wanted,bs,bp=size_constraints(prefix)
+  c=next(iter(req.values()))
+  if wanted:c['sizes'].update(wanted)
+  c['ban_size'].update(bs);c['ban_pack'].update(bp)
   m=re.search(r'(?<![a-z])([ABC])\s*(?:등급|급)\s*(?:이상\s*)?$',text[:selected[0][0]],re.I)
   if m:grade_rule(next(iter(req.values())),m.group(0))
  # Apply explicit grade refusals and storage exclusions even across clauses.
@@ -308,7 +313,7 @@ def match(text,req,items,units,a,k):
 
 def fits(x,u,c):
  x=x or {};name=str(x.get('name') or u.get('name') or '');details=name+' '+str(u.get('storage') or x.get('storage') or '')+' '+str(u.get('pack') or x.get('pack') or '')
- return ((not c.get('min_life_hours') or (stamp(u.get('expires_at'))>0 and stamp(u.get('expires_at'))-time.time()>=c['min_life_hours']*3600)) and (not c.get('warranty_required') or (isinstance(x.get('warranty_hours',0),(int,float)) and x.get('warranty_hours',0)>0)) and u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or bool(c['sizes']&sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or bool(re.search(r'낱개|소량|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-4]\d\d|[1-9]\d)\s*g\b',name,re.I))))
+ return ((not c.get('min_life_hours') or (stamp(u.get('expires_at'))>0 and stamp(u.get('expires_at'))-time.time()>=c['min_life_hours']*3600)) and (not c.get('warranty_required') or (isinstance(x.get('warranty_hours',0),(int,float)) and x.get('warranty_hours',0)>0)) and u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or c['sizes'].issubset(sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or bool(re.search(r'낱개|소량|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-4]\d\d|[1-9]\d)\s*g\b',name,re.I))))
 
 def floor(x,u):
  c=u.get('cost');p=x.get('floor_price',x.get('floor'))
@@ -393,8 +398,8 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
   if low is not None and p<low and not sale:
    reserved_loss=0
    for r in res:
-    if not isinstance(r,dict) or r.get('active') is not True or r.get('day')!=day or type(r.get('loss')) is not int:continue
-    if r.get('unit')==uid and r.get('sku')==u.get('sku'):reserved_loss+=max(0,r['loss'])
+    if not isinstance(r,dict) or r.get('active') is False or r.get('day')!=day or type(r.get('loss')) is not int:continue
+    if r.get('sku')==u.get('sku'):reserved_loss+=max(0,r['loss'])
    cost=u.get('cost')
    if type(cost) not in (int,float) or cost<=0 or reserved_loss < max(0,cost-(p-p//100-210)):continue
   y=dict(x);y['regular_discount']=False

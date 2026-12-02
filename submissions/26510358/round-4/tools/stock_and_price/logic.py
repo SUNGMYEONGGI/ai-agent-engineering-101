@@ -65,16 +65,16 @@ def leader_targets(report,groups,sales,now):
    if med and v<=math.floor(med*.97) and v>=math.ceil(max(floor(u) for u in groups[k])*1.03):out[k]=v
  return out
 
-def harness_targets(report,groups,now):
+def harness_targets(report,groups,now,previous=None):
  if not fresh_report(report,now):return {}
- out={}
+ out={};previous=previous or {}
  for text in report.get('problems',[]):
   if not isinstance(text,str) or not (text.startswith('목표가와') or text.startswith('24시간 넘게 안 팔린')):continue
   body=text.split(':',1)[-1].split('stock_and_price',1)[0]
   for name,grade,old,new in re.findall(r'([^:：,;\n]+?)\s+([ABC])\s+(\d+)\s*→\s*(\d+)',body):
    name=name.strip().rstrip('.');v=int(new)
    if len(name)<4 or v<=0:continue
-   keys=[k for k,us in groups.items() if k[1]==grade and any(name_starts(u.get('name',''),name) for u in us)]
+   keys=[k for k,us in groups.items() if k[1]==grade and (name_starts(previous.get(k,{}).get('name',''),name) or any(name_starts(u.get('name',''),name) for u in us))]
    if len(keys)==1:out[keys[0]]=v
  return out
 
@@ -231,7 +231,7 @@ def run(args,kit):
    if ts>=now-43200:sales[k].append(v)
    if d.get('shop') in (kit.name,kit.shop_url,kit.address('shop')):our[k].append(ts)
   prev={(x['sku'],x['grade']):x for x in old}
-  caps=harness_caps(report,groups,now,prev);targets.update(harness_targets(report,groups,now));targets.update(leader_targets(report,groups,sales,now));stamp=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+32400));day=stamp[:10]
+  caps=harness_caps(report,groups,now,prev);targets.update(harness_targets(report,groups,now,prev));targets.update(leader_targets(report,groups,sales,now));stamp=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+32400));day=stamp[:10]
   cap=max(0,min(int(args.get('max_loss_per_day',30000)),*map(int,limits)));spent=sum(int(x['loss']) for x in res if x.get('day')==day)
   reserved={}
   for x in res:
@@ -286,6 +286,10 @@ def run(args,kit):
     candidate=math.floor(med*.97)
     extra=max(0,max(0,int(first['cost'])-proceeds(candidate))-reserved.get(first['unit'],0))
     if candidate>=floor(first) or spent+extra<=cap:price=candidate
+   prior=old_row.get('price');last=float(old_row.get('price_changed_at') or 0)
+   if isinstance(prior,(int,float)) and prior>0 and price!=prior and tprice is None and not (slow and price<prior) and prior>=low:
+    if (last and now-last<3600) or abs(price-prior)/prior<.02:
+     price=int(prior);applied=[x for x in applied if (x[0],x[1])!=k]
    chosen=[]
    for u in us:
     uid=u['unit'];loss=max(0,int(u['cost'])-proceeds(price))
@@ -308,6 +312,7 @@ def run(args,kit):
    q=chosen[0];live_name=q.get('name') or '';old_name=old_row.get('name') or ''
    display_name=old_name if old_name and (not live_name or name_starts(old_name,live_name) or (len(live_name)<4 and live_name in old_name)) else (live_name or old_name or k[0])
    row={**old_row,'sku':k[0],'grade':k[1],'name':display_name,'category':q.get('category',old_row.get('category','')),'price':price,'stock':len(chosen),'units':[u['unit'] for u in chosen],'expires_at':q.get('expires_at'),'warranty_hours':24}
+   if old_row.get('price')!=price:row['price_changed_at']=now
    if tprice is not None:row['time_sale']=True
    else:row.pop('time_sale',None)
    if tprice is not None and old_row.get('price')!=price:changed.append([k[0],k[1],old_row.get('price'),price])

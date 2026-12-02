@@ -352,6 +352,21 @@ def test(run,kit):
  assert lookup(observed_report,{('reported','B'):short,('other','B'):[{**short[0],'sku':'other'}]},now,{('reported','B'):{'name':'검증된 과잉 상품'},('other','B'):{'name':'검증된 과잉 상품'}})==set()
  assert lookup(observed_report,{('reported','B'):observed,('other','B'):[{**observed[0],'sku':'other'}]},now)==set()
  assert lookup(observed_report,{('reported','B'):observed},now+3600)==set()
+ # A unique old catalog name resolves a fresh harness target despite abbreviated inventory names.
+ target_lookup=run.__globals__['harness_targets']
+ target_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['24시간 넘게 안 팔린 재고 1줄: BADAM 볶음 B 5868→5566. stock_and_price {mode:dynamic}']}
+ target_groups={('fish','B'):[{'name':'멸치'}]}
+ assert target_lookup(target_report,target_groups,now,{('fish','B'):{'name':'BADAM 볶음용 지리멸치'}})=={('fish','B'):5566}
+ assert target_lookup(target_report,{**target_groups,('fish2','B'):[{'name':'멸치'}]},now,{('fish','B'):{'name':'BADAM 볶음용 지리멸치'},('fish2','B'):{'name':'BADAM 볶음용 멸치'}})=={}
+ # A recent ordinary quote is stable and small changes are deferred.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ stable={'sku':'stable','grade':'B','name':'안정 상품','price':3000,'units':['stable1'],'stock':1,'price_changed_at':now-100}
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[stable]}))
+ stable_unit={'sku':'stable','grade':'B','name':'안정 상품','unit':'stable1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
+ stable_event=[{'kind':'settle','ts':now-10,'data':{'sku':'stable','grade':'B','amount':3200,'shop':kit.name}}]
+ result=run({**paths,'now':now,'inventory':[stable_unit],'ledger_fixture':stable_event,'limits_fixture':[0,0]},kit)
+ assert result['ok'] and json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000,result
  # A target below the median cannot undercut normal fresh stock.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
