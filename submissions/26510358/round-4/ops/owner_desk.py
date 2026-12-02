@@ -30,6 +30,7 @@ Sources (all written by the agent through its memory tool, formats fixed in agen
   market     GET /api/board (our rank) and /api/forum?role=shop (posts per shop, last hour), every 5 min in tick()
   logs/llm-shim.jsonl  token usage per model call (the shim reads owner_limits.json's daily_tokens as its cap)
 """
+import http.cookies
 import json
 import urllib.parse
 import os
@@ -803,9 +804,16 @@ def app_key():
 
 class Handler(BaseHTTPRequestHandler):
     def allowed(self):
-        # A plain split: SimpleCookie drops every cookie when one other cookie on the host is malformed.
+        # Parsed as the kit's gate (Starlette) does: every Cookie header (HTTP/2 browsers such as Aside send one per
+        # cookie, and the tunnel passes them on separately), the last value wins, quotes removed. A plain split, since
+        # SimpleCookie drops every cookie when one other cookie on the host is malformed.
         key = app_key()
-        jar = dict(p.strip().split("=", 1) for p in self.headers.get("Cookie", "").split(";") if "=" in p)
+        jar = {}
+        for h in self.headers.get_all("Cookie") or []:
+            for p in h.split(";"):
+                if "=" in p:
+                    k, v = p.split("=", 1)
+                    jar[k.strip()] = http.cookies._unquote(v.strip())
         got = jar.get("miniapp_access", "")
         return bool(key) and secrets.compare_digest(got, key)
 

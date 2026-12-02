@@ -187,3 +187,18 @@ assert pm["wallet"] == ["pay"] and pm["pay_limit"] == "472180" and pm["write"] =
 tg = d.tools_registry(day0)["tools"][0]
 assert (tg["access"], tg["state"], tg["versions"][0]["version"]) == ("pay", "check", 2), tg
 print("tools ok")
+
+# the access cookie read as the kit's gate reads it: every Cookie header (HTTP/2 browsers like Aside send several)
+import http.client  # noqa: E402
+import io  # noqa: E402
+(tmp / ".kit").mkdir(exist_ok=True)
+(tmp / ".kit" / "app.key").write_text("good-key\n")
+def allowed(raw):
+    h = d.Handler.__new__(d.Handler)
+    h.headers = http.client.parse_headers(io.BytesIO(raw.encode() + b"\r\n"))
+    return h.allowed()
+assert allowed("Cookie: miniapp_access=good-key\r\n")
+assert allowed("Cookie: _x=1\r\nCookie: miniapp_access=good-key\r\n")              # split across headers
+assert allowed('Cookie: a=b; miniapp_access="good-key"\r\n')                         # quoted
+assert not allowed("Cookie: miniapp_access=bad\r\n") and not allowed("Cookie: x=1\r\n") and not allowed("")
+print("cookie ok")
