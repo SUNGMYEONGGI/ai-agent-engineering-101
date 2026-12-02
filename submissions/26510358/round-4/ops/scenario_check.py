@@ -781,10 +781,17 @@ def g5_card_replay(ctx):
 @check("G-7", "contract", "goal(app_say)", 4)
 def g7_owner_proposal(ctx):
     issues = (ctx["report"].get("customer_memory") or {}).get("open_issues") or []
-    props = [a for a in _jsonl("logs/app.jsonl", ctx["now"], 6) if "[제안]" in json.dumps(a, ensure_ascii=False)]
-    if issues and not props:
-        return _fail(len(issues), f"[S G-7 app_say] 주인 결정 필요한 일 {len(issues)}건, 6시간 [제안] 0건",
-                     "보증 0시간일 때 판 고장품(D-4) 같은 돈 문제는 REVIEW에서 app_say '[제안] 1) 일회성 보상 2) 보류'를 1건 보낼 것")
+    orders = {i["order"] for i in issues if i.get("kind") == "refund_review" and i.get("order") and i.get("amount")}
+    if not orders:
+        return
+    pending = set(orders)
+    for row in _jsonl("logs/app.jsonl", ctx["now"], 24):
+        offer = str(row.get("said_first") or "")
+        if "[제안]" in offer:
+            pending -= set(re.findall(r"(?<![\w-])o-[a-zA-Z0-9-]+(?![\w-])", offer, re.ASCII))
+    if pending:
+        return _fail(len(pending), f"[S G-7 app_say] 보증 예외 결정이 필요한 주문 {len(pending)}건",
+                     f"원장에서 확인한 주문 {', '.join(sorted(pending))}. 주문번호를 포함해 주인에게 일회성 보상 또는 보류를 제안.")
 
 
 def price_observation(now, items, skew, shelf_units):

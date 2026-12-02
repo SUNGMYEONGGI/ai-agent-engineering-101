@@ -31,6 +31,30 @@ COMPLAIN = re.compile(r"환불\s?(?:해\s?주|받|요청|안 |못 |해야|부탁
                       r"|(?:지난번|저번|전에|여기서|산|샀던|샀는데|구매한)[^.?!]{0,15}고장")
 NOT_COMPLAIN = re.compile(r"환불 문의가 아니|환불[^.?!]{0,6}아니라")
 CUSTOMER = re.compile(r"-[0-9a-f]{4}$")     # market customers are "이름-xxxx"; other names are shops (B2B), kept out of memory
+OTHER_SHOP = re.compile(r"(?:다른|타)\s*(?:가게|상점|매장|판매처|곳)(?:에서|의|에선|에)\s*")
+OUR_SHOP = re.compile(r"여기(?:서|에서)|이\s*(?:가게|상점|매장)에서|헤르메스|Hermes\s*Shop|보내주신", re.I)
+ORDER = re.compile(r"(?<![\w-])o-[a-zA-Z0-9-]+(?![\w-])", re.ASCII)
+REFUND_REQUEST = re.compile(r"환불\s*(?:해\s*주|요청|부탁|못\s*받)|(?:구매한|샀던|주문한).{0,35}돌려\s*주")
+TERMS = re.compile(r"불량\s*시|(?:불량|고장)\s*(?:일\s*경우|나면|날\s*때)|환불\s*요청\s*(?:방법|절차|조건)")
+
+
+def complaint_text(text):
+    """Keep the buyer's claim about our transaction, including a direct request for refund service."""
+    owner, relevant, claimed = None, [], False
+    for clause in re.split(r"[.!?。\n]+|[,;]\s*|(?=여기서|이 가게에서|헤르메스|Hermes Shop)", text):
+        if OTHER_SHOP.search(clause):
+            owner = "other"
+            continue
+        if OUR_SHOP.search(clause):
+            owner = "ours"
+        if owner == "other" or not clause.strip() or NOT_COMPLAIN.search(clause) or TERMS.search(clause):
+            continue
+        relevant.append(clause.strip())
+        if REFUND_REQUEST.search(clause):
+            claimed = True
+        if (owner == "ours" or ORDER.search(clause)) and COMPLAIN.search(clause):
+            claimed = True
+    return ". ".join(relevant) if claimed else ""
 
 
 def run(now=None):
@@ -72,12 +96,13 @@ def run(now=None):
         if isinstance(at, (int, float)) and now - at <= 48 * 3600 and not cos:
             p["missed"] = p.get("missed", 0) + 1      # asked us and left without a checkout
         if isinstance(at, (int, float)) and at:
-            bad = bool(COMPLAIN.search(text)) and not NOT_COMPLAIN.search(text)
+            claim = complaint_text(text)
+            bad = bool(claim)
             kind = "complaint" if bad else ("missed" if not cos else "ask")
             if bad and complaints[who] and at - complaints[who][-1][0] < 6 * 3600:
                 kind = "ask"                          # same grievance repeated: kept as a claim, not counted again
             if bad:
-                complaints[who].append((at, text))
+                complaints[who].append((at, claim))
             ev[who].append((at, kind, ""))
             p["_last_text"], p["_bad"] = at, bad
         for w in REFUSE.findall(text):

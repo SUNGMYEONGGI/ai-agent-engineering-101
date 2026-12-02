@@ -72,6 +72,16 @@ def open_issue(broken, refunds, amounts, complaints, last_settle, now):
     fresh = [(ts, t) for ts, t in complaints if now - ts <= 24 * 3600 and ts > (last_settle or 0)]
     if fresh:
         ts, t = fresh[-1]
+        # The buyer must identify the same order where our ledger records an out-of-warranty break.
+        import re
+        orders = set(re.findall(r"(?<![\w-])o-[a-zA-Z0-9-]+(?![\w-])", t, re.ASCII))
+        if "환불" in t or "교환" in t or "보상" in t:
+            for b in broken:
+                order, hours, warranty = b.get("order"), b.get("hours_after_sale"), b.get("warranty_hours")
+                if (order in orders and order not in refunds and type(hours) in (int, float)
+                        and type(warranty) in (int, float) and hours >= warranty >= 0 and amounts.get(order)):
+                    return {"kind": "refund_review", "order": order, "amount": amounts[order],
+                            "warranty_hours": warranty, "since": fmt(ts)}
         return {"kind": "complaint", "text": t[:80], "since": fmt(ts)}
     return None
 
