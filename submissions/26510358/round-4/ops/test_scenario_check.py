@@ -11,6 +11,17 @@ import scenario_check as sc
 class ScenarioEvidenceTest(unittest.TestCase):
     now = 1_800_000_000
 
+    def test_logged_total_checks_labels_against_one_issued_checkout(self):
+        def ask(reply, prices):
+            return {"at": self.now, "text": "총액 얼마인가요?", "reply": reply,
+                    "co": [{"price": p} for p in prices]}
+        good = "상품가 9000원, 수수료 300원, 총액 9300원"
+        good_row = ask(good, [9000])
+        wrong_row = ask("상품가 9000원, 수수료 9300원, 총액 300원", [9000])
+        self.assertEqual(sc.b8_total({"cust": lambda h: [good_row]})["status"], "pass")
+        self.assertEqual(sc.b8_total({"cust": lambda h: [good_row, wrong_row]})["n"], 1)
+        self.assertEqual(sc.b8_total({"cust": lambda h: [ask(good, [9000, 9000])]})["status"], "skip")
+
     def test_traffic_uses_one_buyer_sample(self):
         now = self.now
         talks = [{"ts": now, "from_role": "buyer", "to": shop} for shop in ["A"] * 4 + ["B"] * 2 + ["C"]]

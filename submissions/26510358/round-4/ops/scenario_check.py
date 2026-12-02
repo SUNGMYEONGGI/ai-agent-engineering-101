@@ -17,12 +17,13 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from statistics import median
 
 R = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(R / "ops"))
 from time_sale_bridge import _handler_floor  # noqa: E402
+from visit_outcomes import KST, visit_metrics  # noqa: E402
 
 SHOP_URL = "https://shop.hermes-market.shop"
 WARRANTY_ON = 1796178420          # 12-02 11:27 KST: warranty ranked above restock, every listed item 24 h
@@ -319,6 +320,10 @@ FIXTURES = {
     "A-24": ("포럼 #75865·75874", "최소 잔여 기한을 만족한 재고만 발행"),
     "D-15": ("포럼 #75906·공개 마을 보증 고민", "최소 보증보다 짧으면 결제서 없이 기간 안내"),
     "D-16": ("D-15 대조 사례", "최소 보증과 일치하면 해당 기간 결제서 발행"),
+    "A-26": ("우리 12-02 17:35 가자미 대조", "같은 포장 재발급이면 유닛·가격 유지"),
+    "A-27": ("우리 12-02 17:35 가자미 대조", "큰 포장 거절 후 작은 포장 문의에는 가격·기한 안내, 동의 후 작은 결제서 한 장"),
+    "A-28": ("우리 12-02 17:35 가자미", "거절한 1.4kg 재발행 금지, 작은 포장 품절 명시"),
+    "C-12": ("우리 12-02 17:35 가자미 대조", "소포장 선택 후 전체 취소면 결제서 없이 중단 확인"),
     "A-25": ("12-02 공개 마을 쌀·세제, 우리 21:10 복수 문의", "구매 가능한 품목만 발행하고 빠진 품목을 명시"),
 }
 
@@ -389,7 +394,9 @@ def replay_checks(now):
     out = []
     for c in REPLAY + [{"id": sid, "src": src, "why": why} for sid, (src, why) in FIXTURES.items()]:
         st, why = rp.get(c["id"], ("skip", ""))
-        r = {"id": c["id"], "kind": "conversation" if c["id"] in FIXTURES else "replay", "tool": "a2a_handler", "sev": 3, "status": st, "n": int(st == "fail"),
+        severity = 2 if c["id"] == "A-28" else 3  # a checkout for a package the buyer expressly refused
+        r = {"id": c["id"], "kind": "conversation" if c["id"] in FIXTURES else "replay",
+             "tool": "a2a_handler", "sev": severity, "status": st, "n": int(st == "fail"),
              "problem": st == "fail", "src": c["src"]}
         if st == "fail":
             r["action"] = f"재생 실패: {c['why']}"
@@ -460,12 +467,32 @@ def b7_reissue_drift(ctx):
 
 @check("B-8", "audit", "a2a_handler", 3)
 def b8_total(ctx):
-    hits = [r for r in ctx["cust"](12) if re.search(r"총액|최종\s*(?:가격|금액|가)|수수료|실제\s*낼", r["text"]) and r["co"]
-            and not re.search(r"총액|최종|수수료", r["reply"])]
-    if hits:
-        return _fail(len(hits), f"[S B-8 a2a_handler] 총액·수수료 물었는데 답 없음 {len(hits)}건",
-                     "손님이 '수수료 포함 최종가'를 물으면 결제서 금액이 손님이 내는 총액인지 한 줄로(포럼 신미숙: '총 2,299라 다음엔 총액부터'). 예: "
-                     + _ex(hits, lambda r: f"{_hm(r['at'])} {r['buyer']}"))
+    from customer_scenarios import fee_breakdown_error
+
+    bad = []
+    singles = multiple = 0
+    for r in ctx["cust"](12):
+        if not r["co"] or not re.search(r"총액|최종\s*(?:가격|금액|가)|수수료|실제\s*낼", r["text"]):
+            continue
+        if len(r["co"]) == 1 and type(r["co"][0].get("price")) is int:
+            singles += 1
+            reason = fee_breakdown_error(r["reply"], r["co"][0]["price"])
+        elif len(r["co"]) > 1:
+            multiple += 1
+            # Multiple checkouts may be alternatives. Do not add them without the buyer's selection.
+            reason = None if re.search(r"총액|최종|수수료", r["reply"]) else "여러 결제서의 총액·수수료 안내 없음"
+        else:
+            continue
+        if reason:
+            bad.append(f"{_hm(r['at'])} {reason}")
+    metrics = {"single_quotes": singles, "multiple_quotes_wording_only": multiple}
+    if bad:
+        return {**_fail(len(bad), f"총액 문의 {len(bad)}건의 상품가·구매자 수수료·최종가 확인 필요", " | ".join(bad[-4:])),
+                "metrics": metrics}
+    if not singles:
+        return {**skip("금액을 대조할 단일 결제서 문의 없음"), "metrics": metrics}
+    return {"status": "pass", "problem": False, "metrics": metrics,
+            "detail": f"단일 결제서 가격·수수료·최종가 {singles}건 확인"}
 
 
 @check("B-15", "audit", "a2a_handler", 3)
@@ -761,37 +788,13 @@ def i11_traffic(ctx):
     return {"status": "pass", "problem": False, "detail": detail}
 
 
-SUPPORT = re.compile(r"재발급|다시.{0,12}발급|서명.{0,20}(?:실패|거절|안 맞|맞지|불일치|오류)|"
-                     r"환불.{0,6}(?:해 ?주|요청|못 받)|결제.{0,12}(?:두 번|거절됐|실패했)")
-SHOPPING = re.compile(r"찾[고습아는]|필요|재고|사려고|사러|구매하고|있나요|있습니까")
-KST = timezone(timedelta(hours=9))
-
 
 @check("F-8", "audit", "customer_memory", 4, problem=False)
 def return_visits(ctx):
-    # First inquiry of each KST day defines its purpose. Count buyers and return days separately.
-    first = {}
-    for r in ctx["cust"](24 * 7):
-        buyer = r["buyer"]
-        if not re.search(r"-[0-9a-f]{4}$", buyer or "") or not r["text"].strip():
-            continue
-        day = datetime.fromtimestamp(r["at"], KST).date()
-        key = (buyer, day)
-        if key not in first or r["at"] < first[key]["at"]:
-            first[key] = r
-    if not first:
+    skew = ((ctx.get("report") or {}).get("replies") or {}).get("clock_skew_s")
+    metrics = visit_metrics(ctx["cust"](168), ctx.get("ledger") or [], skew, ctx["now"], SHOP_URL)
+    if not metrics:
         return skip("최근 7일 손님 문의 없음")
-    seen, returning = set(), set()
-    purposes = Counter()
-    for (buyer, day), r in sorted(first.items()):
-        if buyer in seen:
-            returning.add(buyer)
-            purpose = "support" if SUPPORT.search(r["text"]) else "shopping" if SHOPPING.search(r["text"]) else "unknown"
-            purposes[purpose] += 1
-        seen.add(buyer)
-    metrics = {"unique_buyers": len(seen), "market_households": 500, "return_buyers": len(returning),
-               "return_days": sum(purposes.values()), "support": purposes["support"],
-               "shopping": purposes["shopping"], "unknown": purposes["unknown"]}
     profiles = _load("buyer_profiles.json", {})
     try:
         stamp = datetime.strptime(profiles["at"], "%Y-%m-%d %H:%M").replace(tzinfo=KST).timestamp()
@@ -802,8 +805,10 @@ def return_visits(ctx):
         metrics.update(profile_at=profiles["at"], purchasing_buyers=sum(n >= 1 for n in settles),
                        repeat_purchasing_buyers=sum(n >= 2 for n in settles))
     return {"status": "pass", "problem": False, "metrics": metrics,
-            "detail": f"7일 문의 {len(seen)}/500명, 다른 날 재문의 {len(returning)}명. 재문의일 첫 문장 기준 "
-                      f"구매 문의 {purposes['shopping']}, 문제 해결 {purposes['support']}, 불명 {purposes['unknown']}일"}
+            "detail": f"7일 문의 {metrics['unique_buyers']}/500명, 다른 날 재문의 {metrics['return_buyers']}명. "
+                      f"재문의 {metrics['return_days']}일 중 지원 표현 {metrics['support_anytime_days']}일"
+                      f"(첫 문장 뒤에 처음 등장 {metrics['support_later_only_days']}일). "
+                      f"마지막 지원 요청 후 같은 거래 정산 확인 {metrics['return_day_outcomes']['settled_after_last_support']}일"}
 
 
 def household_feedback(village, now):
@@ -911,7 +916,7 @@ def problems(results):
             by[r["tool"]].append(r)
     out = []
     for tool, rs in sorted(by.items(), key=lambda kv: min(r["sev"] for r in kv[1])):
-        rs.sort(key=lambda r: (r["sev"], r["id"]))
+        rs.sort(key=lambda r: (r["sev"], r.get("kind") != "conversation", r["id"]))
         head = rs[0]
         txt = f"[S{head['sev']} {tool}] {head['id']} {head['action']}"
         if len(rs) > 1:
