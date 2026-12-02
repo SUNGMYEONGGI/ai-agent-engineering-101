@@ -15,7 +15,10 @@ Long-term memory ideas used (see notes in the commit):
 
 Event = (ts, kind, note). kind in WEIGHTS.
 """
+import re
 import time
+
+ORDER = re.compile(r"(?<![\w-])o-[a-zA-Z0-9-]+(?![\w-])", re.ASCII)
 
 DECAY_PER_HOUR = 0.985          # persona_mind feelings: x0.985 per village day, 1 village day = 1 real hour
 WEIGHTS = {
@@ -52,7 +55,9 @@ def claims(complaints, broken, refunds, now):
     refunded, expired when nothing confirms it within CLAIM_TTL. until is set when the claim stops being open."""
     out = []
     for ts, text in sorted(complaints):
-        b = next((x for x in broken if 0 <= ts - x["ts"] <= 72 * 3600), None)
+        orders = set(ORDER.findall(text))
+        candidates = [x for x in broken if 0 <= ts - x["ts"] <= 72 * 3600 and (not orders or x["order"] in orders)]
+        b = candidates[0] if len(candidates) == 1 else None
         c = {"since": fmt(ts), "text": text[:80], "status": "unverified", "until": None}
         if b:
             c["status"], c["order"] = "verified", b["order"]
@@ -73,9 +78,8 @@ def open_issue(broken, refunds, amounts, complaints, last_settle, now):
     if fresh:
         ts, t = fresh[-1]
         # The buyer must identify the same order where our ledger records an out-of-warranty break.
-        import re
-        orders = set(re.findall(r"(?<![\w-])o-[a-zA-Z0-9-]+(?![\w-])", t, re.ASCII))
-        if "환불" in t or "교환" in t or "보상" in t:
+        orders = set(ORDER.findall(t))
+        if len(orders) == 1 and any(word in t for word in ("환불", "교환", "보상")):
             for b in broken:
                 order, hours, warranty = b.get("order"), b.get("hours_after_sale"), b.get("warranty_hours")
                 if (order in orders and order not in refunds and type(hours) in (int, float)

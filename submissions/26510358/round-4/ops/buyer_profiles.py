@@ -29,11 +29,10 @@ FLOOR = re.compile(r"([AB])\s?등급\s?이상")
 # "불량 시 교환·환불 조건" and "환불 문의가 아니라" are questions about terms, not grievances (11-28 전정순)
 COMPLAIN = re.compile(r"환불\s?(?:해\s?주|받|요청|안 |못 |해야|부탁)|불량(?:품)?(?:이었|이에요|이네|이라)|돌려 ?주"
                       r"|(?:지난번|저번|전에|여기서|산|샀던|샀는데|구매한)[^.?!]{0,15}고장")
-NOT_COMPLAIN = re.compile(r"환불 문의가 아니|환불[^.?!]{0,6}아니라")
+NOT_COMPLAIN = re.compile(r"환불\s*(?:문의|요청|신청)?\s*(?:하는\s*(?:게|건|것이))?[은는이가]?\s*(?:아니|아닙)|환불[^.?!]{0,6}아니라")
 CUSTOMER = re.compile(r"-[0-9a-f]{4}$")     # market customers are "이름-xxxx"; other names are shops (B2B), kept out of memory
 OTHER_SHOP = re.compile(r"(?:다른|타)\s*(?:가게|상점|매장|판매처|곳)(?:에서|의|에선|에)\s*")
 OUR_SHOP = re.compile(r"여기(?:서|에서)|이\s*(?:가게|상점|매장)에서|헤르메스|Hermes\s*Shop|보내주신", re.I)
-ORDER = re.compile(r"(?<![\w-])o-[a-zA-Z0-9-]+(?![\w-])", re.ASCII)
 REFUND_REQUEST = re.compile(r"환불\s*(?:해\s*주|요청|부탁|못\s*받)|(?:구매한|샀던|주문한).{0,35}돌려\s*주")
 TERMS = re.compile(r"불량\s*시|(?:불량|고장)\s*(?:일\s*경우|나면|날\s*때)|환불\s*요청\s*(?:방법|절차|조건)")
 
@@ -52,7 +51,7 @@ def complaint_text(text):
         relevant.append(clause.strip())
         if REFUND_REQUEST.search(clause):
             claimed = True
-        if (owner == "ours" or ORDER.search(clause)) and COMPLAIN.search(clause):
+        if (owner == "ours" or cm.ORDER.search(clause)) and COMPLAIN.search(clause):
             claimed = True
     return ". ".join(relevant) if claimed else ""
 

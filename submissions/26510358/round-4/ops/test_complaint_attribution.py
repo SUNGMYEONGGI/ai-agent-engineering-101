@@ -11,7 +11,7 @@ class ComplaintAttributionTest(unittest.TestCase):
     def test_other_shop_shopping_and_signature_report(self):
         for message in ("보증 여부도 알려주세요. 지난번 다른 가게에서 산 게 몇 시간 만에 고장 나서 확인하고 살게요.",
                         "지난번 산 게 고장 나서 새 제품을 알아보는 중이에요.",
-                        "여기서 구매하면 고장 날 때 환불 요청 방법이 어떻게 되나요?"):
+                        "여기서 구매하면 고장 날 때 환불 요청 방법이 어떻게 되나요?", "환불 요청은 아닙니다. 새 제품이 있나요?"):
             self.assertEqual(buyer_profiles.complaint_text(message), "")
         signature = "보내주신 결제서가 가게 지갑 서명과 맞지 않아 결제할 수 없어요. 다시 발급해주세요."
         self.assertEqual(buyer_profiles.complaint_text(signature), "")
@@ -31,6 +31,8 @@ class ComplaintAttributionTest(unittest.TestCase):
         self.assertEqual((issue["kind"], issue["order"], issue["amount"]), ("refund_review", "o-123", 5000))
         for text in ("환불해 주세요.", "환불 원합니다. 주문 o-1234"):
             self.assertEqual(customer_memory.open_issue(broken, {}, amounts, [(100, text)], None, 101)["kind"], "complaint")
+        self.assertEqual(customer_memory.claims([(100, "환불 원합니다. 주문 o-1234")], broken, {}, 101)[0]["status"],
+                         "unverified")
         self.assertEqual(customer_memory.open_issue([dict(broken[0], warranty_hours=24)], {}, amounts, [], None, 101)["kind"], "refund_due")
 
     def test_owner_decision_only_for_unproposed_verified_exception(self):
