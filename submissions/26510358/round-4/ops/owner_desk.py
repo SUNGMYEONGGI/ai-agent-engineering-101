@@ -46,6 +46,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import rank_review
 
 R = Path(os.environ.get("DESK_ROOT") or Path(__file__).resolve().parent.parent)   # round-4; DESK_ROOT for a preview
 PORT = int(os.environ.get("DESK_PORT", "8801"))
@@ -384,6 +385,8 @@ def refresh_market(now=None, board=None, forum=None, talks=None):
             hist = (hist + [[int(now), me["rank"]]])[-20000:]   # every change since the desk started (was 50)
             RANKS.parent.mkdir(exist_ok=True)
             RANKS.write_text(json.dumps(hist), encoding="utf-8")
+        if me and isinstance(board, dict):
+            rank_review.record(R, now, board.get("round"), SHOP_NAME, ranked, hist)
     _mkt.update(at=int(now), rank=me and me["rank"], of=len(ranked), history=thin(hist, 400), error="", talks=count_talks(talks, now),
                 forum={"ours": posts.get(SHOP_NAME, 0), "top": [{"shop": k, "n": v} for k, v in top]})
     return _mkt

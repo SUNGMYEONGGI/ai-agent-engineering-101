@@ -1590,6 +1590,9 @@ def run(now=None, ledger=None, catalog=None):
     except Exception as e:
         out["problems"].append(f"harness_check 시나리오 점검 오류 {type(e).__name__}: {e}"[:160])
     out["problems"] = persistence(out["problems"], now)
+    import rank_review
+    out["rank_review"] = rank_review.review(R, now, ledger, out["replies"].get("clock_skew_s"))
+    out["rank_review"]["action"] = rank_review.action(out["rank_review"], out)
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 90:   # 60 put the shop to sleep 17:26-21:00 on 11-29 with 39M left
         out["problems"].append(f"오늘 모델 토큰 {tk['used']:,} / 상한 {tk['cap']:,} ({tk['pct']}%): 작업 모드를 끝내고 1200 s 이상 잠들 것")
