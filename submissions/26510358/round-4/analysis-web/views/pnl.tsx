@@ -1,0 +1,227 @@
+'use client';
+// 손익: KPIs, then daily results (8 cols) next to the loss summary (4 cols), the item table the day selection filters,
+// the waterfall as 손익 상세, and the calculation basis. Shopify-style drill-down: the waste summary opens the ledger rows.
+import React from 'react';
+import {Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
+import {useDesk, useRoute} from '@/lib/store';
+import {dayLabel, dayShort, hhmm, md, mdD, num, pct, sgn, short, today, won, cn} from '@/lib/util';
+import {Badge, Button, Card, Count, DataTable, ErrorLine, Fold, KV, Kpi, N, Note, Raw, Row, Search, Section, Seg, Select, Skeleton, Sub, Td, Toolbar} from '@/components/ui';
+import {AX, FilterPill, GRID, Legend, Tip} from '@/components/chart';
+import {PageHead, Stale, WithDetail, refocus} from '@/components/shell';
+
+const PERIODS: [string, string][] = [['1', '오늘'], ['7', '7일'], ['0', '라운드 전체']];
+const prevName = (d: string) => (d === '1' ? '어제' : `직전 ${d}일`);
+const skuName = (x: any) => (x.name && x.name !== x.sku ? x.name : '이름 미확인 상품 (판매 기록 없음)');
+const SORTS: [string, string][] = [['rev', '매출순'], ['profit', '이익순'], ['loss', '손실순'], ['margin', '마진순']];
+
+export default function Pnl() {
+  const {st, go} = useRoute();
+  const P = useDesk('pnl?days=' + st.d), D = useDesk(st.day ? 'pnl?day=' + st.day : null);
+  const p = P.data && P.data.days === +st.d ? P.data : null;                         // another period: show loading, not old numbers
+  const src = st.day ? (D.data && D.data.day === st.day ? D.data : null) : p;
+  const per = PERIODS.find(x => x[0] === st.d)![1];
+  const close = () => { const s = st.sel; go({sel: ''}, true); refocus(s) };
+  const det = p && src && st.sel ? detail(st.sel, src, st.day ? dayLabel(st.day) : per) : null;
+  return <WithDetail detail={det && det.body} title={det && det.title} onClose={close}>
+    <div className="grid gap-5">
+      <PageHead title="손익" desc={p ? `${per}${p.since ? ` · ${mdD(p.since)}부터` : ''} · 단위 크레딧` : '단위 크레딧'}
+        asOf={p ? (p.ledger?.at ? `원장 ${hhmm(p.ledger.at)} 기준` : '원장 동기화 전') : ''} onRefresh={() => { P.reload(); D.reload() }} busy={P.loading}
+        right={<Seg label="기간" value={st.d} options={PERIODS} onChange={d => go({d, day: '', sel: ''}, true)} />} />
+      <Stale entries={[P]} onRetry={P.reload} />
+      {!p ? (P.error ? <ErrorLine error={P.error} onRetry={P.reload} /> : <Skeleton rows={8} />) : <Body p={p} src={src} D={D} per={per} />}
+    </div>
+  </WithDetail>;
+}
+
+function Body({p, src, D, per}: {p: any; src: any; D: any; per: string}) {
+  const {st, go} = useRoute();
+  const t = p.total, pv = st.d !== '0' && p.prev && p.prev.revenue > 0 ? p.prev : null;
+  const delta = (k: string, good = 1) => {
+    if (!pv) return null;
+    const d = t[k] - pv[k];
+    return <>{prevName(st.d)} {won(pv[k])} 대비 <b className={cn('font-medium', d * good > 0 && 'text-success', d * good < 0 && 'text-destructive')}>{d ? sgn(d) : '변화 없음'}</b></>;
+  };
+  const opex = t.expire + t.fees + t.refunds;
+  return <>
+    <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <Kpi lead label="영업이익" value={won(t.operating)} tone={t.operating < 0 ? 'neg' : 'pos'} sub={<>영업이익률 {pct(t.operating, t.revenue)}{pv && <><br />{delta('operating')}</>}</>} />
+      <Kpi label="매출" value={won(t.revenue)} sub={<>판매 {num(p.counts.sales)}건{pv && <><br />{delta('revenue')}</>}</>} />
+      <Kpi label="매출총이익" value={won(t.gross)} tone={t.gross < 0 ? 'neg' : undefined} sub={<>매출총이익률 {pct(t.gross, t.revenue)}{pv && <><br />{delta('gross')}</>}</>} />
+      <Kpi label="폐기 손실" value={won(t.expire)} sub={<>{num(p.counts.expires)}번 · 매출의 {pct(t.expire, t.revenue)}{pv && <><br />{delta('expire', -1)}</>}</>}
+        onClick={p.counts.expires ? () => go({sel: 'waste'}, true) : undefined} on={st.sel === 'waste'} />
+    </div>
+    <p className="-mt-1 text-xs text-muted-foreground tnum">
+      재고 자산 <b className="font-medium text-foreground">{won(p.stock_value)}</b> (매입가 기준) · 지갑 잔액 <b className="font-medium text-foreground">{p.credits != null ? won(p.credits) : '-'}</b>
+      {p.start_credits ? ` (시작 ${won(p.start_credits)})` : ''} · {hhmm(p.ts)} 현재
+    </p>
+    <div className="grid gap-4 xl:grid-cols-12">
+      <Card className="xl:col-span-8" title="일별 실적" desc="막대를 누르면 아래 상품 표가 그날로 좁혀집니다"
+        action={<div className="flex flex-wrap items-center gap-2">
+          <Select label="날짜 선택" value={st.day} onChange={day => go({day, sel: ''}, true)} options={[['', '날짜 선택'], ...p.daily.map((d: any) => [d.day, dayLabel(d.day)] as [string, string])]} />
+          <Seg label="지표" value={st.m} options={[['op', '영업이익'], ['rev', '매출']]} onChange={m => go({m})} />
+        </div>}>
+        {p.daily.length ? <Daily days={p.daily} m={st.m} sel={st.day} onPick={day => go({day: day === st.day ? '' : day, sel: ''}, true)} /> : <Note>기록이 없습니다.</Note>}
+      </Card>
+      <Card className="xl:col-span-4" title="손실 구성 요약" desc={`${per}, 크레딧`}>
+        <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm tnum">
+          <dt>매출</dt><dd className="text-right">{won(t.revenue)}</dd>
+          <dt className="text-muted-foreground">매출원가</dt><dd className="text-right text-muted-foreground">−{num(t.cogs)}</dd>
+          <dt className="border-t pt-2 font-medium">매출총이익</dt><dd className="border-t pt-2 text-right font-medium">{won(t.gross)}</dd>
+          <dt className="text-muted-foreground">폐기 손실</dt><dd className="text-right text-destructive">−{num(t.expire)}</dd>
+          <dt className="text-muted-foreground">보관·수수료</dt><dd className="text-right text-muted-foreground">−{num(t.fees)}</dd>
+          {t.refunds ? <><dt className="text-muted-foreground">보증 환불</dt><dd className="text-right text-muted-foreground">−{num(t.refunds)}</dd></> : null}
+          <dt className="border-t pt-2 font-semibold">영업이익</dt><dd className={cn('border-t pt-2 text-right font-semibold', t.operating < 0 && 'text-destructive')}>{won(t.operating)}</dd>
+        </dl>
+        {opex > 0 && <div className="mt-4 grid gap-1.5">
+          <div className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <span className="bg-destructive" style={{width: pct(t.expire, opex, 2)}} /><span className="bg-zinc-400" style={{width: pct(t.fees, opex, 2)}} /><span className="bg-zinc-300" style={{width: pct(t.refunds, opex, 2)}} />
+          </div>
+          <Note>영업비용 {num(opex)} 중 폐기 손실 {pct(t.expire, opex, 0)}, 보관·수수료 {pct(t.fees, opex, 0)}{t.refunds ? `, 보증 환불 ${pct(t.refunds, opex, 0)}` : ''}</Note>
+        </div>}
+        {p.counts.expires > 0 && <Button className="mt-4 w-full" onClick={() => go({sel: 'waste'}, true)}>폐기 내역 {num(p.counts.expires)}건 보기</Button>}
+      </Card>
+    </div>
+    <Card title="상품별 손익" desc={st.day ? dayLabel(st.day) : per} bodyClass="grid gap-3"
+      action={st.day ? <FilterPill label={`${dayShort(st.day)}만 보기`} onClear={() => go({day: ''}, true)} /> : undefined}>
+      {src ? <Items all={src.items} /> : D.error ? <ErrorLine error={D.error} onRetry={D.reload} /> : <Skeleton rows={5} />}
+    </Card>
+    <Card title="손익 상세" desc={`${per} 워터폴, 크레딧. 폐기 손실 막대를 누르면 폐기 내역이 열립니다`}>
+      {t.revenue || opex ? <Waterfall t={t} onWaste={() => go({sel: 'waste'}, true)} /> : <Note>이 기간에 판매나 비용 기록이 없습니다.</Note>}
+    </Card>
+    <Basis p={p} per={per} />
+  </>;
+}
+
+function Daily({days, m, sel, onPick}: {days: any[]; m: string; sel: string; onPick: (d: string) => void}) {
+  const td = today(), key = m === 'rev' ? 'revenue' : 'operating';
+  const color = (d: any) => (m === 'rev' ? 'var(--chart-us)' : d.operating < 0 ? 'var(--chart-loss)' : 'var(--chart-us)');
+  const Tick = ({x, y, payload}: any) => <g transform={`translate(${x},${y})`}>
+    <text dy={12} textAnchor="middle" fontSize={12} fill={payload.value === sel ? 'var(--foreground)' : 'var(--muted-foreground)'} fontWeight={payload.value === sel ? 600 : 400}>{dayShort(payload.value)}</text>
+    {payload.value === td && <text dy={26} textAnchor="middle" fontSize={11} fill="var(--muted-foreground)">집계 중</text>}
+  </g>;
+  return <div className="grid gap-2">
+    <div className="h-[260px]">
+      <ResponsiveContainer>
+        <BarChart data={days} margin={{top: 8, right: 4, left: 4, bottom: 8}} onClick={(e: any) => e?.activeLabel && onPick(e.activeLabel)}>
+          <CartesianGrid {...GRID} />
+          <XAxis dataKey="day" {...AX} tick={<Tick />} height={34} interval={0} />
+          <YAxis {...AX} width={44} tickFormatter={short} />
+          <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.5} />
+          <Tooltip cursor={{fill: 'var(--muted)'}} content={<Tip title={l => `${dayLabel(l)}${l === td ? ' · 집계 중' : ''}`} rows={d => [['매출', won(d.revenue), 'var(--chart-us)'], ['영업이익', won(d.operating), d.operating < 0 ? 'var(--chart-loss)' : 'var(--chart-us)'], ['판매', num(d.sales ?? d.units ?? 0) + '건']].filter(r => r[1] !== '0건') as any} />} />
+          <Bar dataKey={key} radius={[3, 3, 3, 3]} maxBarSize={36} className="cursor-pointer">
+            {days.map(d => <Cell key={d.day} fill={color(d)} fillOpacity={d.day === td ? 0.4 : sel && d.day !== sel ? 0.35 : 1} />)}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+    <Legend items={m === 'rev' ? [['매출', 'var(--chart-us)'], ['오늘 (집계 중)', 'var(--chart-us)', true]] : [['영업이익', 'var(--chart-us)'], ['영업손실', 'var(--chart-loss)'], ['오늘 (집계 중)', 'var(--chart-us)', true]]} />
+  </div>;
+}
+
+function Waterfall({t, onWaste}: {t: any; onWaste: () => void}) {
+  const st: [string, string, number, string][] = [['rev', '매출', t.revenue, 'start'], ['cogs', '매출원가', -t.cogs, 'minus'], ['gross', '매출총이익', t.gross, 'sub'],
+    ['expire', '폐기 손실', -t.expire, 'minus'], ['fees', '보관·수수료', -t.fees, 'minus'], ...(t.refunds ? [['ref', '보증 환불', -t.refunds, 'minus'] as [string, string, number, string]] : []),
+    ['op', '영업이익', t.operating, 'total']];
+  let run = 0;
+  const data = st.map(([k, l, v, type]) => { const a = type === 'minus' ? run : 0, b = type === 'minus' ? run + v : v; run = b; return {k, l, v, type, range: [Math.min(a, b), Math.max(a, b)]} });
+  const fill = (d: any) => d.k === 'expire' ? 'var(--chart-loss)' : d.type === 'minus' ? 'var(--chart-cost)' : d.type === 'sub' ? 'var(--chart-sub)' : d.type === 'total' && d.v < 0 ? 'var(--chart-loss)' : 'var(--chart-us)';
+  return <div className="grid gap-2">
+    <div className="h-[280px]">
+      <ResponsiveContainer>
+        <BarChart data={data} margin={{top: 8, right: 4, left: 4, bottom: 0}} onClick={(e: any) => e?.activePayload?.[0]?.payload.k === 'expire' && t.expire && onWaste()}>
+          <CartesianGrid {...GRID} />
+          <XAxis dataKey="l" {...AX} interval={0} />
+          <YAxis {...AX} width={44} tickFormatter={short} />
+          <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.5} />
+          <Tooltip cursor={{fill: 'var(--muted)'}} content={<Tip rows={d => [[d.type === 'minus' ? '차감' : d.type === 'sub' ? '중간 합계' : d.type === 'total' ? '최종' : '금액', d.type === 'minus' ? '−' + num(-d.v) : won(d.v)],
+            ...(d.k === 'expire' ? [['', '눌러서 폐기 내역 보기']] : [])] as any} />} />
+          <Bar dataKey="range" radius={[3, 3, 3, 3]} maxBarSize={64}>{data.map(d => <Cell key={d.k} fill={fill(d)} className={d.k === 'expire' ? 'cursor-pointer' : ''} />)}</Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+    <Legend items={[['매출·영업이익', 'var(--chart-us)'], ['중간 합계', 'var(--chart-sub)'], ['차감', 'var(--chart-cost)'], ['폐기 손실', 'var(--chart-loss)']]} />
+  </div>;
+}
+
+function Items({all}: {all: any[]}) {
+  const {st, go} = useRoute();
+  const q = st.q.trim().toLowerCase();
+  const rows = all.filter(x => (!q || (x.name + ' ' + x.sku).toLowerCase().includes(q)) && (!st.loss || x.profit < 0));
+  const m = (x: any) => (x.revenue ? x.profit / x.revenue : -Infinity);
+  rows.sort(st.s === 'profit' ? (a, b) => b.profit - a.profit : st.s === 'loss' ? (a, b) => a.profit - b.profit : st.s === 'margin' ? (a, b) => m(b) - m(a) : (a, b) => b.revenue - a.revenue);
+  const mx = Math.max(1, ...all.map(x => Math.abs(x.profit))), losers = all.filter(x => x.profit < 0).length;
+  const open = (id: string) => go({sel: st.sel === id ? '' : id}, true);
+  return <>
+    <Toolbar count={<Count shown={rows.length} total={all.length} unit="개" filtered={!!(q || st.loss)} onReset={() => go({q: '', loss: ''})} />}>
+      <Search value={st.q} onChange={q => go({q})} placeholder="상품 검색" />
+      <Select label="정렬" value={st.s} options={SORTS} onChange={s => go({s})} />
+      <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-dashed px-2.5 text-[13px] font-medium text-muted-foreground has-checked:border-solid has-checked:border-primary has-checked:bg-accent has-checked:text-accent-foreground">
+        <input type="checkbox" className="accent-[var(--primary)]" checked={!!st.loss} onChange={e => go({loss: e.target.checked ? '1' : ''})} />적자 상품만 {losers}
+      </label>
+    </Toolbar>
+    {!all.length ? <Note>이 기간에 팔린 상품이 없습니다.</Note> :
+      <DataTable head={[['상품'], ['판매', 'text-right'], ['매출', 'text-right'], ['매출원가', 'text-right hidden md:table-cell'], ['매출총이익', 'text-right'], ['이익률', 'text-right']]}
+        empty={<>조건에 맞는 상품이 없습니다. <Button variant="link" onClick={() => go({q: '', loss: ''})}>필터 초기화</Button></>}>
+        {rows.map(x => <Row key={x.sku} id={'item:' + x.sku} sel={st.sel} onOpen={open}>
+          <Td className="min-w-[220px]"><span className="font-medium">{x.name}</span><Sub mono>{x.sku}</Sub></Td>
+          <Td className={N}>{num(x.units)}</Td>
+          <Td className={N}>{won(x.revenue)}</Td>
+          <Td className={cn(N, 'hidden text-muted-foreground md:table-cell')}>{won(x.cogs)}</Td>
+          <Td className={cn(N, x.profit < 0 && 'text-destructive')}>
+            {won(x.profit)}
+            <span className="relative mt-1.5 block h-1 w-24 ml-auto rounded-full bg-muted" aria-hidden>
+              <i className={cn('absolute top-0 h-full rounded-full', x.profit < 0 ? 'bg-destructive' : 'bg-primary')}
+                style={{[x.profit < 0 ? 'right' : 'left']: '50%', width: (50 * Math.abs(x.profit) / mx).toFixed(1) + '%'}} />
+            </span>
+          </Td>
+          <Td className={cn(N, x.profit < 0 && 'text-destructive')}>{pct(x.profit, x.revenue)}</Td>
+        </Row>)}
+      </DataTable>}
+    <Note>매출총이익 = 매출 − 매출원가. 상품별 영업비용 배분 데이터가 없어 상품별 영업이익은 표시하지 않습니다. 막대는 가운데가 0입니다.</Note>
+  </>;
+}
+
+function Basis({p, per}: {p: any; per: string}) {
+  const {st} = useRoute(), L = p.ledger || {};
+  return <details className="rounded-lg border bg-card px-5 py-4 text-sm">
+    <summary className="cursor-pointer font-semibold">계산 기준</summary>
+    <div className="mt-3"><KV rows={[
+      ['기간', <>{per}{p.since ? `: ${mdD(p.since)}부터` : ': 라운드 시작부터'} 지금까지 (현지 시각 자정 기준){st.d !== '0' ? `. 비교는 ${prevName(st.d)}, 직전 기간 매출이 있을 때만 표시` : ''}</>],
+      ['단위', '크레딧 (시장 안에서 쓰는 화폐. 원화가 아닙니다)'],
+      ['매출', '우리 가게 정산(settle) 금액의 합'],
+      ['매출원가', '팔린 단위 하나하나의 매입가 (그 단위를 들여온 공급 기록의 총액 ÷ 수량)'],
+      ['영업비용', '폐기 원가(expire) + 공급 때 낸 보관료·수수료 + 보증 환불(broken)'],
+      ['제외', '모델 토큰 비용 (크레딧이 아님), 아직 안 팔린 재고의 매입액 (비용이 아니라 재고 자산)'],
+      ['데이터', <>시장 공개 원장 {num(L.rows)}행 (seq {num(L.seq)}까지){L.at ? `, ${md(L.at)} 동기화` : ''}. 오늘은 아직 집계 중입니다.
+        {L.error && <span className="text-warning"> 마지막 동기화 오류: {L.error}</span>}{L.rows === 0 && ' 현황 서버가 원장을 처음 읽는 중이면 몇 분 뒤에 채워집니다.'}</>],
+    ]} /></div>
+  </details>;
+}
+
+function detail(id: string, src: any, per: string): {title: string; body: React.ReactNode} | null {
+  if (id === 'waste') {
+    const tot = src.waste.reduce((a: number, w: any) => a + w.cost, 0);
+    return {title: `폐기 내역 · ${per}`, body: <>
+      <KV rows={[['폐기 원가', `${num(tot)} 크레딧`], ['폐기 횟수', `${num(src.counts.expires)}번`], ['상품 수', `${src.waste.length}개`]]} />
+      <Section title="상품별">{src.waste.length ? <ul className="divide-y text-sm">{src.waste.map((w: any) =>
+        <li key={w.sku} className="flex gap-3 py-2"><span className="min-w-0 flex-1">{skuName(w)}<Sub mono>{w.sku}</Sub></span><span className="tnum whitespace-nowrap">{num(w.units)}개 · <span className="text-destructive">−{num(w.cost)}</span></span></li>)}</ul>
+        : <Note>이 기간에 폐기가 없습니다.</Note>}</Section>
+      <Section title={`원장 기록 (최근 ${src.waste_rows.length}건)`}><ul className="divide-y text-sm">{src.waste_rows.map((r: any, i: number) =>
+        <li key={i} className="flex gap-3 py-2"><time className="w-20 shrink-0 text-xs text-muted-foreground tnum">{md(r.ts)}</time>
+          <span className="min-w-0 flex-1">{r.skus.map(skuName).join(', ')}<Fold label="단위 ID"><Raw>{r.units.join('\n')}</Raw></Fold></span>
+          <span className="tnum text-destructive">−{num(r.cost)}</span></li>)}</ul></Section>
+    </>};
+  }
+  if (id.startsWith('item:')) {
+    const sku = id.slice(5), x = src.items.find((i: any) => i.sku === sku), w = src.waste.find((i: any) => i.sku === sku);
+    if (!x) return {title: '상품', body: <Note>이 기간에 이 상품의 판매가 없습니다.</Note>};
+    return {title: x.name, body: <>
+      <Section title={`${per} 손익`}><KV rows={[['판매', `${num(x.units)}개`], ['매출', won(x.revenue)], ['매출원가', won(x.cogs)],
+        ['매출총이익', <span className={cn(x.profit < 0 && 'text-destructive')}>{won(x.profit)} ({pct(x.profit, x.revenue)})</span>],
+        ['평균 판매가', won(x.revenue / x.units)], ['평균 매입가', won(x.cogs / x.units)]]} /></Section>
+      <Section title="같은 기간 폐기">{w ? <p className="text-sm">{num(w.units)}개, 원가 {num(w.cost)} 크레딧 (마지막 {md(w.last)})</p> : <Note>없습니다.</Note>}</Section>
+      <Section title="식별자"><p className="font-mono text-xs">{sku}</p></Section>
+    </>};
+  }
+  return null;
+}
