@@ -56,7 +56,7 @@ def h1_loss_reservations(now):
     units = _load("ops/shelf_units.json", {}).get("units") or {}
     res = [r for r in _load("loss_reservations.json", []) if isinstance(r, dict)]
     day = time.strftime("%Y-%m-%d", time.gmtime(now + 32400))
-    bad = []
+    bad, expected = [], []
     for x in items:
         if x.get("time_sale") or not isinstance(x.get("price"), int):
             continue
@@ -71,6 +71,9 @@ def h1_loss_reservations(now):
             ok = any(r.get("grade") == x.get("grade") and r.get("price") == p and type(r.get("loss")) is int and r["loss"] >= low - p for r in rows)
             if not ok:
                 total = sum(int(r.get("loss") or 0) for r in rows)
+                # stock_and_price's own loss: cost - proceeds(price), proceeds = p - p//100 - 210 (tools/stock_and_price)
+                if total >= max(0, int(c) - (p - p // 100 - 210)):
+                    expected.append(f"{str(x.get('name'))[:16]} {x.get('grade')} {p}")
                 lacks = sorted({f for r in rows for f in ("grade", "price") if f not in r})
                 bad.append({"item": f"{str(x.get('name'))[:16]} {x.get('grade')} {p}", "unit": uid, "need": low - p,
                             "rows": len(rows), "loss_sum": total, "lacks": lacks})
@@ -80,11 +83,13 @@ def h1_loss_reservations(now):
                     + (f" ({','.join(b['lacks'])} 없음)" if b["lacks"] else "") for b in bad[:4])
     return {"id": "H-1", "tool": "a2a_handler", "n": len(bad), "items": [b["item"] for b in bad],
             "action": f"[S H-1 a2a_handler] 손실가 진열 {len(bad)}개 결제서 0: 오늘 예약 loss 합계로 허용할 것",
-            "detail": "원인은 이름 매칭이 아님. stock_and_price는 loss_reservations.json에 grade·price 없이 값을 내릴 때마다 증분 행(loss=추가분)을 씀. "
-                      "a2a_handler decide()는 grade·price가 있고 loss>=하한-판매가인 한 행만 받아서 전부 거절하고 '판매가를 확인 중'이라 답함. "
-                      "a2a_handler를 다시 forge: 같은 unit·sku·오늘(day)·active 행들의 loss 합계 >= floor-price면 허용, grade·price는 행에 있을 때만 비교. "
-                      "test.py에 '# loss-reservation-sum' 주석과 함께 assert: 하한 6297·가격 4821 계란 유닛에 grade·price 없는 행 loss 1000+500 → 결제서 1장, "
-                      "합 1000 → 결제서 없음. 손님 답에는 '판매가 확인 중' 대신 '오늘은 이 가격에 팔 수 없습니다'. 지금: " + ev}
+            "expected": expected,
+            "detail": "원인은 이름 매칭이 아님. 두 도구의 손실 정의가 다름: stock_and_price는 loss_reservations.json에 grade·price 없이 "
+                      "값을 내릴 때마다 증분 행(loss=추가분)을 쓰고, 그 손실은 cost-(p-p//100-210). a2a_handler는 grade·price가 같은 행에 "
+                      "loss>=floor-p(floor엔 원가 0.5%가 더 붙음)를 요구해서 합쳐도 늘 몇 크레딧 모자람(v80도 price==p·grade 비교가 남아 7개 그대로). "
+                      "a2a_handler를 다시 forge: 같은 unit·sku·오늘·active 행의 loss 합계 >= max(0, cost-(p-p//100-210))면 허용, "
+                      "행의 grade·price는 비교하지 말 것. test.py '# loss-reservation-sum': cost 5994·p 4861 유닛, grade·price 없는 행 1186+245 → 결제서 1장, "
+                      "1186만 → 없음. 손님 답은 '판매가 확인 중' 대신 '오늘은 이 가격에 팔 수 없습니다'. 하네스가 forge 때 이 상품들이 결제서를 받는지 확인함. 주의: 계란 C가 팔리게 되면 shelf_probe 사례 12-01 10:54(손님이 'B등급 7,118원' 지정)에서 C를 먼저 내서 forge가 막힘: 손님이 등급을 말하면 그 등급 유닛을 good 정렬 맨 앞에(시나리오 A-8). 지금: " + ev}
 
 
 def h4_price_targets(now):
