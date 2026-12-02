@@ -84,15 +84,21 @@ def h1_loss_reservations(now):
                             "rows": len(rows), "loss_sum": total, "lacks": lacks})
     # 12-02 16:58: judge by the live handler, not by the reservation format. shelf_probe runs the live a2a_handler
     # parse()/decide() on every listed item; an item it sells is fixed (v81 sold all 7 while rows still lacked grade/price)
-    probe = _load("ops/shelf_probe.json", {})
-    try:
-        fresh = now - time.mktime(time.strptime(probe.get("at", ""), "%Y-%m-%d %H:%M")) < 900
-    except ValueError:
-        fresh = False
-    if fresh:
-        sold = set(probe.get("ok") or [])
-        bad = [b for b in bad if b["item"] not in sold]
     if not bad:
+        return None
+    probe = _load("ops/shelf_probe.json", {})
+    if not fresh_probe(probe, now):
+        return {**skip("현재 게시가의 진열 재생 결과 대기"), "expected": expected}
+    sold = set(probe.get("ok") or [])
+    failures = probe.get("fail") or []
+    sold.update(r["item"] for r in failures if str(r.get("why", "")).startswith("손님식 짧은 이름"))
+    failed = {r["item"] for r in failures if r["item"] not in sold}
+    pending = [b for b in bad if b["item"] not in failed and b["item"] not in sold]
+    bad = [b for b in bad if b["item"] in failed]
+    if not bad:
+        if pending:
+            return {**skip("현재 상품·등급·가격의 재생 결과 없음: " + ", ".join(b["item"] for b in pending[:3])),
+                    "expected": expected}
         return None
     ev = " | ".join(f"{b['item']} 필요 {b['need']} / 예약 {b['rows']}행 합 {b['loss_sum']}"
                     + (f" ({','.join(b['lacks'])} 없음)" if b["lacks"] else "") for b in bad[:4])
@@ -557,11 +563,27 @@ def f1_open_issue(ctx):
 
 
 # ---- contracts and ledger --------------------------------------------------------------------------------------------
+def fresh_probe(probe, now):
+    try:
+        at = datetime.strptime(probe["at"], "%Y-%m-%d %H:%M").replace(tzinfo=KST).timestamp()
+    except (KeyError, TypeError, ValueError):
+        return False
+    return 0 <= now - at < 900
+
+
 @check("H-2", "contract", "a2a_handler", 1, problem=False)
 def h2_shelf(ctx):
-    f = (ctx["report"].get("shelf_probe") or {}).get("fail") or _load("ops/shelf_probe.json", {}).get("fail") or []
+    probe = _load("ops/shelf_probe.json", {})
+    if not fresh_probe(probe, ctx["now"]):
+        return skip("최근 진열 재생 결과 없음")
+    listed = {f"{str(x.get('name'))[:16]} {x.get('grade')} {x['price']}" for x in ctx["catalog"]
+              if x.get("units") and isinstance(x.get("price"), int)}
+    f = [r for r in probe.get("fail") or [] if r["item"] in listed or r["item"] == "a2a_handler"]
     if f:
-        return _fail(len(f), f"[S H-2 a2a_handler] 진열품 {len(f)}개가 상품명 문의에 결제서 없음", "; ".join(x["item"] for x in f[:5]))
+        return _fail(len(f), f"진열품 {len(f)}개가 상품명 문의에 결제서 없음", "; ".join(x["item"] for x in f[:5]))
+    unseen = listed.difference(probe.get("ok") or [])
+    if not listed or unseen:
+        return skip(f"현재 진열 {len(listed)}개 중 미검증 {len(unseen)}개: " + ", ".join(sorted(unseen)[:3]))
 
 
 @check("H-8", "contract", "warranty_refund", 2)

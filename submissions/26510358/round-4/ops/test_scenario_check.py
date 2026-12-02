@@ -35,6 +35,17 @@ class ScenarioEvidenceTest(unittest.TestCase):
         self.assertEqual([metrics[k] for k in ("unique_buyers", "return_buyers", "return_days", "support", "shopping")],
                          [1, 1, 1, 1, 0])
 
+    def test_shelf_price_change_waits_for_a_matching_probe(self):
+        observed = sc.datetime.fromtimestamp(self.now, sc.KST).strftime("%Y-%m-%d %H:%M")
+        ctx = {"now": self.now, "catalog": [{"name": "쌀", "price": 3000, "grade": "B", "units": ["u1"]}]}
+        probe = {"at": observed, "ok": [], "fail": [{"item": "쌀 B 3500", "why": "어제 가격"}]}
+        with patch.object(sc, "_load", return_value=probe):
+            self.assertEqual(sc.h2_shelf(ctx)["status"], "skip")
+            probe["ok"].append("쌀 B 3000")
+            self.assertIsNone(sc.h2_shelf(ctx))
+            probe["fail"].append({"item": "쌀 B 3000"})
+            self.assertEqual(sc.h2_shelf(ctx)["n"], 1)
+
     def test_feedback_only_latest_attributed_per_household(self):
         def feeling(name, shop, age, positive):
             return dict(name=name, feeling_about=shop, feeling_at=self.now - age, feeling_good=positive)
