@@ -404,11 +404,17 @@ def replay_checks(now):
                  "action": f"핸들러를 불러오지 못함: {type(e).__name__}", "detail": str(e)[:200]}]
     out = []
     for c in REPLAY + [{"id": sid, "src": src, "why": why} for sid, (src, why) in FIXTURES.items()]:
-        st, why = rp.get(c["id"], ("skip", ""))
+        st, why, *evidence = rp.get(c["id"], ("skip", ""))
         severity = 2 if c["id"] in {"A-28", "A-31"} else 3  # an explicitly refused package or item
+        blocked_sale = (c["id"] == "B-19" and st == "fail" and evidence
+                        and evidence[0].get("payable_selected_units") == 0)
+        if blocked_sale:
+            severity = 1
         r = {"id": c["id"], "kind": "conversation" if c["id"] in FIXTURES else "replay",
              "tool": "a2a_handler", "sev": severity, "status": st, "n": int(st == "fail"),
              "problem": st == "fail", "src": c["src"]}
+        if blocked_sale:
+            r["metrics"] = evidence[0]
         if st == "fail":
             r["action"] = f"재생 실패: {c['why']}"
             r["detail"] = (f"근거 {c['src']}: {why}. a2a_handler를 다시 forge, test.py에 이 사례를 "

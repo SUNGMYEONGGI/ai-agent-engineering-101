@@ -158,6 +158,22 @@ def buyer_choice_error(data):
         return "선택한 결제서를 손님 buy가 사용하는 data.checkout_jwt로 제공해야 함"
 
 
+def selected_buy_block(data, key, kit):
+    """Follow household buy({agent}) after the in-stock item's explicit selection in B-19."""
+    token = data.get("checkout_jwt")
+    receipt = data if data.get("sig_seller") else data.get("receipt")
+    if not token and isinstance(receipt, dict) and receipt.get("sig_seller"):
+        return None  # the ACP receipt path needs its own check before calling this sale blocked
+    sku, _, grade, price, _, _ = GOODS[key]
+    wanted = {"unit": "u-" + key, "item": sku, "claim": grade, "price": price}
+    signed = kit.signed.get(token) if isinstance(token, str) else None
+    if signed and all(signed.get(k) == v for k, v in wanted.items()):
+        return None
+    reason = "missing" if not token else "wrong_item_or_terms" if signed else "invalid_signature"
+    return {"buyer_checkout": reason, "selected_unit": wanted["unit"], "selected_price": price,
+            "resolved_unit": (signed or {}).get("unit"), "payable_selected_units": 0}
+
+
 def reply_error(sid, reply, checkouts, turn=1):
     if sid == "B-18":
         choose = re.search(r"(?:선택|지정|고르|골라|먼저.{0,15}(?:상품|품목)|어느\s*(?:상품|품목))", reply)
@@ -244,8 +260,14 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None):
         if result.get("ok") is False:
             return "fail", f"{n}번째 응대 오류 {result.get('error')}"
         reply = result["reply"]
-        checkouts = (result.get("data") or {}).get("checkouts", [])
+        data = result.get("data") or {}
+        checkouts = data.get("checkouts", [])
         got = [c["unit"] for c in checkouts]
+        if sid == "B-19" and n == len(steps) and len(expected) == 1 and expiry.get(expected[0], 0) > time.time():
+            block = selected_buy_block(data, expected[0], kit)
+            if block:
+                return ("fail", f"{n}번째 '{sentence}' → 발행 {got}, 공식 buy(agent)로 선택한 유닛 구매 가능 0건 "
+                        f"({block['buyer_checkout']}, 기대 {block['selected_unit']}, 선택 {block['resolved_unit']})", block)
         if got != ["u-" + k for k in expected]:
             return "fail", f"{n}번째 문의 '{sentence}': 기대 {expected}, 발행 {got}"
         if sid in {"B-18", "B-19"}:

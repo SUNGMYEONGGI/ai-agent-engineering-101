@@ -1,8 +1,10 @@
 """Deliberately wrong replies must not pass the same checks as the normal buyer conversations."""
 import re
 import unittest
+from unittest.mock import patch
 
 import customer_scenarios as scenarios
+import scenario_check
 
 
 class BuyerReplyTest(unittest.TestCase):
@@ -46,6 +48,26 @@ class BuyerReplyTest(unittest.TestCase):
         self.assertIsNone(scenarios.buyer_choice_error({"checkouts": [egg], **egg}))
         self.assertIsNotNone(scenarios.reply_error("B-18", "원하는 품목을 골라 주세요. 지금 buy에 가게 이름만 쓰세요.", [rice, egg]))
         self.assertIsNone(scenarios.reply_error("B-18", "먼저 살 상품을 골라 주세요. 한 장을 받으면 buy에 가게 이름만 쓰세요.", [rice, egg]))
+
+    def test_s1_requires_an_unpayable_final_selection(self):
+        kit = scenarios.FixtureKit()
+        kit.signed["egg"] = {"unit": "u-eggB", "item": "EGG", "price": 7200, "claim": "B"}
+        kit.signed["rice"] = {"unit": "u-rice", "item": "RICE", "price": 9000, "claim": "B"}
+        missing = scenarios.selected_buy_block({"checkouts": [{"checkout_jwt": "egg"}]}, "eggB", kit)
+        self.assertEqual(missing["buyer_checkout"], "missing")
+        self.assertEqual(scenarios.selected_buy_block({"checkout_jwt": "rice"}, "eggB", kit)["resolved_unit"], "u-rice")
+        self.assertEqual(scenarios.selected_buy_block({"checkout_jwt": "corrupt"}, "eggB", kit)["buyer_checkout"], "invalid_signature")
+        self.assertIsNone(scenarios.selected_buy_block({"checkout_jwt": "egg"}, "eggB", kit))
+        self.assertIsNone(scenarios.selected_buy_block({"receipt": {"sig_seller": "other path"}}, "eggB", kit))
+        for sid, replay, expected in [
+            ("B-19", ("fail", "final choice", missing), 1),
+            ("B-19", ("fail", "first turn did not offer both"), 3),
+            ("B-19", ("pass", "paid selection available"), 3),
+            ("B-18", ("fail", "missing instructions"), 3),
+        ]:
+            with self.subTest(sid=sid, result=replay[0]), patch.object(scenario_check, "replay", return_value={sid: replay}):
+                row = next(r for r in scenario_check.replay_checks(0) if r["id"] == sid)
+                self.assertEqual(row["sev"], expected)
 
     def test_grade_and_missing_basket_item(self):
         self.assertIsNone(scenarios.reply_error("A-9", "C등급 계란은 없고 B등급만 있습니다.", []))
