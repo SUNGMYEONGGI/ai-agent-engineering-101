@@ -74,6 +74,8 @@ class MarketLoopTest(unittest.TestCase):
         review = {"status": "open", "during": {"expired_cost": 4267, "sales_after_fees_and_cost": 39}}
         report = {"restock": [{"name": "요거트", "verdict": "매입 중지", "held_now": 3}]}
         self.assertIn("요거트", rank_review.action(review, report))
+        report["excess_stock"] = [{"name": "그릭요거트", "held": 3, "target": 0}]
+        self.assertIn("그릭요거트 3개(목표 0)", rank_review.action(review, report))
         self.assertEqual(rank_review.action({"status": "recovered"}, report), "")
 
     def test_block_history_counts_halts_separately_without_assigning_a_forge(self):

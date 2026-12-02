@@ -696,7 +696,7 @@ def demand_targets(now, ledger, catalog):
         return {}
 
 
-def overstock():
+def overstock_items():
     """12-01 22:00: SKUs we hold 2+ above the demand target (ops/demand_signal.json), with the storage they burn per
     hour, so the agent sells them first (time sale, forum pitch) and stops buying them."""
     try:
@@ -709,11 +709,19 @@ def overstock():
     for r in d.get("rows") or []:
         x = stock.get(r["sku"], 0) - r["target"]
         if x >= 2:
-            over.append((x * r["unit_cost"] * 0.005, f"{r['name'][:14]} {stock[r['sku']]}개(목표 {r['target']})"))
-    over.sort(reverse=True)
+            over.append({"sku": r["sku"], "name": r["name"], "held": stock[r["sku"]], "target": r["target"],
+                         "estimated_hourly_storage": x * r["unit_cost"] * 0.005})
+    return sorted(over, key=lambda item: item["estimated_hourly_storage"], reverse=True)
+
+
+def overstock(over=None):
+    if over is None:
+        over = overstock_items()
     if not over:
         return []
-    return [f"수요 예측보다 많이 보유(시간당 보관료 약 {int(sum(c for c, _ in over))}): " + ", ".join(t for _, t in over[:5])
+    storage = int(sum(r["estimated_hourly_storage"] for r in over))
+    lines = [f"{r['name'][:14]} {r['held']}개(목표 {r['target']})" for r in over[:5]]
+    return [f"수요 예측보다 많이 보유(시간당 보관료 약 {storage}): " + ", ".join(lines)
             + " → 이 SKU는 매입 말고 먼저 팔 것(포럼 답글, 12시간 내 만료분은 타임세일)"]
 
 
@@ -1164,6 +1172,7 @@ def run(now=None, ledger=None, catalog=None):
            "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog),
            "tokens": tokens_today(now), "shelf": shelf(now, ledger),
            "notes": notes_health(), "learning": learning(), "tool_use": tool_use()}
+    out["excess_stock"] = overstock_items()
     p = out["replies"]
     out["problems"] = [x for x in [
         p.get("checkout_for_gone_unit") and f"팔렸거나 상한 상품으로 결제서 {p['checkout_for_gone_unit']}건",
@@ -1179,7 +1188,7 @@ def run(now=None, ledger=None, catalog=None):
         out["tools"]["chains"] and "도구가 이전 버전을 불러 씀: " + ", ".join(out["tools"]["chains"]),
         out["tools"]["pay_outside_guard"] and "pay_guard 밖 송금 코드: " + ", ".join(out["tools"]["pay_outside_guard"]),
         out["memory"]["over_3000"] and f"notes.md {out['memory']['notes_chars']}자 (3,000자 넘으면 앞부분이 잘림)",
-    ] if x] + agent_limits_check(now) + big_payments(now) + overstock()
+    ] if x] + agent_limits_check(now) + big_payments(now) + overstock(out["excess_stock"])
     sh, buy = out["shelf"], [r["item"] for r in out["restock"] if r.get("price_caps") and r["verdict"].startswith("매입:")]
     if buy and (sh["hours_since_restock"] is None or sh["hours_since_restock"] >= 6):
         out["problems"].append(f"{sh['hours_since_restock']}시간째 매입 없음, 매입 판정 품목: {', '.join(buy[:4])} (다음 공급창에 pay_guard로)")

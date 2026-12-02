@@ -118,7 +118,8 @@ def action(review, report):
     if margin is not None and during.get("expired_cost", 0) > max(0, margin):
         held = [str(r.get("name") or r.get("item")) for r in report.get("restock") or []
                 if r.get("held_now", 0) > 0 and "매입 중지" in str(r.get("verdict", ""))]
-        stock = ", ".join(held[:3]) or "목표를 초과한 상품"
+        excess = [f"{r['name']} {r['held']}개(목표 {r['target']})" for r in report.get("excess_stock") or []]
+        stock = ", ".join((excess or held)[:3]) or "목표를 초과한 상품"
         return (f"폐기 원가가 판매 이익보다 큽니다. {stock}의 추가 매입을 보류하고 보유 재고와 일치하는 문의부터 응대하세요. "
                 "다음 점검에서 순위와 함께 정산 건수·판매 이익·폐기 원가 변화를 확인하세요.")
     return "현재 재현되는 첫 고객·진열 문제를 처리하고 다음 점검에서 해당 시나리오와 정산 변화를 확인하세요."
