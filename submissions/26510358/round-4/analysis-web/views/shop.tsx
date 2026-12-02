@@ -116,8 +116,15 @@ function Sales({d}: {d: any}) {
           <div className="grid grid-cols-3 divide-x rounded-lg border">{ours.map(([k, l]: any) =>
             <div key={k} className="px-3 py-3"><div className="text-xs text-muted-foreground">우리 {l}</div><div className="mt-1 text-2xl font-semibold tnum">{num(f[k])}</div></div>)}</div>
           <div className="flex items-baseline justify-between rounded-lg bg-muted px-3 py-2.5 text-sm"><span className="text-muted-foreground">시장 전체 정산</span><b className="font-semibold tnum">{num(f.m)}건</b></div>
-          <Note>각 수치는 따로 센 건수입니다. 같은 문의를 단계별로 이은 퍼널이 아니어서 단계 간 비율은 표시하지 않습니다.
-            {f.blocked && ` 에이전트 기록: '${(Object.fromEntries(d.stages))[f.blocked] || f.blocked}' 단계에서 막힘.`}</Note>
+          <div className="flex items-baseline justify-between text-sm"><span className="text-muted-foreground">오늘 우리 가게 정산{f.stale && <Badge tone="warn" className="ml-2">갱신 지연</Badge>}</span>
+            <b className="font-semibold tnum">{f.today == null ? '집계 대기' : num(f.today) + '건'}</b></div>
+          {f.checkout_trace && <div className="grid gap-1.5 border-t pt-3">
+            {f.trace_summary && <p className="text-sm">{f.trace_summary}</p>}
+            <KV rows={[['서명·조건 일치', `${num(f.checkout_trace.verified)}장`], ['검증 실패', `${num(f.checkout_trace.invalid)}장`],
+              ['조건 불일치', `${num(f.checkout_trace.field_mismatch)}장`], ['미검증', `${num(f.checkout_trace.unchecked)}장`]]} />
+            <Note>결제서를 등록 지갑 서명과 발행 조건으로 시장 정산과 대조한 결과입니다.</Note>
+          </div>}
+          <Note>각 수치는 따로 센 건수입니다. 같은 문의를 단계별로 이은 퍼널이 아니어서 단계 간 비율은 표시하지 않습니다.</Note>
         </div> : <Note>FUNNEL 줄이 아직 없습니다.</Note>}
       </Card>
     </div>
