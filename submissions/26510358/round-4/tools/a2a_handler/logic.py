@@ -141,6 +141,7 @@ def parse(text,history,profile,items):
   hh.sort(key=lambda z:(z[0],z[0]-z[1]))
   for i,(b,e,n) in enumerate(hh):
    tail=s[e:hh[i+1][0] if i+1<len(hh) else len(s)];tail=re.split(r'[;!?\n]|\.(?!\d)|,(?!\d)',tail,maxsplit=1)[0]
+   if i+1<len(hh):tail=re.sub(r'(?:하고|이랑|랑|그리고|및|와|과)\s*\d+(?:\.\d+)?\s*(?:kg|㎏|킬로|그램|g|ml|L|구|손|개입|팩입|병입|롤입|입|묶음|팩|롤|병|개)\s*$', '', tail, flags=re.I)
    if i+1<len(hh) and re.fullmatch(r'\s*(?:(?:와|과|이랑|랑|하고|에|와는|과는)\s*(?:(?:함께|같이|곁들여)\s*)*|(?:에\s*)?곁들일\s*)(?:(?:가볍게|간단히|맛있게|잘)\s*)*(?:(?:먹을|마실|곁들일|드실|먹는|마시는|어울리는|잘\s*맞는)(?:\s*수\s*있는)?\s*)?(?:(?:간식용|아침용|디저트용|식사용|간단한|담백한|달지\s*않은|따뜻한)\s*)*',tail) and re.search(r'먹을|마실|곁들일|드실|먹는|마시는|어울리는|맞는',tail):continue
    # An accompaniment is background, even with modifiers before the requested noun.
    if i+1<len(hh) and not re.search(r'[,;.!?\n]',s[e:hh[i+1][0]]) and re.fullmatch(r'\s*(?:(?:와|과|이랑|랑|하고|에|와는|과는)\s*(?:(?:함께|같이|곁들여|잘|가볍게|간단히|맛있게)\s*)*|\s*)(?:곁들일|잘\s*맞는|어울리는|먹을|마실|드실|먹는|마시는)(?:\s*수\s*있는)?(?:\s+[가-힣A-Za-z0-9-]+)*\s*',tail) and not re.search(r'(?:그리고|별도로|따로|각각|추가로|및|함께\s*구매)',tail):continue
@@ -237,6 +238,8 @@ def parse(text,history,profile,items):
    c=req.setdefault(n,constraints());update(c,text,n,b,e,t)
    prefix=text[selected[i-1][1] if i else 0:b]
    if i:prefix=re.split(r'[,;.!?\n]|(?:그리고|또는|혹은|및|하고|이랑|랑|와|과)',prefix)[-1]
+   if i or len(selected)>1:
+    wanted,bs,bp=size_constraints(prefix);c['sizes'].update(wanted);c['ban_size'].update(bs);c['ban_pack'].update(bp)
    m=re.search(r'(?<![a-z])([ABC])\s*(?:등급|급)\s*(?:이상\s*)?$',prefix,re.I)
    if m:grade_rule(c,m.group(0))
  # A later generic category refusal also constrains an earlier explicit
@@ -398,8 +401,8 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
   if low is not None and p<low and not sale:
    reserved_loss=0
    for r in res:
-    if not isinstance(r,dict) or r.get('active') is False or r.get('day')!=day or type(r.get('loss')) is not int:continue
-    if r.get('sku')==u.get('sku'):reserved_loss+=max(0,r['loss'])
+    if not isinstance(r,dict) or r.get('active') is False or r.get('day')!=day or r.get('unit')!=uid or r.get('sku')!=u.get('sku') or type(r.get('loss')) is not int:continue
+    reserved_loss+=max(0,r['loss'])
    cost=u.get('cost')
    if type(cost) not in (int,float) or cost<=0 or reserved_loss < max(0,cost-(p-p//100-210)):continue
   y=dict(x);y['regular_discount']=False
@@ -525,6 +528,7 @@ def run(a,k):
       if unit:h['_sold']=sorted(set(h.get('_sold',[]))|{unit});h.pop(unit,None)
     r={'reply':'정산이 완료되었습니다. 감사합니다.' if ok else '정산을 확인하지 못했습니다. 다시 송금하지 말고 같은 주문 번호로 문의해 주세요.','data':{'order':d['order'],'settled':ok},'state':'completed' if ok else 'input_required'}
   elif re.search(r'환불|파손|보증\s*청구',text):r={'reply':'주문 번호와 원결제 거래 해시를 알려 주세요. 장부에서 확인하겠습니다. 추가 송금은 하지 마세요.','state':'input_required'}
+  elif re.search(r'(?:오늘은\s*)?(?:안\s*사겠(?:습니다|어요|다|네요)|구매하지\s*않겠(?:습니다|어요|다)|구매를?\s*(?:취소|안\s*하겠)|사지는\s*않겠(?:습니다|어요|다))',text) and not re.search(r'(?:대신|다른\s*상품|별도로|추가로).{0,30}(?:주세요|살게|구매)',text):r={'reply':'알겠습니다. 구매를 진행하지 않고 결제서도 보내지 않겠습니다. 필요하실 때 다시 말씀해 주세요.','data':{'checkouts':[]},'state':'completed'}
   else:
    ctx=a.get('context_id');buyer=a.get('claimed_from');scope=[ctx,buyer] if isinstance(ctx,str) and ctx and isinstance(buyer,str) and buyer else None;profile={};history=[]
    for v in a.get('history') or []:

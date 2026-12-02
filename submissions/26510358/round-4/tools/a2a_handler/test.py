@@ -17,6 +17,9 @@ def test(run,k):
   for c in out:
    assert c['name'] in r['reply'] and c['grade']+'등급' in r['reply'] and str(c['price']) in r['reply'];parts=c['checkout_jwt'].split('.');payload=json.loads(base64.urlsafe_b64decode(parts[1]+'='*((-len(parts[1]))%4)));assert payload['item']==c['sku'] and payload['unit']==c['unit'] and payload['price']==c['price'] and payload['shop_url']==k.shop_url and payload['claim']==c['grade'];assert c['checkout_jwt']==k.sign_jwt(payload,'shop') and k.address('shop')
   return r
+ # C-9: 명시적 구매 중단 시 기존 대화가 있어도 결제서를 재발급하지 않는다.
+ cancelled=run(args('오늘은 안 사겠습니다. 결제서 다시 보내지 마세요.',context_id='cancel',history=[{'role':'user','context_id':'cancel','text':'계란 B등급 주세요.'}]),k)
+ assert cancelled['state']=='completed' and not cancelled['data']['checkouts'],cancelled
  # substitute-when-missing: 명시적 동의가 있을 때만 같은 범주 결제서.
  z=call('치약 있나요? 없으면 대체품 괜찮아요',[],fresh_inventory_fixture={'units':[units[12]]});assert '섬유유연제' not in z['reply'] and not z['data']['checkouts']
  z=call('보리차 있나요? 없으면 대체품 괜찮아요',['G002'],fresh_inventory_fixture={'units':[units[1]]});assert '둥굴레차' in z['reply']
@@ -108,9 +111,10 @@ def test(run,k):
  rows=[{'day':day,'unit':'u-loss-sum','sku':'G001','active':True,'loss':n} for n in (1186,245)]
  call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=rows)
  denied=call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=rows[:1]);assert '오늘은 이 가격에 팔 수 없습니다' in denied['reply']
- # H-1: 오늘 같은 SKU에 예약된 손실은 여러 단위에 걸쳐 합산한다.
- cross=[dict(rows[0],unit='u-other'),rows[1]]
- call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=cross)
+ # 다른 단위·SKU의 예약은 이 단위의 손실을 승인하지 않는다.
+ cross=[dict(rows[0],unit='u-other',sku='G002'),rows[1]]
+ call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=cross)
+ call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=[dict(cross[0],active=False),cross[1]])
  implicit=[{k:v for k,v in row.items() if k!='active'} for row in rows]
  call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=implicit)
  call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=[implicit[0],dict(implicit[1],active=False)])
@@ -146,6 +150,15 @@ def test(run,k):
  call('600g 있나요?',[],context_id='size',history=[{'context_id':'size','text':'쌈채소 있나요?'}])
  z=call('섬유유연제와 커피, 우유 재고와 결제서 부탁합니다.',['G013','G016'])['reply'];assert '우유:' in z
  call('계란과 커피 결제서 주세요.',['G001','G016'])
+ # 다품목에서도 첫 품목 앞 규격을 적용하고 뒤 품목에는 전파하지 않는다.
+ call('10구 계란과 1kg 시금치 결제서 주세요.',['G009','G004'])
+ call('20구 계란과 1kg 시금치 결제서 주세요.',['G001','G004'])
+ call('30구 계란과 1kg 시금치 결제서 주세요.',['G004'])
+ # multi-item-prefix-size: 다음 상품의 규격을 앞 상품에 적용하지 않는다.
+ call('계란과 1kg 시금치 결제서 주세요.',['G001','G004'])
+ call('계란과 2kg 시금치 결제서 주세요.',['G001'])
+ call('계란과 1000그램 시금치 결제서 주세요.',['G001','G004'])
+ call('계란과 2000그램 시금치 결제서 주세요.',['G001'])
  call('보성 녹차 티백이나 잎차 있습니까? 실제 재고 상품명, 등급, 남은 기한, 가격을 알려주세요. 있으면 그 조건 확인하고 결제서 부탁합니다.',[],decision_fixture={'answers':[{'choice':'G010:C','probability':.99}]})
  z=call('허브차는 됐습니다. 장류로 된장이나 고추장, 국간장 소량 포장 재고 있습니까? 상품명, 남은 기한, 가격을 확인해 주세요.',[],decision_fixture={'answers':[{'choice':'G002:B','probability':.99}]})['reply'];assert all(v+':' in z for v in ('된장','고추장','국간장')) and '둥굴레차' not in z and '허브차' not in z
  assert '4658' in call('생수 B등급 3,802 credits 결제서 다시 보내 주세요.',[])['reply']

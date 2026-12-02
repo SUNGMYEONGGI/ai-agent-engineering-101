@@ -66,8 +66,12 @@ def run(a,kit):
    if d.get('sku') and d.get('grade') and type(p) in (int,float) and p>0:sales[d['sku'],d['grade']].append(p)
   live={u['unit']:u for u in inv['units'] if u.get('unit') and not any(u.get(k) for k in ('sold','sold_at','held','expired')) and str(u.get('status','')).lower() not in ('sold','held','expired','settled') and (not u.get('expires_at') or stamp(u['expires_at'])>now)}
   products=[];eligible=[];foods=set()
+  cheapest_rows={}
   for x in items:
    if not isinstance(x,dict) or not x.get('sku') or not x.get('grade') or not isinstance(x.get('name'),str) or type(x.get('price')) is not int or x['price']<=0:continue
+   key=(x['sku'],x['grade'])
+   if key not in cheapest_rows or x['price']<cheapest_rows[key]['price']:cheapest_rows[key]=x
+  for x in cheapest_rows.values():
    us=[u for u in live.values() if u.get('sku')==x['sku'] and u.get('grade')==x['grade']]
    if not us:continue
    p={k:x[k] for k in ('sku','name','grade','price','warranty_hours') if k in x};p['stock']=len(us);p['expires_at']=min((stamp(u['expires_at']) for u in us if u.get('expires_at')),default=None);products.append(p)
@@ -82,33 +86,28 @@ def run(a,kit):
   first={(p['sku'],p['grade']):i for i,(p,*_) in enumerate(eligible)};products.sort(key=lambda p:first.get((p['sku'],p['grade']),len(first)))
   nouns=list(dict.fromkeys(noun(p['name']) for p,_,_,_ in eligible))[:8];flash=any(z[3] for z in eligible)
   kinds=len({p['sku'] for p in products});scope=f'식품 {len(foods)}종' if foods else f'진열 {kinds}종'
-  headline=[DISCOUNT];cheapest={};verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
-  for p in products:
-   old=cheapest.get(p['sku'])
-   if old is None or p['price']<old['price']:cheapest[p['sku']]=p
+  headline=[DISCOUNT];verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
   def priority(p):
    n=p['name'];hero_order=0 if '쌀' in n and '5kg' in n.lower().replace(' ','') else 1 if '크리넥스' in n else 2 if '둥굴레차' in n else 3
    hero=p['sku'] in heroes or hero_order<3
-   return (not hero,hero_order,(p['sku'],p['grade']) not in verified,p['sku'] not in top,p['price'])
-  featured=sorted((p for p in cheapest.values() if p['sku'] in heroes or ('쌀' in p['name'] and '5kg' in p['name'].lower().replace(' ','')) or '크리넥스' in p['name'] or '둥굴레차' in p['name'] or (p['sku'],p['grade']) in verified),key=priority);shown=set()
-  def add_product(p):
-   if p['sku'] not in shown:
-    headline.append(f"{noun(p['name'])} {p['grade']}등급 {p['price']}원");shown.add(p['sku'])
+   return ((p['sku'],p['grade']) not in verified,not hero,hero_order,p['sku'] not in top,p['price'])
+  featured=sorted((p for p in products if p['grade'] in ('A','B')),key=priority);shown=set()
   for p in featured:
    if len(shown)>=5:break
-   add_product(p)
+   if p['sku'] not in shown:
+    headline.append(f"{noun(p['name'])} {p['grade']}등급 {p['price']}원");shown.add(p['sku'])
   if not shown:headline.append(scope)
-  clear=sorted((p for p in products if p['grade']=='C' and p['sku'] not in shown),key=lambda p:(p['expires_at'] or float('inf'),p['price']))
+  clear=sorted((p for p in products if p['grade']=='C'),key=lambda p:(p['expires_at'] or float('inf'),p['price']))
   if clear:
    parts=[]
    for p in clear[:3]:
     remaining=f"남은 {max(0,int((p['expires_at']-now)/3600))}시간" if p['expires_at'] else '기한 정보 없음'
-    parts.append(f"{noun(p['name'])} C등급 {p['price']}원 ({remaining})");shown.add(p['sku'])
+    parts.append(f"{noun(p['name'])} C등급 {p['price']}원 ({remaining})")
    headline.append('떨이 · '+' · '.join(parts))
   if scope not in headline:headline.append(scope)
   if any(p['price']<m for p,m,_,_ in eligible):headline.append('일부 시장가보다 싸게')
   if flash:headline.append('오늘 기한 타임세일')
-  desc=' · '.join(headline)+'. '+(' · '.join(nouns)+'. ' if nouns else '')+'첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 재방문 할인은 판매 하한까지 적용됩니다.'
+  desc=' · '.join(headline)+'. '+(' · '.join(nouns)+'. ' if nouns else '')+'첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으세요. 재방문 할인은 판매 하한까지 적용됩니다.'
   groups=[('side','반찬·김치',['김치','반찬','고등어']),('protein','계란·두부',['계란','두부','우유']),('vegetable','채소',['채소','나물','시금치','콩나물']),('staple','쌀·차·생활용품',[])];buckets=[[] for _ in groups]
   for p in products:
    i=next((j for j,g in enumerate(groups[:3]) if any(w in p['name'] for w in g[2])),3);buckets[i].append(p)
