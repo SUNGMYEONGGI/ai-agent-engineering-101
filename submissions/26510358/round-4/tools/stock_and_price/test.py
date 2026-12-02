@@ -98,6 +98,10 @@ def test(run,kit):
  rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert sorted(x['warranty_hours'] for x in rows)==[0,0,12]
  r=run({**paths,'mode':'time_sale','now':now,'inventory':inv,'limits_fixture':[0,0]},kit);assert r['ok'],r
  rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert sorted(x['warranty_hours'] for x in rows)==[0,0,12]
+ # Boolean values are not valid warranty durations or authorization to promise a warranty.
+ rows[0]['warranty_hours']=True;Path(paths['catalog_path']).write_text(json.dumps({'items':rows}))
+ r=run({**paths,'now':now,'inventory':inv,'limits_fixture':[0,0]},kit);assert r['ok'],r
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert all(type(x['warranty_hours']) in (int,float) for x in rows)
  # Invalid legacy warranty values must not become unsupported promises.
  rows[0]['warranty_hours']=None;Path(paths['catalog_path']).write_text(json.dumps({'items':rows}))
  r=run({**paths,'now':now,'inventory':inv,'limits_fixture':[0,0]},kit);assert r['ok'],r
@@ -125,6 +129,14 @@ def test(run,kit):
  assert r['ok'] and r['logged']==1,r
  written=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
  assert written['units']==['e1'] and written['price']==4000 and written['time_sale'] and written['warranty_hours']==0,written
+ # A fresh shelf observation still identifies the exact catalog unit when its price changed.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'egg','grade':'C','name':'한계란 난각번호 1번 계란 무항생제','price':4200,'units':['e1'],'stock':1}]}))
+ shelf_changed={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'shelf':{'expiring_full_price':[{'name':'한계란 난각번호 1번 계란 무항생제','grade':'C','price':4287,'sale_price':4102,'hours_left':7.4}]}}
+ r=run({**paths,'mode':'time_sale','now':now,'inventory':[{'sku':'egg','grade':'C','name':'계란','unit':'e1','cost':4500}],'harness_fixture':shelf_changed,'limits_fixture':[0,0]},kit)
+ assert r['ok'] and r['logged']==1,r
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==4102
  # A fresh shelf observation restores missing expiry only for its exact catalog unit and grade.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
@@ -239,6 +251,14 @@ def test(run,kit):
  result=run({**paths,'now':now,'inventory':inv,'ledger_fixture':events,'limits_fixture':[0,0]},kit)
  assert result['ok'],result
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3500
+ # A target below the median cannot undercut normal fresh stock.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ normal_target={'sku':'targeted','grade':'B','name':'정상 상품','unit':'nt1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
+ target_events=[{'kind':'settle','ts':now-10,'data':{'sku':'targeted','grade':'B','amount':3000,'shop':kit.name}}]
+ result=run({**paths,'now':now,'inventory':[normal_target],'ledger_fixture':target_events,'targets_fixture':{'items':[{'sku':'targeted','grade':'B','target_price':2700}]},'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000
  # Normal stock is priced at the 12-hour grade median, not 2% below it.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()

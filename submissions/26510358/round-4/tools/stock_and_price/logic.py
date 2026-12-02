@@ -152,7 +152,8 @@ def run(args,kit):
     try:h=float(row.get('hours_left',0))
     except (TypeError,ValueError):continue
     if not 0<h<=12 or row.get('grade') not in ('A','B','C'):continue
-    matches=[x for x in old if x.get('units') and x.get('grade')==row['grade'] and name_starts(x.get('name',''),row.get('name','')) and x.get('price')==row.get('price')]
+    matches=[x for x in old if x.get('units') and x.get('grade')==row['grade'] and name_starts(x.get('name',''),row.get('name',''))]
+    if len(matches)>1:matches=[x for x in matches if x.get('price')==row.get('price')]
     if len(matches)==1:
      x=matches[0];evidence[x['units'][0]]=(x.get('sku'),x.get('grade'),now+h*3600)
    for text in report.get('problems',[]):
@@ -249,7 +250,7 @@ def run(args,kit):
    elif not only and not expiring(first) and k in targets:
     target=targets[k]
     extra=max(0,max(0,int(first['cost'])-proceeds(target))-reserved.get(first['unit'],0))
-    if target>=low:price=target;applied.append([k[0],k[1],target])
+    if target>=low and (not med or target>=med or slow):price=target;applied.append([k[0],k[1],target])
     elif eligible and med and target>=math.floor(med*.97) and spent+extra<=cap:
      price=target;allowed.update(u['unit'] for u in us);applied.append([k[0],k[1],target])
     else:rejected.append([k[0],k[1],target,low])
@@ -271,7 +272,7 @@ def run(args,kit):
     continue
    q=chosen[0];live_name=q.get('name') or '';old_name=old_row.get('name') or ''
    display_name=old_name if old_name and (not live_name or name_starts(old_name,live_name) or (len(live_name)<4 and live_name in old_name)) else (live_name or old_name or k[0])
-   row={**old_row,'sku':k[0],'grade':k[1],'name':display_name,'category':q.get('category',old_row.get('category','')),'price':price,'stock':len(chosen),'units':[u['unit'] for u in chosen],'expires_at':q.get('expires_at'),'warranty_hours':old_row.get('warranty_hours') if isinstance(old_row.get('warranty_hours'),(int,float)) and 0<=old_row['warranty_hours']<=72 else 0}
+   row={**old_row,'sku':k[0],'grade':k[1],'name':display_name,'category':q.get('category',old_row.get('category','')),'price':price,'stock':len(chosen),'units':[u['unit'] for u in chosen],'expires_at':q.get('expires_at'),'warranty_hours':old_row.get('warranty_hours') if type(old_row.get('warranty_hours')) in (int,float) and 0<=old_row['warranty_hours']<=72 else 0}
    if tprice is not None:row['time_sale']=True
    else:row.pop('time_sale',None)
    if tprice is not None and old_row.get('price')!=price:changed.append([k[0],k[1],old_row.get('price'),price])

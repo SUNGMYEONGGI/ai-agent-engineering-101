@@ -251,6 +251,12 @@ def parse(text,history,profile,items):
  if len(req)==1 and selected:
   m=re.search(r'(?<![a-z])([ABC])\s*(?:등급|급)\s*(?:이상\s*)?$',text[:selected[0][0]],re.I)
   if m:grade_rule(next(iter(req.values())),m.group(0))
+ # Apply explicit grade refusals and storage exclusions even across clauses.
+ for n,c in req.items():
+  if re.search(r'(?<![A-Za-z])([ABC])\s*등급\s*(?:이?면|이라면)\s*(?:오늘은\s*)?(?:사(?:지\s*않|지\s*않을)|안\s*사|안\s*살)',text,re.I):
+   for m in re.finditer(r'(?<![A-Za-z])([ABC])\s*등급\s*(?:이?면|이라면)\s*(?:오늘은\s*)?(?:사(?:지\s*않|지\s*않을)|안\s*사|안\s*살)',text,re.I):c['grades'].discard(m.group(1).upper())
+  if n=='두부':
+   for m in re.finditer(r'(상온|냉장|냉동)\s*(?:멸균)?\s*두부\s*(?:은|는|이|가|을|를)?\s*(?:안\s*삽니다|안\s*사|사지\s*않|필요\s*없)',text):c['ban'].add(m.group(1))
  if tofu_bans and not req and not selected and re.search(r'다른\s*(?:형태|종류|규격|포장|것|거)|대안',text) and '두부' not in ref:
   req['두부']=constraints()
  # An explicit request to match the quoted forum grade makes the quote

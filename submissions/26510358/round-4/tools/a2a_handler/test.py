@@ -134,6 +134,10 @@ def test(run,k):
  z=call(bread,[],decision_fixture={'answers':[{'choice':'G021:B','probability':.99}]});assert '빵:' in z['reply'] and '커피:' not in z['reply']
  call('안녕하세요. 할머니와 먹을 된장찌개용 단단한 두부를 찾고 있어요. 실제 재고가 있나요? 결제서도 보내주세요.',[])
  call('찌개에 넣을 일반 냉장 두부 한 모를 찾고 있어요. 상온 두부는 사지 않을게요.',[])
+ items[2]['name']='상온보관 멸균두부 300g';items[2]['grade']='C';units[2]['grade']='C';save()
+ call('찌개나 반찬 할 냉장 부침두부 찾는데요. 상온 멸균두부는 안 삽니다. 조건 맞으면 한 개 살게요.',[])
+ call('두부 재고가 있다고 봤는데, 등급과 소비기한을 알려주세요. C등급이면 오늘은 사지 않을게요.',[])
+ items[2]['name']='실큰두부 300g';items[2]['grade']='B';units[2]['grade']='B';save()
  tofu='안녕하세요. 찌개에 넣을 일반 두부 한 모를 찾고 있어요. 실큰두부나 연두부, 두부면은 원하지 않습니다. 오늘 재고가 있으면 결제서 부탁해요.'
  z=call(tofu,[],decision_fixture={'answers':[{'choice':'G003:B','probability':.99}]});assert '두부:' in z['reply'] and '재고가 없습니다' in z['reply']
  call('두부 B등급 있나요?',[],history=[{'role':'user','text':tofu}])
