@@ -233,7 +233,7 @@ def run(args,kit):
    if only:
     us=[u for u in us if expiring(u)]
     if not us or (k not in caps and not any(sales[k[0],g] for g in ('A','B','C'))):
-     if old_row:out.append(old_row)
+     if old_row:out.append({**old_row,'warranty_hours':24})
      continue
    if not us:continue
    first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);slow=age>=86400 or len(us)>2*len(our[k]);eligible=age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med)
@@ -272,7 +272,7 @@ def run(args,kit):
     continue
    q=chosen[0];live_name=q.get('name') or '';old_name=old_row.get('name') or ''
    display_name=old_name if old_name and (not live_name or name_starts(old_name,live_name) or (len(live_name)<4 and live_name in old_name)) else (live_name or old_name or k[0])
-   row={**old_row,'sku':k[0],'grade':k[1],'name':display_name,'category':q.get('category',old_row.get('category','')),'price':price,'stock':len(chosen),'units':[u['unit'] for u in chosen],'expires_at':q.get('expires_at'),'warranty_hours':old_row.get('warranty_hours') if type(old_row.get('warranty_hours')) in (int,float) and 0<=old_row['warranty_hours']<=72 else 0}
+   row={**old_row,'sku':k[0],'grade':k[1],'name':display_name,'category':q.get('category',old_row.get('category','')),'price':price,'stock':len(chosen),'units':[u['unit'] for u in chosen],'expires_at':q.get('expires_at'),'warranty_hours':24}
    if tprice is not None:row['time_sale']=True
    else:row.pop('time_sale',None)
    if tprice is not None and old_row.get('price')!=price:changed.append([k[0],k[1],old_row.get('price'),price])

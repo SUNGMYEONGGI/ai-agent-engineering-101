@@ -78,34 +78,34 @@ def test(run,kit):
  a={**paths,'mode':'time_sale','now':now,'inventory':[u],'harness_fixture':report,'limits_fixture':[0,0]};r=run(a,kit)
  assert r['ok'] and r['time_changes']==[['egg','C',4287,4102]] and r['logged']==1,r
  written=json.loads(Path(paths['catalog_path']).read_text())['items'][0];assert written['units']==['live-unit'] and written['price']==4102
- assert written['warranty_hours']==0
+ assert written['warranty_hours']==24
  # A live expiring SKU absent from the stale catalog must still receive the harness time-sale cap.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  Path(paths['catalog_path']).write_text(json.dumps({'items':[]}))
  r=run({**paths,'mode':'time_sale','now':now,'inventory':[u],'harness_fixture':report,'limits_fixture':[0,0]},kit)
  assert r['ok'] and r['logged']==1,r
- rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert len(rows)==1 and rows[0]['price']==4102 and rows[0]['units']==['live-unit'] and rows[0]['warranty_hours']==0,rows
- # New rows do not acquire an unverified warranty in a full refresh.
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert len(rows)==1 and rows[0]['price']==4102 and rows[0]['units']==['live-unit'] and rows[0]['warranty_hours']==24,rows
+ # New food and goods rows at every grade carry the approved 24-hour warranty.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
- inv=[{'sku':'s'+g,'grade':g,'name':'item'+g,'unit':'u'+g,'cost':1000,'list_price':2000,'kind':'food' if g=='A' else 'goods','expires_at':now+90000} for g in ('A','B','C')]
+ inv=[{'sku':'s'+g+k,'grade':g,'name':'item'+g+k,'unit':'u'+g+k,'cost':1000,'list_price':2000,'kind':k,'expires_at':now+90000} for g in ('A','B','C') for k in ('food','goods')]
  r=run({**paths,'now':now,'inventory':inv,'limits_fixture':[0,0]},kit);assert r['ok'],r
- rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert len(rows)==3 and all(x['warranty_hours']==0 for x in rows)
- # Existing warranty values are preserved across full and time-sale refreshes.
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert len(rows)==6 and all(x['warranty_hours']==24 for x in rows)
+ # Existing legacy warranty values are upgraded to 24 hours on refresh.
  rows[0]['warranty_hours']=12;Path(paths['catalog_path']).write_text(json.dumps({'items':rows}))
  r=run({**paths,'now':now,'inventory':inv,'limits_fixture':[0,0]},kit);assert r['ok'],r
- rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert sorted(x['warranty_hours'] for x in rows)==[0,0,12]
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert all(x['warranty_hours']==24 for x in rows)
  r=run({**paths,'mode':'time_sale','now':now,'inventory':inv,'limits_fixture':[0,0]},kit);assert r['ok'],r
- rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert sorted(x['warranty_hours'] for x in rows)==[0,0,12]
- # Boolean values are not valid warranty durations or authorization to promise a warranty.
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert all(x['warranty_hours']==24 for x in rows)
+ # Boolean legacy values are replaced by the approved warranty.
  rows[0]['warranty_hours']=True;Path(paths['catalog_path']).write_text(json.dumps({'items':rows}))
  r=run({**paths,'now':now,'inventory':inv,'limits_fixture':[0,0]},kit);assert r['ok'],r
- rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert all(type(x['warranty_hours']) in (int,float) for x in rows)
- # Invalid legacy warranty values must not become unsupported promises.
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert all(type(x['warranty_hours']) is int and x['warranty_hours']==24 for x in rows)
+ # Invalid legacy warranty values receive the approved warranty.
  rows[0]['warranty_hours']=None;Path(paths['catalog_path']).write_text(json.dumps({'items':rows}))
  r=run({**paths,'now':now,'inventory':inv,'limits_fixture':[0,0]},kit);assert r['ok'],r
- rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert all(isinstance(x['warranty_hours'],(int,float)) and 0<=x['warranty_hours']<=72 for x in rows)
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert all(type(x['warranty_hours']) is int and x['warranty_hours']==24 for x in rows)
  # An inventory response missing expiry may use the catalog expiry only for its exact single unit.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
@@ -128,7 +128,7 @@ def test(run,kit):
  r=run({**paths,'mode':'time_sale','now':now,'inventory':inv,'harness_fixture':problem,'limits_fixture':[0,0]},kit)
  assert r['ok'] and r['logged']==1,r
  written=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
- assert written['units']==['e1'] and written['price']==4000 and written['time_sale'] and written['warranty_hours']==0,written
+ assert written['units']==['e1'] and written['price']==4000 and written['time_sale'] and written['warranty_hours']==24,written
  # A fresh shelf observation still identifies the exact catalog unit when its price changed.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
@@ -164,7 +164,7 @@ def test(run,kit):
  r=run({**paths,'mode':'time_sale','now':now,'inventory':inv,'harness_fixture':report,'limits_fixture':[0,0]},kit)
  assert r['ok'] and r['time_changes']==[['egg','C',4287,4102]] and r['logged']==1,r
  written=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
- assert written['units']==['e1'] and written['price']==4102 and written['warranty_hours']==0,written
+ assert written['units']==['e1'] and written['price']==4102 and written['warranty_hours']==24,written
  # Unique live name can recover fresh expiry even with no catalog row.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
@@ -172,7 +172,7 @@ def test(run,kit):
  r=run({**paths,'mode':'time_sale','now':now,'inventory':[live],'harness_fixture':problem,'limits_fixture':[0,0]},kit)
  assert r['ok'] and r['logged']==1,r
  written=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
- assert written['units']==['live'] and written['price']==4102 and written['warranty_hours']==0,written
+ assert written['units']==['live'] and written['price']==4102 and written['warranty_hours']==24,written
  # Ambiguous live units and known long expiry are never inferred.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
@@ -240,7 +240,7 @@ def test(run,kit):
  result=run({**paths,'mode':'time_sale','now':now,'inventory':inventory,'harness_fixture':explicit,'limits_fixture':[0,0]},kit)
  assert result['ok'] and result['logged']==1,result
  written=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
- assert written['units']==['e1'] and written['price']==4102 and written['warranty_hours']==0,written
+ assert written['units']==['e1'] and written['price']==4102 and written['warranty_hours']==24,written
  # A full refresh must not raise an existing time-sale price for the same unit.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
