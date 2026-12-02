@@ -187,6 +187,54 @@ def test(run,kit):
  Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'egg','grade':'C','name':plain['name'],'price':4287,'units':['plain'],'stock':1}]}))
  result=run({**paths,'mode':'time_sale','now':now,'inventory':[plain],'harness_fixture':problem,'limits_fixture':[0,0]},kit)
  assert result['ok'] and result['time_changes']==[['egg','C',4287,4102]] and result['logged']==1,result
+ assert result['time_diagnostics'][0]['cap']==4102 and result['time_diagnostics'][0]['written_price']==4102,result
+ # A fresh harness cap for one item must not suppress ledger-based time sales for another.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ rice={'sku':'rice','grade':'B','name':'쌀','unit':'rice1','cost':4000,'kind':'food','expires_at':now+1000}
+ eggs={'sku':'egg','grade':'C','name':'한계란 난각번호 1번 계란 무항생제','unit':'egg1','cost':4500,'expires_at':now+1000}
+ rows=[{'sku':'egg','grade':'C','name':eggs['name'],'price':4287,'units':['egg1'],'stock':1},{'sku':'rice','grade':'B','name':'쌀','price':6000,'units':['rice1'],'stock':1}]
+ Path(paths['catalog_path']).write_text(json.dumps({'items':rows}))
+ events=[{'kind':'settle','ts':now-10,'data':{'sku':'rice','grade':'B','amount':5000}}]
+ result=run({**paths,'mode':'time_sale','now':now,'inventory':[eggs,rice],'harness_fixture':problem,'ledger_fixture':events,'limits_fixture':[0,0]},kit)
+ assert result['ok'] and result['logged']==2,result
+ written={x['sku']:x['price'] for x in json.loads(Path(paths['catalog_path']).read_text())['items']}
+ assert written=={'egg':4102,'rice':4500},written
+ # Fresh expiry evidence follows the exact catalog unit even when the live name is abbreviated.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'egg','grade':'C','name':'한계란 난각번호 1번 계란 무항생제','price':4287,'units':['exact'],'stock':1}]}))
+ result=run({**paths,'mode':'time_sale','now':now,'inventory':[{'sku':'egg','grade':'C','name':'계란','unit':'exact','cost':4500}],'harness_fixture':problem,'limits_fixture':[0,0]},kit)
+ assert result['ok'] and result['time_changes']==[['egg','C',4287,4102]] and result['logged']==1,result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['name']=='한계란 난각번호 1번 계란 무항생제'
+ # Exact SKU and grade identify a unique live unit despite an abbreviated name and stale catalog price.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'egg','grade':'C','name':'계란','price':4287,'units':['exact'],'stock':1}]}))
+ exact_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'shelf':{'expiring_full_price':[{'sku':'egg','grade':'C','name':'한계란 무항생제 계란','price':4300,'sale_price':4102,'hours_left':6.6}]}}
+ result=run({**paths,'mode':'time_sale','now':now,'inventory':[{'sku':'egg','grade':'C','name':'계란','unit':'exact','cost':4500}],'harness_fixture':exact_report,'limits_fixture':[0,0]},kit)
+ assert result['ok'] and result['logged']==1,result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==4102
+ # Explicit reported unit can be recovered among multiple otherwise ambiguous live units.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'egg','grade':'C','name':'계란','price':4287,'units':['old'],'stock':1}]}))
+ explicit={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'shelf':{'expiring_full_price':[{'sku':'egg','grade':'C','unit':'e1','name':'한계란 무항생제 계란','price':4287,'sale_price':4102,'hours_left':6.6}]}}
+ inventory=[{'sku':'egg','grade':'C','name':'계란','unit':uid,'cost':4500} for uid in ('e1','e2')]
+ result=run({**paths,'mode':'time_sale','now':now,'inventory':inventory,'harness_fixture':explicit,'limits_fixture':[0,0]},kit)
+ assert result['ok'] and result['logged']==1,result
+ written=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
+ assert written['units']==['e1'] and written['price']==4102 and written['warranty_hours']==0,written
+ # A full refresh must not raise an existing time-sale price for the same unit.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ sale={'sku':'sale','grade':'B','name':'식품','price':3500,'units':['s1'],'stock':1,'time_sale':True,'expires_at':now+1000}
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[sale]}))
+ inv=[{**sale,'unit':'s1','cost':4500,'kind':'food'}]
+ events=[{'kind':'settle','ts':now-10,'data':{'sku':'sale','grade':'B','amount':5000}}]
+ result=run({**paths,'now':now,'inventory':inv,'ledger_fixture':events,'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3500
  # Normal stock is priced at the 12-hour grade median, not 2% below it.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()

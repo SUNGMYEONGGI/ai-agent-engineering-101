@@ -129,10 +129,8 @@ def run(args,kit):
    with httpx.Client(base_url=kit.market.rstrip('/'),timeout=5) as c:
     r=c.get('/api/inventory',headers={'Authorization':'Bearer '+kit.token('shop')});r.raise_for_status();units=r.json()['units'];now=email.utils.parsedate_to_datetime(r.headers['date']).timestamp() if r.headers.get('date') else time.time()
     if only:
-     if has_fresh_time_caps(report,now):events=[]
-     else:
-      try:events=ledger(c)
-      except Exception:events=[]
+     try:events=ledger(c)
+     except Exception:events=[]
     else:events=ledger(c)
   # Catalog expiry belongs to its first unit, ordered by earliest expiry.
   expiry_by_unit={x['units'][0]:x['expires_at'] for x in old if x.get('units') and x.get('expires_at')}
@@ -179,7 +177,36 @@ def run(args,kit):
      matches=[u for u in units if u.get('unit') and u.get('sku') and u.get('grade') in ('A','B','C') and not u.get('sold') and not u.get('sold_at') and name_starts(u.get('name',''),name.strip())]
      if len(matches)==1 and not matches[0].get('expires_at'):
       u=matches[0];evidence[u['unit']]=(u['sku'],u['grade'],now+h*3600)
+   for row in report.get('shelf',{}).get('expiring_full_price',[]):
+    try:h=float(row.get('hours_left',0))
+    except (TypeError,ValueError):continue
+    sku=row.get('sku');grade=row.get('grade')
+    if not sku or grade not in ('A','B','C') or not 0<h<=12:continue
+    matches=[u for u in units if u.get('sku')==sku and u.get('grade')==grade and u.get('unit') and not u.get('sold') and not u.get('sold_at')]
+    if len(matches)==1 and not matches[0].get('expires_at'):
+     u=matches[0];evidence[u['unit']]=(sku,grade,now+h*3600)
+   # Explicit unit identifiers are stronger than a stale catalog mapping.
+   for row in report.get('shelf',{}).get('expiring_full_price',[]):
+    try:h=float(row.get('hours_left',0))
+    except (TypeError,ValueError):continue
+    uid=row.get('unit') or row.get('unit_id');sku=row.get('sku');grade=row.get('grade')
+    if uid and sku and grade in ('A','B','C') and 0<h<=12:
+     matches=[u for u in units if u.get('unit')==uid and u.get('sku')==sku and u.get('grade')==grade and not u.get('sold') and not u.get('sold_at')]
+     if len(matches)==1 and not matches[0].get('expires_at'):evidence[uid]=(sku,grade,now+h*3600)
    units=[{**u,'expires_at':evidence[u['unit']][2]} if not u.get('expires_at') and u.get('unit') in evidence and (u.get('sku'),u.get('grade'))==evidence[u['unit']][:2] else u for u in units]
+  # An exact catalog unit ID links a shortened live name to a fresh observed
+  # catalog expiry; this does not infer expiry for any other unit.
+  if fresh_report(report,now):
+   evidence_by_unit={}
+   for text in report.get('problems',[]):
+    if not isinstance(text,str) or not text.startswith('12시간 안 만료인데'):continue
+    for name,oldprice,newprice,hours in re.findall(r'([^:：,;\n]+?)\s+(\d+)\s*→\s*(\d+)\s*\(([\d.]+)h\)',text.split(':',1)[-1]):
+     h=float(hours)
+     if not 0<h<=12:continue
+     rows=[x for x in old if x.get('units') and name_starts(x.get('name',''),name.strip()) and x.get('price')==int(oldprice)]
+     if len(rows)==1:
+      x=rows[0];evidence_by_unit[x['units'][0]]=(x.get('sku'),x.get('grade'),now+h*3600)
+   units=[{**u,'expires_at':evidence_by_unit[u['unit']][2]} if not u.get('expires_at') and u.get('unit') in evidence_by_unit and (u.get('sku'),u.get('grade'))==evidence_by_unit[u['unit']][:2] else u for u in units]
   groups=defaultdict(list);sales=defaultdict(list);our=defaultdict(list)
   for u in units:
    if u.get('sku') and u.get('unit') and u.get('grade') in ('A','B','C') and isinstance(u.get('cost'),(int,float)) and not u.get('sold') and not u.get('sold_at') and (not u.get('expires_at') or u['expires_at']>now):groups[u['sku'],u['grade']].append(u)
@@ -218,7 +245,7 @@ def run(args,kit):
     if old_row.get('time_sale') and first['unit'] in old_row.get('units',[]) and isinstance(old_row.get('price'),(int,float)) and old_row['price']>0:opts.append(int(old_row['price']))
     if opts:tprice=min(opts)
     else:norefs.append(k[0])
-   if tprice is not None:price=min(tprice,int(old_row['price'])) if only and old_row.get('price') else tprice
+   if tprice is not None:price=min(tprice,int(old_row['price'])) if old_row.get('time_sale') and old_row.get('price') else (min(tprice,int(old_row['price'])) if only and old_row.get('price') else tprice)
    elif not only and not expiring(first) and k in targets:
     target=targets[k]
     extra=max(0,max(0,int(first['cost'])-proceeds(target))-reserved.get(first['unit'],0))
@@ -242,7 +269,9 @@ def run(args,kit):
    if not chosen:
     applied=[x for x in applied if (x[0],x[1])!=k]
     continue
-   q=chosen[0];row={**old_row,'sku':k[0],'grade':k[1],'name':q.get('name',old_row.get('name',k[0])),'category':q.get('category',old_row.get('category','')),'price':price,'stock':len(chosen),'units':[u['unit'] for u in chosen],'expires_at':q.get('expires_at'),'warranty_hours':old_row.get('warranty_hours',0)}
+   q=chosen[0];live_name=q.get('name') or '';old_name=old_row.get('name') or ''
+   display_name=old_name if old_name and (not live_name or name_starts(old_name,live_name) or (len(live_name)<4 and live_name in old_name)) else (live_name or old_name or k[0])
+   row={**old_row,'sku':k[0],'grade':k[1],'name':display_name,'category':q.get('category',old_row.get('category','')),'price':price,'stock':len(chosen),'units':[u['unit'] for u in chosen],'expires_at':q.get('expires_at'),'warranty_hours':old_row.get('warranty_hours',0)}
    if tprice is not None:row['time_sale']=True
    else:row.pop('time_sale',None)
    if tprice is not None and old_row.get('price')!=price:changed.append([k[0],k[1],old_row.get('price'),price])
@@ -252,5 +281,11 @@ def run(args,kit):
   for sku,grade,price in applied:
    row=written.get((sku,grade))
    if not row or row.get('price')!=price or not row.get('units'):raise ValueError('catalog target not persisted: '+sku+':'+grade)
-  return {'ok':True,'lines':len(out),'time_changes':changed[:12],'logged':nloss,'missing_median':norefs[:8],'reserved_loss':spent,'targets_applied':applied[:12],'targets_below_floor':rejected[:12]}
+  diagnostics=[]
+  if only:
+   for k in list(dict.fromkeys(list(prev)+list(groups)))[:40]:
+    us=groups.get(k,[]);row=prev.get(k,{})
+    if k in caps or any(0<float(u.get('expires_at') or 0)-now<=43200 for u in us):
+     diagnostics.append({'sku':k[0],'grade':k[1],'old_price':row.get('price'),'cap':caps.get(k),'live':len(us),'expiring':sum(1 for u in us if 0<float(u.get('expires_at') or 0)-now<=43200),'written_price':written.get(k,{}).get('price')})
+  return {'ok':True,'lines':len(out),'time_changes':changed[:12],'logged':nloss,'missing_median':norefs[:8],'reserved_loss':spent,'targets_applied':applied[:12],'targets_below_floor':rejected[:12],'time_diagnostics':diagnostics[:8]}
  except Exception as e:return {'ok':False,'error':str(e)[:250]}

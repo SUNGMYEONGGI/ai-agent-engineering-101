@@ -199,7 +199,7 @@ def parse(text,history,profile,items):
   if life:
    hours=(float(life.group(1))*(24 if life.group(2)=='일' else 1)) if life.group(1) else (48 if '이틀' in life.group(0) else 24)
    c['min_life_hours']=max(c.get('min_life_hours',0),hours)
-  fees=[int(v.replace(',','')) for v in re.findall(r'(?<!\d)(\d[\d,]*)\s*(?:credits?|크레딧|원)(?![가-힣])',t,re.I)]
+  fees=[int(v.replace(',','')) for v in re.findall(r'(?<!\d)(\d[\d,]*)\s*(?:credits?|크레딧|원)(?=$|[^가-힣]|이라고|이라|이라고요|을|에|으로)',t,re.I)]
   if fees:c['cap']=min(fees) if c['cap'] is None else min(c['cap'],min(fees))
  prior=[]
  for row in history:
@@ -215,7 +215,7 @@ def parse(text,history,profile,items):
  context=next(((s,p) for s,p in reversed(prior) if p and not re.search(REISSUE,s) and any(n not in ref for _,_,n,_ in p)),None)
  reissue=bool(re.search(REISSUE,text));explicit_new=bool(re.search(r'(?:대신|별도로|추가로|새로)\s+(?:'+ '|'.join(re.escape(n) for _,_,n,_ in selected)+r')',text)) if selected else False
  inherited=False
- if context and ((not selected and (re.search(FOLLOW,text) or any(size_constraints(text)[1:]))) or (reissue and not explicit_new)):
+ if context and ((not selected and (re.search(FOLLOW,text) or any(size_constraints(text)))) or (reissue and not explicit_new)):
   s,p=context
   for b,e,n,t in p:
    if n not in ref:update(req.setdefault(n,constraints()),s,n,b,e,t)
@@ -224,6 +224,10 @@ def parse(text,history,profile,items):
    same=[(b,e,t) for b,e,nn,t in selected if nn==n]
    for b,e,t in same:update(c,text,n,b,e,t)
    if not selected or same or (reissue and len(req)==1):grade_rule(c,text)
+   if not selected and len(req)==1:
+    wanted,bs,bp=size_constraints(text)
+    if wanted:c['sizes']=wanted
+    c['ban_size'].update(bs);c['ban_pack'].update(bp)
   inherited=not selected;selected=[]
  for i,(b,e,n,t) in enumerate(selected):
   if n not in ref:
