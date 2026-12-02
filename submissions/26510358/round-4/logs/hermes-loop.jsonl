@@ -1082,3 +1082,63 @@
 {"kind": "inject", "open": 14, "top": "t061ef1", "warnings": 5, "ts": 1796216082}
 {"kind": "inject", "open": 14, "top": "t061ef1", "warnings": 5, "ts": 1796216173}
 {"kind": "inject", "open": 14, "top": "t061ef1", "warnings": 5, "ts": 1796216326}
+{"kind": "inject", "open": 14, "top": "t061ef1", "warnings": 5, "ts": 1796216453}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216485}
+{"kind": "inject", "open": 14, "top": "t061ef1", "warnings": 5, "ts": 1796216535}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216561}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216582}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): forged 20 times in 6 h (limit 2; only a failing sev-1 scenario lifts it). Each forge re-opens every buyer-facing behavior of the tool. Let the last ver", "ts": 1796216636}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216733}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216746}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216760}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216782}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216797}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216813}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216823}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216843}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216910}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216920}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796216941}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 5, "ts": 1796217006}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 5, "ts": 1796217178}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 6, "ts": 1796217477}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 6, "ts": 1796217628}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 6, "ts": 1796217707}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 6, "ts": 1796217794}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796217844}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 6, "ts": 1796217904}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796218025}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796218037}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796218050}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796218062}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796218066}
+{"kind": "halt", "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796218066}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796218120}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796218129}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796218141}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796218151}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796218178}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 6, "ts": 1796218328}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 6, "ts": 1796218484}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 6, "ts": 1796218646}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 6, "ts": 1796218801}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 6, "ts": 1796218928}
+{"kind": "inject", "open": 15, "top": "t061ef1", "warnings": 6, "ts": 1796219015}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219080}
+{"kind": "inject", "open": 15, "top": "tb36408", "warnings": 6, "ts": 1796219134}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219163}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219176}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219189}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219197}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219206}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219219}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219233}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219246}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219263}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219273}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796219285}
+{"kind": "inject", "open": 13, "top": "t857baa", "warnings": 6, "ts": 1796219326}
+{"kind": "inject", "open": 10, "top": "t7e720b", "warnings": 4, "ts": 1796219409}
+{"kind": "inject", "open": 9, "top": "t7e720b", "warnings": 4, "rank": 20, "rank_observed_at": 1796219307, "ts": 1796219576}
+{"kind": "inject", "open": 8, "top": "tb12969", "warnings": 7, "rank": 20, "rank_observed_at": 1796219517, "ts": 1796219732}
+{"kind": "inject", "open": 8, "top": "tb12969", "warnings": 7, "rank": 20, "rank_observed_at": 1796219517, "ts": 1796219911}
