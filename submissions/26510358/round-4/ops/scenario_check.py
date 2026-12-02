@@ -953,6 +953,36 @@ def skip(detail):
     return {"status": "skip", "problem": False, "detail": detail}
 
 
+@check("I-12", "loop", "status", 3)
+def i12_status_funnel(ctx):
+    """Today's settlements cannot fall below a verified earlier count on the same KST day."""
+    from change_control import FUNNEL_MAX_AGE, fresh_funnel
+    from hermes_loop import tail_jsonl
+    previous = _load("harness_check.json", {})
+    snapshot = previous.get("funnel")
+    if not fresh_funnel(snapshot, ctx["now"]):
+        return skip("같은 영업일의 이전 하네스 관측 없음")
+    steps = tail_jsonl(R / "logs/react.jsonl", snapshot["observed_at"])
+    for step in reversed(steps):
+        ts = step["ts"]
+        if step.get("action") != "status" or not 0 <= ctx["now"] - ts <= FUNNEL_MAX_AGE:
+            continue
+        try:
+            status = json.loads(step["observation"])["result"]
+        except (TypeError, KeyError, ValueError):
+            return skip("최근 status 원문을 읽을 수 없음")
+        if (not isinstance(status, dict) or status.get("ok") is not True or type(status.get("today")) is not int
+                or status.get("harness_at") != previous.get("at")):
+            return skip("같은 하네스 관측을 읽은 status 원문 대기")
+        if status["today"] < snapshot["today"]:
+            return _fail(1, "status 오늘 정산이 앞선 원장 집계보다 적음. 신선한 하네스 집계를 사용하도록 forge",
+                         f"하네스 {previous['at']} today={snapshot['today']}, 이후 status today={status['today']}. "
+                         "status가 이미 읽는 harness_check.json의 funnel에서 m/i/c/s/today와 관측 시각을 함께 제공. "
+                         "당일 15분 이내 자료가 없으면 도구 자체 조회값의 출처와 제한을 표시.")
+        return {"status": "pass", "detail": f"status {status['today']}건과 앞선 원장 {snapshot['today']}건 대조"}
+    return skip("이전 하네스 집계 이후 status 호출 대기")
+
+
 @check("I-11", "loop", "harness", 4)
 def i11_traffic(ctx):
     t = ctx["report"].get("traffic") or {}

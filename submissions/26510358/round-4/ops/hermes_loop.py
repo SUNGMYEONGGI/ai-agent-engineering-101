@@ -504,10 +504,54 @@ def checkout_repair_note(root, messages, run, t):
     return None
 
 
+def status_funnel_view(body, root, t, record=False):
+    """Show the most recent status with the desk's paged ledger and checkout counts at each model decision."""
+    import change_control
+    messages = body.get("messages") or []
+    for i in range(len(messages) - 1, 1, -1):
+        prev, msg = messages[i-1:i+1]
+        if prev.get("role") != "assistant" or msg.get("role") != "user":
+            continue
+        move = first_move(prev.get("content") or "")
+        prefix = "Observation: "
+        if not move or move.get("action") != "status" or not str(msg.get("content", "")).startswith(prefix):
+            continue
+        raw = msg["content"][len(prefix):]
+        try:
+            envelope, end = json.JSONDecoder().raw_decode(raw)
+            result = envelope["result"]
+            if not isinstance(result, dict) or not any(k in result for k in change_control.FUNNEL_FIELDS):
+                return body
+        except (ValueError, TypeError, KeyError):
+            return body
+        try:
+            snapshot = json.loads((root / "ops/funnel.json").read_text())
+        except (OSError, ValueError):
+            snapshot = {}
+        fields = change_control.FUNNEL_FIELDS
+        original = result.get("status_reported", {k: result.get(k) for k in fields})
+        if change_control.fresh_funnel(snapshot, t):
+            if (record and i == len(messages) - 1 and "status_reported" not in result
+                    and any(original.get(k) != snapshot[k] for k in fields)):
+                log(root, {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": snapshot["observed_at"],
+                           "reported": original, "model_view": {k: snapshot[k] for k in fields}}, t)
+            result.update({k: snapshot[k] for k in fields}, status_reported=original,
+                          funnel_basis={"source": "ops/funnel.json", "observed_at": snapshot["observed_at"],
+                                       "as_of_kst": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(snapshot["observed_at"] + 9*3600)),
+                                       "window": "최근 60분, today는 한국 시각 자정부터", "verified": True})
+        else:
+            result.update(original, funnel_basis={"source": "status", "verified": False,
+                          "reason": "최근 하네스 집계 미확인. status 조회 범위의 수치입니다."})
+        updated = prefix + json.dumps(envelope, ensure_ascii=False) + raw[end:]
+        return dict(body, messages=messages[:i] + [dict(msg, content=updated)] + messages[i+1:])
+    return body
+
+
 def prepare(body, root, t=None):
     """At the first step of a run (system + context only): inject the task list and loop warnings into the context,
     once (Hermes: frozen at session start). Later steps: append in-run no-progress warnings to the last observation."""
     t = t or now()
+    body = status_funnel_view(body, root, t, record=True)
     msgs = body.get("messages") or []
     if len(msgs) == 2 and isinstance(msgs[1].get("content"), str):
         steps, forges = history(root, t)

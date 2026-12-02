@@ -240,6 +240,21 @@ def gate(move, top_task="", now=None):
 
 
 # ---- funnel computed by code (replaces the agent's FUNNEL / WANTED lines) --------------------------------------------
+FUNNEL_FIELDS = ("m", "i", "c", "s", "today")
+FUNNEL_MAX_AGE = 15 * 60
+
+
+def fresh_funnel(snapshot, now):
+    """The hourly counters and KST day's total must come from one recent observation."""
+    if not isinstance(snapshot, dict):
+        return False
+    measured = snapshot.get("observed_at")
+    if type(measured) not in (float, int) or not 0 <= now - measured <= FUNNEL_MAX_AGE:
+        return False
+    return ((now + 9 * 3600) // 86400 == (measured + 9 * 3600) // 86400
+            and all(type(snapshot.get(k)) is int and snapshot[k] >= 0 for k in FUNNEL_FIELDS))
+
+
 def funnel(now, ledger, shop_url, skew=0, verify=None):
     import checkout_trace
     hour = [e for e in ledger if 0 <= now - (e["ts"] + skew) <= 3600]
