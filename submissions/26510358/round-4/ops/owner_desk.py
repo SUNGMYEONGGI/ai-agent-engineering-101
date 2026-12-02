@@ -16,7 +16,7 @@ on the same origin with the same access cookie (miniapp_access = .kit/app.key).
   GET  /owner/activity what the shop did that the owner cares about, newest first: customers' messages, the agent
                       speaking first (app_say) and its cards, experiments, tools it made, the owner's limit changes
   GET  /owner/pnl     income statement from the market's public ledger: our sales (settle), the cost of the units sold
-                      (from our supply rows), disposals (expire), storage and fees, refunds (broken); ?days=1|7|0 (0: round)
+                      (from our supply rows), disposals (expire), storage and fees, refunds (broken); ?days=1|7|0 (0: round) or ?day=YYYY-MM-DD; prev window, items, waste
   GET  /analysis      the analysis page (app/analysis.html) on the same origin and cookie; the named tunnel sends
                       /analysis here as it sends /owner/*. The kit serves the same file at /analysis.html.
   GET  /owner/harness is the harness running: loop, model, customers' A2A, memory, tools, market (each ok/warn/fail),
@@ -851,10 +851,11 @@ def sync_ledger(pages=30, fetch=None):
     return st
 
 
-def pnl(days=0, now=None, st=None):
-    """Income statement over the last `days` local days (0: the whole round). Cost of goods sold is the supply price of
-    each unit sold (total/qty of the supply row that brought it in); what was bought and is neither sold nor expired
-    is stock (an asset, not a cost)."""
+def pnl(days=0, now=None, st=None, day=None):
+    """Income statement over the last `days` local days (0: the whole round), or one local `day` (YYYY-MM-DD). Cost of
+    goods sold is the supply price of each unit sold (total/qty of the supply row that brought it in); what was bought
+    and is neither sold nor expired is stock (an asset, not a cost). `prev` is the same statement for the window just
+    before (the previous `days` days, or the day before), so the page can compare like with like."""
     now = now or time.time()
     if st is None:
         try:
@@ -862,28 +863,44 @@ def pnl(days=0, now=None, st=None):
         except (OSError, ValueError):
             st = {"seq": 0, "rows": []}
     rows = st.get("rows") or []
-    since = 0
-    if days:
+    since, until, span = 0, float("inf"), 0
+    if day:
+        since = time.mktime(time.strptime(day, "%Y-%m-%d"))
+        until, span = since + 86400, 86400
+    elif days:
         t = time.localtime(now)
         since = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1)) - (days - 1) * 86400
-    cost, gone = {}, set()
+        span = days * 86400
+    cost, gone, names = {}, set(), {}
     for ts, k, dt in rows:
         if k == "supply":
             for u in dt.get("units") or []:
                 cost[u] = (dt.get("total") or 0) / max(1, dt.get("qty") or 1)
-        elif k == "settle" and dt.get("unit"):
-            gone.add(dt["unit"])
+        elif k == "settle":
+            if dt.get("unit"):
+                gone.add(dt["unit"])
+            if dt.get("sku") and dt.get("name"):
+                names[dt["sku"]] = dt["name"]
         elif k == "expire":
             gone.update(dt.get("units") or [])
+    cur = _pnl_window(rows, cost, names, since, until)
+    prev = _pnl_window(rows, cost, names, since - span, since)["total"] if span else None
+    stock = round(sum(v for u, v in cost.items() if u not in gone))
+    grant = sum((dt.get("credits") or 0) for _, k, dt in rows if k == "grant")
+    return dict(cur, ts=int(now), days=days, day=day, since=int(since), until=None if until == float("inf") else int(until),
+                prev=prev, stock_value=stock, start_credits=grant, credits=credits_now(),
+                ledger={"seq": st.get("seq", 0), "rows": len(rows), "at": _led["at"], "error": _led["error"]})
+
+
+def _pnl_window(rows, cost, names, since, until):
     keys = ("revenue", "cogs", "expire", "fees", "refunds")
     tot = dict.fromkeys(keys, 0.0)
-    daily, items = {}, {}
+    daily, items, waste, wrows = {}, {}, {}, []
     n = {"sales": 0, "supplies": 0, "expires": 0, "purchases": 0.0}
     for ts, k, dt in rows:
-        if ts < since:
+        if ts < since or ts >= until:
             continue
-        day = time.strftime("%F", time.localtime(ts))
-        d = daily.setdefault(day, dict.fromkeys(keys, 0.0))
+        d = daily.setdefault(time.strftime("%F", time.localtime(ts)), dict.fromkeys(keys, 0.0))
         add = {}
         if k == "settle":
             c = cost.get(dt.get("unit"), 0)
@@ -901,6 +918,14 @@ def pnl(days=0, now=None, st=None):
         elif k == "expire":
             add = {"expire": dt.get("cost") or 0}
             n["expires"] += 1
+            skus = dt.get("skus") or ["?"]
+            wrows.append({"ts": int(ts), "cost": round(dt.get("cost") or 0), "units": dt.get("units") or [],
+                          "skus": [{"sku": s, "name": names.get(s, s)} for s in skus]})
+            for s in skus:                                    # a multi-sku row splits its cost evenly (rows are one sku today)
+                w = waste.setdefault(s, {"sku": s, "name": names.get(s, s), "units": 0, "cost": 0.0, "last": 0})
+                w["units"] += len(dt.get("units") or []) / len(skus)
+                w["cost"] += (dt.get("cost") or 0) / len(skus)
+                w["last"] = max(w["last"], int(ts))
         elif k == "broken":
             add = {"refunds": dt.get("refunded") or 0}
         for kk, v in add.items():
@@ -911,17 +936,15 @@ def pnl(days=0, now=None, st=None):
         d["operating"] = d["gross"] - d["expire"] - d["fees"] - d["refunds"]
         for kk in list(d):
             d[kk] = round(d[kk])
-    top = sorted(items.values(), key=lambda x: -x["revenue"])[:12]
-    for it in top:
+    its = sorted(items.values(), key=lambda x: -x["revenue"])
+    for it in its:
         it["revenue"], it["cogs"] = round(it["revenue"]), round(it["cogs"])
         it["profit"] = it["revenue"] - it["cogs"]
-    stock = round(sum(v for u, v in cost.items() if u not in gone))
-    grant = sum((dt.get("credits") or 0) for _, k, dt in rows if k == "grant")
-    return {"ts": int(now), "days": days, "since": int(since), "total": tot,
-            "daily": [dict(v, day=k) for k, v in sorted(daily.items())], "items": top,
-            "counts": dict(n, purchases=round(n["purchases"])), "stock_value": stock, "start_credits": grant,
-            "credits": credits_now(), "ledger": {"seq": st.get("seq", 0), "rows": len(rows), "at": _led["at"],
-                                                  "error": _led["error"]}}
+    for w in waste.values():
+        w["units"], w["cost"] = round(w["units"]), round(w["cost"])
+    return {"total": tot, "daily": [dict(v, day=k) for k, v in sorted(daily.items())], "items": its,
+            "counts": dict(n, purchases=round(n["purchases"])),
+            "waste": sorted(waste.values(), key=lambda x: -x["cost"]), "waste_rows": wrows[-200:][::-1]}
 
 
 def app_key():
@@ -970,9 +993,12 @@ class Handler(BaseHTTPRequestHandler):
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             try:
                 days = max(0, min(60, int(q.get("days", ["0"])[0])))
+                day = q["day"][0] if "day" in q else None
+                if day:
+                    time.strptime(day, "%Y-%m-%d")
             except ValueError:
-                return self.reply(400, {"error": "days must be a number"})
-            return self.reply(200, pnl(days))
+                return self.reply(400, {"error": "days must be a number, day YYYY-MM-DD"})
+            return self.reply(200, pnl(days, day=day))
         if self.path.split("?")[0] == "/owner/dash":
             apply_app_limits()                    # a save from the page shows up on its next read
             return self.reply(200, dict(dash(), limits_error=_app["limits_error"]))
