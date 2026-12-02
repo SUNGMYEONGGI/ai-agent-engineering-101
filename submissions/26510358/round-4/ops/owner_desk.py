@@ -1064,6 +1064,11 @@ def tick():
             refresh_market()
         if time.time() - _led["at"] >= 300:               # our ledger rows for the income statement, every 5 minutes
             sync_ledger()
+            try:
+                import buyer_profiles
+                buyer_profiles.write()
+            except Exception as e:
+                print(f"[desk] buyer_profiles: {type(e).__name__}: {e}", flush=True)
         try:
             apply_app_limits()
             materialize_limits()
@@ -1075,8 +1080,6 @@ def tick():
                 sys.path.insert(0, str(Path(__file__).resolve().parent))
                 import benchmark as bm
                 bm.write()
-                import buyer_profiles      # regulars for a2a_handler (11-29: the agent never built it)
-                buyer_profiles.write()
             except Exception as e:
                 print(f"[desk] benchmark: {type(e).__name__}: {e}", flush=True)
         if time.time() - _chk["at"] >= 600:                # code-run harness checks for the agent's REVIEW and the app

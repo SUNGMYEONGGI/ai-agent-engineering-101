@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""buyer_profiles.json computed by code every 30 min (ops/owner_desk.py tick), for a2a_handler to read as data.
+"""buyer_profiles.json computed by code every 5 min (ops/owner_desk.py tick), for a2a_handler to read as data.
 
 Why (11-29): the goal asked the agent's memory tool to build it at each REVIEW since 11-28 22:40 and it never
 appeared; our repeat-buyer share is 14% against the leaders' 27-51% (benchmark.json), and the regular's 5% discount
