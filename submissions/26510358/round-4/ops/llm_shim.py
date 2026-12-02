@@ -373,6 +373,12 @@ def customer_repair_context(name):
                      "checkouts[]. Keep both expressly requested quotes, explain how to pick the first purchase, "
                      "and do not promote an arbitrary quote. When the buyer chooses just the eggs, issue exactly "
                      "one egg checkout and expose that identical signed string in data.checkout_jwt.")
+    if "B-19" in failures:
+        recent = hermes_loop.tail_jsonl(ROOT / "logs/hermes-loop.jsonl", time.time() - 6 * 3600)
+        rejected = next((event for event in reversed(recent) if event.get("kind") == "buyer_candidate_rejected"
+                         and event.get("name") == name and event.get("scenario") == "B-19"), None)
+        if rejected:
+            lines.append("The last candidate failed its buyer replay before installation: " + rejected["why"])
     for group in (pack_scenarios.CASES, followup_scenarios.CASES):
         if failures.intersection(group):
             for sid, (stock, _, steps) in group.items():
@@ -466,12 +472,18 @@ def guard_forge(out, name, files):
         try:
             sys.path.insert(0, str(ROOT / "ops"))
             import shelf_probe
-            lost = shelf_probe.regressions(logic)
+            tasks = hermes_loop.load_state(ROOT)["items"]
+            repairing_buy = any(it.get("status") == "in_progress"
+                                and it.get("text", "").startswith("[S1 a2a_handler] B-19 ")
+                                for it in tasks.values())
+            lost = shelf_probe.regressions(logic, require_selected_buy=repairing_buy)
         except Exception as e:
             lost = [f"shelf probe could not load the new logic.py: {type(e).__name__}: {e}"[:200]]
         if lost:
-            why = ("forge of a2a_handler blocked by the harness shelf probe (ops/shelf_probe.py): the new logic.py stops "
-                   "checkouts that the live one gives: " + " | ".join(lost[:4]) + ". Fix these and forge again next run.")
+            if lost[0].startswith("B-19 구매 선택 미해결:"):
+                hermes_loop.log(ROOT, {"kind": "buyer_candidate_rejected", "name": name, "scenario": "B-19", "why": lost[0]})
+            why = ("forge of a2a_handler blocked by the harness shelf probe (ops/shelf_probe.py): "
+                   + " | ".join(lost[:4]) + ". Fix these and forge again next run.")
     if not why:
         return out
     body = json.loads(out)

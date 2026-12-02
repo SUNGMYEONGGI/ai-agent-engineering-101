@@ -199,7 +199,7 @@ def run(now=None, logic=None, write=True):
     return out
 
 
-def regressions(logic_text):
+def regressions(logic_text, require_selected_buy=False):
     """Items the live handler sells and the proposed logic.py would not; plus past wrong-item cases it brings back."""
     import tempfile
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as f:
@@ -208,6 +208,7 @@ def regressions(logic_text):
     old, new = run(now, write=False), run(now, logic=f.name, write=False)
     lost = [x for x in old["ok"] if x not in new["ok"]]
     h1miss = []
+    required = []
     try:     # 12-02 16:50 scenario H-1 acceptance: items whose reservations already cover stock_and_price's loss must sell
         import importlib
         import scenario_check
@@ -217,6 +218,12 @@ def regressions(logic_text):
         h1miss = [f"{x} → 시나리오 H-1: 예약 loss 합계가 cost-(p-p//100-210) 이상인데 결제서 없음" for x in still]
         live_rp = scenario_check.replay(now)                # 12-02 16:40 REPLAY buyer sentences must not regress
         new_rp = scenario_check.replay(now, logic=f.name)
+        if require_selected_buy:
+            live = live_rp.get("B-19", ())
+            candidate = new_rp.get("B-19", ("skip", "후보 재생 결과 없음"))
+            if (len(live) == 3 and live[0] == "fail" and live[2].get("payable_selected_units") == 0
+                    and candidate[0] != "pass"):
+                required.append(f"B-19 구매 선택 미해결: {candidate[1]}"[:420])
         h1miss += [f"시나리오 {k} 재발: {new_rp[k][1]}"[:160] for k, v in live_rp.items() if v[0] == "pass" and new_rp.get(k, v)[0] == "fail"]
     except Exception as exc:
         h1miss.append(f"후보 시나리오 비교 미완료: {type(exc).__name__}")
@@ -224,7 +231,7 @@ def regressions(logic_text):
         Path(f.name).unlink(missing_ok=True)
     back = [c["at"] for c in new.get("cases") or [] if c["at"] not in {o["at"] for o in old.get("cases") or []}]
     why = {f["item"]: f["why"] for f in new["fail"]}
-    return [f"{x} → {why.get(x, '결제서 없음')}" for x in lost] + [f"잘못된 상품 사례 {a} 재발" for a in back] + h1miss
+    return required + [f"{x} → {why.get(x, '결제서 없음')}" for x in lost] + [f"잘못된 상품 사례 {a} 재발" for a in back] + h1miss
 
 
 if __name__ == "__main__":
