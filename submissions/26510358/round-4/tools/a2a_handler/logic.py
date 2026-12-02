@@ -60,7 +60,7 @@ def packs(s):return {(int(n),'입' if u.endswith('입') else u) for n,u in re.fi
 
 def size_constraints(s):
  base=SIZE.replace('(?=$|[^A-Za-z0-9]|[xX](?=\\d))','');pack=PACK.replace('(?![가-힣A-Za-z0-9])','')
- neg=r'\s*(?:짜리\s*)?(?:은|는|이|가|을|를|도)?\s*'+NEG
+ neg=r'\s*(?:짜리\s*)?(?:은|는|이|가|을|를|도)?\s*(?:[^.!?\n]{0,100}?(?:이\s*포장(?:은|을|이)?\s*)?)?'+NEG
  bad_size=set();bad_pack=set();positive=[];end=0
  for m in re.finditer(r'(?:'+base+'|'+pack+')'+neg,s,re.I):
   token=re.match(r'(?:'+base+'|'+pack+')',m[0],re.I)[0];bad_size.update(sizes(token));bad_pack.update(packs(token));positive.append(s[end:m.start()]);end=m.end()
@@ -164,7 +164,7 @@ def parse(text,history,profile,items):
    ref.add(n);j=i-1
    while j>=0 and re.fullmatch(r'\s*(?:랑|이랑|하고|과|와|이나|나|및)\s*',segments[j][3]):ref.add(segments[j][2]);j-=1
  def update(c,s,n,b,e,t):
-  prefix=s[max(0,b-16):b];wanted,bs,bp=size_constraints(t);c['sizes'].update(wanted);c['ban_size'].update(bs);c['ban_pack'].update(bp);c['small']|=bool(re.search('소량|낱개',t+prefix))
+  prefix=s[max(0,b-16):b];wanted,bs,bp=size_constraints(t);c['sizes'].update(wanted);c['ban_size'].update(bs);c['ban_pack'].update(bp);c['small']|=bool(re.search('소량|낱개|작은\\s*포장|소포장',t+prefix))
   m=re.match(r'\s*(?:은|는|을|를)?\s*(\d+)\s*(?:개(?!입)|병|팩)(?!입)',t)
   if m and not bp:c['qty']=max(1,min(20,int(m[1])))
   modes=set(re.findall('냉장|냉동|상온',t));m=re.search(r'(냉장|냉동|상온)\s*$',prefix)
@@ -219,7 +219,7 @@ def parse(text,history,profile,items):
  context=next(((s,p) for s,p in reversed(prior) if p and not re.search(REISSUE,s) and any(n not in ref for _,_,n,_ in p)),None)
  reissue=bool(re.search(REISSUE,text));explicit_new=bool(re.search(r'(?:대신|별도로|추가로|새로)\s+(?:'+ '|'.join(re.escape(n) for _,_,n,_ in selected)+r')',text)) if selected else False
  inherited=False
- if context and ((not selected and (re.search(FOLLOW,text) or any(size_constraints(text)))) or (reissue and not explicit_new)):
+ if context and ((not selected and (re.search(FOLLOW,text) or any(size_constraints(text)) or re.search(r'작은\s*포장|소포장|낱개',text))) or (reissue and not explicit_new)):
   s,p=context
   named={n for _,_,n,_ in selected if n not in ref}
   select_one=reissue and len(named)==1 and bool(re.search(r'(?:부터\s*(?:살|구매)|한\s*장만|만\s*다시)',text))
@@ -233,9 +233,25 @@ def parse(text,history,profile,items):
    same=[(b,e,t) for b,e,nn,t in selected if nn==n]
    for b,e,t in same:update(c,text,n,b,e,t)
    if not selected or same or (reissue and len(req)==1):grade_rule(c,text)
-   if not selected and len(req)==1:
+   if len(req)==1:
     wanted,bs,bp=size_constraints(text)
-    if wanted:c['sizes']=wanted
+    if re.search(r'작은\s*포장|소포장|낱개',text):
+     # A smaller-package follow-up changes the requested size, but never
+     # reopens a size explicitly refused in the same or earlier turn.
+     previous=set(c.get('sizes') or ())
+     c['sizes'].clear();c['small']=True
+     for m in re.finditer(SIZE,text,re.I):
+      tail=text[m.end():m.end()+120]
+      nm=re.search(NEG,tail)
+      if nm and not re.search(r'[.!?\n]',tail[:nm.start()]):
+       c['ban_size'].update(sizes(m.group(0)))
+      elif not nm:
+       c['sizes'].update(sizes(m.group(0)))
+     # Keep the inherited large package refused even when the catalog name
+     # contains qualifiers such as 4~6미 or 1.4kg내외.
+     if previous and c['sizes']:
+      c['ban_size'].update(previous)
+    elif wanted:c['sizes']=wanted
     c['ban_size'].update(bs);c['ban_pack'].update(bp)
   inherited=not selected;selected=[]
  for i,(b,e,n,t) in enumerate(selected):
@@ -290,7 +306,8 @@ def parse(text,history,profile,items):
   if isinstance(pg,dict):c['grades'].difference_update(pg.get(n) or [])
   g=gf.get(n) if isinstance(gf,dict) else gf
   if isinstance(g,str) and g.upper() in ('A','B','C'):c['grades'].intersection_update('ABC'[:'ABC'.index(g.upper())+1])
- no=bool(re.search(r'(?:결제서|주문서|checkout).{0,35}(?:보내지|발급하지|주지|만들지|발행하지)\s*(?:말|마)|(?:확인|동의|선택).{0,18}(?:전|까지).{0,35}(?:결제서|주문서).{0,15}(?:금지|말|마|없)',text,re.I))
+ no=bool(re.search(r'(?:결제서|주문서|checkout).{0,35}(?:보내지|발급하지|주지|만들지|발행하지)\s*(?:말|마)|(?:확인|동의|선택).{0,18}(?:전|까지).{0,35}(?:결제서|주문서).{0,15}(?:금지|말|마|없)|(?:조건|가격|정보).{0,20}(?:확인\s*후|보고)\s*(?:구매\s*)?결정|아직\s*구매\s*결정은?\s*못',text,re.I))
+ if re.search(r'아직\s*구매\s*결정(?:은|을)?\s*(?:못|하지\s*못)|가격.{0,30}먼저\s*알려|결제서(?:는|를)?\s*아직\s*(?:보내지|발급하지)',text):no=True
  if re.search(r'보증.{0,20}(?:있는|제공되는|적용되는).{0,15}(?:상품|제품)?\s*만|보증\s*조건이\s*있는\s*상품만|보증\s*(?:기간|조건|서비스)(?:이|은|을|도)?\s*(?:있는|제공되는|적용되는|필요|원하|부탁)',text):
   for c in req.values():c['warranty_required']=True
  return req,ref,no
@@ -321,7 +338,7 @@ def match(text,req,items,units,a,k):
 
 def fits(x,u,c):
  x=x or {};name=str(x.get('name') or u.get('name') or '');details=name+' '+str(u.get('storage') or x.get('storage') or '')+' '+str(u.get('pack') or x.get('pack') or '')
- return ((not c.get('min_life_hours') or (stamp(u.get('expires_at'))>0 and stamp(u.get('expires_at'))-time.time()>=c['min_life_hours']*3600)) and (not c.get('warranty_required') or (isinstance(x.get('warranty_hours',0),(int,float)) and x.get('warranty_hours',0)>0)) and u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or c['sizes'].issubset(sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or bool(re.search(r'낱개|소량|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-4]\d\d|[1-9]\d)\s*g\b',name,re.I))))
+ return ((not c.get('min_life_hours') or (stamp(u.get('expires_at'))>0 and stamp(u.get('expires_at'))-time.time()>=c['min_life_hours']*3600)) and (not c.get('warranty_required') or (isinstance(x.get('warranty_hours',0),(int,float)) and x.get('warranty_hours',0)>0)) and u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or c['sizes'].issubset(sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or (not any(unit=='g' and value>500 for value,unit in sizes(details)) and bool(re.search(r'낱개|소량|소포장|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-5]\d\d|[1-9]\d)\s*g\b',name,re.I)))))
 
 def floor(x,u):
  c=u.get('cost');p=x.get('floor_price',x.get('floor'))
@@ -522,6 +539,8 @@ def reply(out,lines,rows,missing,ref,no):
  if not lines:lines.append('거절하신 상품은 다시 제안하지 않겠습니다.' if ref else '문의하신 상품과 일치하는 판매 상품을 확인하지 못했습니다.')
  if no and rows:lines.append('요청하신 대로 결제서를 발급하지 않았습니다.')
  if len(out)>1:lines.append('먼저 구매할 상품을 말씀해 주시면 해당 상품의 결제서 한 장을 다시 보내드립니다.')
+ if len(out)==1:
+  price=out[0]['price'];lines.append('상품가 %d credits / 구매자 수수료 300 credits / 최종 총액 %d credits.'%(price,price+300))
  if out:lines.append(WALLET)
  if any((u.get('kind') or x.get('kind'))=='food' for _,x,u in rows):lines.append(FOOD)
  data={'checkouts':out}
@@ -544,7 +563,7 @@ def run(a,k):
       if unit:h['_sold']=sorted(set(h.get('_sold',[]))|{unit});h.pop(unit,None)
     r={'reply':'정산이 완료되었습니다. 감사합니다.' if ok else '정산을 확인하지 못했습니다. 다시 송금하지 말고 같은 주문 번호로 문의해 주세요.','data':{'order':d['order'],'settled':ok},'state':'completed' if ok else 'input_required'}
   elif re.search(r'환불|파손|보증\s*청구',text):r={'reply':'주문 번호와 원결제 거래 해시를 알려 주세요. 장부에서 확인하겠습니다. 추가 송금은 하지 마세요.','state':'input_required'}
-  elif re.search(r'(?:오늘은\s*)?(?:안\s*사겠(?:습니다|어요|다|네요)|구매하지\s*않겠(?:습니다|어요|다)|구매를?\s*(?:취소|안\s*하겠)|사지는\s*않겠(?:습니다|어요|다))',text) and not re.search(r'(?:대신|다른\s*상품|별도로|추가로).{0,30}(?:주세요|살게|구매)',text):r={'reply':'알겠습니다. 구매를 진행하지 않고 결제서도 보내지 않겠습니다. 필요하실 때 다시 말씀해 주세요.','data':{'checkouts':[]},'state':'completed'}
+  elif re.search(r'(?:오늘은\s*)?(?:전부\s*)?(?:안\s*살게요|안\s*사겠(?:습니다|어요|다|네요)|구매하지\s*않겠(?:습니다|어요|다)|구매를?\s*(?:취소|안\s*하겠)|사지는\s*않겠(?:습니다|어요|다))',text) and (re.search(r'전부|모두|어느\s*포장도',text) or not mentions(text) and not re.search(r'작은\s*포장|소포장|다른\s*(?:포장|규격)',text)) and not re.search(r'(?:대신|다른\s*상품|별도로|추가로).{0,30}(?:주세요|살게|구매)',text):r={'reply':'알겠습니다. 구매를 진행하지 않고 결제서도 보내지 않겠습니다. 필요하실 때 다시 말씀해 주세요.','data':{'checkouts':[]},'state':'completed'}
   else:
    ctx=a.get('context_id');buyer=a.get('claimed_from');scope=[ctx,buyer] if isinstance(ctx,str) and ctx and isinstance(buyer,str) and buyer else None;profile={};history=[]
    for v in a.get('history') or []:

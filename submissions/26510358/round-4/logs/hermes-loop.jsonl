@@ -1194,3 +1194,79 @@
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796223337.850086, "reported": {"m": 119, "i": 2, "c": 0, "s": 0, "today": 16}, "model_view": {"m": 129, "i": 2, "c": 0, "s": 0, "today": 24}, "ts": 1796223504}
 {"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-03 04:03:44 unless a measured severity-1 scenario fails. Continue an executable task.", "ts": 1796223548}
 {"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 8, "rank": 24, "rank_observed_at": 1796223293, "ts": 1796223588}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 8, "rank": 24, "rank_observed_at": 1796223293, "ts": 1796223663}
+{"kind": "inject", "open": 8, "top": "tfdd2bb", "warnings": 8, "rank": 26, "rank_observed_at": 1796223693, "ts": 1796223747}
+{"kind": "inject", "open": 8, "top": "tfdd2bb", "warnings": 8, "rank": 26, "rank_observed_at": 1796223693, "ts": 1796223842}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796223696.091269, "reported": {"m": 125, "i": 2, "c": 0, "s": 0, "today": 0}, "model_view": {"m": 126, "i": 2, "c": 0, "s": 0, "today": 0}, "ts": 1796223857}
+{"kind": "inject", "open": 9, "top": "t9723ae", "warnings": 8, "rank": 26, "rank_observed_at": 1796223854, "ts": 1796223960}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796223856.5049746, "reported": {"m": 126, "i": 2, "c": 0, "s": 0, "today": 0}, "model_view": {"m": 129, "i": 2, "c": 0, "s": 0, "today": 0}, "ts": 1796223973}
+{"kind": "inject", "open": 9, "top": "t9723ae", "warnings": 8, "rank": 26, "rank_observed_at": 1796223854, "ts": 1796224071}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796223856.5049746, "reported": {"m": 129, "i": 3, "c": 0, "s": 0, "today": 0}, "model_view": {"m": 129, "i": 2, "c": 0, "s": 0, "today": 0}, "ts": 1796224085}
+{"kind": "inject", "open": 8, "top": "t9723ae", "warnings": 8, "rank": 26, "rank_observed_at": 1796223854, "ts": 1796224365}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796223856.5049746, "reported": {"m": 127, "i": 2, "c": 0, "s": 0, "today": 0}, "model_view": {"m": 129, "i": 2, "c": 0, "s": 0, "today": 0}, "ts": 1796224381}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 8, "rank": 24, "rank_observed_at": 1796224471, "ts": 1796224528}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796224473.9466352, "reported": {"m": 129, "i": 3, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 134, "i": 2, "c": 0, "s": 0, "today": 0}, "ts": 1796224543}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 8, "rank": 24, "rank_observed_at": 1796224471, "ts": 1796224690}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796224473.9466352, "reported": {"m": 132, "i": 2, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 134, "i": 2, "c": 0, "s": 0, "today": 0}, "ts": 1796224703}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 7, "rank": 24, "rank_observed_at": 1796224471, "ts": 1796224898}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796224473.9466352, "reported": {"m": 135, "i": 2, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 134, "i": 2, "c": 0, "s": 0, "today": 0}, "ts": 1796224911}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler: it was forged 6 times in 3 h and the harness still flags it. Stop re-forging it unchanged; work the [>] task instead.", "ts": 1796224952}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 7, "rank": 24, "rank_observed_at": 1796224471, "ts": 1796225015}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796224473.9466352, "reported": {"m": 131, "i": 2, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 134, "i": 2, "c": 0, "s": 0, "today": 0}, "ts": 1796225028}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 7, "rank": 24, "rank_observed_at": 1796224471, "ts": 1796225079}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796224473.9466352, "reported": {"m": 129, "i": 2, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 134, "i": 2, "c": 0, "s": 0, "today": 0}, "ts": 1796225092}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler: it was forged 6 times in 3 h and the harness still flags it. Stop re-forging it unchanged; work the [>] task instead.", "ts": 1796225109}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796225092, "ts": 1796225160}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796225094.9173973, "reported": {"m": 127, "i": 2, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 136, "i": 2, "c": 1, "s": 0, "today": 0}, "ts": 1796225173}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796225092, "ts": 1796225356}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796225094.9173973, "reported": {"m": 123, "i": 2, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 136, "i": 2, "c": 1, "s": 0, "today": 0}, "ts": 1796225369}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796225092, "ts": 1796225532}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796225094.9173973, "reported": {"m": 129, "i": 2, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 136, "i": 2, "c": 1, "s": 0, "today": 0}, "ts": 1796225545}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796225092, "ts": 1796225718}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796225094.9173973, "reported": {"m": 131, "i": 2, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 136, "i": 2, "c": 1, "s": 0, "today": 0}, "ts": 1796225737}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796225837, "ts": 1796225910}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796225839.8202786, "reported": {"m": 137, "i": 2, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 138, "i": 2, "c": 1, "s": 0, "today": 0}, "ts": 1796225922}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796225837, "ts": 1796226016}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796225839.8202786, "reported": {"m": 137, "i": 2, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 138, "i": 2, "c": 1, "s": 0, "today": 0}, "ts": 1796226029}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796225837, "ts": 1796226136}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796225839.8202786, "reported": {"m": 139, "i": 2, "c": 1, "s": 0, "today": 0}, "model_view": {"m": 138, "i": 2, "c": 1, "s": 0, "today": 0}, "ts": 1796226158}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796225839.8202786, "reported": {"m": 137, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 138, "i": 2, "c": 1, "s": 0, "today": 0}, "ts": 1796226343}
+{"kind": "inject", "open": 8, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226569}
+{"kind": "inject", "open": 8, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226575}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796226457.5223475, "reported": {"m": 132, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 140, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796226607}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796226457.5223475, "reported": {"m": 132, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 140, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796226614}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796226457.5223475, "reported": {"m": 132, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 140, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796226620}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796226457.5223475, "reported": {"m": 132, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 140, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796226624}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796226457.5223475, "reported": {"m": 132, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 140, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796226632}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796226457.5223475, "reported": {"m": 132, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 140, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796226636}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796226457.5223475, "reported": {"m": 132, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 140, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796226660}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796226457.5223475, "reported": {"m": 132, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 140, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796226667}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796226457.5223475, "reported": {"m": 132, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 140, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796226672}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796226457.5223475, "reported": {"m": 132, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 140, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796226678}
+{"kind": "forge_edit_rejected", "name": "a2a_handler", "file": "logic.py", "edit": 1, "count": 0, "old": "and not any(unit=='g' and value>500 for value,unit in sizes(details)) and bool(re.search(r'낱개|소량|소포장|\\b1\\s*(?:개|병|팩)(?!입)|\\b(?:[1-5]\\d\\d|[1-9]\\d)\\s*g\\b',name,re.I)))", "ts": 1796226749}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226782}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226786}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226790}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226797}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226803}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226821}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226825}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226835}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226841}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226848}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226854}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796226862}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796227021}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796227030}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796227037}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796227044}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796227053}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796227061}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796227082}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796227088}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796227092}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796227099}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 22, "rank_observed_at": 1796226455, "ts": 1796227103}
+{"kind": "inject", "open": 7, "top": "t20b612", "warnings": 7, "rank": 23, "rank_observed_at": 1796227071, "ts": 1796227108}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796227075.4431522, "reported": {"m": 130, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 137, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796227134}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796227075.4431522, "reported": {"m": 130, "i": 3, "c": 2, "s": 1, "today": 1}, "model_view": {"m": 137, "i": 3, "c": 2, "s": 1, "today": 1}, "ts": 1796227140}
