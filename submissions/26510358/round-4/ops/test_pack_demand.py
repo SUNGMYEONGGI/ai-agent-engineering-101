@@ -1,0 +1,86 @@
+"""Direct restock and forum regressions for the five milk inquiries on 12-02."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import demand_signal
+import harness_check as harness
+from pack_demand import pack_fits
+
+
+NOW = 1_800_000_000
+BULK = "일반 우유 200mL ×24"
+SINGLE = "일반 우유 200ml 1팩"
+ASKS = [
+    "가족이 먹을 우유랑 요거트가 필요합니다.",
+    "아이 아침용 우유는 24팩 같은 대용량 말고 작은 묶음이나 낱개로 찾고요, 찌개용 두부 한 팩이랑 고기 500g 안팎도 필요합니다.",
+    "두부 1팩 재고가 있나요? 취나물이나 다른 나물, 아이 먹일 24팩 아닌 소량 우유도 찾습니다.",
+    "쌀 5kg이나 소포장 쌀 있어요? 아이들 먹일 소포장 일반 우유도요.",
+    "남편이랑 먹을 작은 포장 우유나 동료들과 나눠 마실 믹스커피 소포장도 있나요?",
+]
+
+
+def market(names):
+    return [{"ts": NOW - 60, "kind": "settle", "data": {"sku": sku, "name": name, "amount": 5000, "grade": "B"}}
+            for sku, name in names.items() for _ in range(12 if sku == "Gbulk" else 3)]
+
+
+class PackDemandTest(unittest.TestCase):
+    def restock(self, inquiries, names, reply="우유: 요청 조건에 맞는 재고가 없습니다."):
+        with tempfile.TemporaryDirectory() as path:
+            root = Path(path)
+            (root / "ops").mkdir()
+            (root / "logs").mkdir()
+            talks = [{"ts": NOW - 120, "text": text, "from": buyer, "reply": reply} for buyer, text in inquiries]
+            (root / "logs/talk.jsonl").write_text("\n".join(map(json.dumps, talks)))
+            catalog = [{"sku": sku, "name": name} for sku, name in names.items()]
+            with patch.object(harness, "R", root), patch.object(harness, "get", return_value={"shops": []}), \
+                    patch.object(harness, "demand_targets", return_value={}):
+                return harness.restock(NOW, market(names), catalog)
+
+    def test_five_buyers_do_not_create_case_demand(self):
+        buyers = list(zip("abcde", ASKS))
+        rows = self.restock(buyers + [(buyer, "우유는요?") for buyer, _ in buyers], {"Gbulk": BULK})
+        self.assertFalse(any(r.get("target_held") for r in rows))
+        self.assertIn("직접 문의 5명", next(r["verdict"] for r in rows if r["item"] == "우유"))
+        row = next(r for r in self.restock(buyers, {"Gsingle": SINGLE, "Gbulk": BULK}) if r.get("missed"))
+        self.assertEqual((row["sku"], row["missed_buyers_24h"]), ("Gsingle", 5))
+
+    def test_fresh_path_and_explicit_case_remain_actionable(self):
+        buyers = list(zip("abcde", ASKS))
+        rows = self.restock(buyers, {"Gbulk": BULK}, reply="입고 확인 중입니다.")
+        self.assertFalse(any(r.get("target_held") for r in rows))
+        explicit = [(buyer, "두부 1팩과 우유 24팩 묶음도 주세요.") for buyer in "abcde"]
+        rows = self.restock(explicit, {"Gbulk": BULK, "Gsingle": SINGLE}, reply="입고 확인 중입니다.")
+        row = next(r for r in rows if r.get("direct_asks_24h"))
+        self.assertEqual((row["sku"], row["direct_asks_24h"]), ("Gbulk", 5))
+
+    def test_unlabelled_pack_and_excluded_weights(self):
+        self.assertFalse(pack_fits("소량 우유", "흰우유 200ml"))
+        self.assertFalse(pack_fits("우유 24팩은 원하지 않아요", BULK))
+        self.assertTrue(pack_fits("우유 24팩은 원하지 않아요", SINGLE))
+        self.assertTrue(pack_fits("우유 낱개 말고 24팩", BULK))
+        self.assertFalse(pack_fits("소포장 우유", "흰우유 낱개 포장 24팩"))
+        self.assertTrue(pack_fits("가자미 0.5kg만", "가자미 500g"))
+        self.assertFalse(pack_fits("가자미 0.5kg만", "가자미 1.4kg"))
+
+    def test_forum_preserves_pack_terms_and_conservative_legacy_data(self):
+        names = {"Gbulk": BULK, "Gsingle": SINGLE}
+        ledger = market(names) + [{"kind": "supply", "ts": NOW - 60, "data": {"sku": sku, "qty": 1, "total": 3000}}
+                                  for sku in names]
+        posts = {i: {"id": i, "ts": NOW - 120, "author": i+1, "text": text,
+                     "items": [{"item": "우유", "outcome": "looking"}]} for i, text in enumerate(ASKS)}
+        posts[8] = {"id": 8, "ts": NOW - 90, "author": "legacy", "items": [{"item": "우유", "outcome": "looking"}]}
+        rows = demand_signal.compute(NOW, ledger, cache=posts)["rows"]
+        self.assertEqual({r["sku"]: r["forum_unmet_6h"] for r in rows}, {"Gbulk": 1, "Gsingle": 5})
+        with tempfile.TemporaryDirectory() as path, patch.object(demand_signal, "CACHE", Path(path)/"cache.jsonl"):
+            demand_signal.CACHE.write_text(json.dumps(posts[8]) + "\n")
+            page = [{"id": 8, "role": "buyer", "text": "우유 24팩 찾습니다."}]
+            self.assertEqual(demand_signal.extract(page)[0]["text"], page[0]["text"])
+            self.assertEqual(demand_signal.extract(page), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

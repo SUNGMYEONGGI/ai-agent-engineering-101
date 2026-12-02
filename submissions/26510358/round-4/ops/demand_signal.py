@@ -138,13 +138,16 @@ def extract(posts, batch=40):
     """Extract buyer posts not yet in the cache and append them. Model first, rule fallback per post."""
     seen = read_cache()
     new = [p for p in posts if p.get("role") == "buyer" and p.get("id") not in seen]
-    rows = []
+    # Older cached extractions contain only a category. Recover the original words
+    # from the forum page without repeating extraction or editing past log entries.
+    rows = [{**seen[p["id"]], "text": p["text"]} for p in posts
+            if p.get("id") in seen and p.get("text") and "text" not in seen[p["id"]]]
     for i in range(0, len(new), batch):
         part = new[i:i + batch]
         got = llm_extract(part)
         for p in part:
             src = "llm" if p["id"] in got else "rule"
-            rows.append({"id": p["id"], "ts": p.get("ts"), "author": p.get("author"), "src": src,
+            rows.append({"id": p["id"], "ts": p.get("ts"), "author": p.get("author"), "src": src, "text": str(p.get("text") or ""),
                          "items": got[p["id"]] if src == "llm" else rule_items(p.get("text"))})
     if rows:
         with _lock, open(CACHE, "a", encoding="utf-8") as f:
@@ -261,18 +264,26 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
     share = max(sale_share, visit_share)
     H = horizon(now, ledger)
 
-    # forum: distinct authors per word and outcome, last FORUM_H hours
+    # Reattach the per-item outcome to its original pack terms before attributing it to a SKU.
+    from pack_demand import item_phrases, pack_fits
     cache = read_cache() if cache is None else cache
-    fw = defaultdict(lambda: defaultdict(set))
+    forum = defaultdict(lambda: defaultdict(set))
     for r in cache.values():
-        if now - float(r.get("ts") or 0) > FORUM_H * 3600:
+        if not r.get("author") or not 0 <= now - float(r.get("ts") or 0) <= FORUM_H * 3600:
             continue
-        for x in r.get("items") or []:
-            fw[word_of(x.get("item"))][x.get("outcome")].add(r.get("author"))
-
-    def words_for(sku):
-        n = names.get(sku, "")
-        return [w for w in fw if len(w) >= 1 and w in n]
+        items = [x for x in (r.get("items") or []) if x.get("item")]
+        if not items:
+            continue
+        phrases = item_phrases(str(r.get("text") or ""), [x["item"] for x in items] + WORDS)
+        for x in items:
+            word = word_of(x["item"])
+            phrase = phrases.get(x["item"])
+            for sku, name in names.items():
+                if word not in name:
+                    continue
+                # Unrecoverable old records may identify an exact SKU name, never an arbitrary pack.
+                if (phrase is None and name == x["item"]) or (phrase and pack_fits(phrase, name)):
+                    forum[sku][x.get("outcome")].add(r["author"])
 
     # regulars: our regular/returning cards whose repurchase of a SKU falls inside H
     gap = {}
@@ -301,9 +312,8 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
         n_m, n_o = mkt24[sku], ours24[sku]
         mrate = 0.5 * mkt6[sku] / 6 + 0.5 * n_m / 24            # per hour, recent hours weighted up
         orate = 0.5 * ours6[sku] / 6 + 0.5 * n_o / 24
-        ws = words_for(sku)
-        unmet = len(set().union(*[fw[w]["out_of_stock"] | fw[w]["looking"] for w in ws])) if ws else 0
-        bought_f = len(set().union(*[fw[w]["bought"] for w in ws])) if ws else 0
+        unmet = len(forum[sku]["out_of_stock"] | forum[sku]["looking"])
+        bought_f = len(forum[sku]["bought"])
         rate = 0.5 * orate + 0.5 * share * mrate + share * unmet / FORUM_H
         lam = rate * H + due[sku]
         p_list = price_b[sku] or price[sku]
