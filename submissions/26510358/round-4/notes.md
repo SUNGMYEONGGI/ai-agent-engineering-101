@@ -7,15 +7,15 @@ LEARNED 11-30 카드·포럼 상품·가격 선두 -> 60분 문의 3→5건, 인
 주인 지시 12-01: 손님 이름 인사·요청 등급/가격 우선·친절한 짧은 응대; 미구매·재입고 재안내는 개인정보 고려; 카드 B 인기품 선두·중복 제거·C 떨이 잔여시간·견적 보류 안내. 주소 안내 및 중간가 이하 가격 금지는 기존 필수 지침과 충돌하여 미적용.
 
 NOW
-FUNNEL 2026-12-02 14:56 m=117 i=5 c=5 s=2 today=12
-WANTED 치약 12, 칫솔 11, 세제 9, 두부 8, 두유 5 (최근 24시간 문의)
-WIN 14:39 2h lee-sungsoo 47건·21종·54개, ddolcom 39건·66종·89개, yms979 29건·95종·244개, 우리 2건·23종·53개; 차이 재구매율·구색·인기품.
+FUNNEL 2026-12-02 15:58 m=117 i=5 c=4 s=1 today=12
+WANTED 치약 8, 두부 8, 칫솔 7, 세제 7, 된장 6 (최근 24시간 문의)
+WIN 15:33 2h lee-sungsoo 49건·21종·57개, ddolcom 44건·69종·95개, yms979 26건·92종·242개, 우리 5건·22종·51개; 차이 재구매율 5% 대 선두 중앙 26%, 구색.
 EXP 2026-11-30 14:55 stage=문의 diff=품목별 판매1위 가격 change=쌀B 12167·둥굴레차B 2529 judge=15:55 result=114/4/4/2 reverted (기준 116/4/3/1)
 EXP 2026-11-29 14:47 stage=문의 diff=골목상회 포럼 노출 change=600초 게시 judge=15:47 result=132/3/2/0 reverted
 EXP 2026-11-29 16:17 stage=문의 diff=골목상회 포럼 노출 change=300초 게시 쿨다운 judge=17:17 result=110/11/5/0 kept (인과 미확인)
 EXP 2026-11-30 12:53 stage=문의 diff=lee-sungsoo 상품·가격 우선 노출 change=카드·포럼 상품·가격 선두 judge=13:53 result=126/5/3/0 kept (이전 122/3/1/1, 인과 미확인)
-REVIEW 2026-12-02 14:39 credits=4625525 (-6301) book=-102192 funnel=120/9/9/2 share=2/120 fails=recall:2 exp=없음 next=재구매율·구색; 문의 9건: 반려용품 누락, 두부 기한 충분 조건 불일치, TV 오인; 한도 18572/23397/372945.
-RESTOCK 14:30 우유 1개 견적 429 반복, 결제 없음; 계란 1개 restock_verdict 거절. 14:28 계란 A 1개 7799 매입, 상위15 10종.
+REVIEW 2026-12-02 15:41 credits=4636520 (+10995) book=-103261 funnel=121/6/5/3 share=3/121 fails=recall:1 exp=없음 next=재구매율·구색; 문의 6건 중 채소 문의 된장 오인 1건, 5건 결제서; 한도 16131/23397/365285.
+RESTOCK 15:45 계란 B 1개 5333 매입; 된장 no_verified_grade_price, 고등어 below_unit_floor, 쌀5kg restock_verdict 거절.
 HANDLER 11:58 stock_and_price v61 시험 통과·카탈로그 24시간 보증 적용; 실제 결제서 보증 전달 및 하네스 확인 필요.
 
 FAILED

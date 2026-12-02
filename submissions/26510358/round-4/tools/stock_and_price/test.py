@@ -257,6 +257,15 @@ def test(run,kit):
  Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'gone','grade':'B','name':'품절 상품','price':3000,'units':['gone1'],'stock':1}]}))
  result=run({**paths,'mode':'time_sale','now':now,'inventory':[],'limits_fixture':[0,0]},kit)
  assert result['ok'] and json.loads(Path(paths['catalog_path']).read_text())['items']==[],result
+ # Time-sale-only refresh must replace stale non-expiring catalog units with live inventory.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'live','grade':'B','name':'상품','price':3000,'units':['sold'],'stock':1}]}))
+ live_unit={'sku':'live','grade':'B','name':'상품','unit':'current','cost':1000,'expires_at':now+90000}
+ result=run({**paths,'mode':'time_sale','now':now,'inventory':[live_unit],'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ refreshed=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
+ assert refreshed['units']==['current'] and refreshed['stock']==1 and refreshed['expires_at']==now+90000,refreshed
  # Overstock may use the 97% loss cut only within the daily loss budget.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
@@ -270,6 +279,13 @@ def test(run,kit):
  result=run({**paths,'now':now,'inventory':over,'ledger_fixture':ev,'limits_fixture':[0,0]},kit)
  assert result['ok'],result
  rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert rows[0]['price']>=run.__globals__['floor'](over[0]) and result['reserved_loss']==0,rows
+ # Time-sale refresh also cuts verified overstock without bypassing the loss limit.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'over','grade':'B','name':'과잉 상품','price':3500,'units':['ov0','ov1','ov2'],'stock':3}]}))
+ result=run({**paths,'mode':'time_sale','now':now,'inventory':over,'ledger_fixture':ev,'limits_fixture':[2000,2000]},kit)
+ assert result['ok'],result
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert rows[0]['price']==2910 and result['reserved_loss']>0,(rows,result)
  # Mixed-cost overstock: a costly oldest unit must not block an affordable loss cut for another unit.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
@@ -317,6 +333,19 @@ def test(run,kit):
  assert result['ok'],result
  cross_rows={x['grade']:x['price'] for x in json.loads(Path(paths['catalog_path']).read_text())['items']}
  assert cross_rows=={'B':3000,'C':2000},cross_rows
+ # A fresh, uniquely matched harness overstock verdict enables the 97% loss cut even when our sales count alone would not.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ observed=[{'sku':'reported','grade':'B','name':'검증된 과잉 상품','unit':'rep1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}]
+ observed_events=[{'kind':'settle','ts':now-10,'data':{'sku':'reported','grade':'B','amount':3000,'shop':kit.name}}]
+ observed_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['수요 예측보다 많이 보유(시간당 보관료 약 10): 검증된 과잉 상품 1개(목표 0) → 먼저 팔 것']}
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'reported','grade':'B','name':'검증된 과잉 상품','price':3000,'units':['rep1'],'stock':1}]}))
+ result=run({**paths,'mode':'time_sale','now':now,'inventory':observed,'ledger_fixture':observed_events,'harness_fixture':observed_report,'limits_fixture':[0,0]},kit)
+ assert result['ok'] and json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==2910,result
+ lookup=run.__globals__['harness_overstock']
+ assert lookup(observed_report,{('reported','B'):observed},now)=={'reported'}
+ assert lookup(observed_report,{('reported','B'):observed,('other','B'):[{**observed[0],'sku':'other'}]},now)==set()
+ assert lookup(observed_report,{('reported','B'):observed},now+3600)==set()
  # A target below the median cannot undercut normal fresh stock.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
