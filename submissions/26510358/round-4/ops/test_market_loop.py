@@ -20,6 +20,11 @@ class MarketLoopTest(unittest.TestCase):
         self.assertIn(loop.task_id(cases[0]), ready)
         self.assertNotEqual(loop.task_id("[S3 card_writer] G-5 카드 가격 오류"),
                             loop.task_id("[S1 card_writer] forge 뒤 시나리오 G-5:replay 깨짐"))
+        buy = "다음 공급창 pay_guard 매입"
+        rank = "[S3 card_writer] G-5 카드 가격 확인"
+        ready = loop.update_tasks([buy, rank], state, 200, supply_opens_at=220)
+        self.assertEqual([state[i]["text"] for i in ready], [rank])
+        self.assertIn(loop.task_id(buy), loop.update_tasks([buy, rank], state, 211))
 
     def test_new_supply_resets_lot_failures_but_preserves_stock_verdict(self):
         args = {"mode": "buy", "sku": "egg"}
@@ -43,7 +48,9 @@ class MarketLoopTest(unittest.TestCase):
             rows = [{"sku": "G1", "held_now": 0, "target_held": 1, "median_b": 2000},
                     {"item": "G2", "held_now": 0, "target_held": 1, "price_caps": {"B": 2000}},
                     {"sku": "G3", "held_now": 0, "target_held": 1}]
-            (root / "harness_check.json").write_text(json.dumps({"restock": rows, "problems": ["card_writer 가격 확인"]}))
+            review = {"rank": 19, "status": "open", "observed_at": 890, "guidance": "순위 16→19"}
+            (root / "harness_check.json").write_text(json.dumps({"restock": rows, "problems": ["card_writer 가격 확인"],
+                                                                 "rank_review": review}))
             event = {"ts": 870, "action": "pay_guard", "args": {"sku": "G1", "mode": "buy"},
                      "observation": '{"ok": false, "error": "lot_margin"}'}
             (root / "logs/react.jsonl").write_text(json.dumps(event))
@@ -57,6 +64,9 @@ class MarketLoopTest(unittest.TestCase):
             self.assertNotIn("G1", prepared["messages"][0]["content"])
             self.assertNotIn("G3", prepared["messages"][0]["content"])
             self.assertIn(loop.HEADER, prepared["messages"][1]["content"])
+            self.assertIn("순위 16→19", prepared["messages"][1]["content"])
+            logged = json.loads((root / "logs/hermes-loop.jsonl").read_text().splitlines()[-1])
+            self.assertEqual((logged["rank"], logged["rank_observed_at"]), (19, 890))
             self.assertEqual(body["messages"][0]["content"], "goal")
 
     def test_loss_review_selects_a_measurable_current_action(self):

@@ -198,7 +198,7 @@ def rank(text, overrides=()):
     return TOOL_RANK[min(hits)[1]] if hits else (5, "other")
 
 
-def update_tasks(problems, state, t=None, overrides=(), retry_at=None):
+def update_tasks(problems, state, t=None, overrides=(), retry_at=None, supply_opens_at=None):
     """state: {id: {text, rank, label, first_seen, last_seen, status, done_at}}. Open = still in the harness and not
     marked resolved by it. Order = (rank, first_seen); the first open item is in_progress, the rest pending."""
     t = t or now()
@@ -211,12 +211,16 @@ def update_tasks(problems, state, t=None, overrides=(), retry_at=None):
         it = state.setdefault(i, {"first_seen": t, "status": "pending"})
         it.update(text=p, rank=r, label=label, last_seen=t)
         it.pop("retry_at", None)
+        it.pop("wait_for", None)
+        headline = p.split(" :: ")[0]
+        if supply_opens_at and supply_opens_at > t and "다음 공급창" in headline and "pay_guard" in headline:
+            it.update(retry_at=supply_opens_at, wait_for="supply window")
         for tool, until in (retry_at or {}).items():
             group = re.match(r"^\[S\d+ (\w+)\]", p)
             if (group and group[1] == tool and tool == "a2a_handler" or
-                    re.search(re.escape(tool) + r"(?:를|을)? (?:다시 )?forge", p.split(" :: ")[0])):
+                    re.search(re.escape(tool) + r"(?:를|을)? (?:다시 )?forge", headline)):
                 if until > t:
-                    it["retry_at"] = until
+                    it.update(retry_at=until, wait_for="forge cooldown")
                 break
         if RESOLVED.search(p):
             if it["status"] != "completed":
@@ -254,7 +258,7 @@ def format_tasks(state, open_, t=None, limit=6, chars=260):
         lines.append(f"- ... {len(open_) - limit} more open items wait below these")
     if deferred:
         it = min(deferred, key=lambda item: item["retry_at"])
-        lines.append(f"Forge cooldown ({len(deferred)} pending). Earliest retry "
+        lines.append(f"Waiting ({len(deferred)} pending). Earliest retry ({it.get('wait_for')}) "
                      f"{time.strftime('%m-%d %H:%M', time.localtime(it['retry_at']))}: {it['text'][:90]}.")
     lines.append("This order is the owner's latest order: it overrides '최우선' / '먼저' / 'first' wording inside the items.")
     lines.append("Rule: work the [>] item first. A lower item waits until [>] is done or truly blocked; when blocked, "
@@ -428,6 +432,20 @@ def reread_warnings(rr):
 
 # ---------------------------------------------------------------- shim entry points
 
+def ready_tasks(root, problems, items, forges, t):
+    import change_control
+    try:
+        scenarios = json.loads((root / "ops/scenario_check.json").read_text())["results"]
+    except (OSError, ValueError, KeyError):
+        scenarios = []
+    retry = change_control.forge_retry_times(forges, scenarios, t)
+    clock = load_clock(root)
+    next_supply = None
+    if not clock.get("open_now") and 0 <= t - clock.get("at", 0) <= 180:
+        next_supply = clock.get("next_open_ts")
+    return update_tasks(problems, items, t, load_overrides(root), retry, next_supply)
+
+
 def prepare(body, root, t=None):
     """At the first step of a run (system + context only): inject the task list and loop warnings into the context,
     once (Hermes: frozen at session start). Later steps: append in-run no-progress warnings to the last observation."""
@@ -444,13 +462,7 @@ def prepare(body, root, t=None):
             report = {}
             problems = None
         if problems is not None:
-            import change_control
-            try:
-                scenarios = json.loads((root / "ops/scenario_check.json").read_text())["results"]
-            except (OSError, ValueError, KeyError):
-                scenarios = []
-            retry = change_control.forge_retry_times(forges, scenarios, t)
-            open_ = update_tasks(problems, state["items"], t, load_overrides(root), retry)
+            open_ = ready_tasks(root, problems, state["items"], forges, t)
             save_state(root, state)
         else:
             open_ = [i for i, it in state["items"].items() if it["status"] in ("pending", "in_progress")]
@@ -458,14 +470,16 @@ def prepare(body, root, t=None):
         block = [x for x in [format_tasks(state["items"], open_, t)] + warnings(exact, same, churn, reset, top)
                  + reread_warnings(rereads(steps, forges)) + [memory_review(root)] if x]
         review = report.get("rank_review") or {}
-        if (review.get("guidance") and review.get("status") in ("open", "recovered")
-                and 0 <= t - review.get("observed_at", 0) <= 900):
+        rank_context = (review.get("status") in ("open", "recovered") and
+                        0 <= t - review.get("observed_at", 0) <= 900 and bool(review.get("guidance")))
+        if rank_context:
             block.insert(0, " ".join(x for x in (review["guidance"], review.get("action")) if x))
         if block:
             body = dict(body)
             body["messages"] = [msgs[0], dict(msgs[1], content=msgs[1]["content"] + "\n\n" + "\n".join(block))] + msgs[2:]
+            evidence = {"rank": review["rank"], "rank_observed_at": review["observed_at"]} if rank_context else {}
             log(root, {"kind": "inject", "open": len(open_), "top": open_[0] if open_ else None,
-                       "warnings": len(block) - (1 if open_ else 0)})
+                       "warnings": len(block) - (1 if open_ else 0), **evidence})
         return body
     np_ = no_progress(run_steps(msgs))
     hot = [(s, n) for s, n in np_.items() if n >= NO_PROGRESS_WARN]
@@ -485,10 +499,7 @@ def guard(body, move, root, t=None):
         return None
     t = t or now()
     steps, forges = history(root, t)
-    try:
-        clock = json.loads((root / "ops/market_clock.json").read_text())
-    except (ValueError, OSError):
-        clock = {}
+    clock = load_clock(root)
     start = supply_start(clock, t)
     exact, same, churn, _ = counts(steps, forges, t, start)
     run = run_steps(body.get("messages"))
@@ -524,6 +535,13 @@ def reprompt(body, answer_text, msg):
         {"role": "user", "content": "Observation: " + json.dumps({"error": msg, "guardrail": "hermes_loop", "executed": False},
                                                                   ensure_ascii=False)}]
     return b
+
+
+def load_clock(root):
+    try:
+        return json.loads((root / "ops/market_clock.json").read_text())
+    except (OSError, ValueError):
+        return {}
 
 
 def load_overrides(root):
@@ -567,7 +585,7 @@ if __name__ == "__main__":                  # dry run on the live files: what th
     state = load_state(R)
     probs = json.loads((R / "harness_check.json").read_text(encoding="utf-8")).get("problems") or []
     items = json.loads(json.dumps(state["items"]))        # a copy: the dry run does not save
-    op = update_tasks(probs, items, overrides=load_overrides(R))
+    op = ready_tasks(R, probs, items, fg, now())
     print(format_tasks(items, op) or "(no open tasks)")
     print("\n".join(warnings(ex, sm, ch, rs, items[op[0]]["text"] if op else "")) or "(no warnings)")
     print("\n".join(reread_warnings(rereads(st, fg))) or "(no reread warnings)")
