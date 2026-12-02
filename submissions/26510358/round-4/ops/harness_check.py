@@ -545,8 +545,12 @@ def price_targets(now, ledger, catalog_items):
             if True:    # 23:07: emitted only while tgt < price, so once applied the target vanished and stock_and_price's
                         # default (.85 x list price) put 아텔라 C back from 2386 to 4207. A slow item always carries its target.
                 out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
-                            "target": tgt, "why": f"{int(min(age) // 3600)}시간 보유·24시간 판매 0: 원가 하한+5%"
-                            + (" 또는 시장 중간가-8%" if med else "") + "로 내려 크레딧으로 바꿈", "slow": True,
+                            "target": tgt, "why": (f"{int(min(age) // 3600)}시간 보유·24시간 판매 0: 원가 하한+5%"
+                            + (" 또는 시장 중간가-8%" if med else "") + "로 내려 크레딧으로 바꿈") if tgt >= fh else
+                            # 12-02 16:40 (scenario H-4): tgt=min(tgt, price) kept a price already under the floor and still
+                            # called it '원가 하한+5%'. It is a loss sale: it sells only with a loss_reservations row.
+                            f"{int(min(age) // 3600)}시간 보유·판매 0, 원가 이하 손실 판매: loss_reservations 예약(하루 한도 안)이 있어야 결제서가 나감",
+                            "slow": True,
                             "market_12h": len(sold), "median": int(med) if med else None, "floor": int(fh * 1.05)})
                 continue
         if len(sold) < 5 or not costs:
@@ -1483,7 +1487,8 @@ def run(now=None, ledger=None, catalog=None):
         out["problems"].append(f"harness_check hero 점검 오류 {type(e).__name__}: {e}"[:160])
     try:     # 11-30 21:00 owner (10위 진단): demand we turned away, stock that does not turn, high-ticket trial
         # 12-01 owner (top-3 benchmark): missed asks first, then the market's best sellers, refilled every window
-        fr = [r for r in out["restock"] if (r.get("missed") or r.get("staple")) and r["held_now"] < r["target_held"]]
+        fr = [r for r in out["restock"] if (r.get("missed") or r.get("staple")) and r["held_now"] < r["target_held"]
+              and r.get("median_b")]    # 12-02 16:40 (scenario H-6): no market price -> pay_guard no_verified_grade_price, 324 blocks
         if fr:
             out["problems"].append(f"상위 3곳처럼 손님이 찾는 물건을 늘 갖출 것(12-01 주인, 목표 NO EXPIRY/ALWAYS IN STOCK): 다음 공급창에 이 순서대로 "
                                    "pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:목표-보유(최대 3)} → "
@@ -1524,6 +1529,19 @@ def run(now=None, ledger=None, catalog=None):
                                    "'시험 매입 1개 후보'인 sku만 qty 1 허용하도록 pay_guard를 다시 forge할지 판단, 마감 48시간 전부터는 금지 그대로")
     except Exception as e:
         out["problems"].append(f"harness_check 수요·재고 점검 오류 {type(e).__name__}: {e}"[:160])
+    try:     # 12-02 16:40 ops/scenarios.md: failed scenarios name the tool to change and go first (status shows 5 x 110 chars)
+        sys.path.insert(0, str(R / "ops"))
+        import scenario_check
+        sc = scenario_check.run(now, ledger, out)
+        out["scenarios"] = sc
+        h1 = {i for s in sc if s["id"] == "H-1" for i in s.get("items", [])}
+        if h1:   # the shelf probe's '짧은 이름으로 찾게' text pointed at the wrong cause for these
+            left = [f for f in (out.get("shelf_probe") or {}).get("fail") or [] if f["item"] not in h1]
+            if not left:
+                out["problems"] = [p for p in out["problems"] if not p.startswith("진열품 ")]
+        out["problems"] = [f"{s['action']} {s['detail']}" for s in sc if s["tool"] != "harness"] + out["problems"]
+    except Exception as e:
+        out["problems"].append(f"harness_check 시나리오 점검 오류 {type(e).__name__}: {e}"[:160])
     out["problems"] = persistence(out["problems"], now)
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 90:   # 60 put the shop to sleep 17:26-21:00 on 11-29 with 39M left

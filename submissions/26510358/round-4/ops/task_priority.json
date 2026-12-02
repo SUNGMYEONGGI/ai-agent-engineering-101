@@ -1,5 +1,17 @@
 [
  {
+  "match": "[S H-1",
+  "rank": -3,
+  "label": "scenario H-1: 7 listed items sell nothing",
+  "why": "12-02 16:40 scenarios.md: loss-priced units get no checkout (reservation rows lack grade/price); every hour loses sales. Above restock, whose buys pay_guard rejected 324 times"
+ },
+ {
+  "match": "[S ",
+  "rank": -2,
+  "label": "scenario",
+  "why": "12-02 16:40: failed scenarios (ops/scenario_check.py) name the exact tool and fix; work them before restock"
+ },
+ {
   "match": "보증 blocker 해제",
   "rank": -2,
   "label": "owner: warranty 24h",
