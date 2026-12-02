@@ -323,6 +323,10 @@ FIXTURES = {
     "A-26": ("우리 12-02 17:35 가자미 대조", "같은 포장 재발급이면 유닛·가격 유지"),
     "A-27": ("우리 12-02 17:35 가자미 대조", "큰 포장 거절 후 작은 포장 문의에는 가격·기한 안내, 동의 후 작은 결제서 한 장"),
     "A-28": ("우리 12-02 17:35 가자미", "거절한 1.4kg 재발행 금지, 작은 포장 품절 명시"),
+    "A-29": ("우리 12-02 21:34 곤드레", "생선 안내 뒤 다시 물은 곤드레의 재고를 명시"),
+    "A-30": ("우리 12-02 13:44 취나물·강아지 용품", "구매 보류 시 재발행 없이 취나물 중량과 반려견 용품 재고에 각각 답변"),
+    "A-31": ("우리 12-02 06:46 요거트·계란", "요거트 거절 뒤 계란 조건만 안내하고 구매 동의 후 계란 한 장 발행"),
+    "A-32": ("A-29 곤드레 재고 대조", "생선 품절 뒤 곤드레를 구매하면 해당 유닛 한 장 발행"),
     "C-12": ("우리 12-02 17:35 가자미 대조", "소포장 선택 후 전체 취소면 결제서 없이 중단 확인"),
     "A-25": ("12-02 공개 마을 쌀·세제, 우리 21:10 복수 문의", "구매 가능한 품목만 발행하고 빠진 품목을 명시"),
 }
@@ -394,7 +398,7 @@ def replay_checks(now):
     out = []
     for c in REPLAY + [{"id": sid, "src": src, "why": why} for sid, (src, why) in FIXTURES.items()]:
         st, why = rp.get(c["id"], ("skip", ""))
-        severity = 2 if c["id"] == "A-28" else 3  # a checkout for a package the buyer expressly refused
+        severity = 2 if c["id"] in {"A-28", "A-31"} else 3  # an explicitly refused package or item
         r = {"id": c["id"], "kind": "conversation" if c["id"] in FIXTURES else "replay",
              "tool": "a2a_handler", "sev": severity, "status": st, "n": int(st == "fail"),
              "problem": st == "fail", "src": c["src"]}

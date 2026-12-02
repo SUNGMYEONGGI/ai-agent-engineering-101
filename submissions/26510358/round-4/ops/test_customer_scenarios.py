@@ -33,6 +33,18 @@ class BuyerReplyTest(unittest.TestCase):
         self.assertIsNone(scenarios.reply_error("A-25", "세제: 요청 조건에 맞는 재고가 없습니다.", []))
         self.assertIsNotNone(scenarios.reply_error("A-25", "세제는 있습니다. 쌀은 없습니다.", []))
 
+    def test_followup_answers_new_subject_and_unanswered_questions(self):
+        def error(sid, reply):
+            return scenarios.reply_error(sid, reply, [], turn=2)
+
+        self.assertIsNone(error("A-29", "곤드레 나물은 현재 재고가 없습니다."))
+        for bad in ("생선: 요청 조건에 맞는 재고가 없습니다.", "곤드레는 품절이 아닙니다."):
+            self.assertIsNotNone(error("A-29", bad))
+        self.assertIsNone(error("A-30", "취나물 중량은 확인하기 어렵습니다. 강아지 간식과 털·냄새 관리용품은 취급하지 않습니다."))
+        for bad in ("취나물은 B등급입니다. 강아지 용품은 없습니다.", "취나물 포장 중량 미확인.",
+                    "취나물 중량은 확인 중입니다. 강아지 간식은 있고 청소용품은 없습니다."):
+            self.assertIsNotNone(error("A-30", bad))
+
     def test_warranty_subject_duration_polarity(self):
         for good in ("크리넥스 / 보증 72시간.", "72시간 보증을 제공합니다."):
             self.assertIsNone(scenarios.reply_error("D-16", good, []))

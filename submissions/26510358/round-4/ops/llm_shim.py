@@ -349,22 +349,31 @@ def customer_repair_context(name):
     if name != "a2a_handler":
         return ""
     try:
-        from pack_scenarios import CASES, GOODS
+        import followup_scenarios
+        import pack_scenarios
+        from customer_scenarios import GOODS
         rows = json.loads((ROOT / "ops/scenario_check.json").read_text())["results"]
     except (ImportError, OSError, KeyError, ValueError):
         return ""
     failures = {r["id"] for r in rows if r.get("kind") == "conversation" and r.get("status") == "fail"}
     lines = []
-    if failures.intersection(CASES):
+    if failures.intersection(pack_scenarios.CASES):
         lines.append("Buyer changed their mind about one package. Keep the previous item identity, apply the newest "
                      "size and consent, then decide from available inventory. Scope this to the buyer and conversation.")
         lines.append("The 21:55 candidate treated '두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 주세요.' "
                      "as a complete cancellation. Keep the accepted spinach request. Use the existing mixed-item "
                      "test as a positive control alongside C-12 (explicitly cancels all).")
-        for sid, (stock, _, steps) in CASES.items():
-            items = ", ".join(GOODS[key][1] for key in stock)
-            turns = [f"{q} → checkouts {', '.join(expected) or '0'}" for q, expected, _ in steps]
-            lines.append(f"{sid} inventory {items}: " + " / ".join(turns))
+    if failures.intersection(followup_scenarios.CASES):
+        lines.append("On a follow-up, handle each still-open question in the newest message. "
+                     "Acknowledge the named unavailable item and a missing package weight honestly. "
+                     "A price inquiry before deciding issues zero checkouts, even with an existing hold. "
+                     "Preserve explicit same-item reissues (F-2, A-26), and honor a subsequent purchase of the new item.")
+    for group in (pack_scenarios.CASES, followup_scenarios.CASES):
+        if failures.intersection(group):
+            for sid, (stock, _, steps) in group.items():
+                items = ", ".join(GOODS[key][1] for key in stock)
+                turns = [f"{q} → checkouts {', '.join(expected) or '0'}" for q, expected, _ in steps]
+                lines.append(f"{sid} inventory {items}: " + " / ".join(turns))
     if "B-8" in failures:
         lines.append("A single checkout priced at 9000 requires 상품가 9000, 구매자 수수료 300, 최종 총액 9300. "
                      "Compute from the issued price after discount. Label each amount.")

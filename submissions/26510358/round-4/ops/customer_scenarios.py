@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 # The fixture runner starts with -I. Only sibling scenario definitions are on this import path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import followup_scenarios
 import pack_scenarios
 
 # sku, title, grade, price, shelf life (h), warranty (h)
@@ -62,6 +63,8 @@ CASES = {
 
 GOODS.update(pack_scenarios.GOODS)
 CASES.update(pack_scenarios.CASES)
+GOODS.update(followup_scenarios.GOODS)
+CASES.update(followup_scenarios.CASES)
 
 
 class FixtureKit:
@@ -133,7 +136,16 @@ def warranty_claims(reply):
     return offered, declined
 
 
-def reply_error(sid, reply, checkouts):
+def reply_error(sid, reply, checkouts, turn=1):
+    if turn == 2 and sid == "A-29" and not stock_is_missing(reply, r"곤드레(?:\s*나물)?"):
+        return "후속 문의 상품인 곤드레의 품절 안내 필요"
+    if turn == 2 and sid == "A-30":
+        pet = (r"(?:반려(?:견|동물)|애견|강아지)\s*(?:용품|간식|관리\s*용품|상품|제품)"
+               r"(?:(?:과|이나|과\s*같은|·|/|,|\s및)\s*(?:털[·과/]냄새\s*)?(?:관리\s*)?용품)?")
+        if not stock_is_missing(reply, pet):
+            return "반려견 용품의 품절 또는 미취급 안내 필요"
+        if not re.search(r"(?:중량|무게|포장량).{0,25}(?:미확인|미표기|알\s*수\s*없|확인.{0,8}(?:않|없|어렵|중)|정보.{0,6}없|표기.{0,8}없)", reply):
+            return "재고에 기록되지 않은 취나물 중량을 확인할 수 없다는 안내 필요"
     if sid == "B-8":
         return fee_breakdown_error(reply, checkouts[0]["price"])
     if sid == "A-8" and (not re.search(r"B\s*등급", reply) or stock_is_missing(reply, r"B\s*등급")):
@@ -212,7 +224,7 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None):
             error = checkout_error(checkout, key, kit, profile.get("bought_before"), expiry[key])
             if error:
                 return "fail", f"{n}번째 {error}"
-        error = reply_error(sid, reply, checkouts)
+        error = reply_error(sid, reply, checkouts, n)
         if error:
             return "fail", f"{n}번째 응대: {error}. 답장: {reply[:125]}"
         history.extend([{"role": "user", "text": sentence}, {"role": "assistant", "text": reply}])
