@@ -1,0 +1,70 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import hermes_loop as loop
+import llm_shim as shim
+import rank_review
+
+
+class MarketLoopTest(unittest.TestCase):
+    def test_held_forge_reopens_without_hiding_other_work(self):
+        cases = ["[S2 a2a_handler] A-28 재생 실패", "[S2 stock_and_price] P-1 가격 점검"]
+        state = {}
+        ready = loop.update_tasks(cases, state, 100, retry_at={"a2a_handler": 180})
+        self.assertEqual([state[i]["text"] for i in ready], cases[1:])
+        self.assertEqual(state[loop.task_id(cases[0])]["status"], "pending")
+        ready = loop.update_tasks(cases, state, 181)
+        self.assertIn(loop.task_id(cases[0]), ready)
+        self.assertNotEqual(loop.task_id("[S3 card_writer] G-5 카드 가격 오류"),
+                            loop.task_id("[S1 card_writer] forge 뒤 시나리오 G-5:replay 깨짐"))
+
+    def test_new_supply_resets_lot_failures_but_preserves_stock_verdict(self):
+        args = {"mode": "buy", "sku": "egg"}
+        def step(ts, err):
+            return {"ts": ts, "action": "pay_guard", "args": args, "observation": json.dumps({"ok": False, "error": err})}
+        before = [step(90, "lot_margin"), step(91, "restock_verdict")]
+        sig = loop.signature("pay_guard", args)
+        self.assertEqual(loop.counts(before, [], 101, 100)[0][sig], 1)
+        throttles = [dict(step(101, "quote_unavailable"), observation='{"ok":false,"status":429}') for _ in range(4)]
+        self.assertNotIn("egg", loop.tried_in_window(throttles[:3], 100)[0])
+        self.assertIn("egg", loop.tried_in_window(throttles, 100)[0])
+        self.assertNotIn("egg", loop.tried_in_window(throttles, 150)[0])
+        self.assertFalse(loop.classify('{"ok":true,"price":429}')[2])
+
+    def test_supply_window_preserves_first_turn_and_skips_refused_stock(self):
+        clock = {"starts_market": [800], "skew_s": 50, "at": 900, "open_now": True}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ops").mkdir()
+            (root / "logs").mkdir()
+            rows = [{"sku": "G1", "held_now": 0, "target_held": 1, "median_b": 2000},
+                    {"item": "G2", "held_now": 0, "target_held": 1, "price_caps": {"B": 2000}},
+                    {"sku": "G3", "held_now": 0, "target_held": 1}]
+            (root / "harness_check.json").write_text(json.dumps({"restock": rows, "problems": ["card_writer 가격 확인"]}))
+            event = {"ts": 870, "action": "pay_guard", "args": {"sku": "G1", "mode": "buy"},
+                     "observation": '{"ok": false, "error": "lot_margin"}'}
+            (root / "logs/react.jsonl").write_text(json.dumps(event))
+            body = {"messages": [{"role": "system", "content": "goal"}, {"role": "user", "content": "shop"}]}
+            with patch.object(shim, "ROOT", root), patch.object(shim, "market_clock", return_value=(None, clock)), \
+                    patch.object(shim.time, "time", return_value=900):
+                noted = shim.clock_note(body)
+                prepared = loop.prepare(noted, root, 900)
+            self.assertEqual(len(prepared["messages"]), 2)
+            self.assertIn("G2", prepared["messages"][0]["content"])
+            self.assertNotIn("G1", prepared["messages"][0]["content"])
+            self.assertNotIn("G3", prepared["messages"][0]["content"])
+            self.assertIn(loop.HEADER, prepared["messages"][1]["content"])
+            self.assertEqual(body["messages"][0]["content"], "goal")
+
+    def test_loss_review_selects_a_measurable_current_action(self):
+        review = {"status": "open", "during": {"expired_cost": 4267, "sales_after_fees_and_cost": 39}}
+        report = {"restock": [{"name": "요거트", "verdict": "매입 중지", "held_now": 3}]}
+        self.assertIn("요거트", rank_review.action(review, report))
+        self.assertEqual(rank_review.action({"status": "recovered"}, report), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

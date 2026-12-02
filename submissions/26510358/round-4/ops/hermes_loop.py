@@ -70,7 +70,7 @@ def signature(action, args):
 def classify(obs):
     """(failed, error_code, throttled) of a kit observation string."""
     s = str(obs or "")
-    if re.search(r'"status":\s*429|\b429\b', s):
+    if re.search(r'"status":\s*429\b|\bHTTP(?: Error)?\s+429\b', s, re.I):
         return True, "429", True
     if s.startswith("error:") or '"test": "failed"' in s:
         return True, s[:60], False
@@ -122,7 +122,34 @@ def history(root, t=None):
     return steps, forges
 
 
-def counts(steps, forges, t=None):
+LOT_REFUSALS = {"lot_margin", "below_unit_floor", "quote_unavailable"}
+
+
+def supply_start(clock, t):
+    starts = clock.get("starts_market") or []
+    if not starts or not 0 <= t - clock.get("at", 0) <= 180:
+        return None
+    return starts[-1] + clock.get("skew_s", 0)
+
+
+def tried_in_window(steps, start):
+    refused, throttles = set(), {}
+    for step in steps:
+        args = step.get("args") or {}
+        if step.get("ts", 0) < start or step.get("action") != "pay_guard" or args.get("mode") != "buy":
+            continue
+        sku = args.get("sku")
+        failed, _, throttled = classify(step.get("observation"))
+        if throttled:
+            throttles[sku] = throttles.get(sku, 0) + 1
+            if throttles[sku] >= 4:  # first request plus the owner's three retries for this supply window
+                refused.add(sku)
+        elif failed or '"tx_hash"' in str(step.get("observation")):
+            refused.add(sku)
+    return refused, throttles
+
+
+def counts(steps, forges, t=None, supply_since=None):
     """Failure counts per signature and per (tool, error) since that tool's last passing forge, and forges per tool
     in FORGE_WINDOW. A forge is the 'progress' that restarts a tool's streak (Hermes PROGRESS_RESET)."""
     t = t or now()
@@ -135,9 +162,14 @@ def counts(steps, forges, t=None):
         if s.get("ts", 0) <= reset.get(act, 0):
             continue
         failed, code, throttled = classify(s.get("observation"))
+        sig = signature(act, s.get("args"))
+        if act == "pay_guard" and (s.get("args") or {}).get("mode") == "buy":
+            if not failed and '"tx_hash"' in str(s.get("observation")):
+                exact.pop(sig, None)
+            if code in LOT_REFUSALS and supply_since and s["ts"] < supply_since:
+                continue  # a new market lot gets evaluated once on its own costs
         if not failed or throttled:
             continue
-        sig = signature(act, s.get("args"))
         exact[sig] = exact.get(sig, 0) + 1
         same[(act, code)] = same.get((act, code), 0) + 1
     churn = {}
@@ -150,7 +182,8 @@ def counts(steps, forges, t=None):
 # ---------------------------------------------------------------- task list (Hermes TodoStore)
 
 def task_id(text):
-    key = re.sub(r"[\d.,:~/%()+-]+", "", text[:48])
+    scenario = re.match(r"^\[S\d+ (\w+)\] (forge 뒤 시나리오 )?([A-I]|P)-(\d+)\b", text)
+    key = "|".join(part or "" for part in scenario.groups()) if scenario else re.sub(r"[\d.,:~/%()+-]+", "", text[:48])
     return "t" + hashlib.sha1(key.encode()).hexdigest()[:6]
 
 
@@ -165,7 +198,7 @@ def rank(text, overrides=()):
     return TOOL_RANK[min(hits)[1]] if hits else (5, "other")
 
 
-def update_tasks(problems, state, t=None, overrides=()):
+def update_tasks(problems, state, t=None, overrides=(), retry_at=None):
     """state: {id: {text, rank, label, first_seen, last_seen, status, done_at}}. Open = still in the harness and not
     marked resolved by it. Order = (rank, first_seen); the first open item is in_progress, the rest pending."""
     t = t or now()
@@ -177,6 +210,14 @@ def update_tasks(problems, state, t=None, overrides=()):
         r, label = rank(p, overrides)
         it = state.setdefault(i, {"first_seen": t, "status": "pending"})
         it.update(text=p, rank=r, label=label, last_seen=t)
+        it.pop("retry_at", None)
+        for tool, until in (retry_at or {}).items():
+            group = re.match(r"^\[S\d+ (\w+)\]", p)
+            if (group and group[1] == tool and tool == "a2a_handler" or
+                    re.search(re.escape(tool) + r"(?:를|을)? (?:다시 )?forge", p.split(" :: ")[0])):
+                if until > t:
+                    it["retry_at"] = until
+                break
         if RESOLVED.search(p):
             if it["status"] != "completed":
                 it.update(status="completed", done_at=t)
@@ -185,7 +226,10 @@ def update_tasks(problems, state, t=None, overrides=()):
     for i, it in state.items():
         if i not in seen and it["status"] in ("pending", "in_progress"):
             it.update(status="completed", done_at=t)
-    open_ = sorted((i for i, it in state.items() if it["status"] in ("pending", "in_progress")),
+    for it in state.values():
+        if it.get("retry_at", 0) > t and it["status"] == "in_progress":
+            it["status"] = "pending"
+    open_ = sorted((i for i, it in state.items() if it["status"] in ("pending", "in_progress") and it.get("retry_at", 0) <= t),
                    key=lambda i: (state[i]["rank"], state[i]["first_seen"]))
     for n, i in enumerate(open_):
         state[i]["status"] = "in_progress" if n == 0 else "pending"
@@ -196,7 +240,8 @@ def update_tasks(problems, state, t=None, overrides=()):
 
 def format_tasks(state, open_, t=None, limit=6, chars=260):
     t = t or now()
-    if not open_:
+    deferred = [it for it in state.values() if it["status"] == "pending" and it.get("retry_at", 0) > t]
+    if not open_ and not deferred:
         return None
     lines = [HEADER]
     for i in open_[:limit]:
@@ -207,6 +252,10 @@ def format_tasks(state, open_, t=None, limit=6, chars=260):
         lines.append(f"- {mark} {i} ({it['label']}, open {age:.1f} h) {text}")
     if len(open_) > limit:
         lines.append(f"- ... {len(open_) - limit} more open items wait below these")
+    if deferred:
+        it = min(deferred, key=lambda item: item["retry_at"])
+        lines.append(f"Forge cooldown ({len(deferred)} pending). Earliest retry "
+                     f"{time.strftime('%m-%d %H:%M', time.localtime(it['retry_at']))}: {it['text'][:90]}.")
     lines.append("This order is the owner's latest order: it overrides '최우선' / '먼저' / 'first' wording inside the items.")
     lines.append("Rule: work the [>] item first. A lower item waits until [>] is done or truly blocked; when blocked, "
                  "write the concrete blocker (tool, error, what would unblock it) and take the next item.")
@@ -267,6 +316,10 @@ def warnings(exact, same, churn, reset, top_task=""):
     out = []
     for (tool, code), n in sorted(same.items(), key=lambda x: -x[1]):
         if n >= SAME_WARN and tool not in top_task:
+            if tool == "pay_guard":
+                out.append(f"[Tool loop warning: same_tool_failure; pay_guard {code}: {n} refusals. Use current verified grade prices and stock targets; "
+                           "skip refused lots and continue with eligible stock or a customer task.]")
+                continue
             since = time.strftime("%m-%d %H:%M", time.localtime(reset[tool])) if tool in reset else "a while"
             out.append(f"[Tool loop warning: same_tool_failure; {tool} failed with '{code}' {n} times since its last "
                        f"forge ({since}). Retrying with other arguments will not help: the tool's own rule is the "
@@ -385,17 +438,29 @@ def prepare(body, root, t=None):
         exact, same, churn, reset = counts(steps, forges, t)
         state = load_state(root)
         try:
-            problems = json.loads((root / "harness_check.json").read_text(encoding="utf-8")).get("problems") or []
+            report = json.loads((root / "harness_check.json").read_text(encoding="utf-8"))
+            problems = report.get("problems") or []
         except (OSError, ValueError):
+            report = {}
             problems = None
         if problems is not None:
-            open_ = update_tasks(problems, state["items"], t, load_overrides(root))
+            import change_control
+            try:
+                scenarios = json.loads((root / "ops/scenario_check.json").read_text())["results"]
+            except (OSError, ValueError, KeyError):
+                scenarios = []
+            retry = change_control.forge_retry_times(forges, scenarios, t)
+            open_ = update_tasks(problems, state["items"], t, load_overrides(root), retry)
             save_state(root, state)
         else:
             open_ = [i for i, it in state["items"].items() if it["status"] in ("pending", "in_progress")]
         top = state["items"][open_[0]]["text"] if open_ else ""
         block = [x for x in [format_tasks(state["items"], open_, t)] + warnings(exact, same, churn, reset, top)
                  + reread_warnings(rereads(steps, forges)) + [memory_review(root)] if x]
+        review = report.get("rank_review") or {}
+        if (review.get("guidance") and review.get("status") in ("open", "recovered")
+                and 0 <= t - review.get("observed_at", 0) <= 900):
+            block.insert(0, " ".join(x for x in (review["guidance"], review.get("action")) if x))
         if block:
             body = dict(body)
             body["messages"] = [msgs[0], dict(msgs[1], content=msgs[1]["content"] + "\n\n" + "\n".join(block))] + msgs[2:]
@@ -420,7 +485,12 @@ def guard(body, move, root, t=None):
         return None
     t = t or now()
     steps, forges = history(root, t)
-    exact, same, churn, _ = counts(steps, forges, t)
+    try:
+        clock = json.loads((root / "ops/market_clock.json").read_text())
+    except (ValueError, OSError):
+        clock = {}
+    start = supply_start(clock, t)
+    exact, same, churn, _ = counts(steps, forges, t, start)
     run = run_steps(body.get("messages"))
     state = load_state(root)
     top = next((it["text"] for it in state["items"].values() if it.get("status") == "in_progress"), "")
@@ -436,6 +506,10 @@ def guard(body, move, root, t=None):
     except Exception as e:
         log(root, {"kind": "change_control_error", "why": f"{type(e).__name__}: {e}"[:200]})
     msg = msg or check_move(move, exact, same, churn, no_progress(run), top, rereads(steps, forges))
+    args = move.get("args") or {}
+    if (not msg and start and clock.get("open_now") and move["action"] == "pay_guard" and args.get("mode") == "buy"
+            and tried_in_window(steps, start)[1].get(args.get("sku"), 0) >= 4):
+        msg = f"이번 공급창에서 {args['sku']}에 첫 요청과 재시도 3회가 모두 429였습니다. 다른 부족분 또는 고객 작업을 진행하세요."
     if msg:
         log(root, {"kind": "block", "action": move.get("action"), "name": (move.get("args") or {}).get("name")
                    if isinstance(move.get("args"), dict) else None, "why": msg[:200]})

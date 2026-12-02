@@ -99,17 +99,41 @@ def market_clock(fresh=30):
         return None, {}
 
 
+def window_candidates(root, clock, now):
+    """Suggest only shortages with grade-price evidence, excluding lots already tried in this window."""
+    start = hermes_loop.supply_start(clock, now)
+    if not start or not 0 <= now - start <= 240:
+        return []
+    try:
+        rows = json.loads((root / "harness_check.json").read_text())["restock"]
+    except (KeyError, OSError, ValueError):
+        return []
+    tried, _ = hermes_loop.tried_in_window(hermes_loop.tail_jsonl(root / "logs/react.jsonl", start), start)
+    picks = []
+    for row in rows:
+        sku = row.get("sku") or (row.get("item") if str(row.get("item", "")).startswith("G") else None)
+        target, held = row.get("target_held"), row.get("held_now")
+        if not sku or sku in tried or type(target) != int or type(held) != int or target <= held:
+            continue
+        if "중지" in str(row.get("verdict")) or not (row.get("median_b") or row.get("price_caps")):
+            continue
+        picks.append(f"{sku} {row.get('name') or ''} (보유 {held}, 목표 {target})")
+        tried.add(sku)
+    return picks[:3]
+
+
 def clock_note(body):
-    """MARKET CLOCK (11-30 13:05, owner): while a supply window is open, every step is told so, so the agent buys
-    within the ~2.5 min instead of finding out from a 10-minute-old harness_check."""
+    """Keep the kit's two-message run opening and tool observations intact during a supply window."""
     mc, c = market_clock()
-    if not c.get("open_now"):
+    messages = body.get("messages") or []
+    if not c.get("open_now") or not messages or messages[0].get("role") != "system":
         return body
-    body = dict(body)
-    body["messages"] = list(body.get("messages") or []) + [{"role": "user", "content": (
-        f"MARKET CLOCK: 공급창이 지금 열려 있음 ({c.get('opened_at')} 열림, 보통 약 2.5분 뒤 닫힘). 다른 일보다 먼저 harness_check "
-        "restock 순서대로 핵심 상품 pay_guard. 429면 10~15초 뒤 같은 요청을 다시.")}]
-    return body
+    picks = window_candidates(ROOT, c, time.time())
+    note = ("이번 공급창 매입 검토 후보 " + " / ".join(picks) +
+            ". 최신 재고와 pay_guard 한도·마진을 확인. 거절한 후보는 건너뛰고 429만 창 안에서 재시도."
+            if picks else "이번 공급창에 새로 검토할 검증된 부족분이 없습니다. 매입 호출을 반복하지 말고 다음 고객·진열 작업을 진행하세요.")
+    first = dict(messages[0], content=messages[0]["content"] + "\n\nMARKET CLOCK: " + note)
+    return dict(body, messages=[first, *messages[1:]])
 
 
 def bend_sleep(out):
@@ -334,6 +358,9 @@ def customer_repair_context(name):
     if failures.intersection(CASES):
         lines.append("Buyer changed their mind about one package. Keep the previous item identity, apply the newest "
                      "size and consent, then decide from available inventory. Scope this to the buyer and conversation.")
+        lines.append("The 21:55 candidate treated '두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 주세요.' "
+                     "as a complete cancellation. Keep the accepted spinach request. Use the existing mixed-item "
+                     "test as a positive control alongside C-12 (explicitly cancels all).")
         for sid, (stock, _, steps) in CASES.items():
             items = ", ".join(GOODS[key][1] for key in stock)
             turns = [f"{q} → checkouts {', '.join(expected) or '0'}" for q, expected, _ in steps]
@@ -537,8 +564,8 @@ class Handler(BaseHTTPRequestHandler):
             self.log_usage(os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"), status, t, usage)
             return self.answer(status, out)
         fell_back = os.environ.get("SHIM_BACKEND") == "claude" and not getattr(DESK, "auth", None)
-        beat = self.keepalive()                            # the kit drops a socket silent for 60 s (11-28: 6,000-token
-        status, out = upstream_post("/chat/completions", body, 60 if fell_back else 150)   # answers took 68-74 s)
+        beat = self.keepalive()
+        status, out = upstream_post("/chat/completions", body, 60 if fell_back else 150)
         tag = f" (claude fallback: {LAST_CLAUDE_ERROR['why']})" if fell_back else ""
         self.log_usage(("market desk" if getattr(DESK, "auth", None) else body.get("model")) + tag, status, t, usage_of(status, out))
         if status == 200:                                  # 12-01 Hermes tool_guardrails: block -> synthetic observation, ask again once
@@ -547,6 +574,8 @@ class Handler(BaseHTTPRequestHandler):
         first = move_of(out) or {} if status == 200 else {}
         rname = (first.get("args") or {}).get("name") if first.get("action") == "read_tool" else None
         push = bool(rname) and overdue_forge(rname) and current_tool_files(rname) is not None
+        if push:
+            push = not hermes_loop.guard(body, {"action": "forge_tool", "args": {"name": rname}}, ROOT)
         # FORGE ON INTENT (11-29 22:55): terra opened a2a_handler with read_tool 5 times in 50 min, saw it cut at 6,000
         # chars and wrote FAILED instead of forging, while 9 of 10 buyers got no checkout. When harness_check has asked
         # for that tool's re-forge for 60+ min, the read_tool step goes to the forge model with the full files instead.
@@ -576,7 +605,10 @@ class Handler(BaseHTTPRequestHandler):
                            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
                         + json.dumps(files, ensure_ascii=False) + customer_repair_context(fname))}]
                 s2, o2 = upstream_post("/chat/completions", b2, left)
-                ok = s2 == 200 and move_action(o2) is not None
+                proposal = move_of(o2) if s2 == 200 else None
+                ok = bool(proposal and proposal.get("action") == "forge_tool"
+                          and (proposal.get("args") or {}).get("name") == fname
+                          and not hermes_loop.guard(body, proposal, ROOT))
                 self.log_usage(f"{forge_model} (forge{'' if ok else ' failed, first answer kept'})", s2, t2, usage_of(s2, o2))
                 if ok:
                     status, out = s2, o2

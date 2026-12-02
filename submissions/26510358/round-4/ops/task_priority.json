@@ -6,6 +6,12 @@
   "why": "12-02 16:40 scenarios.md: loss-priced units get no checkout (reservation rows lack grade/price); every hour loses sales. Above restock, whose buys pay_guard rejected 324 times"
  },
  {
+  "match": "[S1 ",
+  "rank": -3,
+  "label": "scenario sev1",
+  "why": "재현된 심각도 1 문제는 담당 도구에 관계없이 우선 처리"
+ },
+ {
   "match": "[S2 ",
   "rank": -2,
   "label": "scenario sev2: money/trust",
