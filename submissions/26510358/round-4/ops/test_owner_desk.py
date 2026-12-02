@@ -225,6 +225,10 @@ t = pl["total"]
 assert (t["revenue"], t["cogs"], t["gross"], t["expire"], t["fees"], t["refunds"], t["operating"]) == (500, 300, 200, 300, 10, 50, -160), t
 assert pl["stock_value"] == 0 and pl["start_credits"] == 5000 and pl["items"][0]["profit"] == 200, pl
 assert d.pnl(1, now=day0)["total"]["fees"] == 0                     # the supply was the day before
+p1 = d.pnl(1, now=day0)
+assert p1["prev"]["fees"] == 10 and p1["waste"][0]["cost"] == 300 and p1["waste_rows"][0]["skus"][0]["sku"] == "?", p1
+pd = d.pnl(day=time.strftime("%F", time.localtime(day0 - 80000)), now=day0)
+assert pd["total"]["fees"] == 10 and pd["total"]["revenue"] == 0 and pd["until"] - pd["since"] == 86400, pd
 d.sync_ledger(fetch=lambda p: (_ for _ in ()).throw(OSError("down")))
 assert "down" in d._led["error"] and len(json.loads(d.LEDGER.read_text())["rows"]) == 5
 print("pnl ok")

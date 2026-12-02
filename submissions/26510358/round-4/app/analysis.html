@@ -3,333 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FAFAF7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111514" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/analysis.css">
 <title>Hermes Shop 분석</title>
-<style>
-/* The analysis page: the chat page's tokens and components (app.css), laid out as a dashboard instead of sheets. */
-html,body{height:auto;min-height:100%}
-body{overflow-y:auto}
-.an{max-width:1240px;margin:0 auto;padding:0 16px calc(32px + env(safe-area-inset-bottom));display:grid;grid-template-columns:200px minmax(0,1fr);gap:28px}
-.atop{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line)}
-.atop a.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line-strong);color:var(--text);text-decoration:none;font-size:14px;font-weight:600}
-.atop h1{margin:0;font-size:20px;letter-spacing:-.02em;flex:1;min-width:0}
-.atop small{color:var(--text-mute);font-size:12.5px;white-space:nowrap}
-.atop button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line-strong);background:var(--raised);font-size:13.5px;font-weight:600}
-.anav{position:sticky;top:12px;align-self:start;display:grid;gap:4px;margin-top:20px}
-.anav a{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 12px;border-radius:10px;color:var(--text-soft);text-decoration:none;font-weight:600;font-size:14.5px}
-.anav a:hover{background:var(--hover)}
-.anav a[aria-current]{background:var(--primary);color:var(--primary-ink)}
-.anav svg{flex:none}
-main{min-width:0;padding-top:20px}
-.view[hidden]{display:none}
-.view>header{display:block;padding:0;border:0;margin:0 0 16px;position:static;background:transparent!important;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;text-align:left}
-.stack{display:grid;gap:16px}
-#rst .recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;align-items:start}
-#chk ul{max-height:320px;overflow-y:auto}
-.view>header h2{margin:0;font-size:22px;letter-spacing:-.02em}
-.view>header p{margin:4px 0 0;color:var(--text-mute);font-size:13.5px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
-.pane{background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
-.pane.wide{grid-column:1/-1}
-.pane>h4:first-child,.pane>.ch:first-child{margin-top:0}
-.ch{display:flex;align-items:baseline;gap:8px;margin:0 0 12px}
-.ch h4{margin:0!important;flex:1}
-.ch small{color:var(--text-mute);font-size:12.5px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
-.kpi{background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
-.kpi small{display:block;color:var(--text-mute);font-size:12.5px;font-weight:600}
-.kpi b{display:block;font-size:24px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi b.pos{color:var(--ok)}.kpi b.neg{color:var(--fail)}
-.kpi span{display:block;color:var(--text-mute);font-size:12.5px;margin-top:2px}
-.seg2{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
-.seg2 button{min-height:32px;padding:0 14px;border:0;border-radius:999px;background:none;font-size:13.5px;font-weight:600;color:var(--text-soft)}
-.seg2 button[aria-pressed=true]{background:var(--raised);color:var(--text);box-shadow:0 1px 3px rgb(0 0 0/.12)}
-.sk{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.sk svg{display:block;width:100%;min-width:660px;height:auto}
-.sk text{fill:var(--text);font-size:15px;font-family:var(--font)}
-.sk text.v{fill:var(--text-mute);font-size:13.5px}
-.sk path{transition:opacity .15s}.sk path:hover{opacity:.75}
-.sk .c-rev{fill:var(--mk)}.sk .c-cost{fill:var(--fail)}.sk .c-pro{fill:var(--ok)}.sk .c-exp{fill:var(--warn)}.sk .c-loss{fill:var(--fail)}
-.legend2{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:12.5px;color:var(--text-mute)}
-.legend2 i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.dc{overflow-x:auto}.dc svg{display:block;width:100%;min-width:560px;height:auto}
-.dc text{fill:var(--text-mute);font-size:13px;font-family:var(--font)}
-.dc .gl{stroke:var(--line);stroke-width:1}.dc .z{stroke:var(--line-strong);stroke-width:1}
-.dc .r{fill:var(--mk);opacity:.85}.dc .p{fill:var(--ok)}.dc .n{fill:var(--fail)}
-table.it{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
-table.it th{text-align:right;font-size:12px;color:var(--text-mute);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
-table.it th:first-child,table.it td:first-child{text-align:left}
-table.it td{text-align:right;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
-table.it td:first-child{white-space:normal;max-width:260px;min-width:150px}
-table.it td.pos{color:var(--ok)}table.it td.neg{color:var(--fail)}
-.mb{display:inline-block;width:64px;height:6px;border-radius:3px;background:var(--card);vertical-align:middle;margin-left:6px;overflow:hidden}
-.mb i{display:block;height:100%;background:var(--ok)}.mb i.neg{background:var(--fail)}
-.fn{display:grid;gap:8px}
-.fn div{display:grid;grid-template-columns:72px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:13.5px}
-.fn em{display:block;height:22px;border-radius:6px;background:var(--mk);width:var(--w);min-width:3px}
-.fn div.bad em{background:var(--fail)}
-.fn b{text-align:right;font-variant-numeric:tabular-nums}
-.fn small{grid-column:2/-1;color:var(--text-mute);font-size:12px;margin-top:-4px}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--primary);color:var(--primary-ink);padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;box-shadow:var(--shadow-2)}
-.hs{padding:0}
-@media (max-width:860px){
-  .an{grid-template-columns:1fr;gap:0}
-  .anav{position:sticky;top:0;z-index:5;display:flex;overflow-x:auto;margin:0 -16px;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line);scrollbar-width:none}
-  .anav a{flex:none;min-height:36px;border-radius:999px;font-size:13.5px}
-  .anav a svg{display:none}
-  .atop small{display:none}
-}
-</style>
 </head>
 <body>
-<div class="an">
-  <div class="atop">
-    <a class="back" href="/"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>대화</a>
-    <h1>Hermes Shop 분석</h1>
-    <small id="upd"></small>
-    <button type="button" id="refresh">새로고침</button>
-  </div>
-  <nav class="anav" aria-label="분석 화면">
-    <a href="#pnl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14c3 0 4-6 7-6s3 4 6 4"/></svg>손익</a>
-    <a href="#shop"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1-5h16l1 5"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg>가게 현황</a>
-    <a href="#run"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 14l3-3 3 3 4-5"/></svg>실행 현황</a>
-    <a href="#activity"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>활동·손님</a>
-    <a href="#tools"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>도구</a>
+<header class="appbar">
+  <a class="back" href="/"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>대화</a>
+  <b class="brand">Hermes Shop 분석</b>
+  <span class="fresh" id="fresh" aria-live="polite"></span>
+  <button type="button" class="btn" id="refresh">새로고침</button>
+</header>
+<div class="shell">
+  <nav class="side" aria-label="분석 메뉴">
+    <a href="#pnl" data-v="pnl">손익</a>
+    <a href="#shop" data-v="shop">가게 운영</a>
+    <a href="#customers" data-v="customers">고객</a>
+    <a href="#agent" data-v="agent">에이전트</a>
+    <a href="#tools" data-v="tools">도구</a>
   </nav>
-  <main>
-    <section class="view" id="v-pnl" aria-labelledby="h-pnl">
-      <header><h2 id="h-pnl">손익</h2><p id="pnlsub">시장 공개 원장에서 우리 가게의 판매, 매입, 폐기를 모아 계산합니다.</p></header>
-      <div style="margin-bottom:16px"><div class="seg2" id="pdays" role="group" aria-label="기간"></div></div>
-      <div class="kpis" id="pkpi"></div>
-      <div class="stack">
-        <div class="pane wide"><div class="ch"><h4>손익계산서</h4><small id="sksub"></small></div><div class="sk" id="sankey"></div>
-          <div class="legend2"><span><i style="background:var(--mk)"></i>매출</span><span><i style="background:var(--fail)"></i>원가·손실</span><span><i style="background:var(--warn)"></i>영업비용</span><span><i style="background:var(--ok)"></i>이익</span></div></div>
-        <div class="pane wide"><div class="ch"><h4>일별 매출과 영업이익</h4><small>막대: 매출, 점: 영업이익</small></div><div class="dc" id="daily"></div></div>
-        <div class="pane wide"><div class="ch"><h4>상품별 매출과 이익</h4><small>매출 상위 12개</small></div><div id="items" style="overflow-x:auto"></div></div>
-      </div>
-      <p class="cap" id="pnote"></p>
-    </section>
-
-    <section class="view hs" id="v-shop" aria-labelledby="h-shop" hidden>
-      <header><h2 id="h-shop">가게 현황</h2><p id="dashsub"></p></header>
-      <div class="grid">
-        <div class="pane"><h4>최근 60분 퍼널</h4><div id="funnel"></div></div>
-        <div class="pane"><h4>순위</h4><div id="rank"></div></div>
-        <div class="pane wide"><h4>없던 상품, 매입할까</h4><div id="rst"></div></div>
-        <div class="pane"><h4>손님이 찾았는데 없던 상품</h4><div id="want"></div></div>
-        <div class="pane"><h4>잘 팔리는 가게와 비교</h4><div id="wins"></div></div>
-        <div class="pane wide"><h4>실험</h4><div id="exps"></div></div>
-        <div class="pane"><h4>모델 토큰</h4><div id="toks"></div></div>
-        <div class="pane"><h4>에이전트 운영 한도</h4><div id="alim"></div></div>
-        <div class="pane wide"><h4>하네스 점검</h4><div id="chk"></div></div>
-        <div class="pane"><h4>에이전트가 배운 것</h4><div id="learn"></div></div>
-      </div>
-    </section>
-
-    <section class="view hs" id="v-run" aria-labelledby="h-run" hidden>
-      <header><h2 id="h-run">실행 현황</h2><p>에이전트 루프(하네스)가 살아 있는지, 무엇을 했고 무엇이 바뀌었는지</p></header>
-      <div class="grid">
-        <div class="pane wide"><div class="beat" id="hbeat"></div></div>
-        <div class="pane"><h4>지금 상태</h4><div id="hhealth"></div></div>
-        <div class="pane"><h4>도구 사용</h4><div id="htools"></div><button type="button" class="btn2" id="alltools">전체 도구 보기</button></div>
-        <div class="pane"><h4>방금 한 일</h4><div id="hsteps"></div></div>
-        <div class="pane"><h4>바뀐 것</h4><div class="opts" id="hfilter"></div><div id="hchanges"></div></div>
-      </div>
-      <p class="hfoot" id="hsub"></p>
-    </section>
-
-    <section class="view hs" id="v-activity" aria-labelledby="h-act" hidden>
-      <header><h2 id="h-act">활동·손님</h2><p id="asub">에이전트의 최근 실행과 손님과의 대화</p></header>
-      <div class="pane">
-        <div class="seg" id="afilter" role="tablist" aria-label="활동 유형"></div>
-        <input type="search" class="search" id="aq" placeholder="활동 검색" aria-label="활동 검색">
-        <div id="afeed"></div>
-      </div>
-    </section>
-
-    <section class="view hs" id="v-tools" aria-labelledby="h-tools" hidden>
-      <header><h2 id="h-tools">도구</h2><p id="tsub">에이전트가 만든 도구와 상태</p></header>
-      <div id="tsum"></div>
-      <input type="search" class="search" id="tq" placeholder="도구 검색" aria-label="도구 검색">
-      <div id="tlist"></div>
-    </section>
-    <div class="credit">Built with the agent market mini app kit, inspired by
+  <main id="main" tabindex="-1">
+    <div class="banner" id="banner" hidden></div>
+    <section class="view" id="v-pnl" hidden></section>
+    <section class="view" id="v-shop" hidden></section>
+    <section class="view" id="v-customers" hidden></section>
+    <section class="view" id="v-agent" hidden></section>
+    <section class="view" id="v-tools" hidden></section>
+    <p class="credit">Built with the agent market mini app kit, inspired by
       <a href="https://github.com/Q00/meshkit" target="_blank" rel="noopener">MeshKit</a> and
-      <a href="https://github.com/Q00/ouroboros" target="_blank" rel="noopener">Ouroboros</a></div>
+      <a href="https://github.com/Q00/ouroboros" target="_blank" rel="noopener">Ouroboros</a></p>
   </main>
+  <aside class="detail" id="detail" hidden aria-labelledby="dtitle">
+    <div class="dhead"><button type="button" class="btn ghost" id="dclose" aria-label="상세 닫기">닫기</button><h2 id="dtitle"></h2></div>
+    <div class="dbody" id="dbody"></div>
+  </aside>
 </div>
-<div class="shade" id="cust" hidden><div class="sheet hs" role="dialog" aria-modal="true" aria-labelledby="custname">
-  <div class="grip"></div>
-  <h3 id="custname"></h3>
-  <p class="sub" id="custinfo"></p>
-  <div id="custbody"></div>
-</div></div>
+<div class="toast" id="toast" role="status" hidden></div>
 <script src="/miniapp.js"></script>
 <script src="/common.js"></script>
 <script src="/analysis.js"></script>
-<script>
-// The owner's name in the chat, as the chat page keeps it, for the two buttons that ask the agent (매입 검토, 실험 거부).
-let me = 'owner';
-try { me = localStorage.getItem('miniapp-user') || me } catch (e) {}
-function toast(text) {
-  const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = text;
-  document.body.append(el); setTimeout(() => el.remove(), 3200);
-}
-// The chat lives on the other page; a message from here goes to the agent the same way and shows up there.
-function send(text) {
-  miniapp.chat(text, me).catch(e => toast('보내지 못했습니다: ' + (e.message || e)));
-}
-async function loadDesk() {
-  try { desk = await deskCall('dash'); deskErr = '' } catch (e) { deskErr = e.message || String(e) }
-  fillDash(); drawFunnel();
-}
-
-// ---- 손익: GET /owner/pnl -------------------------------------------------------------------------------------------
-const DAYS = [[1, '오늘'], [7, '7일'], [0, '라운드 전체']];
-let pdays = 7, pdata = null;
-const won = v => (v < 0 ? '−' : '') + num(Math.abs(Math.round(v)));
-const pctOf = (v, base) => base ? (100 * v / base).toFixed(1) + '%' : '-';
-async function loadPnl() {
-  try { pdata = await deskCall('pnl?days=' + pdays) } catch (e) { pdata = null; $('pkpi').innerHTML = `<p class="none">손익을 읽지 못했습니다: ${esc(e.message || e)}</p>`; return }
-  drawPnl();
-}
-function drawPnl() {
-  $('pdays').innerHTML = DAYS.map(([d, l]) => `<button type="button" data-d="${d}" aria-pressed="${d === pdays}">${l}</button>`).join('');
-  $('pdays').querySelectorAll('button').forEach(b => b.onclick = () => { pdays = +b.dataset.d; loadPnl() });
-  if (!pdata) return;
-  const t = pdata.total, c = pdata.counts, L = pdata.ledger || {};
-  const kpi = (label, v, sub, cls = '') => `<div class="kpi"><small>${label}</small><b class="${cls}">${v}</b><span>${sub}</span></div>`;
-  $('pkpi').innerHTML = kpi('매출', won(t.revenue), `판매 ${num(c.sales)}건 · 객단가 ${c.sales ? won(t.revenue / c.sales) : '-'}`) +
-    kpi('매출총이익', won(t.gross), `마진 ${pctOf(t.gross, t.revenue)}`, t.gross < 0 ? 'neg' : 'pos') +
-    kpi('영업이익', won(t.operating), `이익률 ${pctOf(t.operating, t.revenue)}`, t.operating < 0 ? 'neg' : 'pos') +
-    kpi('폐기 손실', won(t.expire), `${num(c.expires)}번 폐기`) +
-    kpi('재고 자산', won(pdata.stock_value), '팔리지도 버려지지도 않은 단위의 매입가') +
-    kpi('지갑 잔액', pdata.credits != null ? won(pdata.credits) : '-', pdata.start_credits ? `시작 ${won(pdata.start_credits)}` : '에이전트 REVIEW 기준');
-  $('sksub').textContent = DAYS.find(d => d[0] === pdays)[1] + ' 기준, 크레딧';
-  $('sankey').innerHTML = t.revenue || t.expire || t.fees ? sankeyPnl(t) : '<p class="none">이 기간에 판매나 비용 기록이 없습니다.</p>';
-  $('daily').innerHTML = dailyChart(pdata.daily);
-  $('items').innerHTML = itemsTable(pdata.items);
-  $('pnote').textContent = `시장 공개 원장 ${num(L.rows)}행 (seq ${num(L.seq)}까지)${L.at ? ', ' + rel(L.at) + ' 동기화' : ''}. ` +
-    '매출원가는 팔린 단위의 매입가, 영업비용은 폐기·보관과 수수료·보증 환불입니다. 토큰 비용은 크레딧이 아니라 넣지 않았습니다.' +
-    (L.error ? ` 마지막 동기화 실패: ${L.error}` : '') + (L.rows === 0 ? ' 현황 서버가 원장을 처음 읽는 중이면 몇 분 뒤에 채워집니다.' : '');
-}
-// Income statement as a Sankey: 매출 -> 매출원가 + 매출총이익 -> 영업비용 + 영업이익 -> 폐기·보관·환불. A loss comes in as
-// its own source (매출총손실, 영업손실) so every node's in and out stay equal. Plain SVG, no library.
-function sankeyPnl(t) {
-  const N = [], E = [], node = (id, label, col, cls) => N.push({id, label, col, cls});
-  const link = (s, d, v) => v > 0 && E.push({s, d, v});
-  const opex = t.expire + t.fees + t.refunds, rev = t.revenue;
-  node('rev', '매출', 0, 'c-rev');
-  node('cogs', '매출원가', 1, 'c-cost');
-  if (t.gross >= 0) {
-    node('gp', '매출총이익', 1, 'c-pro');
-    link('rev', 'cogs', t.cogs); link('rev', 'gp', t.gross);
-    node('ox', '영업비용', 2, 'c-exp'); link('gp', 'ox', Math.min(t.gross, opex));   // links in node order: no crossing
-    if (t.operating >= 0) { node('op', '영업이익', 2, 'c-pro'); link('gp', 'op', t.operating) }
-    else { node('ol', '영업손실', 1, 'c-loss'); link('ol', 'ox', -t.operating) }
-  } else {
-    node('gl', '매출총손실', 0, 'c-loss'); link('rev', 'cogs', rev); link('gl', 'cogs', -t.gross);
-    node('ol', '영업손실(추가)', 1, 'c-loss'); node('ox', '영업비용', 2, 'c-exp'); link('ol', 'ox', opex);
-  }
-  node('ex', '폐기 손실', 3, 'c-cost'); node('fe', '보관·수수료', 3, 'c-exp'); node('rf', '보증 환불', 3, 'c-cost');
-  link('ox', 'ex', t.expire); link('ox', 'fe', t.fees); link('ox', 'rf', t.refunds);
-  const used = new Set(E.flatMap(e => [e.s, e.d])), nodes = N.filter(n => used.has(n.id) || n.id === 'rev');
-  const by = Object.fromEntries(nodes.map(n => [n.id, Object.assign(n, {in: 0, out: 0})]));
-  E.forEach(e => { by[e.s].out += e.v; by[e.d].in += e.v });
-  nodes.forEach(n => n.v = Math.max(n.in, n.out, n.id === 'rev' ? rev : 0));
-  const W = 900, H = 400, NW = 14, LM = 130, RM = 160, GAP = 40, cols = 4;
-  const colN = c => nodes.filter(n => n.col === c);
-  const k = Math.min(...[0, 1, 2, 3].map(c => { const ns = colN(c), s = ns.reduce((a, n) => a + n.v, 0);
-    return s ? (H - 20 - GAP * (ns.length - 1)) / s : Infinity }));
-  for (let c = 0; c < cols; c++) {
-    const ns = colN(c), tot = ns.reduce((a, n) => a + n.v * k, 0) + GAP * (ns.length - 1);
-    let y = (H - tot) / 2;
-    ns.forEach(n => { n.x = LM + c * (W - LM - RM - NW) / (cols - 1); n.y = y; n.h = Math.max(1.5, n.v * k); n.oy = n.y; n.iy = n.y; y += n.h + GAP });
-  }
-  const f = v => v.toFixed(1), base = rev || 1;
-  const ribbons = E.map(e => { const a = by[e.s], b = by[e.d], h = e.v * k, x0 = a.x + NW, x1 = b.x, xm = (x0 + x1) / 2;
-    const y0 = a.oy, y1 = b.iy; a.oy += h; b.iy += h;
-    return `<path d="M${f(x0)} ${f(y0)}C${f(xm)} ${f(y0)} ${f(xm)} ${f(y1)} ${f(x1)} ${f(y1)}L${f(x1)} ${f(y1 + h)}C${f(xm)} ${f(y1 + h)} ${f(xm)} ${f(y0 + h)} ${f(x0)} ${f(y0 + h)}Z" class="${b.cls}" opacity=".32"><title>${esc(a.label)} → ${esc(b.label)}: ${won(e.v)} 크레딧</title></path>` }).join('');
-  const labels = nodes.map(n => { const left = n.col === 0, x = left ? n.x - 8 : n.x + NW + 8, cy = n.y + n.h / 2, anchor = left ? 'end' : 'start';
-    const neg = n.cls === 'c-loss';
-    return `<rect x="${f(n.x)}" y="${f(n.y)}" width="${NW}" height="${f(n.h)}" rx="3" class="${n.cls}"><title>${esc(n.label)} ${won(n.v)}</title></rect>` +
-      `<text x="${f(x)}" y="${f(cy - 3)}" text-anchor="${anchor}" font-weight="650">${esc(n.label)}</text>` +
-      `<text class="v" x="${f(x)}" y="${f(cy + 15)}" text-anchor="${anchor}">${neg ? '−' : ''}${num(Math.round(n.v))} · ${pctOf(n.v, base)}</text>` }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="손익계산서: 매출 ${won(rev)}, 매출원가 ${won(t.cogs)}, 매출총이익 ${won(t.gross)}, 영업비용 ${won(opex)}, 영업이익 ${won(t.operating)} 크레딧">${ribbons}${labels}</svg>`;
-}
-function dailyChart(days) {
-  if (!days.length) return '<p class="none">기록이 없습니다.</p>';
-  const W = 900, H = 240, L = 70, R = 10, T = 12, B = 26, n = days.length;
-  const hi = Math.max(1, ...days.map(d => Math.max(d.revenue, d.operating))), lo = Math.min(0, ...days.map(d => d.operating));
-  const y = v => T + (hi - v) / (hi - lo) * (H - T - B), bw = Math.min(46, (W - L - R) / n * .6), x = i => L + (i + .5) * (W - L - R) / n;
-  const ticks = [lo, 0, hi / 2, hi].filter((v, i, a) => a.indexOf(v) === i);
-  const pts = days.map((d, i) => [x(i), y(d.operating)]);
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="일별 매출과 영업이익, ${esc(days[0].day)}부터 ${esc(days.at(-1).day)}까지">` +
-    ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="${v === 0 ? 'z' : 'gl'}"/><text x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${won(v)}</text>`).join('') +
-    days.map((d, i) => `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${y(d.revenue).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(d.revenue)).toFixed(1)}" rx="3" class="r"><title>${d.day} 매출 ${won(d.revenue)}</title></rect>` +
-      `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${d.day.slice(5).replace('-', '/')}</text>`).join('') +
-    (n > 1 ? `<polyline points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--text-mute)" stroke-width="1.5" stroke-dasharray="4 3"/>` : '') +
-    days.map((d, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(d.operating).toFixed(1)}" r="5" class="${d.operating < 0 ? 'n' : 'p'}"><title>${d.day} 영업이익 ${won(d.operating)} (원가 ${won(d.cogs)}, 폐기 ${won(d.expire)}, 보관·수수료 ${won(d.fees)})</title></circle>`).join('') + '</svg>';
-}
-function itemsTable(items) {
-  if (!items.length) return '<p class="none">이 기간에 팔린 상품이 없습니다.</p>';
-  const mx = Math.max(1, ...items.map(x => Math.abs(x.profit)));
-  return '<table class="it"><thead><tr><th>상품</th><th>판매</th><th>매출</th><th>매출원가</th><th>매출총이익</th><th>마진</th></tr></thead><tbody>' +
-    items.map(x => `<tr><td>${esc(x.name)}</td><td>${num(x.units)}</td><td>${won(x.revenue)}</td><td>${won(x.cogs)}</td>` +
-      `<td class="${x.profit < 0 ? 'neg' : 'pos'}">${won(x.profit)}<span class="mb"><i class="${x.profit < 0 ? 'neg' : ''}" style="width:${(100 * Math.abs(x.profit) / mx).toFixed(0)}%"></i></span></td>` +
-      `<td>${pctOf(x.profit, x.revenue)}</td></tr>`).join('') + '</tbody></table>';
-}
-
-// ---- 가게 현황: the 60-minute funnel as bars that shrink stage by stage ------------------------------------------------
-function drawFunnel() {
-  const f = desk && desk.funnel;
-  if (!f) { $('funnel').innerHTML = `<p class="none">${deskErr ? '현황 서버에 닿지 못했습니다: ' + esc(deskErr) : 'FUNNEL 줄이 아직 없습니다.'}</p>`; return }
-  const mx = Math.max(1, ...desk.stages.map(([k]) => +f[k] || 0));
-  const trace = f.checkout_trace;
-  $('funnel').innerHTML = '<div class="fn">' + desk.stages.map(([k, label]) =>
-    `<div class="${f.blocked === k ? 'bad' : ''}"><span>${esc(label)}</span><em style="--w:${(100 * (+f[k] || 0) / mx).toFixed(1)}%"></em><b>${num(f[k])}</b></div>`).join('') +
-    `</div><p class="cap">${esc(f.at || '')} 기준${f.stale ? ' (갱신 지연)' : ''}, 최근 60분 · 해당일 우리 가게 정산 ${f.today == null ? '집계 대기' : num(f.today) + '건'}</p>` +
-    (trace ? `<p>${esc(f.trace_summary)}</p><p class="cap">등록 지갑 서명과 발행 조건 일치 ${num(trace.verified)}장 · 검증 실패 ${num(trace.invalid)}장 · 조건 불일치 ${num(trace.field_mismatch)}장 · 미검증 ${num(trace.unchecked)}장</p>` : '');
-
-}
-
-// ---- views and their refresh -------------------------------------------------------------------------------------------
-const VIEWS = {pnl: loadPnl, shop: loadDesk, run: loadHarness, activity: loadActivity, tools: loadTools};
-let cur = '', timer = 0;
-function show(v) {
-  if (!VIEWS[v]) v = 'pnl';
-  cur = v;
-  document.querySelectorAll('.view').forEach(s => s.hidden = s.id !== 'v-' + v);
-  document.querySelectorAll('.anav a').forEach(a => a.getAttribute('href') === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  if (v === 'activity') drawActivity();
-  if (v === 'run' && !hdata) ['hbeat', 'hhealth', 'hsteps'].forEach(id => $(id).innerHTML = skel());
-  refresh();
-  clearInterval(timer);
-  timer = setInterval(() => document.hidden || refresh(), v === 'activity' ? 15000 : 60000);
-}
-async function refresh() {
-  await VIEWS[cur]();
-  $('upd').textContent = hhmm(Date.now() / 1000) + ' 갱신';
-}
-function route() {
-  const h = decodeURIComponent(location.hash.slice(1));
-  if (h.startsWith('customer=')) { akind = 'customer'; show('activity'); openCustomer(h.slice(9)); return }
-  if (h === 'customers') { akind = 'customer'; return show('activity') }
-  show(h === 'dash' ? 'shop' : h === 'harness' ? 'run' : h);
-}
-addEventListener('hashchange', route);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() });
-$('refresh').onclick = refresh;
-$('alltools').onclick = () => { location.hash = 'tools' };
-$('tq').oninput = drawTools;
-const closeCust = () => { $('cust').hidden = true };
-$('cust').addEventListener('click', e => { if (e.target === $('cust')) closeCust() });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCust() });
-route();
-</script>
 </body>
 </html>
