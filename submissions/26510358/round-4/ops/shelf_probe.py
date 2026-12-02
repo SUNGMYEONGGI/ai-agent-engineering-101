@@ -204,11 +204,8 @@ def regressions(logic_text):
     import tempfile
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as f:
         f.write(logic_text)
-    try:
-        now = time.time()
-        old, new = run(now, write=False), run(now, logic=f.name, write=False)
-    finally:
-        Path(f.name).unlink(missing_ok=True)
+    now = time.time()
+    old, new = run(now, write=False), run(now, logic=f.name, write=False)
     lost = [x for x in old["ok"] if x not in new["ok"]]
     h1miss = []
     try:     # 12-02 16:50 scenario H-1 acceptance: items whose reservations already cover stock_and_price's loss must sell
@@ -218,8 +215,13 @@ def regressions(logic_text):
         h1 = scenario_check.h1_loss_reservations(now) or {}
         still = [x for x in h1.get("expected") or [] if x not in new["ok"]]
         h1miss = [f"{x} → 시나리오 H-1: 예약 loss 합계가 cost-(p-p//100-210) 이상인데 결제서 없음" for x in still]
+        live_rp = scenario_check.replay(now)                # 12-02 17:20 REPLAY buyer sentences must not regress
+        new_rp = scenario_check.replay(now, logic=f.name)
+        h1miss += [f"시나리오 {k} 재발: {new_rp[k][1]}"[:160] for k, v in live_rp.items() if v[0] == "pass" and new_rp.get(k, v)[0] == "fail"]
     except Exception:
         pass
+    finally:
+        Path(f.name).unlink(missing_ok=True)
     back = [c["at"] for c in new.get("cases") or [] if c["at"] not in {o["at"] for o in old.get("cases") or []}]
     why = {f["item"]: f["why"] for f in new["fail"]}
     return [f"{x} → {why.get(x, '결제서 없음')}" for x in lost] + [f"잘못된 상품 사례 {a} 재발" for a in back] + h1miss

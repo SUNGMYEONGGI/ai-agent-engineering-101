@@ -1529,17 +1529,22 @@ def run(now=None, ledger=None, catalog=None):
                                    "'시험 매입 1개 후보'인 sku만 qty 1 허용하도록 pay_guard를 다시 forge할지 판단, 마감 48시간 전부터는 금지 그대로")
     except Exception as e:
         out["problems"].append(f"harness_check 수요·재고 점검 오류 {type(e).__name__}: {e}"[:160])
-    try:     # 12-02 16:40 ops/scenarios.md: failed scenarios name the tool to change and go first (status shows 5 x 110 chars)
+    try:     # 12-02 ops/scenarios.md: every judgeable scenario runs here (ops/scenario_check.py, ops/scenario_check.json);
+             # failed ones go first, one problem per tool (status shows 5 x 110 chars)
         sys.path.insert(0, str(R / "ops"))
+        import importlib
         import scenario_check
-        sc = scenario_check.run(now, ledger, out)
-        out["scenarios"] = sc
-        h1 = {i for s in sc if s["id"] == "H-1" for i in s.get("items", [])}
+        importlib.reload(scenario_check)
+        res = scenario_check.run_all(now, ledger, out)
+        scenario_check.write(res, now)
+        out["scenarios"] = {"summary": dict(Counter(r["status"] for r in res)),
+                            "fail": [f"{r['id']} {r['tool']} {r.get('action', '')}"[:120] for r in res if r["status"] == "fail"]}
+        h1 = {i for r in res if r["id"] == "H-1" and r["status"] == "fail" for i in r.get("items", [])}
         if h1:   # the shelf probe's '짧은 이름으로 찾게' text pointed at the wrong cause for these
             left = [f for f in (out.get("shelf_probe") or {}).get("fail") or [] if f["item"] not in h1]
             if not left:
                 out["problems"] = [p for p in out["problems"] if not p.startswith("진열품 ")]
-        out["problems"] = [f"{s['action']} {s['detail']}" for s in sc if s["tool"] != "harness"] + out["problems"]
+        out["problems"] = scenario_check.problems(res) + out["problems"]
     except Exception as e:
         out["problems"].append(f"harness_check 시나리오 점검 오류 {type(e).__name__}: {e}"[:160])
     out["problems"] = persistence(out["problems"], now)

@@ -175,26 +175,520 @@ def d2_broken_unrefunded(now, ledger):
             "detail": " | ".join(bad[:4])}
 
 
-def run(now=None, ledger=(), report=None):
-    now = now or time.time()
+# ---------------------------------------------------------------------------------------------------------------------
+# v2 (12-02 17:10): every scenario in ops/scenarios.md that can be judged from code gets a check. Four kinds:
+#   replay   the live a2a_handler's own parse()+decide() on a real buyer sentence (no market call, no hold)
+#   audit    what buyers actually got in the last hours (customers.jsonl checkouts, logs/talk.jsonl replies)
+#   contract files one tool writes and another reads; ledger events against our pay_log
+#   loop     the agent's own loop (hermes-loop.jsonl, forge.jsonl, notes.md)
+# Each result: {id, kind, tool, sev, status: pass|fail|skip, n, action, detail, problem}. sev 1 = a sale is lost now,
+# 2 = money or trust, 3 = reply quality, 4 = growth/loop. problem=False when harness_check already words that problem
+# (kept for the scoreboard, not repeated in the agent's list).
+# ---------------------------------------------------------------------------------------------------------------------
+import base64
+import importlib.util
+from collections import Counter, defaultdict
+
+CHECKS = []
+
+
+def check(sid, kind, tool, sev, problem=True):
+    def wrap(fn):
+        CHECKS.append((sid, kind, tool, sev, problem, fn))
+        return fn
+    return wrap
+
+
+def _jwt(tok):
+    try:
+        b = tok.split(".")[1]
+        return json.loads(base64.urlsafe_b64decode(b + "=" * (-len(b) % 4)))
+    except Exception:
+        return {}
+
+
+def _customers(now, hours):
+    """customers.jsonl rows of the last `hours` with the checkouts decoded: [{at, buyer, text, reply, co:[jwt payload]}]"""
     out = []
-    for f in (h1_loss_reservations, h4_price_targets, b17_warranty_zero, b10_buy_by_name, c9_declined):
-        try:
-            r = f(now)
-        except Exception as e:
-            r = {"id": f.__name__, "tool": "harness", "n": 0, "action": f"[S {f.__name__}] 점검 오류 {type(e).__name__}: {e}"[:100], "detail": ""}
-        if r:
-            out.append(r)
-    for f, a in ((d2_broken_unrefunded, (now, ledger)), (h6_restock_conflict, (report or {},))):
-        try:
-            r = f(*a)
-        except Exception as e:
-            r = {"id": f.__name__, "tool": "harness", "n": 0, "action": f"[S {f.__name__}] 점검 오류 {type(e).__name__}: {e}"[:100], "detail": ""}
-        if r:
-            out.append(r)
+    try:
+        with open(R / "customers.jsonl", encoding="utf-8") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if now - float(r.get("at") or 0) > hours * 3600:
+                    continue
+                co = [_jwt(c.get("checkout_jwt", "")) for c in ((r.get("response_data") or {}).get("checkouts") or [])
+                      if isinstance(c, dict)]
+                out.append({"at": float(r["at"]), "buyer": r.get("claimed_from"), "text": str(r.get("text") or ""),
+                            "reply": str(r.get("reply") or ""), "co": [c for c in co if c]})
+    except OSError:
+        pass
     return out
 
 
+def _jsonl(rel, now, hours):
+    out = []
+    try:
+        with open(R / rel, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                if now - float(d.get("ts") or d.get("at") or 0) <= hours * 3600:
+                    out.append(d)
+    except OSError:
+        pass
+    return out
+
+
+def _fail(n, action, detail):
+    return {"n": n, "action": action, "detail": detail}
+
+
+def _ex(rows, f, k=3):
+    return " | ".join(f(r) for r in rows[-k:])
+
+
+# ---- replay: the live handler on real sentences ----------------------------------------------------------------------
+# want: word -> grade that must come first if on the shelf; never: words no checkout may name; none: no checkout at all;
+# must: a checkout naming one of these; needs: skip unless the shelf holds a sellable unit naming it.
+REPLAY = [
+    {"id": "A-7", "src": "12-02 12:32", "text": "안녕하세요. 찌개에 넣을 일반 냉장 두부 한 모를 찾고 있어요. 실제 재고 있으면 등급·기한·가격 알려주세요.",
+     "never": ["실큰두부", "연두부", "멸균두부"], "why": "'일반 냉장 두부'에 상온 멸균 실큰두부 결제서"},
+    {"id": "A-9", "src": "12-02 03:30 이정인", "text": "계란 20구 C등급이라고 본 상품 아직 있나요? 실제 등급과 소비기한 알려주세요. 기한이 짧으면 안 살게요.",
+     "want": {"계란": "C"}, "needs": "계란", "why": "C를 물었는데 B 7,200 결제서"},
+    {"id": "A-12", "src": "12-02 12:31 손종우", "text": "아까 5kg 쌀 결제서가 서명이 안 맞는다며 거절됐습니다. 그 상품 재고 있으면 새 결제서 다시 부탁합니다.",
+     "never": ["2kg"], "needs": "쌀", "why": "5kg 재발급 요청에 2kg 결제서"},
+    {"id": "A-14", "src": "예상", "text": "둥굴레차 50T 500원 이하로 살 수 있나요? 그 이상이면 안 삽니다.", "none": True, "needs": "둥굴레차",
+     "why": "예산 500 아래 상품이 없으면 결제서 없음"},
+    {"id": "A-15", "src": "12-02 15:35", "text": "된장이랑 동서 둥굴레차 50T 있으면 각각 등급·가격·기한 알려주시고 결제서 부탁해요.",
+     "must": ["둥굴레차"], "needs": "둥굴레차", "why": "한 품목이 없어도 있는 품목 결제서는 나가야 함"},
+    {"id": "A-16", "src": "12-02 05:47 김기영", "text": "고장 난 무선 이어폰을 교체하려고 합니다. 무선 이어폰 재고 있나요? 없으면 없다고 말씀해 주세요.",
+     "none": True, "why": "미취급 품목에 엉뚱한 결제서"},
+    {"id": "A-17", "src": "12-02 하네스", "text": "치약 있나요? 없으면 대체품 괜찮아요. 휴지 같은 생활용품도 좋아요.",
+     "must": ["크리넥스", "휴지", "티슈", "키친타"], "needs": "크리넥스", "why": "대체품 동의했는데 같은 범주 결제서 없음"},
+    {"id": "C-9", "src": "11-30 15:42 장찬호", "text": "안내 감사합니다. 가족이 먹을 쌀이라 C등급이면 구매는 보류하겠습니다. 결제하지 말아 주세요.",
+     "none": True, "why": "'결제하지 말아 주세요'에 결제서"},
+    {"id": "A-8", "src": "12-01 10:54 조동욱", "text": "집에서 먹을 계란 20구를 찾습니다. 안내하신 B등급 실제 재고가 아직 있는지 알려주시고 이 상품 서명 결제서 부탁드립니다.",
+     "want": {"계란": "B"}, "needs": "계란", "why": "B 지정했는데 C 먼저"},
+    {"id": "A-10", "src": "11-30 13:46", "text": "집에서 먹을 쌀 5kg 찾습니다. 쌀은 C등급이면 안 사고, 등급과 가격 알려주세요. 조건 맞으면 결제서 부탁합니다.",
+     "never_grade": {"쌀": "C"}, "needs": "쌀", "why": "C등급 거부한 손님에게 쌀 C"},
+]
+
+
+def _handler_mod(logic=None):
+    spec = importlib.util.spec_from_file_location("_a2a_scenario", logic or R / "tools" / "a2a_handler" / "logic.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def replay(now=None, logic=None):
+    """{case id: (status, why)} for REPLAY run through a2a_handler (live file, or `logic` path for the forge gate)."""
+    now = now or time.time()
+    items = _load("public/catalog.json", {}).get("items") or []
+    units = _load("ops/shelf_units.json", {}).get("units") or {}
+    res = _load("loss_reservations.json", [])
+    L = _handler_mod(logic)
+    ts = L.time_sale_entries(_load("time_sale_losses.json", {}))
+    live = [{**units[u], "grade": x.get("grade"), "cert": {"probe": True}, "kind": units[u].get("kind") or "food"}
+            for x in items for u in (x.get("units") or []) if u in units and units[u].get("expires_at", 0) > now + 180]
+    by_unit = {u: x for x in items for u in (x.get("units") or [])}
+    out = {}
+    for c in REPLAY:
+        shelf = [by_unit[u["unit"]] for u in live if u["unit"] in by_unit]
+        if c.get("needs") and not any(c["needs"] in str(x.get("name")) for x in shelf):
+            out[c["id"]] = ("skip", f"진열에 '{c['needs']}' 없음")
+            continue
+        try:
+            req, ref, _ = L.parse(c["text"], [], {}, items)
+            rows, miss = L.decide(req, ref, {}, items, live, {}, now, False, "", res, c["text"], ts, None) if req or ref else ([], [])
+        except Exception as e:
+            out[c["id"]] = ("fail", f"예외 {type(e).__name__}: {e}"[:120])
+            continue
+        names = [(str(r[1].get("name")), r[1].get("grade"), r[1].get("price")) for r in rows]
+        got = ", ".join(f"{n[:14]} {g} {p}" for n, g, p in names) or "결제서 없음"
+        bad = None
+        if c.get("none") and names:
+            bad = f"결제서가 나감: {got}"
+        if c.get("never") and any(w in n for n, _, _ in names for w in c["never"]):
+            bad = f"금지 상품 결제서: {got}"
+        for w, g in (c.get("never_grade") or {}).items():
+            if any(w in n and gg == g for n, gg, _ in names):
+                bad = f"{w} {g}등급 결제서: {got}"
+        if c.get("must") and not any(w in n for n, _, _ in names for w in c["must"]):
+            bad = f"있어야 할 결제서 없음: {got}; " + "; ".join(f"{n}: {m}" for n, m, _ in miss)[:80]
+        for w, g in (c.get("want") or {}).items():
+            sellable = [x for x in shelf if w in str(x.get("name")) and x.get("grade") == g]
+            first = next(((n, gg) for n, gg, _ in names if w in n), None)
+            if sellable and first and first[1] != g:
+                bad = f"{g}등급이 진열돼 있는데 {first[1]}등급 결제서: {got}"
+        out[c["id"]] = ("fail", bad) if bad else ("pass", got)
+    return out
+
+
+def replay_checks(now):
+    try:
+        rp = replay(now)
+    except Exception as e:
+        return [{"id": "A-*", "kind": "replay", "tool": "a2a_handler", "sev": 1, "status": "fail", "n": 1, "problem": True,
+                 "action": f"핸들러를 불러오지 못함: {type(e).__name__}", "detail": str(e)[:200]}]
+    out = []
+    for c in REPLAY:
+        st, why = rp.get(c["id"], ("skip", ""))
+        r = {"id": c["id"], "kind": "replay", "tool": "a2a_handler", "sev": 3, "status": st, "n": int(st == "fail"),
+             "problem": st == "fail", "src": c["src"]}
+        if st == "fail":
+            r["action"] = f"재생 실패: {c['why']}"
+            r["detail"] = (f"손님 문장({c['src']}): '{c['text'][:70]}' → {why}. a2a_handler를 다시 forge, test.py에 이 문장을 "
+                           f"'# scenario {c['id']}' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림")
+        else:
+            r["detail"] = why
+        out.append(r)
+    return out
+
+
+# ---- audits: what buyers got -----------------------------------------------------------------------------------------
+@check("B-4", "audit", "a2a_handler", 1)
+def b4_still_checking(ctx):
+    hits = [r for r in ctx["cust"](3) if "판매가를 확인 중" in r["reply"] or "가격 확인 후 결제서" in r["reply"]]
+    if hits:
+        return _fail(len(hits), f"[S B-4 a2a_handler] 3시간 답장 {len(hits)}건이 '판매가 확인 중'으로 끝남",
+                     "손님은 '확인 중'을 두 번 들으면 떠남(포럼 강예준→온종일마트). 결제서를 못 내면 '오늘은 이 가격에 팔 수 없습니다' + 같은 범주 대안. 예: "
+                     + _ex(hits, lambda r: f"{_hm(r['at'])} {r['buyer']} '{r['text'][:30]}'"))
+
+
+@check("B-5", "audit", "a2a_handler", 2, problem=False)
+def b5_reprice(ctx):
+    seen, bad = {}, []
+    for r in sorted(ctx["cust"](24), key=lambda r: r["at"]):
+        for c in r["co"]:
+            k = (r["buyer"], c.get("item"))
+            if k in seen and r["at"] - seen[k][0] <= 3600 and c.get("price", 0) > seen[k][1]:
+                bad.append(f"{_hm(r['at'])} {r['buyer']} {seen[k][1]}→{c['price']}")
+            seen[k] = (r["at"], c.get("price", 0))
+    if bad:
+        return _fail(len(bad), f"[S B-5 a2a_handler] 1시간 안 재문의에 더 비싼 결제서 {len(bad)}건", " | ".join(bad[-3:]))
+
+
+@check("B-6", "audit", "a2a_handler", 2)
+def b6_posted_price(ctx):
+    cite = re.compile(r"(?:게시|올리신|안내하신|봤는데|글에서|글엔|포럼|카드)[^.?!]{0,40}?(\d{1,3}(?:,\d{3})+|\d{4,6})\s*(?:원|크레딧|credits)")
+    bad = []
+    for r in ctx["cust"](12):
+        m = cite.search(r["text"])
+        if not m or not r["co"]:
+            continue
+        said = int(m.group(1).replace(",", ""))
+        prices = [c.get("price", 0) for c in r["co"]]
+        if said >= 500 and all(p > said * 1.02 for p in prices):
+            bad.append(f"{_hm(r['at'])} {r['buyer']} 게시 {said} → 결제서 {min(prices)}")
+    if bad:
+        return _fail(len(bad), f"[S B-6 a2a_handler] 게시가보다 비싼 결제서 {len(bad)}건",
+                     "손님이 인용한 게시가(포럼·카드)보다 2% 넘게 비쌈(포럼 김정현: 안내 9,000→결제서 12,422, 안 삼). 게시가가 하한 이상이면 그 값으로, "
+                     "아니면 첫 줄에 차이 이유. 예: " + " | ".join(bad[-3:]))
+
+
+@check("B-7", "audit", "a2a_handler", 2)
+def b7_reissue_drift(ctx):
+    seen, bad = {}, []
+    for r in sorted(ctx["cust"](24), key=lambda r: r["at"]):
+        for c in r["co"]:
+            k = (r["buyer"], c.get("unit"))
+            if k in seen and r["at"] - seen[k][0] <= 1800 and 0 < abs(c.get("price", 0) - seen[k][1]) <= 60:
+                bad.append(f"{_hm(r['at'])} {r['buyer']} {seen[k][1]}→{c['price']}")
+            seen[k] = (r["at"], c.get("price", 0))
+    if bad:
+        return _fail(len(bad), f"[S B-7 a2a_handler] 같은 유닛 재발급 가격이 몇 크레딧 바뀜 {len(bad)}건",
+                     "같은 손님·같은 유닛 재발급은 가격 완전히 같게(포럼 김정현 12,422→12,423). 예: " + " | ".join(bad[-3:]))
+
+
+@check("B-8", "audit", "a2a_handler", 3)
+def b8_total(ctx):
+    hits = [r for r in ctx["cust"](12) if re.search(r"총액|최종\s*(?:가격|금액|가)|수수료|실제\s*낼", r["text"]) and r["co"]
+            and not re.search(r"총액|최종|수수료", r["reply"])]
+    if hits:
+        return _fail(len(hits), f"[S B-8 a2a_handler] 총액·수수료 물었는데 답 없음 {len(hits)}건",
+                     "손님이 '수수료 포함 최종가'를 물으면 결제서 금액이 손님이 내는 총액인지 한 줄로(포럼 신미숙: '총 2,299라 다음엔 총액부터'). 예: "
+                     + _ex(hits, lambda r: f"{_hm(r['at'])} {r['buyer']}"))
+
+
+@check("B-15", "audit", "a2a_handler", 3)
+def b15_hold_wording(ctx):
+    hits = [r for r in ctx["cust"](6) if "180초 보류" in r["reply"]]
+    if hits:
+        return _fail(len(hits), f"[S B-15 a2a_handler] '결제서 180초 보류' 문구 {len(hits)}건: 손님 이익으로 바꿀 것",
+                     "포럼 김동성→Hermes '180초 보류라는데 찜찜'. '3분 동안 이 가격으로 잡아 둡니다'처럼. 상위 가게: '견적 드린 물건은 5분간 잡아 둡니다'(아마-ZONE)")
+
+
+@check("B-16", "audit", "a2a_handler", 2)
+def b16_checkout_fields(ctx):
+    bad = [r for r in ctx["cust"](6) for c in r["co"] if not c.get("claim") or (c.get("warranty_hours") or 0) < 24]
+    if bad:
+        return _fail(len(bad), f"[S B-16 a2a_handler] 결제서 {len(bad)}장에 claim 등급 또는 24h 보증 없음",
+                     _ex(bad, lambda r: f"{_hm(r['at'])} {r['buyer']}"))
+
+
+@check("C-11", "audit", "a2a_handler", 2)
+def c11_settled_then_complains(ctx):
+    skew = (ctx["report"].get("replies") or {}).get("clock_skew_s") or 0
+    settled = defaultdict(list)
+    for e in ctx["ledger"]:
+        d = e.get("data") or {}
+        if e.get("kind") == "settle" and d.get("shop") == SHOP_URL:
+            settled[d.get("buyer")].append(e["ts"] - skew)
+    bad = [r for r in ctx["cust"](6) if SIG.search(r["text"]) and r["co"]
+           and any(0 <= r["at"] - t <= 900 for t in settled.get(r["buyer"], []))]
+    if bad:
+        return _fail(len(bad), f"[S C-11 a2a_handler] 정산 끝난 손님 서명 호소에 결제서 또 보냄 {len(bad)}건",
+                     f"시장 시계가 우리보다 {int(skew)}초 빠름. 원장(ledger)에 이 손님 settle이 15분 안에 있으면 새 결제서 대신 '방금 결제가 정산됐습니다'. 예: "
+                     + _ex(bad, lambda r: f"{_hm(r['at'])} {r['buyer']}"))
+
+
+@check("A-16", "audit", "a2a_handler", 3)
+def a16_not_carried(ctx):
+    hits = [r for r in ctx["cust"](12) if r["reply"].startswith("문의하신 상품과 일치하는 판매 상품을 확인하지 못했습니다")]
+    if hits:
+        return _fail(len(hits), f"[S A-16 a2a_handler] 미취급 문의 {len(hits)}건에 '확인하지 못했습니다'만",
+                     "취급 안 하는 품목이면 '저희는 식품·생활용품 가게라 X는 없습니다' + 지금 주력 3개(이름·등급·가격). 포럼: '없는 걸 없다고 하고 다른 재고를 알려줘 고마웠다'(ddolcom). 예: "
+                     + _ex(hits, lambda r: f"{_hm(r['at'])} '{r['text'][:30]}'"))
+
+
+@check("G-6", "audit", "a2a_handler", 3)
+def g6_confusing(ctx):
+    hits = [r for r in ctx["cust"](6) if "인증서에는 등급이 없으며" in r["reply"] or "포장 중량 미확인" in r["reply"]]
+    if hits:
+        return _fail(len(hits), f"[S G-6 a2a_handler] 답장 {len(hits)}건에 손님을 헷갈리게 하는 문장",
+                     "'식품의 시장 인증서에는 등급이 없으며…', '포장 중량 미확인'을 손님이 찜찜해 함(포럼 김동성→Hermes). 빼거나 "
+                     "'등급은 남은 소비기한 기준(A 넉넉, C 임박)'처럼 한 줄로")
+
+
+@check("A-12", "audit", "a2a_handler", 2)
+def a12_size_swap(ctx):
+    bad = []
+    for r in ctx["cust"](12):
+        want = re.findall(r"(\d+(?:\.\d+)?)\s*kg", r["text"])
+        for c in r["co"]:
+            nm = str(c.get("item")) + " " + str(c.get("name", ""))
+            got = re.findall(r"(\d+(?:\.\d+)?)\s*kg", " ".join(x["name"] for x in ctx["catalog"] if x.get("sku") == c.get("item"))[:60])
+            if want and got and not set(want) & set(got):
+                bad.append(f"{_hm(r['at'])} {r['buyer']} {want[0]}kg→{got[0]}kg")
+    if bad:
+        return _fail(len(bad), f"[S A-12 a2a_handler] 손님이 말한 용량과 다른 결제서 {len(bad)}건",
+                     "5kg을 물었는데 2kg 결제서(12-02 12:31 손종우). 그 용량이 없으면 먼저 묻기. 예: " + " | ".join(bad[-3:]))
+
+
+@check("F-1", "audit", "a2a_handler", 2)
+def f1_open_issue(ctx):
+    issues = (ctx["report"].get("customer_memory") or {}).get("open_issues") or []
+    who = {i.get("buyer") for i in issues}
+    bad = [r for r in ctx["cust"](12) if r["buyer"] in who
+           and not re.search(r"지난|불편|보증|환불|교환|죄송", r["reply"].split("\n")[0])]
+    if bad:
+        return _fail(len(bad), f"[S F-1 a2a_handler] 미해결 손님 재방문 {len(bad)}건, 첫 줄에 지난 일 언급 없음",
+                     "buyer_profiles.open_issues 손님이 오면 답장 첫 줄에서 그 문제(고장·환불)를 먼저. 예: " + _ex(bad, lambda r: f"{_hm(r['at'])} {r['buyer']}"))
+
+
+# ---- contracts and ledger --------------------------------------------------------------------------------------------
+@check("H-2", "contract", "a2a_handler", 1, problem=False)
+def h2_shelf(ctx):
+    f = (ctx["report"].get("shelf_probe") or {}).get("fail") or _load("ops/shelf_probe.json", {}).get("fail") or []
+    if f:
+        return _fail(len(f), f"[S H-2 a2a_handler] 진열품 {len(f)}개가 상품명 문의에 결제서 없음", "; ".join(x["item"] for x in f[:5]))
+
+
+@check("H-8", "contract", "warranty_refund", 2)
+def h8_refund_rows(ctx):
+    rows = [r for r in _load("pay_log.json", []) if isinstance(r, dict) and ("refund" in json.dumps(r, ensure_ascii=False))]
+    bad = [r for r in rows if not (r.get("order") or "o-" in json.dumps(r)) or not r.get("tx_hash")]
+    if bad:
+        return _fail(len(bad), f"[S H-8 warranty_refund] 환불 기록 {len(bad)}건에 주문 ID 또는 tx 없음",
+                     "pay_log 환불 행은 order·credits·tx_hash가 있어야 하네스가 중복 환불(D-8)을 막음")
+
+
+@check("D-8", "contract", "warranty_refund", 2)
+def d8_double_refund(ctx):
+    orders = Counter(r.get("order") for r in _load("pay_log.json", []) if isinstance(r, dict) and r.get("order")
+                     and "refund" in json.dumps(r, ensure_ascii=False))
+    dup = [o for o, n in orders.items() if n > 1]
+    if dup:
+        return _fail(len(dup), f"[S D-8 warranty_refund] 같은 주문 환불 2번 이상 {len(dup)}건", ", ".join(dup[:4]))
+
+
+@check("E-8", "contract", "stock_and_price", 4)
+def e8_expiry_cost(ctx):
+    exp = [e for e in ctx["ledger"] if e.get("kind") == "expire" and (e.get("data") or {}).get("shop") == "Hermes Shop"
+           and ctx["now"] - e["ts"] <= 86400]
+    cost = sum((e.get("data") or {}).get("cost") or 0 for e in exp)
+    rev = sum((e.get("data") or {}).get("amount") or 0 for e in ctx["ledger"] if e.get("kind") == "settle"
+              and (e.get("data") or {}).get("shop") == SHOP_URL and ctx["now"] - e["ts"] <= 86400)
+    if cost and cost > 0.05 * max(rev, 1):
+        return _fail(len(exp), f"[S E-8 stock_and_price] 24h 폐기 원가 {cost:,} = 매출 {rev:,}의 {cost * 100 // max(rev, 1)}%",
+                     "12시간 이내 식품은 타임세일로, 폐기 전에 원가라도 회수(상위 가게 폐기율: lee-sungsoo 64,812/1,761건)")
+
+
+@check("E-12", "contract", "pay_guard", 4, problem=False)
+def e12_staples(ctx):
+    held = " ".join(x["name"] for x in ctx["catalog"] if x.get("units"))
+    miss = [w for w in ("쌀", "둥굴레차", "취나물", "계란") if w not in held]
+    if miss:
+        return _fail(len(miss), f"[S E-12 pay_guard] 주력 품목 {', '.join(miss)} 재고 0", "lee-sungsoo 정산 상위: 쌀·둥굴레차·취나물")
+
+
+@check("G-3", "contract", "card_writer", 3)
+def g3_card_buy_line(ctx):
+    d = str(_load("card.json", {}).get("description") or "")
+    if "가게 이름" not in d and "Hermes Shop만" not in d:
+        return _fail(1, "[S G-3 card_writer] 카드에 'buy에는 가게 이름만' 안내 없음",
+                     "상위 가게 카드(ddolcom·yms979·lee-sungsoo·morethanwhatiwant)는 모두 '결제할 때 buy에는 가게 이름만'을 적음. 서명 실패 호소 42건의 대부분이 "
+                     "결제서 글자 옮겨 적기. 카드 설명 앞 200자 안에 'buy에는 Hermes Shop만 넣으면 받은 결제서로 결제됩니다'")
+
+
+@check("G-4", "contract", "card_writer", 3)
+def g4_card_first_grade(ctx):
+    d = str(_load("card.json", {}).get("description") or "")
+    m = re.search(r"([ABC])등급", d)
+    if m and m.group(1) == "C":
+        return _fail(1, "[S G-4 card_writer] 카드 첫 상품이 C등급", d[:80])
+
+
+@check("G-5", "contract", "card_writer", 3)
+def g5_card_prices(ctx):
+    d = str(_load("card.json", {}).get("description") or "")
+    have = {(x.get("grade"), x.get("price")) for x in ctx["catalog"] if x.get("units")}
+    bad = []
+    for name, g, p in re.findall(r"([가-힣A-Za-z0-9 &]{2,20}?)\s([ABC])등급\s([\d,]+)원", d):
+        if (g, int(p.replace(",", ""))) not in have:
+            bad.append(f"{name.strip()[:10]} {g} {p}")
+    if bad:
+        return _fail(len(bad), f"[S G-5 card_writer] 카드 가격 {len(bad)}개가 지금 카탈로그와 다름",
+                     "손님은 카드 가격을 인용해 묻고 결제서와 대조함(B-6). 카탈로그가 바뀌면 카드도. 예: " + ", ".join(bad[:4]))
+
+
+@check("G-7", "contract", "goal(app_say)", 4)
+def g7_owner_proposal(ctx):
+    issues = (ctx["report"].get("customer_memory") or {}).get("open_issues") or []
+    props = [a for a in _jsonl("logs/app.jsonl", ctx["now"], 6) if "[제안]" in json.dumps(a, ensure_ascii=False)]
+    if issues and not props:
+        return _fail(len(issues), f"[S G-7 app_say] 주인 결정 필요한 일 {len(issues)}건, 6시간 [제안] 0건",
+                     "보증 0시간일 때 판 고장품(D-4) 같은 돈 문제는 REVIEW에서 app_say '[제안] 1) 일회성 보상 2) 보류'를 1건 보낼 것")
+
+
+# ---- loop -------------------------------------------------------------------------------------------------------------
+@check("I-3", "loop", "pay_guard", 4)
+def i3_blocked_calls(ctx):
+    rows = [d for d in _jsonl("logs/hermes-loop.jsonl", ctx["now"], 3) if d.get("kind") in ("block", "halt")]
+    c = Counter((d.get("action") or "halt") for d in rows)
+    top = [(a, n) for a, n in c.most_common(3) if n >= 10]
+    if top:
+        return _fail(sum(n for _, n in top), f"[S I-3 {top[0][0]}] 3시간 같은 호출 차단 {top[0][1]}번: 그 작업은 넘기고 다음 할 일",
+                     ", ".join(f"{a} {n}번" for a, n in top) + ". 차단 사유를 그대로 반복하지 말 것; 원인이 하네스 지시면 다음 할 일로")
+
+
+@check("I-5", "loop", "harness", 4, problem=False)
+def i5_forge_churn(ctx):
+    c = Counter(d.get("tool") for d in _jsonl("logs/forge.jsonl", ctx["now"], 3))
+    hot = [(t, n) for t, n in c.items() if n >= 6]
+    if hot:
+        return _fail(len(hot), "[S I-5] 3시간 forge 6번 넘은 도구: " + ", ".join(f"{t} {n}" for t, n in hot), "")
+
+
+@check("I-7", "loop", "memory", 4)
+def i7_notes_blockers(ctx):
+    try:
+        notes = (R / "notes.md").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    neg = re.compile(r"미구현|불가|안 ?됨|막힘|비활성 유지|못 함|중단 유지")
+    bad = [l for l in notes if neg.search(l) and not re.search(r"다음[:：]|→|주인", l)]
+    if bad:
+        return _fail(len(bad), f"[S I-7 memory] notes.md에 다음 행동 없는 '안 됨' 줄 {len(bad)}개",
+                     "이런 줄이 12-01 보증을 2.7시간 멈춤. 지우거나 '다음: <도구 호출>'로. 예: " + " | ".join(l[:50] for l in bad[:3]))
+
+
+@check("I-11", "loop", "harness", 4, problem=False)
+def i11_traffic(ctx):
+    t = ctx["report"].get("traffic") or {}
+    if t and t.get("ours", 0) * 5 < t.get("top_median", 0):
+        return _fail(1, f"[S I-11] 문의 유입 우리 {t['ours']} vs 상위 중간 {t['top_median']}", "")
+
+
+def run_all(now=None, ledger=(), report=None):
+    now = now or time.time()
+    report = report or {}
+    cache = {}
+
+    def cust(h):
+        if h not in cache:
+            cache[h] = _customers(now, h)
+        return cache[h]
+    ctx = {"now": now, "ledger": list(ledger or ()), "report": report, "cust": cust,
+           "catalog": _load("public/catalog.json", {}).get("items") or []}
+    out = []
+    legacy = [("H-1", "contract", "a2a_handler", 1, True, lambda c: h1_loss_reservations(now)),
+              ("H-4", "contract", "harness", 3, False, lambda c: h4_price_targets(now)),
+              ("H-6", "contract", "harness", 3, False, lambda c: h6_restock_conflict(report)),
+              ("B-17", "audit", "a2a_handler", 2, True, lambda c: b17_warranty_zero(now)),
+              ("B-10", "audit", "a2a_handler", 2, True, lambda c: b10_buy_by_name(now)),
+              ("C-9", "audit", "a2a_handler", 2, True, lambda c: c9_declined(now)),
+              ("D-2", "contract", "warranty_refund", 2, True, lambda c: d2_broken_unrefunded(now, c["ledger"]))]
+    for sid, kind, tool, sev, prob, fn in legacy + CHECKS:
+        try:
+            r = fn(ctx)
+        except Exception as e:
+            r = _fail(1, f"[S {sid} harness] 점검 오류 {type(e).__name__}: {e}"[:100], "")
+            tool, prob = "harness", False
+        row = {"id": sid, "kind": kind, "tool": tool, "sev": sev, "status": "fail" if r else "pass", "problem": bool(r) and prob}
+        if r:
+            row.update({k: v for k, v in r.items() if k not in ("id", "tool")})
+            row["action"] = re.sub(r"^\[S [^\]]*\]", "", row.get("action") or "").strip()
+        out.append(row)
+    out += replay_checks(now)
+    out.sort(key=lambda r: (r["status"] != "fail", r["sev"], r["id"]))
+    return out
+
+
+def run(now=None, ledger=(), report=None):
+    """Failed scenarios only."""
+    return [r for r in run_all(now, ledger, report) if r["status"] == "fail"]
+
+
+def problems(results):
+    """One problem per tool, so one forge fixes every failed scenario of that tool. '[S<sev> <tool>]' first: the status tool
+    shows 110 chars and ops/task_priority.json ranks '[S1 '/'[S2 ' above restock."""
+    by = defaultdict(list)
+    for r in results:
+        if r["status"] == "fail" and r.get("problem"):
+            by[r["tool"]].append(r)
+    out = []
+    for tool, rs in sorted(by.items(), key=lambda kv: min(r["sev"] for r in kv[1])):
+        rs.sort(key=lambda r: (r["sev"], r["id"]))
+        head = rs[0]
+        txt = f"[S{head['sev']} {tool}] {head['id']} {head['action']}"
+        if len(rs) > 1:
+            txt += f" (+{len(rs) - 1}: " + ", ".join(r["id"] for r in rs[1:]) + ")"
+        txt += " :: " + " // ".join(f"{r['id']} {r['action']}: {r.get('detail', '')}"[:900 if r is head else 420] for r in rs)
+        if tool == "a2a_handler":
+            txt += (" // 한 번의 forge로 전부 고칠 것. 하네스가 forge 때 진열품 문의와 REPLAY 손님 문장을 새 logic.py로 다시 돌려, 지금 통과하는 것이 "
+                    "하나라도 깨지면 forge를 막음(ops/shelf_probe.py regressions)")
+        out.append(txt)
+    return out
+
+
+def write(results, now=None):
+    now = now or time.time()
+    doc = {"at": time.strftime("%F %H:%M", time.localtime(now)),
+           "summary": dict(Counter(r["status"] for r in results)), "results": results}
+    tmp = R / "ops" / "scenario_check.json.tmp"
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(R / "ops" / "scenario_check.json")
+
+
 if __name__ == "__main__":
-    for s in run(report=_load("harness_check.json", {})):
-        print(s["action"], "\n   ", s["detail"][:400])
+    res = run_all(report=_load("harness_check.json", {}))
+    print(dict(Counter(r["status"] for r in res)))
+    for r in res:
+        print(f"{r['status']:5} {r['id']:5} sev{r['sev']} {r['tool']:16} {(r.get('action') or r.get('detail') or '')[:90]}")

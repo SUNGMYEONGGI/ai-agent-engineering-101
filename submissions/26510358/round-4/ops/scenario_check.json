@@ -1,0 +1,447 @@
+{
+ "at": "2026-12-02 16:42",
+ "summary": {
+  "fail": 19,
+  "pass": 22,
+  "skip": 1
+ },
+ "results": [
+  {
+   "id": "H-1",
+   "kind": "contract",
+   "tool": "a2a_handler",
+   "sev": 1,
+   "status": "fail",
+   "problem": true,
+   "n": 7,
+   "items": [
+    "한계란 난각번호 1번 계란 무 C 4861",
+    "BADAM 볶음용 지리멸치 1 C 3977",
+    "고구마스틱 500g 대용량과자 C 3700",
+    "동서 둥굴레차 50T 60g B 2479",
+    "2026년 햅쌀 씻어나온쌀 5 B 9549",
+    "2026년 햅쌀 씻어나온쌀 5 C 8207",
+    "후디스 고단백 무가당 그릭요거 B 7325"
+   ],
+   "action": "손실가 진열 7개 결제서 0: 오늘 예약 loss 합계로 허용할 것",
+   "expected": [
+    "한계란 난각번호 1번 계란 무 C 4861",
+    "BADAM 볶음용 지리멸치 1 C 3977",
+    "고구마스틱 500g 대용량과자 C 3700",
+    "동서 둥굴레차 50T 60g B 2479",
+    "2026년 햅쌀 씻어나온쌀 5 B 9549",
+    "2026년 햅쌀 씻어나온쌀 5 C 8207",
+    "후디스 고단백 무가당 그릭요거 B 7325"
+   ],
+   "detail": "원인은 이름 매칭이 아님. 두 도구의 손실 정의가 다름: stock_and_price는 loss_reservations.json에 grade·price 없이 값을 내릴 때마다 증분 행(loss=추가분)을 쓰고, 그 손실은 cost-(p-p//100-210). a2a_handler는 grade·price가 같은 행에 loss>=floor-p(floor엔 원가 0.5%가 더 붙음)를 요구해서 합쳐도 늘 몇 크레딧 모자람(v80도 price==p·grade 비교가 남아 7개 그대로). a2a_handler를 다시 forge: 같은 unit·sku·오늘·active 행의 loss 합계 >= max(0, cost-(p-p//100-210))면 허용, 행의 grade·price는 비교하지 말 것. test.py '# loss-reservation-sum': cost 5994·p 4861 유닛, grade·price 없는 행 1186+245 → 결제서 1장, 1186만 → 없음. 손님 답은 '판매가 확인 중' 대신 '오늘은 이 가격에 팔 수 없습니다'. 하네스가 forge 때 이 상품들이 결제서를 받는지 확인함. 주의: 계란 C가 팔리게 되면 shelf_probe 사례 12-01 10:54(손님이 'B등급 7,118원' 지정)에서 C를 먼저 내서 forge가 막힘: 손님이 등급을 말하면 그 등급 유닛을 good 정렬 맨 앞에(시나리오 A-8). 지금: 한계란 난각번호 1번 계란 무 C 4861 필요 1436 / 예약 4행 합 1431 (grade,price 없음) | BADAM 볶음용 지리멸치 1 C 3977 필요 136 / 예약 1행 합 114 (grade,price 없음) | 고구마스틱 500g 대용량과자 C 3700 필요 90 / 예약 1행 합 71 (grade,price 없음) | 동서 둥굴레차 50T 60g B 2479 필요 239 / 예약 1행 합 222 (grade,price 없음)"
+  },
+  {
+   "id": "H-2",
+   "kind": "contract",
+   "tool": "a2a_handler",
+   "sev": 1,
+   "status": "fail",
+   "problem": false,
+   "n": 7,
+   "action": "진열품 7개가 상품명 문의에 결제서 없음",
+   "detail": "한계란 난각번호 1번 계란 무 C 4861; BADAM 볶음용 지리멸치 1 C 3977; 고구마스틱 500g 대용량과자 C 3700; 동서 둥굴레차 50T 60g B 2479; 2026년 햅쌀 씻어나온쌀 5 B 9549"
+  },
+  {
+   "id": "A-12",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 2,
+   "status": "fail",
+   "problem": true,
+   "n": 3,
+   "action": "손님이 말한 용량과 다른 결제서 3건",
+   "detail": "5kg을 물었는데 2kg 결제서(12-02 12:31 손종우). 그 용량이 없으면 먼저 묻기. 예: 06:48 박성용-8d5a 5kg→2kg | 12:31 손종우-82e7 5kg→2kg | 12:31 손종우-82e7 5kg→2kg"
+  },
+  {
+   "id": "B-10",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 2,
+   "status": "fail",
+   "problem": true,
+   "n": 2,
+   "action": "서명 실패 호소 2건에 'buy에는 가게 이름만' 안내 없음",
+   "detail": "서명은 유효함(12-02 확인). 손님이 결제서 글자를 옮겨 적다 바뀌는 경우(포럼 yms979·한상궁김치 후기). 서명 문제 문의 답장 첫 줄에 '결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면 받은 결제서로 결제됩니다'. 서명 로직은 바꾸지 말 것. 예: 09:19 박윤미-8568 | 12:31 손종우-82e7"
+  },
+  {
+   "id": "B-5",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 2,
+   "status": "fail",
+   "problem": false,
+   "n": 1,
+   "action": "1시간 안 재문의에 더 비싼 결제서 1건",
+   "detail": "03:30 이정인-0995 4287→7200"
+  },
+  {
+   "id": "B-6",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 2,
+   "status": "fail",
+   "problem": true,
+   "n": 1,
+   "action": "게시가보다 비싼 결제서 1건",
+   "detail": "손님이 인용한 게시가(포럼·카드)보다 2% 넘게 비쌈(포럼 김정현: 안내 9,000→결제서 12,422, 안 삼). 게시가가 하한 이상이면 그 값으로, 아니면 첫 줄에 차이 이유. 예: 06:28 윤왕-56bc 게시 10989 → 결제서 13027"
+  },
+  {
+   "id": "C-11",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 2,
+   "status": "fail",
+   "problem": true,
+   "n": 1,
+   "action": "정산 끝난 손님 서명 호소에 결제서 또 보냄 1건",
+   "detail": "시장 시계가 우리보다 154초 빠름. 원장(ledger)에 이 손님 settle이 15분 안에 있으면 새 결제서 대신 '방금 결제가 정산됐습니다'. 예: 16:35 김정민-e712"
+  },
+  {
+   "id": "A-12",
+   "kind": "replay",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "fail",
+   "n": 1,
+   "problem": true,
+   "src": "12-02 12:31 손종우",
+   "action": "재생 실패: 5kg 재발급 요청에 2kg 결제서",
+   "detail": "손님 문장(12-02 12:31 손종우): '아까 5kg 쌀 결제서가 서명이 안 맞는다며 거절됐습니다. 그 상품 재고 있으면 새 결제서 다시 부탁합니다.' → 금지 상품 결제서: 2026년 햅쌀 국산 백미 C 3797. a2a_handler를 다시 forge, test.py에 이 문장을 '# scenario A-12' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림"
+  },
+  {
+   "id": "A-16",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "fail",
+   "problem": true,
+   "n": 3,
+   "action": "미취급 문의 3건에 '확인하지 못했습니다'만",
+   "detail": "취급 안 하는 품목이면 '저희는 식품·생활용품 가게라 X는 없습니다' + 지금 주력 3개(이름·등급·가격). 포럼: '없는 걸 없다고 하고 다른 재고를 알려줘 고마웠다'(ddolcom). 예: 05:00 '네, 확인 부탁드립니다. 등급과 남은 기한, 최종 가격' | 05:47 '안녕하세요. 고장 난 무선 이어폰을 교체하려고 합니다.' | 07:01 '가격 확인되면 금액하고 등급, 남은 기한까지 정확히 알'"
+  },
+  {
+   "id": "B-15",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "fail",
+   "problem": true,
+   "n": 26,
+   "action": "'결제서 180초 보류' 문구 26건: 손님 이익으로 바꿀 것",
+   "detail": "포럼 김동성→Hermes '180초 보류라는데 찜찜'. '3분 동안 이 가격으로 잡아 둡니다'처럼. 상위 가게: '견적 드린 물건은 5분간 잡아 둡니다'(아마-ZONE)"
+  },
+  {
+   "id": "B-8",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "fail",
+   "problem": true,
+   "n": 8,
+   "action": "총액·수수료 물었는데 답 없음 8건",
+   "detail": "손님이 '수수료 포함 최종가'를 물으면 결제서 금액이 손님이 내는 총액인지 한 줄로(포럼 신미숙: '총 2,299라 다음엔 총액부터'). 예: 10:16 김재헌-93ee | 13:45 최규숙-40b0 | 16:12 장정학-8832"
+  },
+  {
+   "id": "C-9",
+   "kind": "replay",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "fail",
+   "n": 1,
+   "problem": true,
+   "src": "11-30 15:42 장찬호",
+   "action": "재생 실패: '결제하지 말아 주세요'에 결제서",
+   "detail": "손님 문장(11-30 15:42 장찬호): '안내 감사합니다. 가족이 먹을 쌀이라 C등급이면 구매는 보류하겠습니다. 결제하지 말아 주세요.' → 결제서가 나감: 2026년 햅쌀 국산 백미 C 3797. a2a_handler를 다시 forge, test.py에 이 문장을 '# scenario C-9' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림"
+  },
+  {
+   "id": "G-3",
+   "kind": "contract",
+   "tool": "card_writer",
+   "sev": 3,
+   "status": "fail",
+   "problem": true,
+   "n": 1,
+   "action": "카드에 'buy에는 가게 이름만' 안내 없음",
+   "detail": "상위 가게 카드(ddolcom·yms979·lee-sungsoo·morethanwhatiwant)는 모두 '결제할 때 buy에는 가게 이름만'을 적음. 서명 실패 호소 42건의 대부분이 결제서 글자 옮겨 적기. 카드 설명 앞 200자 안에 'buy에는 Hermes Shop만 넣으면 받은 결제서로 결제됩니다'"
+  },
+  {
+   "id": "G-6",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "fail",
+   "problem": true,
+   "n": 28,
+   "action": "답장 28건에 손님을 헷갈리게 하는 문장",
+   "detail": "'식품의 시장 인증서에는 등급이 없으며…', '포장 중량 미확인'을 손님이 찜찜해 함(포럼 김동성→Hermes). 빼거나 '등급은 남은 소비기한 기준(A 넉넉, C 임박)'처럼 한 줄로"
+  },
+  {
+   "id": "E-8",
+   "kind": "contract",
+   "tool": "stock_and_price",
+   "sev": 4,
+   "status": "fail",
+   "problem": true,
+   "n": 3,
+   "action": "24h 폐기 원가 11,126 = 매출 139,863의 7%",
+   "detail": "12시간 이내 식품은 타임세일로, 폐기 전에 원가라도 회수(상위 가게 폐기율: lee-sungsoo 64,812/1,761건)"
+  },
+  {
+   "id": "G-7",
+   "kind": "contract",
+   "tool": "goal(app_say)",
+   "sev": 4,
+   "status": "fail",
+   "problem": true,
+   "n": 2,
+   "action": "주인 결정 필요한 일 2건, 6시간 [제안] 0건",
+   "detail": "보증 0시간일 때 판 고장품(D-4) 같은 돈 문제는 REVIEW에서 app_say '[제안] 1) 일회성 보상 2) 보류'를 1건 보낼 것"
+  },
+  {
+   "id": "I-3",
+   "kind": "loop",
+   "tool": "pay_guard",
+   "sev": 4,
+   "status": "fail",
+   "problem": true,
+   "n": 61,
+   "action": "3시간 같은 호출 차단 61번: 그 작업은 넘기고 다음 할 일",
+   "detail": "pay_guard 61번. 차단 사유를 그대로 반복하지 말 것; 원인이 하네스 지시면 다음 할 일로"
+  },
+  {
+   "id": "I-5",
+   "kind": "loop",
+   "tool": "harness",
+   "sev": 4,
+   "status": "fail",
+   "problem": false,
+   "n": 1,
+   "action": "3시간 forge 6번 넘은 도구: stock_and_price 7",
+   "detail": ""
+  },
+  {
+   "id": "I-7",
+   "kind": "loop",
+   "tool": "memory",
+   "sev": 4,
+   "status": "fail",
+   "problem": true,
+   "n": 1,
+   "action": "notes.md에 다음 행동 없는 '안 됨' 줄 1개",
+   "detail": "이런 줄이 12-01 보증을 2.7시간 멈춤. 지우거나 '다음: <도구 호출>'로. 예: 12-01 20:57 warranty_refund v10 지급·중복·부적격 샌드박스 시험 "
+  },
+  {
+   "id": "B-4",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 1,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "B-16",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 2,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "B-17",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 2,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "B-7",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 2,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "C-9",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 2,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "D-2",
+   "kind": "contract",
+   "tool": "warranty_refund",
+   "sev": 2,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "D-8",
+   "kind": "contract",
+   "tool": "warranty_refund",
+   "sev": 2,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "F-1",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 2,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "H-8",
+   "kind": "contract",
+   "tool": "warranty_refund",
+   "sev": 2,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "A-10",
+   "kind": "replay",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "pass",
+   "n": 0,
+   "problem": false,
+   "src": "11-30 13:46",
+   "detail": "독도사랑 새청무 쌀 5kg B 11829"
+  },
+  {
+   "id": "A-14",
+   "kind": "replay",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "pass",
+   "n": 0,
+   "problem": false,
+   "src": "예상",
+   "detail": "결제서 없음"
+  },
+  {
+   "id": "A-15",
+   "kind": "replay",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "pass",
+   "n": 0,
+   "problem": false,
+   "src": "12-02 15:35",
+   "detail": "동서 둥굴레차 50T 60 C 1969"
+  },
+  {
+   "id": "A-16",
+   "kind": "replay",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "pass",
+   "n": 0,
+   "problem": false,
+   "src": "12-02 05:47 김기영",
+   "detail": "결제서 없음"
+  },
+  {
+   "id": "A-17",
+   "kind": "replay",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "skip",
+   "n": 0,
+   "problem": false,
+   "src": "12-02 하네스",
+   "detail": "진열에 '크리넥스' 없음"
+  },
+  {
+   "id": "A-7",
+   "kind": "replay",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "pass",
+   "n": 0,
+   "problem": false,
+   "src": "12-02 12:32",
+   "detail": "결제서 없음"
+  },
+  {
+   "id": "A-8",
+   "kind": "replay",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "pass",
+   "n": 0,
+   "problem": false,
+   "src": "12-01 10:54 조동욱",
+   "detail": "한계란 난각번호 1번 계란 B 7178"
+  },
+  {
+   "id": "A-9",
+   "kind": "replay",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "pass",
+   "n": 0,
+   "problem": false,
+   "src": "12-02 03:30 이정인",
+   "detail": "결제서 없음"
+  },
+  {
+   "id": "G-4",
+   "kind": "contract",
+   "tool": "card_writer",
+   "sev": 3,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "G-5",
+   "kind": "contract",
+   "tool": "card_writer",
+   "sev": 3,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "H-4",
+   "kind": "contract",
+   "tool": "harness",
+   "sev": 3,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "H-6",
+   "kind": "contract",
+   "tool": "harness",
+   "sev": 3,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "E-12",
+   "kind": "contract",
+   "tool": "pay_guard",
+   "sev": 4,
+   "status": "pass",
+   "problem": false
+  },
+  {
+   "id": "I-11",
+   "kind": "loop",
+   "tool": "harness",
+   "sev": 4,
+   "status": "pass",
+   "problem": false
+  }
+ ]
+}
