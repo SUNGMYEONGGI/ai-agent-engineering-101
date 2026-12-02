@@ -318,7 +318,7 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
         rows.append({"sku": sku, "name": names.get(sku, "")[:60], "target": target, "lam": round(lam, 2),
                      "rate_h": round(rate, 3), "market_24h": n_m, "ours_24h": n_o, "forum_unmet_6h": unmet,
                      "forum_bought_6h": bought_f, "regulars_due": round(due[sku], 2), "median_price": int(p),
-                     "median_b": int(statistics.median(price_b[sku])) if price_b[sku] else int(p),
+                     "median_b": int(statistics.median(price_b[sku])) if price_b[sku] else None,
                      "unit_cost": int(c), "net_margin": int(u), "expiry_rate": round(exp_rate, 2),
                      "critical_ratio": round(q, 2),
                      "why": f"H {H:.1f}h 동안 예상 수요 {lam:.1f}개(시장 {n_m}/24h x 우리 점유 {share:.1%}, 우리 {n_o}/24h, "

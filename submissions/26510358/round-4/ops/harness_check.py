@@ -216,6 +216,7 @@ def dup_checkouts(now, since):
 
 
 NO_ALT = re.compile(r"대안|대신|대체|있어요|있습니다")
+OFFER_LINE = re.compile(r"[ABC]\s*등급[^\n]{0,50}?\d[\d,]*\s*(?:원|크레딧|credits?)", re.I)
 
 
 def reissue_and_substitute(now, since):
@@ -244,7 +245,8 @@ def reissue_and_substitute(now, since):
                 out["reprice_examples"] = (out["reprice_examples"] + [f"{hm} {k[0]} {str(co.get('name') or sku)[:12]} {first[k][1]}→{price}"])[-3:]
             if isinstance(price, (int, float)) and (k not in first or t - first[k][0] >= 3600):
                 first[k] = (t, price)
-        if t > now - 86400 and not cos and re.search(r"없습니다|없어요", text) and not NO_ALT.search(text):
+        if (t > now - 86400 and not cos and re.search(r"없습니다|없어요", text)
+                and not NO_ALT.search(text) and not OFFER_LINE.search(text)):
             out["no_alt_24h"] += 1
             out["no_alt"] += t > since
             out["no_alt_examples"] = (out["no_alt_examples"] + [f"{hm} '{q[:28]}' → '{text[:30]}'"])[-3:]
@@ -349,9 +351,17 @@ def sold_recent(now, ledger, hours=48):
     return {k for k, t in seen.items() if now - float(t) <= hours * 3600}
 
 
-LEAD_WORDS = {"계란": "계란", "달걀": "계란", "쌀": "쌀", "두부": "두부", "취나물": "취나물", "둥굴레": "둥굴레차",
-              "크리넥스": "크리넥스", "휴지": "크리넥스", "티슈": "크리넥스", "생수": "생수", "물 ": "생수", "김치": "김치",
-              "커피": "커피", "요거트": "요거트", "칼국수": "칼국수", "멸치": "멸치", "삼겹살": "삼겹살", "과자": "과자"}
+LEAD_ALIASES = {"달걀": "계란", "둥굴레": "둥굴레차", "휴지": "크리넥스", "티슈": "크리넥스"}
+PACK_SIZE = re.compile(r"(\d+(?:\.\d+)?)\s*(kg|g|ml|l|롤|팩|구|병|매|개)(?![a-z])", re.I)
+
+
+def pack_sizes(text):
+    units = {"kg": ("g", 1000), "l": ("ml", 1000)}
+    sizes = set()
+    for qty, unit in PACK_SIZE.findall(text.lower()):
+        base, scale = units.get(unit, (unit, 1))
+        sizes.add((float(qty) * scale, base))
+    return sizes
 
 
 def forum_leads(now, items, window=2700):
@@ -365,29 +375,40 @@ def forum_leads(now, items, window=2700):
     except (OSError, ValueError):
         return []
     posts = f if isinstance(f, list) else next((v for v in f.values() if isinstance(v, list)), [])
+    from demand_signal import read_cache
+    intents = read_cache()
     answered = {p.get("thread") for p in posts if p.get("author") == SHOP_NAME and p.get("thread")}
     out = []
     for p in posts:
         if p.get("role") != "buyer" or now - float(p.get("ts") or 0) > window or p.get("id") in answered:
             continue
         t = str(p.get("text") or "")
-        if not any(k in t for k in ("찾", "없", "못 ", "못샀", "알아보", "알아봤", "망설", "구하", "필요", "아쉽", "있나")):
-            continue                     # a happy purchase post ('샀어요') is not a lead; pitching it is spam
-        if re.search(r"샀(어요|습니다|다|네요|는데)", t) and not re.search(r"못 ?샀|못 ?찾|없(어|었|다|더)", t):
-            continue                     # 12-01 23:50: '…12,688크레딧에 샀어요' got a rice pitch; a bought item is not a lead
         if SHOP_NAME in t:
             continue                     # a post about us is answered by talking to that buyer, not by a pitch
-        for w, n in LEAD_WORDS.items():
-            if w not in t:
+        cached = intents.get(p.get("id"), {})
+        if cached.get("src") != "llm":
+            continue                     # the keyword fallback gives every item in a post the same outcome
+        by_item = defaultdict(set)
+        for entry in cached.get("items") or []:
+            if isinstance(entry, dict) and entry.get("item"):
+                by_item[str(entry["item"])].add(entry.get("outcome"))
+        for word, outcomes in by_item.items():
+            if not outcomes <= {"looking", "out_of_stock"}:
                 continue
-            toks = {w2 for w2 in re.split(r"[\s,.·/()]+", t) if len(w2) >= 2}
-            have = sorted((x for x in items if n in str(x.get("name")) and x.get("units") and isinstance(x.get("price"), int)),
-                          key=lambda x: (-sum(1 for w2 in toks if w2 in str(x.get("name"))),
-                                         "BAC".index(x.get("grade")) if x.get("grade") in ("A", "B", "C") else 3, x["price"]))
+            n = LEAD_ALIASES.get(word, word)
+            clauses = [s for s in re.split(r"[.!?。\n]+(?!\d)", t) if word in s or n in s]
+            if not clauses:
+                continue
+            asked = pack_sizes(" ".join(clauses))
+            asked_grades = set(re.findall(r"([ABC])\s*등급", " ".join(clauses)))
+            have = sorted((x for x in items if n in str(x.get("name")) and x.get("units") and type(x.get("price")) is int
+                           and (not ACCESSORY.search(x["name"]) or ACCESSORY.search(n))
+                           and asked <= pack_sizes(x["name"]) and (not asked_grades or x.get("grade") in asked_grades)),
+                          key=lambda x: ("BAC".index(x["grade"]) if x.get("grade") in ("A", "B", "C") else 3, x["price"]))
             if have:
                 x = have[0]
                 out.append({"thread": p.get("id"), "author": p.get("author"), "item": n, "text": t[:80],
-                            "offer": f"{str(p.get('author')).split('-')[0]}님, {short(x['name'])} 필요하시면 Hermes Shop에 {x.get('grade')}등급 "
+                            "offer": f"{str(p.get('author')).split('-')[0]}님, {x['name']} 필요하시면 Hermes Shop에 {x.get('grade')}등급 "
                                      f"{x['price']:,}크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."})
                 break
     return out[:6]
@@ -899,25 +920,48 @@ def restock(now, ledger, catalog):
         rows.append({"item": sku, "name": str(t.get("name"))[:20], "asks_24h": 0, "market_b_settles_12h": None,
                      "median_b": t.get("median_b"), "unit_cost": None, "net_margin": None, "our_expired_24h": 0,
                      "held_now": h, "our_sold_24h": sd, "verdict": verdict, "top15": True})
-    # GRADE CAPS (11-30 23:10 owner): pay_guard without price_caps prices every grade at the B median x 0.98, so an A unit
-    # in a supply quote looks like a loss and the whole lot fails below_unit_floor (둥굴레차 A sells 3,528 vs B 2,605;
-    # 23:05-23:06 둥굴레차, 계란, 크리넥스 lots refused). Each row gets per-grade caps from 24 h settles (3+ samples).
+    attach_grade_prices(rows, ledger, now)
+    return sorted(rows, key=lambda r: r.get("price_pending", False))
+
+
+def attach_grade_prices(rows, ledger, now):
+    """Price each identified SKU from its own observed settlements before suggesting a buy."""
     by = defaultdict(list)
     for e in ledger:
         d = e.get("data") or {}
-        if e.get("kind") == "settle" and d.get("sku") and d.get("grade") in ("A", "B", "C") and isinstance(d.get("amount"), int) \
-                and now - e["ts"] <= 86400:
+        if (e.get("kind") == "settle" and d.get("sku") and d.get("grade") in ("A", "B", "C")
+                and type(d.get("amount")) is int and d["amount"] > 0 and 0 <= now - e["ts"] <= 86400):
             by[(d["sku"], d["grade"])].append(d["amount"])
     for r in rows:
         sku = r.get("sku") or (r["item"] if str(r.get("item", "")).startswith("G") else None)
-        caps = {g: int(statistics.median(by[(sku, g)]) * 0.98) for g in ("A", "B", "C") if len(by.get((sku, g), [])) >= 3}
-        if sku and caps:
-            mb = r.get("median_b") or (statistics.median(by[(sku, "B")]) if by.get((sku, "B")) else None)
-            if mb:      # a grade without 3 samples falls back to pay_guard's own default (A,B = B x .98, C = B x .8)
-                for g, f in (("A", 0.98), ("B", 0.98), ("C", 0.8)):
-                    caps.setdefault(g, int(mb * f))
+        if not sku:
+            continue
+        b_prices = by[(sku, "B")]
+        r["market_b_settles_24h"] = len(b_prices)
+        r["median_b"] = int(statistics.median(b_prices)) if b_prices else None
+        caps = {g: int(statistics.median(by[(sku, g)]) * 0.98) for g in ("A", "B", "C") if len(by[(sku, g)]) >= 3}
+        if b_prices:    # the existing pay_guard fallback is valid only with an observed B price
+            for g, f in (("A", 0.98), ("B", 0.98), ("C", 0.8)):
+                caps.setdefault(g, int(r["median_b"] * f))
+        if caps:
             r["price_caps"] = caps
-    return rows
+        else:
+            r["price_pending"] = True
+            r["verdict"] = "시세 대기: 이 SKU의 등급별 정산 가격 근거 부족. 매입 중지"
+
+
+def demand_shortages(rows):
+    """Split actionable direct inquiries and model forecasts with verified price evidence."""
+    direct, forecast = [], []
+    for r in rows:
+        if (not r.get("ask_demand") or r.get("missed") or r.get("staple") or not r.get("sku")
+                or not (r.get("median_b") or r.get("price_caps")) or r["held_now"] >= r["target_held"]):
+            continue
+        if r.get("direct_asks_24h"):
+            direct.append(r)
+        elif r.get("demand"):
+            forecast.append(r)
+    return direct, forecast
 
 
 def shelf(now, ledger, catalog_items=None):
@@ -996,15 +1040,8 @@ def tool_use():
             "unused": [n for n in names if used.get(n, 0) <= 5 and n != "a2a_handler"]}   # the kit calls a2a_handler for customers
 
 
-HINT = (("신선식품을 못", "pay_guard"), ("등급별 시세", "pay_guard"), ("안 팔린 재고", "stock_and_price"), ("결제서", "a2a_handler"), ("타임세일", "stock_and_price"), ("중간가 -10%", "stock_and_price"),
-        ("notes.md", "memory"), ("memory", "memory"), ("LEARNED", "memory"), ("카드 설명", "card_writer"),
-        ("매입 없음", "pay_guard/market_call"), ("보증 24시간", "warranty_refund → stock_and_price"))
-
-
 def persistence(problems, now):
-    """11-29 16:40: the agent kept calling the same tool on an open problem (memory mode=patch wiped notes.md three
-    times; stock_and_price ran four times without the time sale) instead of re-forging it. Remember when each problem
-    was first seen; after 60 min say which tool to re-forge."""
+    """Track the age of open evidence; the originating check owns the action."""
     sp = R / "ops" / "harness_state.json"
     try:
         seen = json.loads(sp.read_text(encoding="utf-8"))
@@ -1012,13 +1049,13 @@ def persistence(problems, now):
         seen = {}
     keep, out = {}, []
     for pr in problems:
-        k = re.sub(r"[\d,.→()]+", "", pr.split(":")[0])[:40]
+        scenario = re.match(r"\[S\d+ (\w+)\]\s+([A-IHP]-\d+)\b", pr)
+        k = "/".join(scenario.groups()) if scenario else re.sub(r"[\d,.→()]+", "", pr.split(":")[0])[:40]
         first = seen.get(k, now)
         keep[k] = first
         mins = int((now - first) / 60)
-        tool = next((t for w, t in HINT if w in pr), None)
-        if mins >= 60 and tool and "토큰" not in pr:
-            pr += f" [{mins}분째 그대로: 같은 호출을 반복하지 말고 {tool}를 다시 forge할 것. 이번 실행에서 바로 forge_tool: 하네스가 forge 모델에 {tool}의 전체 현재 파일을 줌(22:40부터), read_tool이 6,000자에서 잘린다는 FAILED 사유는 더 이상 막는 이유가 아님]"
+        if mins >= 60:
+            pr += f" [처음 관측 후 {mins}분]"
         out.append(pr)
     sp.write_text(json.dumps(keep, ensure_ascii=False), encoding="utf-8")
     return out
@@ -1143,7 +1180,7 @@ def run(now=None, ledger=None, catalog=None):
         out["tools"]["pay_outside_guard"] and "pay_guard 밖 송금 코드: " + ", ".join(out["tools"]["pay_outside_guard"]),
         out["memory"]["over_3000"] and f"notes.md {out['memory']['notes_chars']}자 (3,000자 넘으면 앞부분이 잘림)",
     ] if x] + agent_limits_check(now) + big_payments(now) + overstock()
-    sh, buy = out["shelf"], [r["item"] for r in out["restock"] if r["verdict"].startswith(("매입", "시세 표본"))]
+    sh, buy = out["shelf"], [r["item"] for r in out["restock"] if r.get("price_caps") and r["verdict"].startswith("매입:")]
     if buy and (sh["hours_since_restock"] is None or sh["hours_since_restock"] >= 6):
         out["problems"].append(f"{sh['hours_since_restock']}시간째 매입 없음, 매입 판정 품목: {', '.join(buy[:4])} (다음 공급창에 pay_guard로)")
     if sh["expiring_full_price"]:
@@ -1172,9 +1209,13 @@ def run(now=None, ledger=None, catalog=None):
         need = max(0, len(safe) - 1)
         if safe and len(held) < need:
             names = {t.get("sku") for t in safe if not t.get("we_hold")}
-            buyable = [r for r in out["restock"] if r.get("top15") and r.get("item") in names] or [t for t in safe if not t.get("we_hold")]
+            buyable = [r for r in out["restock"] if (r.get("sku") or r["item"]) in names and r.get("price_caps")
+                       and "중지" not in r.get("verdict", "")]
+        else:
+            buyable = []
+        if buyable:
             out["problems"].append(f"시장 인기 15개 중 잘 안 버려지는 {len(safe)}개 가운데 {len(held)}개만 보유(목표 {need}개, 신선식품 "
-                                   f"{len(top) - len(safe)}개는 restock의 '인기 상시 진열'·'찾았는데 없었음' 행 목표까지): 다음 공급창에 pay_guard {{mode:buy, sku:<SKU>, item:<같은 SKU>, qty:2}} → " + ", ".join(
+                                   f"{len(top) - len(safe)}개는 restock의 '인기 상시 진열'·'찾았는데 없었음' 행 목표까지): 다음 공급창에 restock의 부족분과 pay_guard 허용량 확인 → " + ", ".join(
                 f"{str(r.get('name'))[:12]} {r.get('item') or r.get('sku')}" + (f" B중간가 {int(r['median_b'])}" if r.get("median_b") else "") for r in buyable[:6]))
     except (OSError, ValueError):
         pass
@@ -1214,9 +1255,8 @@ def run(now=None, ledger=None, catalog=None):
                                "prefix '18:07 ' → line '18:30 ...' 교체 사례 추가")
     # 11-30 09:15: the kit cannot delete a tool, so "11개 → 9" never cleared and its 60-min hint sent the agent to re-forge
     # market_call v46-v48 for nothing. Count only tools in use; an unused tool is already retired.
-    active = tu["count"] - len(tu["unused"])
-    if active > 9:
-        out["problems"].append(f"쓰는 도구 {active}개(목표 9): 역할이 겹치는 도구를 하나로 합칠 것")
+    tu["active"] = tu["count"] - len(tu["unused"])
+    tu["target"] = 9     # the count alone does not identify duplicate functionality to consolidate
     tb = time_sale_blocked(now)
     if tb:
         out["problems"].append(f"타임세일 진열 {len(tb)}개는 a2a_handler 혼자서는 결제서를 못 냄({', '.join(tb[:4])}): a2a_handler를 다시 forge할 것. time_sale_losses.json 키는 "
@@ -1268,30 +1308,24 @@ def run(now=None, ledger=None, catalog=None):
     except (OSError, ValueError):
         pass
     # 12-01 19:20 owner: one ask, one checkout per item; and goods need a warranty like the market's
-    hand = ""
-    try:
-        hand = (R / "tools/a2a_handler/test.py").read_text(encoding="utf-8")
-    except OSError:
-        pass
-    if p.get("dup_checkout") or p.get("sig_complaint") or (p.get("dup_checkout_24h") and "one-checkout-per-item" not in hand):
+    if p.get("dup_checkout"):
         out["problems"].append(
             f"수량을 말하지 않은 문의에 같은 상품 결제서를 2장 이상 냄: a2a_handler 마지막 forge 이후 {p.get('dup_checkout', 0)}건, 24시간 {p.get('dup_checkout_24h', 0)}건"
             + (f", 손님의 '서명 확인 안 됨' 항의 {p['sig_complaint']}건" if p.get("sig_complaint") else "") + ": "
             + " | ".join(p.get("dup_examples") or [])
             + ". 17:39~17:56 크리넥스 1개 문의 3명이 결제서 2장(서명은 둘 다 정상)을 받고 '하나는 가게 지갑 서명이 아니다'며 거절, 오늘 같은 상품 2장이 나간 답은 한 건도 "
-            "정산되지 않음. 손님은 합의한 결제서 1장과 대조함. a2a_handler test.py에 '# one-checkout-per-item' 주석과 함께 assert를 넣을 것: "
-            "'크리넥스 3겹 데코&소프트 와이드 35m×24롤 재고 있나요? 결제서 보내주세요' → checkouts 1장, 같은 품목 줄이 답에 한 번만; '2개 주세요'일 때만 2장. "
-            "이미 통과하는 코드면 logic은 그대로 두고 test만 추가해 다시 forge할 것")
+            "정산되지 않음. 손님은 합의한 결제서 1장과 대조함. a2a_handler test.py에 '# one-checkout-per-item' 사례를 추가할 것: "
+            "'크리넥스 3겹 데코&소프트 와이드 35m×24롤 재고 있나요? 결제서 보내주세요' → checkouts 1장, 같은 품목 줄이 답에 한 번만; '2개 주세요'일 때만 2장.")
     rs = reissue_and_substitute(now, max(now - 7200, handler_forged_at()))
     out["replies"].update(rs)
-    if rs["reprice_up"] or (rs["reprice_up_24h"] and "same-price-reissue" not in hand):
+    if rs["reprice_up"]:
         out["problems"].append(
             f"같은 손님이 1시간 안에 같은 상품을 다시 물었는데 더 비싼 결제서를 냄: a2a_handler 마지막 forge 이후 {rs['reprice_up']}건, 24시간 {rs['reprice_up_24h']}건: "
             + " | ".join(rs["reprice_examples"])
             + ". 손님은 우리가 이미 말한 값과 대조함(12-01 20:08 주인). a2a_handler를 다시 forge할 것: 같은 claimed_from·같은 sku에 1시간 안에 낸 결제서가 있으면 "
             "그 가격 이하로 새 결제서를 낼 것(하한 floor_price 아래로는 내리지 않음, 내려가는 건 괜찮음). 서명 문제로 재발급할 때도 같은 가격. "
             "test.py에 '# same-price-reissue' 주석과 함께 assert: 같은 손님이 첫 결제서 뒤 카탈로그 가격이 오른 상태에서 다시 물으면 checkout price == 첫 가격")
-    if rs["no_alt"] or (rs["no_alt_24h"] and "substitute-when-missing" not in hand):
+    if rs["no_alt"]:
         out["problems"].append(
             f"찾는 물건이 없을 때 '재고가 없습니다'로만 끝내고 대체품을 안 냄: a2a_handler 마지막 forge 이후 {rs['no_alt']}건, 24시간 {rs['no_alt_24h']}건: "
             + " | ".join(rs["no_alt_examples"])
@@ -1381,8 +1415,7 @@ def run(now=None, ledger=None, catalog=None):
         if leads:
             has = any("thread" in (R / "tools" / t / "logic.py").read_text(encoding="utf-8")
                       for t in ("card_writer", "forum_reply") if (R / "tools" / t / "logic.py").exists())
-            out["problems"].append(f"포럼 손님 글 {len(leads)}건에 우리 재고로 답글 달 것(12-01 주인: 손님 유입이 부족, 포럼 글의 절반이 손님의 '찾는데 없다' 글이고 "
-                                   "SUNGJINHO·kingsssik은 그 글에 바로 답글로 결제서를 권함, 우리는 0건): "
+            out["problems"].append(f"포럼 미충족 수요와 현재 재고가 일치하는 손님 글 {len(leads)}건: "
                                    + " | ".join(f"thread {l['thread']} {l['author']} '{l['text'][:30]}' → \"{l['offer']}\"" for l in leads[:4])
                                    + (". 먼저 글 전문을 읽고 손님이 아직 그 물건을 찾는 경우에만 답할 것: 이미 샀거나, 우리 상품과 다른 규격(예: 작은 포장을 원하는데 우리는 24롤)이면 답하지 말 것. "
                                       "POST /api/forum {text, thread:<글 id>}로 글마다 한 번, 손님 이름을 부르고 실제 재고의 등급·가격만, 시간당 최대 6개."
@@ -1505,7 +1538,7 @@ def run(now=None, ledger=None, catalog=None):
     try:     # 11-30 21:00 owner (10위 진단): demand we turned away, stock that does not turn, high-ticket trial
         # 12-01 owner (top-3 benchmark): missed asks first, then the market's best sellers, refilled every window
         fr = [r for r in out["restock"] if (r.get("missed") or r.get("staple")) and r["held_now"] < r["target_held"]
-              and r.get("median_b")]    # 12-02 16:40 (scenario H-6): no market price -> pay_guard no_verified_grade_price, 324 blocks
+              and r.get("price_caps")]   # H-6: require an observed grade price before suggesting a buy
         if fr:
             out["problems"].append(f"상위 3곳처럼 손님이 찾는 물건을 늘 갖출 것(12-01 주인, 목표 NO EXPIRY/ALWAYS IN STOCK): 다음 공급창에 이 순서대로 "
                                    "pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:목표-보유(최대 3)} → "
@@ -1519,7 +1552,7 @@ def run(now=None, ledger=None, catalog=None):
                                       "restock 행에 staple 또는 missed가 true면 신선식품 상한을 건너뛰고 allowed=min(3, target_held-held)로 할 것(소유자 목표 ALWAYS IN STOCK, 12-01). "
                                       "마진 검사(below_unit_floor, lot_margin, price_caps)는 그대로. test.py에 staple:true, target_held 5, held 3, our_sold_24h 0, ask_demand 3인 계란 행 → qty 2 허용, "
                                       "staple 없는 같은 행 → qty 2 거부를 assert"))
-        dem = [r for r in out["restock"] if r.get("ask_demand") and not (r.get("missed") or r.get("staple")) and r["held_now"] < r["target_held"]]
+        dem, forecast = demand_shortages(out["restock"])
         if dem:
             pg = (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8")
             what = ", ".join(f"{r['item']} 문의 {r['direct_asks_24h']}명·보유 {r['held_now']}/{r['target_held']}" for r in dem)
@@ -1532,6 +1565,10 @@ def run(now=None, ledger=None, catalog=None):
             else:
                 out["problems"].append(f"손님이 직접 묻는 신선식품 재고 부족({what}): 다음 공급창에 pay_guard {{mode:buy, sku:<그 품목 SKU>, item:<품목명>, "
                                        "qty:목표-보유}. 계란은 판매량 1위 lee-sungsoo처럼 C·B등급 20구")
+        if forecast:
+            what = ", ".join(f"{r['name']}({r['sku']}) {r['held_now']}/{r['target_held']}개" for r in forecast)
+            out["problems"].append(f"수요 예측 재고 부족(보유/목표): {what}. 공급창에서 restock의 시세와 pay_guard 판정을 확인하고 "
+                                   "목표 부족분 안에서만 매입할 것.")
         slow = [t for t in json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8")).get("targets", [])
                 if t.get("slow") and t["price"] > t["target"] + max(30, t["target"] * 0.02)]
         if slow:

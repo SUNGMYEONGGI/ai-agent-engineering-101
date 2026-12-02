@@ -130,7 +130,7 @@ def h4_price_targets(now):
 def h6_restock_conflict(report):
     """H-5/H-6: the harness must not rank first a buy that pay_guard rejects for lack of a market price."""
     rows = [r for r in report.get("restock") or [] if (r.get("missed") or r.get("staple"))
-            and r.get("held_now", 0) < r.get("target_held", 0) and not r.get("median_b")
+            and r.get("held_now", 0) < r.get("target_held", 0) and not (r.get("median_b") or r.get("price_caps"))
             and any(str(r.get("sku")) in p and "pay_guard" in p for p in report.get("problems") or [])]
     if not rows:
         return None
