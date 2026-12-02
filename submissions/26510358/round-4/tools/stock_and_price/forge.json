@@ -1,11 +1,11 @@
 {
  "tool": "stock_and_price",
- "version": 72,
- "forged_at": 1796194393,
+ "version": 74,
+ "forged_at": 1796196352,
  "kit": "v5.3",
  "sha256": {
-  "permission.yml": "3b278c14848558b49d2763eef16de3f6a3226eb0b5b20300d72c701fd5863c30",
-  "logic.py": "3e8a6249b1a5073d76a23c8f03054fcb5407c5da666a8dd3839c01ad71c6a26a",
-  "test.py": "c68fbd577f27da54b976389eacf74b96af443bc338790564bc192e41c1abc6ae"
+  "permission.yml": "eb70b6d1b65714d74d94d4d3989d247129bed17cf1c9e9dd1dc84e534fe61512",
+  "logic.py": "855aa6cc75a044d8477c8e747ab557f7cc9635e8150473f00780de70a3fee607",
+  "test.py": "f00fe7a59dd791d63f8fec0c7ed0b4cfb5a99935f19cf0e433cb6c662640962b"
  }
 }

@@ -78,15 +78,17 @@ def harness_targets(report,groups,now):
    if len(keys)==1:out[keys[0]]=v
  return out
 
-def harness_overstock(report,groups,now):
+def harness_overstock(report,groups,now,previous=None):
  if not fresh_report(report,now):return set()
- result=set()
+ result=set();previous=previous or {}
  for text in report.get('problems',[]):
   if not isinstance(text,str) or not text.startswith('수요 예측보다 많이 보유'):continue
   body=text.split(':',1)[-1].split('→',1)[0]
   for name,held,target in re.findall(r'([^,;\n]+?)\s+(\d+)개\s*\(목표\s*(\d+)\)',body):
    if int(held)<=int(target):continue
-   matches={k[0] for k,us in groups.items() if any(name_starts(u.get('name',''),name.strip()) for u in us)}
+   norm=lambda x:re.sub(r'\s+',' ',str(x)).strip()
+   exact={k[0] for k,us in groups.items() if us and (norm(previous.get(k,{}).get('name',''))==norm(name) or any(norm(u.get('name',''))==norm(name) for u in us))}
+   matches=exact or {k[0] for k,us in groups.items() if us and (name_starts(previous.get(k,{}).get('name',''),name.strip()) or any(name_starts(u.get('name',''),name.strip()) for u in us))}
    if len(matches)==1:result.update(matches)
  return result
 
@@ -238,7 +240,7 @@ def run(args,kit):
   priority={}
   for x in args.get('featured',[])+old:priority.setdefault((x['sku'],x['grade']),len(priority))
   out=[];changed=[];nloss=0;norefs=[];applied=[];rejected=[]
-  reported_overstock=harness_overstock(report,groups,now)
+  reported_overstock=harness_overstock(report,groups,now,prev)
   keys=list(dict.fromkeys(list(prev)+list(caps)+list(groups))) if only else sorted(groups,key=lambda k:(priority.get(k,len(priority)),k))
   for k in keys:
    us=sorted(groups.get(k,[]),key=lambda u:(u.get('expires_at') or float('inf'),u.get('supplied_at') or 0));old_row=prev.get(k,{})

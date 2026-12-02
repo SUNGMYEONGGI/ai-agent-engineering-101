@@ -344,6 +344,12 @@ def test(run,kit):
  assert result['ok'] and json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==2910,result
  lookup=run.__globals__['harness_overstock']
  assert lookup(observed_report,{('reported','B'):observed},now)=={'reported'}
+ # Exact full product name wins over another SKU with a longer shared prefix.
+ longer=[{**observed[0],'sku':'other','name':'검증된 과잉 상품 대용량'}]
+ assert lookup(observed_report,{('reported','B'):observed,('other','B'):longer},now)=={'reported'}
+ short=[{**observed[0],'name':'상품'}]
+ assert lookup(observed_report,{('reported','B'):short},now,{('reported','B'):{'name':'검증된 과잉 상품'}})=={'reported'}
+ assert lookup(observed_report,{('reported','B'):short,('other','B'):[{**short[0],'sku':'other'}]},now,{('reported','B'):{'name':'검증된 과잉 상품'},('other','B'):{'name':'검증된 과잉 상품'}})==set()
  assert lookup(observed_report,{('reported','B'):observed,('other','B'):[{**observed[0],'sku':'other'}]},now)==set()
  assert lookup(observed_report,{('reported','B'):observed},now+3600)==set()
  # A target below the median cannot undercut normal fresh stock.

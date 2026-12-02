@@ -12,7 +12,7 @@ EXP 2026-11-30 14:55 stage=문의 diff=품목별 판매1위 가격 change=쌀B 1
 EXP 2026-11-29 14:47 stage=문의 diff=골목상회 포럼 노출 change=600초 게시 judge=15:47 result=132/3/2/0 reverted
 EXP 2026-11-29 16:17 stage=문의 diff=골목상회 포럼 노출 change=300초 게시 쿨다운 judge=17:17 result=110/11/5/0 kept (인과 미확인)
 EXP 2026-11-30 12:53 stage=문의 diff=lee-sungsoo 상품·가격 우선 노출 change=카드·포럼 상품·가격 선두 judge=13:53 result=126/5/3/0 kept (이전 122/3/1/1, 인과 미확인)
-REVIEW 2026-12-02 15:41 credits=4636520 (+10995) book=-103261 funnel=121/6/5/3 share=3/121 fails=recall:1 exp=없음 next=재구매율·구색; 문의 6건 중 채소 문의 된장 오인 1건, 5건 결제서; 한도 16131/23397/365285.
+REVIEW 2026-12-02 16:52 credits=4644425 (+7905) book=-104453 funnel=111/7/7/2 share=2/111 fails=recall:1 exp=없음 next=거부한 임박품 재제안 방지·구색; 실제 문의 8건 확인, 기한 거부 취나물·두부 재제안 2건; 한도 14640/15435/369388. WIN 2h ddolcom 37건 69종 93개, yms979 37건 91종 242개, lee-sungsoo 36건 21종 59개, 우리 4건 22종 49개.
 RESTOCK 15:45 계란 B 1개 5333 매입; 된장 no_verified_grade_price, 고등어 below_unit_floor, 쌀5kg restock_verdict 거절.
 HANDLER 11:58 stock_and_price v61 시험 통과·카탈로그 24시간 보증 적용; 실제 결제서 보증 전달 및 하네스 확인 필요.
 
