@@ -350,8 +350,20 @@ def expand_edits(out, name, files):
         for i, e in enumerate(edits.get(f) or []):
             old, new = str((e or {}).get("old", "")), str((e or {}).get("new", ""))
             n = text.count(old) if old else 0
+            if n >= 1 and (e or {}).get("all") is True:      # 12-02: the edit asks for every occurrence
+                text = text.replace(old, new)
+                continue
             if n != 1:
-                why = f"forge edit {f}#{i + 1} not applied: its old text occurs {n} times in the current file (must be exactly once, copied exactly). Forge again with corrected edits."
+                # 12-02 11:58: the bare count made the forge model resend the same edit 6 times (stock_and_price 24 h
+                # warranty, 11:18-11:57). Name the lines so it can widen the old text, and offer "all".
+                lines, k = [], text.find(old) if old else -1
+                while k >= 0 and len(lines) < 5:
+                    lines.append(text.count("\n", 0, k) + 1)
+                    k = text.find(old, k + 1)
+                why = (f"forge edit {f}#{i + 1} not applied: its old text {old[:60]!r} occurs {n} times in the current file"
+                       + (f" (lines {', '.join(map(str, lines))})" if lines else "")
+                       + ". Widen old with a neighbouring line so it occurs exactly once, or add \"all\": true to change every occurrence"
+                       + ("; copy it character for character from the current file" if n == 0 else "") + ". Forge again with corrected edits.")
                 break
             text = text.replace(old, new, 1)
         if why:
@@ -527,7 +539,8 @@ class Handler(BaseHTTPRequestHandler):
                     b2["messages"] = list(body.get("messages") or []) + [{"role": "user", "content": (
                         f"HARNESS: the full current files of tool {fname} (the kit cut your read_tool view at 6,000 chars). "
                         + ("Answer with forge_tool for this tool with args {name, edits}: edits = {\"logic.py\": [{\"old\": exact "
-                           "current text (copied character for character, occurring exactly once), \"new\": replacement}], "
+                           "current text (copied character for character, occurring exactly once), \"new\": replacement}] "
+                           "(add \"all\": true to an edit to replace every occurrence of its old text), "
                            "\"test.py\": [...]}. Do NOT send whole files (they are too long to write within the time limit): "
                            "the harness applies your edits to these files and forges the result with the current permission. "
                            if len(files.get("logic.py", "")) > EDIT_OVER else
