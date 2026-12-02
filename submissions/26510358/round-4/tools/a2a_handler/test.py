@@ -284,3 +284,15 @@ def test(run,k):
  assert run(a28args('안내 감사합니다. 특대 1.4kg은 혼자 먹기엔 부담스럽고 이 포장은 사지 않겠습니다. 더 작은 포장이 따로 있습니까?'),k)['data']['checkouts']==[]
  sig=call('서명 검증이 거절됐습니다. 결제서 다시 보내주세요.',[],fresh_inventory_fixture={'units':[units[0]]})
  assert '서명은 유효합니다' in sig['reply'] and 'buy에는 가게 이름(Hermes Shop)만' in sig['reply'].split('\n')[0]
+ # A-28: 거절한 1.4kg 규격은 catalog 이름에 내외/미가 붙어도 재발행하지 않는다.
+ a28z=run(a28args('1.4kg은 필요 없다. 더 작은 포장 있습니까?'),k)
+ assert not a28z['data']['checkouts'] and '재고가 없습니다' in a28z['reply'],a28z
+ # The approximate-weight catalog suffix must still match the refused 1.4kg size.
+ a28z2=run(a28args('1.4kg은 필요 없다. 작은 포장 있습니까?'),k)
+ assert not a28z2['data']['checkouts'] and '재고가 없습니다' in a28z2['reply'],a28z2
+ # Partial cancellation must preserve the separately accepted item.
+ mixed2=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 주세요.'),k)
+ assert sorted(x['sku'] for x in mixed2['data']['checkouts'])==['G004'],mixed2
+ # 일부 상품만 거절한 다품목 문의는 수락한 시금치 요청을 유지한다.
+ mixed=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 주세요.'),k)
+ assert sorted(x['sku'] for x in mixed['data']['checkouts'])==['G004'],mixed
