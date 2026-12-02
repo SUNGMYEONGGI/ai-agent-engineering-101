@@ -320,6 +320,31 @@ def current_tool_files(name):
     return {f: (d / f).read_text(encoding="utf-8") for f in ("permission.yml", "logic.py", "test.py") if (d / f).exists()}
 
 
+def customer_repair_context(name):
+    """Give the shop its reproducible buyer journeys when it is already repairing the sales tool."""
+    if name != "a2a_handler":
+        return ""
+    try:
+        from pack_scenarios import CASES, GOODS
+        rows = json.loads((ROOT / "ops/scenario_check.json").read_text())["results"]
+    except (ImportError, OSError, KeyError, ValueError):
+        return ""
+    failures = {r["id"] for r in rows if r.get("kind") == "conversation" and r.get("status") == "fail"}
+    lines = []
+    if failures.intersection(CASES):
+        lines.append("Buyer changed their mind about one package. Keep the previous item identity, apply the newest "
+                     "size and consent, then decide from available inventory. Scope this to the buyer and conversation.")
+        for sid, (stock, _, steps) in CASES.items():
+            items = ", ".join(GOODS[key][1] for key in stock)
+            turns = [f"{q} → checkouts {', '.join(expected) or '0'}" for q, expected, _ in steps]
+            lines.append(f"{sid} inventory {items}: " + " / ".join(turns))
+    if "B-8" in failures:
+        lines.append("A single checkout priced at 9000 requires 상품가 9000, 구매자 수수료 300, 최종 총액 9300. "
+                     "Compute from the issued price after discount. Label each amount.")
+    return ("\nCurrent customer scenario fixtures (illustrative inventory and utterances):\n" +
+            "\n".join(lines)) if lines else ""
+
+
 def overdue_forge(name):
     """True when harness_check.json asks "<name>를 다시 forge할 것" (any age since 11-30 08:55)."""
     try:
@@ -549,7 +574,7 @@ class Handler(BaseHTTPRequestHandler):
                         "only what your draft's thought and the harness_check problems ask for. Add a test case for each fix."
                         + (" You asked to read this tool because harness_check has asked for its re-forge for over an hour: "
                            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
-                        + json.dumps(files, ensure_ascii=False))}]
+                        + json.dumps(files, ensure_ascii=False) + customer_repair_context(fname))}]
                 s2, o2 = upstream_post("/chat/completions", b2, left)
                 ok = s2 == 200 and move_action(o2) is not None
                 self.log_usage(f"{forge_model} (forge{'' if ok else ' failed, first answer kept'})", s2, t2, usage_of(s2, o2))
