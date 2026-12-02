@@ -1,66 +1,212 @@
 {
- "at": "2026-12-02 22:57",
- "regulars": 38,
- "repeat": 4,
- "welcome_back": 50,
+ "at": "2026-12-02 23:40",
+ "purchase_window": {
+  "from": 1795617642.9042728,
+  "until": 1796222442.9042728,
+  "through_seq": 63185,
+  "clock_skew_s": 153
+ },
+ "regulars": 96,
+ "repeat": 22,
+ "welcome_back": 47,
  "tiers": {
-  "regular": 4,
-  "returning": 83,
-  "new": 222,
-  "at_risk": 0,
-  "lost": 0,
+  "regular": 19,
+  "returning": 93,
+  "new": 168,
+  "at_risk": 1,
+  "lost": 29,
   "shop": 3
  },
- "affinity_avg": -0.004,
+ "affinity_avg": 0.005,
  "open_issues": [],
  "buyers": {
-  "장찬호-8a13": {
+  "최신호-c594": {
    "settles": 1,
    "skus": [
-    "G00c60e91"
+    "G35745411"
    ],
-   "spent": 5917,
-   "last_bought": "12-01 02:41",
+   "spent": 6722,
+   "last_bought": "11-26 18:11",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.01,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.01 | 11-26 18:11 빈손 · 11-26 18:11 결제 국내산 시금치 1kg"
+  },
+  "남성희-e954": {
+   "settles": 1,
+   "skus": [
+    "G35745411"
+   ],
+   "spent": 6722,
+   "last_bought": "11-26 18:13",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.01,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.01 | 11-26 18:12 빈손 · 11-26 18:13 결제 국내산 시금치 1kg"
+  },
+  "정상애-f1ae": {
+   "settles": 1,
+   "skus": [
+    "G0746760c"
+   ],
+   "spent": 2718,
+   "last_bought": "11-26 20:54",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.011,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.01 | 11-26 20:54 빈손 · 11-26 20:54 결제 동서 둥굴레차 50T "
+  },
+  "한소진-4e48": {
+   "settles": 1,
+   "skus": [
+    "G0746760c"
+   ],
+   "spent": 2718,
+   "last_bought": "11-26 23:07",
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.011,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.01 | 11-26 23:07 빈손 · 11-26 23:07 결제 동서 둥굴레차 50T "
+  },
+  "김혜란-80e5": {
+   "settles": 2,
+   "skus": [
+    "G159be1f8",
+    "Ge7c7a1f6"
+   ],
+   "spent": 20888,
+   "last_bought": "12-01 13:32",
    "asks": 3,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.077,
+   "affinity": 0.095,
    "open_issue": null,
    "claims": [],
    "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.08 | 12-01 02:41 결제 UCC 하와이 코나 커"
+   "tier": "regular",
+   "card": "regular 호감 +0.10 | 11-26 23:43 빈손 · 11-26 23:43 빈손 · 11-26 23:44 결제 [반찬천국] 취나물 · 12-01 13:32 결제 크리넥스 3겹 데코&소"
   },
-  "채미경-a799": {
-   "settles": 1,
+  "김원옥-5580": {
+   "settles": 2,
    "skus": [
-    "G0746760c"
+    "G0746760c",
+    "G02f9f99c"
    ],
-   "spent": 2159,
-   "last_bought": "12-01 03:14",
-   "asks": 17,
+   "spent": 7677,
+   "last_bought": "11-30 00:17",
+   "asks": 4,
    "refused": [
-    "다만"
+    "확인이"
    ],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": -0.049,
+   "affinity": 0.062,
    "open_issue": null,
    "claims": [],
    "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 -0.05 | 11-27 15:24 빈손 · 11-27 15:24 빈손 · 11-28 17:06 빈손 · 11-29 20:44 빈손 · 12-01 03:14 결제 동서 둥굴레차 50T "
+   "tier": "regular",
+   "card": "regular 호감 +0.06 | 11-27 00:29 빈손 · 11-27 00:29 결제 동서 둥굴레차 50T  · 11-30 00:17 결제 한상궁김치 총각김치 2"
   },
-  "신성녀-4a7e": {
+  "최인수-1b8f": {
+   "settles": 2,
+   "skus": [
+    "G02f9f99c",
+    "Gab7c8b3d"
+   ],
+   "spent": 17007,
+   "last_bought": "12-01 15:04",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.104,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.10 | 11-27 03:28 빈손 · 11-27 03:28 결제 한상궁김치 총각김치 2 · 12-01 15:04 결제 한계란 난각번호 1번 "
+  },
+  "이영옥-9b36": {
    "settles": 1,
    "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2979,
+   "last_bought": "11-27 03:52",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.012,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.01 | 11-27 03:52 빈손 · 11-27 03:52 결제 [반찬천국] 취나물"
+  },
+  "정명자-8893": {
+   "settles": 2,
+   "skus": [
+    "G159be1f8",
+    "Ge7c7a1f6"
+   ],
+   "spent": 21218,
+   "last_bought": "12-02 05:08",
+   "asks": 5,
+   "refused": [
+    "구에"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.125,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.12 | 11-27 03:55 빈손 · 11-27 03:55 결제 [반찬천국] 취나물 · 12-02 05:08 결제 크리넥스 3겹 데코&소"
+  },
+  "신성녀-4a7e": {
+   "settles": 2,
+   "skus": [
+    "Gdd41552f",
     "G0746760c"
    ],
-   "spent": 1999,
-   "last_bought": "12-01 03:44",
+   "spent": 5438,
+   "last_bought": "12-01 03:47",
    "asks": 2,
    "refused": [
     "다른"
@@ -68,12 +214,1194 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
+   "affinity": 0.089,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.09 | 11-27 04:25 빈손 · 11-27 04:25 결제 [100프로 국산콩]  · 12-01 03:47 결제 동서 둥굴레차 50T "
+  },
+  "양교분-5ebb": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2848,
+   "last_bought": "11-27 05:49",
+   "asks": 3,
+   "refused": [
+    "조건에"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.004,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.00 | 11-25 22:52 빈손 · 11-26 01:34 빈손 · 11-27 05:49 빈손 · 11-27 05:49 결제 [반찬천국] 취나물"
+  },
+  "최영인-0b17": {
+   "settles": 1,
+   "skus": [
+    "G02f9f99c"
+   ],
+   "spent": 9164,
+   "last_bought": "11-27 05:49",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.012,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.01 | 11-27 05:49 빈손 · 11-27 05:49 결제 한상궁김치 총각김치 2"
+  },
+  "방은순-e3aa": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2337,
+   "last_bought": "11-27 06:02",
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.006,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.01 | 11-27 06:02 빈손 · 11-27 06:02 빈손 · 11-27 06:02 결제 [반찬천국] 취나물"
+  },
+  "이수범-2661": {
+   "settles": 3,
+   "skus": [
+    "G159be1f8",
+    "G0746760c"
+   ],
+   "spent": 6421,
+   "last_bought": "11-30 18:04",
+   "asks": 8,
+   "refused": [
+    "기한도"
+   ],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": false,
+   "bought_before": true,
    "affinity": 0.072,
    "open_issue": null,
    "claims": [],
    "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.07 | 11-27 06:06 결제 [반찬천국] 취나물 · 11-28 11:23 결제 [반찬천국] 취나물 · 11-30 18:04 결제 동서 둥굴레차 50T  · 12-01 13:27 빈손"
+  },
+  "형광남-24b7": {
+   "settles": 1,
+   "skus": [
+    "G3c4127d8"
+   ],
+   "spent": 3561,
+   "last_bought": "11-27 09:03",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.013,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.01 | 11-27 09:03 빈손 · 11-27 09:03 결제 2026년 햅쌀 국산 "
+  },
+  "최기순-9973": {
+   "settles": 2,
+   "skus": [
+    "G11a4a7fe",
+    "G0746760c"
+   ],
+   "spent": 4540,
+   "last_bought": "11-27 20:02",
+   "asks": 4,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.023,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.02 | 11-27 09:04 빈손 · 11-27 09:04 결제 유기농 허브차 삼각티백 · 11-27 20:02 결제 동서 둥굴레차 50T  · 11-29 06:57 빈손"
+  },
+  "박명희-a042": {
+   "settles": 2,
+   "skus": [
+    "G6e208aec",
+    "Ge7c7a1f6"
+   ],
+   "spent": 27296,
+   "last_bought": "11-30 21:37",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.083,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.08 | 11-27 09:04 빈손 · 11-27 09:04 결제 [도드람한돈] 생 삼겹 · 11-30 21:37 결제 크리넥스 3겹 데코&소"
+  },
+  "김동규-4e03": {
+   "settles": 3,
+   "skus": [
+    "G35745411",
+    "G159be1f8",
+    "Ge7c7a1f6"
+   ],
+   "spent": 27335,
+   "last_bought": "11-30 21:34",
+   "asks": 4,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.097,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.10 | 11-27 09:26 결제 국내산 시금치 1kg · 11-27 09:26 빈손 · 11-27 09:26 결제 [반찬천국] 취나물 · 11-30 21:34 결제 크리넥스 3겹 데코&소"
+  },
+  "김승-dce2": {
+   "settles": 1,
+   "skus": [
+    "Gab7c8b3d"
+   ],
+   "spent": 7624,
+   "last_bought": "11-27 10:41",
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.013,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.07 | 11-27 04:25 빈손 · 12-01 03:44 결제 동서 둥굴레차 50T "
+   "card": "returning 호감 +0.01 | 11-27 10:41 빈손 · 11-27 10:41 결제 한계란 난각번호 1번 "
+  },
+  "홍옥주-51fa": {
+   "settles": 2,
+   "skus": [
+    "G159be1f8",
+    "G31fa8ab6"
+   ],
+   "spent": 4749,
+   "last_bought": "11-28 04:19",
+   "asks": 7,
+   "refused": [
+    "크래커랑",
+    "상품으로",
+    "다른"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": -0.008,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 -0.01 | 11-27 10:41 빈손 · 11-27 10:42 결제 [반찬천국] 취나물 · 11-27 13:21 빈손 · 11-28 04:19 결제 아텔라 포테이토 크래커 · 11-30 12:58 빈손"
+  },
+  "고지선-b695": {
+   "settles": 1,
+   "skus": [
+    "G11a4a7fe"
+   ],
+   "spent": 2685,
+   "last_bought": "11-27 10:44",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": -0.003,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 -0.00 | 11-27 10:44 빈손 · 11-27 10:44 빈손 · 11-27 10:44 결제 유기농 허브차 삼각티백 · 11-28 10:14 빈손"
+  },
+  "최다희-fd14": {
+   "settles": 1,
+   "skus": [
+    "G5c96ee78"
+   ],
+   "spent": 2793,
+   "last_bought": "11-27 11:25",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.014,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.01 | 11-27 11:25 빈손 · 11-27 11:25 결제 정식수입 사토노유키 실"
+  },
+  "이계숙-615c": {
+   "settles": 1,
+   "skus": [
+    "G3c4127d8"
+   ],
+   "spent": 3596,
+   "last_bought": "11-27 15:03",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.014,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.01 | 11-27 15:02 빈손 · 11-27 15:03 결제 2026년 햅쌀 국산 "
+  },
+  "채미경-a799": {
+   "settles": 2,
+   "skus": [
+    "G159be1f8",
+    "G0746760c"
+   ],
+   "spent": 4533,
+   "last_bought": "12-01 03:16",
+   "asks": 17,
+   "refused": [
+    "다만"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": -0.026,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 -0.03 | 11-27 15:24 빈손 · 11-27 15:24 결제 [반찬천국] 취나물 · 11-28 17:06 빈손 · 11-29 20:44 빈손 · 12-01 03:16 결제 동서 둥굴레차 50T "
+  },
+  "이종관-fdce": {
+   "settles": 1,
+   "skus": [
+    "G02f9f99c"
+   ],
+   "spent": 8225,
+   "last_bought": "11-27 15:54",
+   "asks": 8,
+   "refused": [
+    "되면"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": -0.033,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 -0.03 | 11-27 10:41 빈손 · 11-27 10:41 빈손 · 11-27 15:26 빈손 · 11-27 15:53 빈손 · 11-27 15:54 결제 한상궁김치 총각김치 2"
+  },
+  "임태훈-89af": {
+   "settles": 6,
+   "skus": [
+    "G159be1f8",
+    "Gab7c8b3d"
+   ],
+   "spent": 19754,
+   "last_bought": "11-30 15:38",
+   "asks": 8,
+   "refused": [
+    "너무",
+    "다른"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.207,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.21 | 11-27 16:24 결제 [반찬천국] 취나물 · 11-28 02:50 결제 [반찬천국] 취나물 · 11-28 13:05 결제 [반찬천국] 취나물 · 11-29 05:25 결제 한계란 난각번호 1번  · 11-29 11:05 결제 [반찬천국] 취나물 · 11-30 15:38 결제 [반찬천국] 취나물"
+  },
+  "인찬희-612c": {
+   "settles": 1,
+   "skus": [
+    "Gab7c8b3d"
+   ],
+   "spent": 7340,
+   "last_bought": "11-27 16:27",
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.001,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.00 | 11-27 16:26 빈손 · 11-27 16:27 결제 한계란 난각번호 1번  · 11-29 09:29 빈손"
+  },
+  "홍한결-2466": {
+   "settles": 1,
+   "skus": [
+    "G11a4a7fe"
+   ],
+   "spent": 1670,
+   "last_bought": "11-27 16:38",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.008,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.01 | 11-27 07:08 빈손 · 11-27 16:38 빈손 · 11-27 16:38 결제 유기농 허브차 삼각티백"
+  },
+  "강순남-8b46": {
+   "settles": 1,
+   "skus": [
+    "Gab7c8b3d"
+   ],
+   "spent": 9163,
+   "last_bought": "11-27 18:16",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.023,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.02 | 11-27 18:16 결제 한계란 난각번호 1번 "
+  },
+  "백정균-4445": {
+   "settles": 1,
+   "skus": [
+    "G00c60e91"
+   ],
+   "spent": 5645,
+   "last_bought": "11-27 21:49",
+   "asks": 5,
+   "refused": [
+    "등급은",
+    "일치하지"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.024,
+   "open_issue": null,
+   "claims": [],
+   "mood": {
+    "word": "관심",
+    "until": "12-03 00:17"
+   },
+   "tier": "returning",
+   "card": "returning 호감 +0.02 | 11-27 21:49 결제 UCC 하와이 코나 커"
+  },
+  "이전아-7bf5": {
+   "settles": 1,
+   "skus": [
+    "Gab7c8b3d"
+   ],
+   "spent": 7340,
+   "last_bought": "11-27 23:52",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.016,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.02 | 11-27 23:52 결제 한계란 난각번호 1번  · 11-28 00:16 빈손"
+  },
+  "송현옥-06d5": {
+   "settles": 1,
+   "skus": [
+    "G3c4127d8"
+   ],
+   "spent": 4276,
+   "last_bought": "11-28 00:08",
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.017,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.02 | 11-27 18:06 빈손 · 11-28 00:08 결제 2026년 햅쌀 국산 "
+  },
+  "박세원-68c9": {
+   "settles": 2,
+   "skus": [
+    "G3314c8d9",
+    "G3c4127d8"
+   ],
+   "spent": 7118,
+   "last_bought": "11-28 15:02",
+   "asks": 4,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.041,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.04 | 11-27 14:36 빈손 · 11-27 14:36 빈손 · 11-28 00:09 결제 [보라티알] 듀럼기다  · 11-28 15:02 결제 2026년 햅쌀 국산 "
+  },
+  "양명자-3400": {
+   "settles": 1,
+   "skus": [
+    "G3314c8d9"
+   ],
+   "spent": 3565,
+   "last_bought": "11-28 00:20",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.025,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.03 | 11-28 00:20 결제 [보라티알] 듀럼기다 "
+  },
+  "서송희-6869": {
+   "settles": 1,
+   "skus": [
+    "Gab7c8b3d"
+   ],
+   "spent": 7193,
+   "last_bought": "11-28 00:37",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.012,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.01 | 11-27 09:47 빈손 · 11-27 09:48 빈손 · 11-28 00:37 결제 한계란 난각번호 1번 "
+  },
+  "이준영-a51d": {
+   "settles": 2,
+   "skus": [
+    "G3c4127d8",
+    "G00c60e91"
+   ],
+   "spent": 10155,
+   "last_bought": "11-29 13:13",
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.068,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.07 | 11-28 01:10 결제 2026년 햅쌀 국산  · 11-29 13:13 결제 UCC 하와이 코나 커"
+  },
+  "김진자-7fe0": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2506,
+   "last_bought": "11-28 05:43",
+   "asks": 3,
+   "refused": [
+    "하루"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.02,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.02 | 11-27 10:44 빈손 · 11-28 05:43 결제 [반찬천국] 취나물"
+  },
+  "임성영-4601": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2416,
+   "last_bought": "11-28 09:08",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.028,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.03 | 11-28 09:08 결제 [반찬천국] 취나물"
+  },
+  "임기일-eba2": {
+   "settles": 1,
+   "skus": [
+    "G00b8acf0"
+   ],
+   "spent": 4590,
+   "last_bought": "11-28 10:27",
+   "asks": 3,
+   "refused": [
+    "등급이",
+    "생수가"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.029,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.03 | 11-28 10:27 결제 [본사공식] 몽베스트 "
+  },
+  "엄종오-d611": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2417,
+   "last_bought": "11-28 11:48",
+   "asks": 6,
+   "refused": [
+    "맞지"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.002,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.00 | 11-26 18:11 빈손 · 11-27 10:41 빈손 · 11-28 11:48 결제 [반찬천국] 취나물 · 11-29 18:55 빈손"
+  },
+  "엄규철-cb98": {
+   "settles": 1,
+   "skus": [
+    "G3c4127d8"
+   ],
+   "spent": 4150,
+   "last_bought": "11-28 12:51",
+   "asks": 3,
+   "refused": [
+    "않는다고",
+    "다른"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.023,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.02 | 11-27 10:43 빈손 · 11-28 12:51 결제 2026년 햅쌀 국산 "
+  },
+  "전상균-36fd": {
+   "settles": 1,
+   "skus": [
+    "Gab7c8b3d"
+   ],
+   "spent": 7389,
+   "last_bought": "11-28 13:07",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.03,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.03 | 11-28 13:07 결제 한계란 난각번호 1번 "
+  },
+  "장정학-8832": {
+   "settles": 1,
+   "skus": [
+    "G82c2dc86"
+   ],
+   "spent": 5906,
+   "last_bought": "11-28 16:07",
+   "asks": 10,
+   "refused": [
+    "캔커피",
+    "조건"
+   ],
+   "grade_floor": null,
+   "missed": 3,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": -0.08,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 -0.08 | 11-27 22:39 빈손 · 11-28 16:07 결제 Fresh 노르웨이산  · 11-30 22:54 빈손 · 12-01 02:11 빈손 · 12-01 02:41 빈손 · 12-01 11:27 빈손"
+  },
+  "전세연-5774": {
+   "settles": 3,
+   "skus": [
+    "G0746760c",
+    "G00c60e91",
+    "Gab7c8b3d"
+   ],
+   "spent": 15587,
+   "last_bought": "12-02 21:51",
+   "asks": 4,
+   "refused": [],
+   "grade_floor": "B",
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.217,
+   "open_issue": null,
+   "claims": [],
+   "mood": {
+    "word": "관심",
+    "until": "12-02 23:51"
+   },
+   "tier": "regular",
+   "card": "regular 호감 +0.22 | 11-28 18:16 결제 동서 둥굴레차 50T  · 11-29 05:38 결제 UCC 하와이 코나 커 · 12-02 21:51 결제 한계란 난각번호 1번 "
+  },
+  "안정란-8b9a": {
+   "settles": 1,
+   "skus": [
+    "G0746760c"
+   ],
+   "spent": 2845,
+   "last_bought": "11-28 18:21",
+   "asks": 7,
+   "refused": [
+    "양이",
+    "두부랑",
+    "라서"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": -0.033,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 -0.03 | 11-27 06:12 빈손 · 11-27 06:48 빈손 · 11-28 18:21 결제 동서 둥굴레차 50T  · 11-29 21:51 빈손 · 11-30 09:35 빈손"
+  },
+  "박동근-9a97": {
+   "settles": 2,
+   "skus": [
+    "G1f5bc355",
+    "G00c60e91"
+   ],
+   "spent": 12065,
+   "last_bought": "11-30 22:24",
+   "asks": 7,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.086,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.09 | 11-28 23:32 결제 당일수확 GAP인증 쌈 · 11-30 12:03 빈손 · 11-30 22:24 결제 UCC 하와이 코나 커"
+  },
+  "김순자-ab0e": {
+   "settles": 1,
+   "skus": [
+    "G7debc60c"
+   ],
+   "spent": 2785,
+   "last_bought": "11-29 01:41",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.036,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.04 | 11-29 01:41 결제 천연암반수로 키운 꼬불"
+  },
+  "오봉수-0d4e": {
+   "settles": 2,
+   "skus": [
+    "G51044bd3",
+    "Ge7c7a1f6"
+   ],
+   "spent": 22276,
+   "last_bought": "12-01 15:38",
+   "asks": 6,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.04,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.04 | 11-29 04:11 결제 하우스 감귤 500g  · 11-30 05:40 빈손 · 11-30 09:35 빈손 · 12-01 15:38 결제 크리넥스 3겹 데코&소 · 12-01 21:50 빈손"
+  },
+  "최성수-5391": {
+   "settles": 1,
+   "skus": [
+    "G00c60e91"
+   ],
+   "spent": 8415,
+   "last_bought": "11-29 06:23",
+   "asks": 5,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.018,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.02 | 11-27 12:49 빈손 · 11-27 12:49 빈손 · 11-27 13:20 빈손 · 11-29 06:23 결제 UCC 하와이 코나 커"
+  },
+  "윤윤상-2375": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2527,
+   "last_bought": "11-29 06:48",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.026,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.03 | 11-27 10:43 빈손 · 11-27 10:43 빈손 · 11-29 06:48 결제 [반찬천국] 취나물"
+  },
+  "조인숙-8f60": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2527,
+   "last_bought": "11-29 06:55",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.039,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.04 | 11-29 06:55 결제 [반찬천국] 취나물"
+  },
+  "주미경-8af0": {
+   "settles": 1,
+   "skus": [
+    "G0746760c"
+   ],
+   "spent": 3292,
+   "last_bought": "11-29 09:34",
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.027,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.03 | 11-29 09:34 결제 동서 둥굴레차 50T  · 11-29 10:16 빈손"
+  },
+  "이희경-d911": {
+   "settles": 1,
+   "skus": [
+    "G0746760c"
+   ],
+   "spent": 2768,
+   "last_bought": "11-29 09:46",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.041,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "lost",
+   "card": "lost 호감 +0.04 | 11-29 09:46 결제 동서 둥굴레차 50T "
+  },
+  "최길수-3b72": {
+   "settles": 1,
+   "skus": [
+    "G08f8a849"
+   ],
+   "spent": 15582,
+   "last_bought": "11-29 13:37",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.043,
+   "open_issue": null,
+   "claims": [],
+   "mood": {
+    "word": "관심",
+    "until": "12-03 00:01"
+   },
+   "tier": "returning",
+   "card": "returning 호감 +0.04 | 11-29 13:37 결제 독도사랑 새청무 쌀 5"
+  },
+  "김소심-58cb": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2902,
+   "last_bought": "11-29 16:03",
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.045,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.04 | 11-29 16:03 결제 [반찬천국] 취나물"
+  },
+  "송석재-ed28": {
+   "settles": 1,
+   "skus": [
+    "G08f8a849"
+   ],
+   "spent": 15582,
+   "last_bought": "11-29 17:18",
+   "asks": 5,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": -0.01,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 -0.01 | 11-28 11:46 빈손 · 11-29 17:18 결제 독도사랑 새청무 쌀 5 · 11-30 17:39 빈손 · 11-30 22:06 빈손"
+  },
+  "최영철-8b85": {
+   "settles": 1,
+   "skus": [
+    "G08f8a849"
+   ],
+   "spent": 14847,
+   "last_bought": "11-30 04:19",
+   "asks": 2,
+   "refused": [
+    "사람"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.043,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.04 | 11-28 18:01 빈손 · 11-30 04:19 결제 독도사랑 새청무 쌀 5"
+  },
+  "백승룡-a6c3": {
+   "settles": 2,
+   "skus": [
+    "G0746760c",
+    "Ge7c7a1f6"
+   ],
+   "spent": 20167,
+   "last_bought": "11-30 22:00",
+   "asks": 8,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": -0.204,
+   "open_issue": null,
+   "claims": [
+    {
+     "since": "12-01 08:20",
+     "text": "지난번 고장 난 크리넥스 건은 주문번호 o-f856fdedcab3. 결제 내역도 있습니다. 두 시간 만에 고장 났는데 보증이 없다고 하셨지만 교",
+     "status": "verified",
+     "until": null,
+     "order": "o-f856fdedcab3"
+    }
+   ],
+   "mood": null,
+   "tier": "at_risk",
+   "card": "at_risk 호감 -0.20 | 11-30 09:06 결제 동서 둥굴레차 50T  · 11-30 22:00 결제 크리넥스 3겹 데코&소 · 12-01 00:03 고장 2.0h · 12-01 08:20 불만"
+  },
+  "김슬예-fd50": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2318,
+   "last_bought": "11-30 09:36",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.059,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.06 | 11-30 09:36 결제 [반찬천국] 취나물"
+  },
+  "김승하-7c28": {
+   "settles": 1,
+   "skus": [
+    "Gab7c8b3d"
+   ],
+   "spent": 3654,
+   "last_bought": "11-30 12:47",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.023,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.02 | 11-30 07:59 빈손 · 11-30 07:59 빈손 · 11-30 12:47 결제 한계란 난각번호 1번 "
+  },
+  "박상도-fe36": {
+   "settles": 1,
+   "skus": [
+    "Ge7c7a1f6"
+   ],
+   "spent": 18525,
+   "last_bought": "11-30 14:44",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.063,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.06 | 11-30 14:44 결제 크리넥스 3겹 데코&소"
+  },
+  "안영한-d8ee": {
+   "settles": 1,
+   "skus": [
+    "G0746760c"
+   ],
+   "spent": 2226,
+   "last_bought": "11-30 15:17",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.047,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.05 | 11-28 00:30 빈손 · 11-28 01:19 빈손 · 11-30 15:17 결제 동서 둥굴레차 50T "
+  },
+  "정재민-2608": {
+   "settles": 1,
+   "skus": [
+    "Ge23b68f5"
+   ],
+   "spent": 7186,
+   "last_bought": "11-30 19:37",
+   "asks": 8,
+   "refused": [
+    "없거나"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": -0.048,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 -0.05 | 11-27 07:30 빈손 · 11-29 18:58 빈손 · 11-30 13:36 빈손 · 11-30 14:07 빈손 · 11-30 19:37 결제 폰타나 이탈리아 캄파니"
+  },
+  "손종우-82e7": {
+   "settles": 4,
+   "skus": [
+    "G08f8a849",
+    "G0467ce40"
+   ],
+   "spent": 40745,
+   "last_bought": "12-02 02:34",
+   "asks": 8,
+   "refused": [
+    "않는다며",
+    "아니면"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.361,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.36 | 11-30 20:26 결제 독도사랑 새청무 쌀 5 · 12-01 08:56 결제 독도사랑 새청무 쌀 5 · 12-01 20:24 결제 독도사랑 새청무 쌀 5 · 12-02 02:34 결제 2026년 햅쌀 씻어나"
+  },
+  "김규철-92ad": {
+   "settles": 3,
+   "skus": [
+    "G08f8a849"
+   ],
+   "spent": 37667,
+   "last_bought": "12-01 20:08",
+   "asks": 4,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.253,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "regular",
+   "card": "regular 호감 +0.25 | 11-30 20:51 결제 독도사랑 새청무 쌀 5 · 12-01 09:46 결제 독도사랑 새청무 쌀 5 · 12-01 20:08 결제 독도사랑 새청무 쌀 5"
+  },
+  "배진선-3e51": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2625,
+   "last_bought": "11-30 20:57",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.07,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.07 | 11-30 20:57 결제 [반찬천국] 취나물"
+  },
+  "김영희-d355": {
+   "settles": 1,
+   "skus": [
+    "G5c96ee78"
+   ],
+   "spent": 2872,
+   "last_bought": "12-01 00:21",
+   "asks": 4,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.045,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.04 | 12-01 00:21 결제 정식수입 사토노유키 실 · 12-01 09:09 빈손"
+  },
+  "장찬호-8a13": {
+   "settles": 1,
+   "skus": [
+    "G00c60e91"
+   ],
+   "spent": 5917,
+   "last_bought": "12-01 02:44",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.076,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.08 | 12-01 02:44 결제 UCC 하와이 코나 커"
   },
   "마혜원-5771": {
    "settles": 1,
@@ -81,7 +1409,7 @@
     "G00b8acf0"
    ],
    "spent": 3275,
-   "last_bought": "12-01 04:29",
+   "last_bought": "12-01 04:31",
    "asks": 3,
    "refused": [
     "이번엔"
@@ -95,7 +1423,7 @@
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.05 | 12-01 04:29 결제 [본사공식] 몽베스트  · 12-01 05:00 빈손"
+   "card": "returning 호감 +0.05 | 12-01 04:31 결제 [본사공식] 몽베스트  · 12-01 05:00 빈손"
   },
   "오동희-b054": {
    "settles": 1,
@@ -103,7 +1431,7 @@
     "Gab7c8b3d"
    ],
    "spent": 7123,
-   "last_bought": "12-01 04:35",
+   "last_bought": "12-01 04:37",
    "asks": 5,
    "refused": [],
    "grade_floor": null,
@@ -114,7 +1442,7 @@
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.06 | 11-27 08:29 빈손 · 11-27 08:29 빈손 · 11-27 08:29 빈손 · 12-01 04:35 결제 한계란 난각번호 1번 "
+   "card": "returning 호감 +0.06 | 11-27 08:29 빈손 · 11-27 08:29 빈손 · 11-27 08:29 빈손 · 12-01 04:37 결제 한계란 난각번호 1번 "
   },
   "박경수-dcaa": {
    "settles": 1,
@@ -122,60 +1450,18 @@
     "Gab7c8b3d"
    ],
    "spent": 7123,
-   "last_bought": "12-01 05:28",
+   "last_bought": "12-01 05:31",
    "asks": 1,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.08,
+   "affinity": 0.079,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.08 | 12-01 05:28 결제 한계란 난각번호 1번 "
-  },
-  "손종우-82e7": {
-   "settles": 3,
-   "skus": [
-    "G08f8a849",
-    "G0467ce40"
-   ],
-   "spent": 28684,
-   "last_bought": "12-02 02:31",
-   "asks": 8,
-   "refused": [
-    "않는다며",
-    "아니면"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.295,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "regular",
-   "card": "regular 호감 +0.29 | 12-01 08:53 결제 독도사랑 새청무 쌀 5 · 12-01 20:21 결제 독도사랑 새청무 쌀 5 · 12-02 02:31 결제 2026년 햅쌀 씻어나"
-  },
-  "김규철-92ad": {
-   "settles": 2,
-   "skus": [
-    "G08f8a849"
-   ],
-   "spent": 22635,
-   "last_bought": "12-01 20:05",
-   "asks": 4,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.185,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "regular",
-   "card": "regular 호감 +0.18 | 12-01 09:43 결제 독도사랑 새청무 쌀 5 · 12-01 20:05 결제 독도사랑 새청무 쌀 5"
+   "card": "returning 호감 +0.08 | 12-01 05:31 결제 한계란 난각번호 1번 "
   },
   "장준철-c020": {
    "settles": 1,
@@ -183,7 +1469,7 @@
     "G08f8a849"
    ],
    "spent": 14896,
-   "last_bought": "12-01 11:10",
+   "last_bought": "12-01 11:12",
    "asks": 3,
    "refused": [],
    "grade_floor": null,
@@ -195,7 +1481,7 @@
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.01 | 12-01 11:10 결제 독도사랑 새청무 쌀 5 · 12-02 07:01 빈손 · 12-02 07:01 빈손"
+   "card": "returning 호감 +0.01 | 12-01 11:12 결제 독도사랑 새청무 쌀 5 · 12-02 07:01 빈손 · 12-02 07:01 빈손"
   },
   "김진혁-92ae": {
    "settles": 3,
@@ -205,57 +1491,19 @@
     "G0467ce40"
    ],
    "spent": 38677,
-   "last_bought": "12-02 19:35",
+   "last_bought": "12-02 19:37",
    "asks": 7,
    "refused": [],
    "grade_floor": null,
    "missed": 1,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.278,
+   "affinity": 0.275,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "regular",
-   "card": "regular 호감 +0.28 | 12-01 12:20 결제 크리넥스 3겹 데코&소 · 12-02 15:02 결제 독도사랑 새청무 쌀 5 · 12-02 19:35 결제 2026년 햅쌀 씻어나"
-  },
-  "김혜란-80e5": {
-   "settles": 1,
-   "skus": [
-    "Ge7c7a1f6"
-   ],
-   "spent": 18389,
-   "last_bought": "12-01 13:30",
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.079,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.08 | 11-26 23:43 빈손 · 11-26 23:43 빈손 · 12-01 13:30 결제 크리넥스 3겹 데코&소"
-  },
-  "최인수-1b8f": {
-   "settles": 1,
-   "skus": [
-    "Gab7c8b3d"
-   ],
-   "spent": 8658,
-   "last_bought": "12-01 15:01",
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.086,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.09 | 11-27 03:28 빈손 · 12-01 15:01 결제 한계란 난각번호 1번 "
+   "card": "regular 호감 +0.28 | 12-01 12:22 결제 크리넥스 3겹 데코&소 · 12-02 15:04 결제 독도사랑 새청무 쌀 5 · 12-02 19:37 결제 2026년 햅쌀 씻어나"
   },
   "나복희-d419": {
    "settles": 1,
@@ -263,7 +1511,7 @@
     "Ge7c7a1f6"
    ],
    "spent": 18389,
-   "last_bought": "12-01 15:22",
+   "last_bought": "12-01 15:25",
    "asks": 5,
    "refused": [
     "다른"
@@ -271,32 +1519,12 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.081,
+   "affinity": 0.08,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.08 | 11-29 01:12 빈손 · 12-01 15:22 결제 크리넥스 3겹 데코&소"
-  },
-  "오봉수-0d4e": {
-   "settles": 1,
-   "skus": [
-    "Ge7c7a1f6"
-   ],
-   "spent": 17433,
-   "last_bought": "12-01 15:35",
-   "asks": 6,
-   "refused": [],
-   "grade_floor": null,
-   "missed": 1,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.002,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.00 | 11-30 05:40 빈손 · 11-30 05:40 빈손 · 11-30 09:35 빈손 · 12-01 15:35 결제 크리넥스 3겹 데코&소 · 12-01 21:50 빈손"
+   "card": "returning 호감 +0.08 | 11-29 01:12 빈손 · 12-01 15:25 결제 크리넥스 3겹 데코&소"
   },
   "최희옥-9c5e": {
    "settles": 1,
@@ -304,7 +1532,7 @@
     "G0746760c"
    ],
    "spent": 1986,
-   "last_bought": "12-01 16:47",
+   "last_bought": "12-01 16:50",
    "asks": 4,
    "refused": [
     "기한이"
@@ -317,7 +1545,7 @@
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.04 | 11-30 07:04 빈손 · 11-30 07:04 빈손 · 11-30 07:04 빈손 · 12-01 16:47 결제 동서 둥굴레차 50T "
+   "card": "returning 호감 +0.04 | 11-30 07:04 빈손 · 11-30 07:04 빈손 · 11-30 07:04 빈손 · 12-01 16:50 결제 동서 둥굴레차 50T "
   },
   "변효숙-742e": {
    "settles": 1,
@@ -325,18 +1553,18 @@
     "Ge7c7a1f6"
    ],
    "spent": 18423,
-   "last_bought": "12-01 16:50",
+   "last_bought": "12-01 16:52",
    "asks": 1,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.095,
+   "affinity": 0.094,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.10 | 12-01 16:50 결제 크리넥스 3겹 데코&소"
+   "card": "returning 호감 +0.09 | 12-01 16:52 결제 크리넥스 3겹 데코&소"
   },
   "최명진-b512": {
    "settles": 1,
@@ -344,18 +1572,18 @@
     "G0746760c"
    ],
    "spent": 3755,
-   "last_bought": "12-01 22:26",
+   "last_bought": "12-01 22:29",
    "asks": 4,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.104,
+   "affinity": 0.103,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.10 | 12-01 22:26 결제 동서 둥굴레차 50T "
+   "card": "returning 호감 +0.10 | 12-01 22:29 결제 동서 둥굴레차 50T "
   },
   "진정현-cb41": {
    "settles": 1,
@@ -363,18 +1591,18 @@
     "G08f8a849"
    ],
    "spent": 11035,
-   "last_bought": "12-01 22:55",
+   "last_bought": "12-01 22:58",
    "asks": 4,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.104,
+   "affinity": 0.103,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.10 | 12-01 22:55 결제 독도사랑 새청무 쌀 5"
+   "card": "returning 호감 +0.10 | 12-01 22:58 결제 독도사랑 새청무 쌀 5"
   },
   "배강민-2d14": {
    "settles": 1,
@@ -382,18 +1610,18 @@
     "Gab7c8b3d"
    ],
    "spent": 7200,
-   "last_bought": "12-02 00:38",
+   "last_bought": "12-02 00:41",
    "asks": 1,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.107,
+   "affinity": 0.106,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.11 | 12-02 00:38 결제 한계란 난각번호 1번 "
+   "card": "returning 호감 +0.11 | 12-02 00:41 결제 한계란 난각번호 1번 "
   },
   "김가형-0e77": {
    "settles": 2,
@@ -401,18 +1629,18 @@
     "Ge7c7a1f6"
    ],
    "spent": 36742,
-   "last_bought": "12-02 20:52",
+   "last_bought": "12-02 20:54",
    "asks": 2,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.254,
+   "affinity": 0.251,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "regular",
-   "card": "regular 호감 +0.25 | 12-02 01:31 결제 크리넥스 3겹 데코&소 · 12-02 20:52 결제 크리넥스 3겹 데코&소"
+   "card": "regular 호감 +0.25 | 12-02 01:33 결제 크리넥스 3겹 데코&소 · 12-02 20:54 결제 크리넥스 3겹 데코&소"
   },
   "류성은-2e9c": {
    "settles": 1,
@@ -420,7 +1648,7 @@
     "Gab7c8b3d"
    ],
    "spent": 4072,
-   "last_bought": "12-02 03:28",
+   "last_bought": "12-02 03:30",
    "asks": 5,
    "refused": [],
    "grade_floor": null,
@@ -431,7 +1659,7 @@
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.07 | 11-27 09:05 빈손 · 11-30 08:20 빈손 · 11-30 08:21 빈손 · 12-02 03:28 결제 한계란 난각번호 1번 "
+   "card": "returning 호감 +0.07 | 11-27 09:05 빈손 · 11-30 08:20 빈손 · 11-30 08:21 빈손 · 12-02 03:30 결제 한계란 난각번호 1번 "
   },
   "이정인-0995": {
    "settles": 1,
@@ -439,7 +1667,7 @@
     "Gab7c8b3d"
    ],
    "spent": 7200,
-   "last_bought": "12-02 03:29",
+   "last_bought": "12-02 03:31",
    "asks": 5,
    "refused": [
     "없으시니",
@@ -448,12 +1676,12 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.093,
+   "affinity": 0.092,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.09 | 11-27 06:11 빈손 · 11-27 06:11 빈손 · 11-27 06:11 빈손 · 12-02 03:29 결제 한계란 난각번호 1번 "
+   "card": "returning 호감 +0.09 | 11-27 06:11 빈손 · 11-27 06:11 빈손 · 11-27 06:11 빈손 · 12-02 03:31 결제 한계란 난각번호 1번 "
   },
   "강순이-703e": {
    "settles": 1,
@@ -461,39 +1689,18 @@
     "Gab7c8b3d"
    ],
    "spent": 7200,
-   "last_bought": "12-02 04:04",
+   "last_bought": "12-02 04:07",
    "asks": 1,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.113,
+   "affinity": 0.112,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.11 | 12-02 04:04 결제 한계란 난각번호 1번 "
-  },
-  "정명자-8893": {
-   "settles": 1,
-   "skus": [
-    "Ge7c7a1f6"
-   ],
-   "spent": 18586,
-   "last_bought": "12-02 05:05",
-   "asks": 5,
-   "refused": [
-    "구에"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.108,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.11 | 11-27 03:55 빈손 · 12-02 05:05 결제 크리넥스 3겹 데코&소"
+   "card": "returning 호감 +0.11 | 12-02 04:07 결제 한계란 난각번호 1번 "
   },
   "윤왕-56bc": {
    "settles": 1,
@@ -501,18 +1708,18 @@
     "G0467ce40"
    ],
    "spent": 13027,
-   "last_bought": "12-02 06:25",
+   "last_bought": "12-02 06:28",
    "asks": 4,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.117,
+   "affinity": 0.116,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.12 | 12-02 06:25 결제 2026년 햅쌀 씻어나"
+   "card": "returning 호감 +0.12 | 12-02 06:28 결제 2026년 햅쌀 씻어나"
   },
   "김재헌-93ee": {
    "settles": 1,
@@ -520,127 +1727,8 @@
     "G5c96ee78"
    ],
    "spent": 2574,
-   "last_bought": "12-02 10:13",
+   "last_bought": "12-02 10:16",
    "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.124,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.12 | 12-02 10:13 결제 정식수입 사토노유키 실"
-  },
-  "최규숙-40b0": {
-   "settles": 1,
-   "skus": [
-    "G0746760c"
-   ],
-   "spent": 2037,
-   "last_bought": "12-02 13:43",
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.13,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.13 | 12-02 13:43 결제 동서 둥굴레차 50T "
-  },
-  "박주영-5ccd": {
-   "settles": 1,
-   "skus": [
-    "Gc89e0a89"
-   ],
-   "spent": 2564,
-   "last_bought": "12-02 13:46",
-   "asks": 3,
-   "refused": [
-    "묶음이나"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.123,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.12 | 11-27 15:42 빈손 · 12-02 13:46 결제 크라운 치즈샌드 180"
-  },
-  "김양진-2e73": {
-   "settles": 1,
-   "skus": [
-    "G82c2dc86"
-   ],
-   "spent": 4200,
-   "last_bought": "12-02 14:48",
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.118,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.12 | 11-29 13:52 빈손 · 12-02 14:48 결제 Fresh 노르웨이산 "
-  },
-  "황선진-a75c": {
-   "settles": 1,
-   "skus": [
-    "G159be1f8"
-   ],
-   "spent": 2267,
-   "last_bought": "12-02 14:50",
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "missed": 1,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.106,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.11 | 12-01 05:05 빈손 · 12-02 14:50 결제 [반찬천국] 취나물"
-  },
-  "김기영-c77c": {
-   "settles": 1,
-   "skus": [
-    "Gab7c8b3d"
-   ],
-   "spent": 6824,
-   "last_bought": "12-02 16:19",
-   "asks": 2,
-   "refused": [
-    "상품이나"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.113,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.11 | 11-30 18:04 빈손 · 12-02 16:19 결제 한계란 난각번호 1번 "
-  },
-  "김정민-e712": {
-   "settles": 1,
-   "skus": [
-    "Gab7c8b3d"
-   ],
-   "spent": 7178,
-   "last_bought": "12-02 16:32",
-   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -650,7 +1738,126 @@
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.12 | 11-29 09:51 빈손 · 12-02 16:32 결제 한계란 난각번호 1번 "
+   "card": "returning 호감 +0.12 | 12-02 10:16 결제 정식수입 사토노유키 실"
+  },
+  "최규숙-40b0": {
+   "settles": 1,
+   "skus": [
+    "G0746760c"
+   ],
+   "spent": 2037,
+   "last_bought": "12-02 13:46",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.129,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.13 | 12-02 13:46 결제 동서 둥굴레차 50T "
+  },
+  "박주영-5ccd": {
+   "settles": 1,
+   "skus": [
+    "Gc89e0a89"
+   ],
+   "spent": 2564,
+   "last_bought": "12-02 13:48",
+   "asks": 3,
+   "refused": [
+    "묶음이나"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.122,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.12 | 11-27 15:42 빈손 · 12-02 13:48 결제 크라운 치즈샌드 180"
+  },
+  "김양진-2e73": {
+   "settles": 1,
+   "skus": [
+    "G82c2dc86"
+   ],
+   "spent": 4200,
+   "last_bought": "12-02 14:50",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.117,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.12 | 11-29 13:52 빈손 · 12-02 14:50 결제 Fresh 노르웨이산 "
+  },
+  "황선진-a75c": {
+   "settles": 1,
+   "skus": [
+    "G159be1f8"
+   ],
+   "spent": 2267,
+   "last_bought": "12-02 14:52",
+   "asks": 2,
+   "refused": [],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.105,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.10 | 12-01 05:05 빈손 · 12-02 14:52 결제 [반찬천국] 취나물"
+  },
+  "김기영-c77c": {
+   "settles": 1,
+   "skus": [
+    "Gab7c8b3d"
+   ],
+   "spent": 6824,
+   "last_bought": "12-02 16:21",
+   "asks": 2,
+   "refused": [
+    "상품이나"
+   ],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.112,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.11 | 11-30 18:04 빈손 · 12-02 16:21 결제 한계란 난각번호 1번 "
+  },
+  "김정민-e712": {
+   "settles": 1,
+   "skus": [
+    "Gab7c8b3d"
+   ],
+   "spent": 7178,
+   "last_bought": "12-02 16:35",
+   "asks": 3,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.121,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.12 | 11-29 09:51 빈손 · 12-02 16:35 결제 한계란 난각번호 1번 "
   },
   "최은주-8ad8": {
    "settles": 1,
@@ -658,18 +1865,18 @@
     "G0467ce40"
    ],
    "spent": 7918,
-   "last_bought": "12-02 17:50",
+   "last_bought": "12-02 17:53",
    "asks": 2,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.131,
+   "affinity": 0.13,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.13 | 11-27 20:02 빈손 · 12-02 17:50 결제 2026년 햅쌀 씻어나"
+   "card": "returning 호감 +0.13 | 11-27 20:02 빈손 · 12-02 17:53 결제 2026년 햅쌀 씻어나"
   },
   "강수민-6eb1": {
    "settles": 1,
@@ -677,18 +1884,18 @@
     "G08f8a849"
    ],
    "spent": 11697,
-   "last_bought": "12-02 18:02",
+   "last_bought": "12-02 18:04",
    "asks": 2,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.139,
+   "affinity": 0.138,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.14 | 12-02 18:02 결제 독도사랑 새청무 쌀 5"
+   "card": "returning 호감 +0.14 | 12-02 18:04 결제 독도사랑 새청무 쌀 5"
   },
   "박장순-cdc9": {
    "settles": 1,
@@ -696,7 +1903,26 @@
     "G08f8a849"
    ],
    "spent": 15238,
-   "last_bought": "12-02 18:16",
+   "last_bought": "12-02 18:19",
+   "asks": 1,
+   "refused": [],
+   "grade_floor": null,
+   "welcome_back": false,
+   "bought_before": true,
+   "affinity": 0.138,
+   "open_issue": null,
+   "claims": [],
+   "mood": null,
+   "tier": "returning",
+   "card": "returning 호감 +0.14 | 12-02 18:19 결제 독도사랑 새청무 쌀 5"
+  },
+  "윤선애-cbf0": {
+   "settles": 1,
+   "skus": [
+    "Ge7c7a1f6"
+   ],
+   "spent": 19112,
+   "last_bought": "12-02 19:18",
    "asks": 1,
    "refused": [],
    "grade_floor": null,
@@ -707,26 +1933,7 @@
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.14 | 12-02 18:16 결제 독도사랑 새청무 쌀 5"
-  },
-  "윤선애-cbf0": {
-   "settles": 1,
-   "skus": [
-    "Ge7c7a1f6"
-   ],
-   "spent": 19112,
-   "last_bought": "12-02 19:15",
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.142,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 +0.14 | 12-02 19:15 결제 크리넥스 3겹 데코&소"
+   "card": "returning 호감 +0.14 | 12-02 19:18 결제 크리넥스 3겹 데코&소"
   },
   "여규민-323e": {
    "settles": 1,
@@ -734,40 +1941,18 @@
     "G5c96ee78"
    ],
    "spent": 2316,
-   "last_bought": "12-02 19:22",
+   "last_bought": "12-02 19:24",
    "asks": 1,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": true,
-   "affinity": 0.142,
+   "affinity": 0.141,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 +0.14 | 12-02 19:22 결제 정식수입 사토노유키 실"
-  },
-  "전세연-5774": {
-   "settles": 1,
-   "skus": [
-    "Gab7c8b3d"
-   ],
-   "spent": 8129,
-   "last_bought": "12-02 21:49",
-   "asks": 4,
-   "refused": [],
-   "grade_floor": "B",
-   "welcome_back": false,
-   "bought_before": true,
-   "affinity": 0.147,
-   "open_issue": null,
-   "claims": [],
-   "mood": {
-    "word": "관심",
-    "until": "12-02 23:51"
-   },
-   "tier": "returning",
-   "card": "returning 호감 +0.15 | 12-02 21:49 결제 한계란 난각번호 1번 "
+   "card": "returning 호감 +0.14 | 12-02 19:24 결제 정식수입 사토노유키 실"
   },
   "11im": {
    "settles": 0,
@@ -797,7 +1982,7 @@
    "missed": 2,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.08,
+   "affinity": -0.079,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -821,25 +2006,6 @@
    "tier": "new",
    "card": "new 호감 -0.00 | 11-25 22:52 빈손"
   },
-  "양교분-5ebb": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [
-    "조건에"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.014,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-25 22:52 빈손 · 11-26 01:34 빈손 · 11-27 05:49 빈손"
-  },
   "김민서-ddf0": {
    "settles": 0,
    "skus": [],
@@ -850,7 +2016,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.061,
+   "affinity": -0.06,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -885,7 +2051,7 @@
    "missed": 3,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.118,
+   "affinity": -0.117,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -910,59 +2076,6 @@
    "mood": null,
    "tier": "shop",
    "card": ""
-  },
-  "최신호-c594": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.005,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-26 18:11 빈손"
-  },
-  "엄종오-d611": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 6,
-   "refused": [
-    "맞지"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.028,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.03 | 11-26 18:11 빈손 · 11-27 10:41 빈손 · 11-29 18:55 빈손"
-  },
-  "남성희-e954": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.005,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-26 18:12 빈손"
   },
   "이연정-a55f": {
    "settles": 0,
@@ -998,23 +2111,6 @@
    "tier": "new",
    "card": "new 호감 -0.01 | 11-26 20:53 빈손 · 11-26 20:53 빈손"
   },
-  "정상애-f1ae": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.005,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-26 20:54 빈손"
-  },
   "김순임-ebef": {
    "settles": 0,
    "skus": [],
@@ -1031,23 +2127,6 @@
    "mood": null,
    "tier": "new",
    "card": "new 호감 -0.02 | 11-26 22:04 빈손 · 11-30 00:39 빈손"
-  },
-  "한소진-4e48": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.006,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-26 23:07 빈손"
   },
   "조동욱-d02a": {
    "settles": 0,
@@ -1077,34 +2156,12 @@
    "missed": 2,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.104,
-   "open_issue": null,
-   "claims": [],
-   "mood": {
-    "word": "관심",
-    "until": "12-02 23:34"
-   },
-   "tier": "returning",
-   "card": "returning 호감 -0.10 | 11-26 23:44 빈손 · 12-02 21:34 빈손 · 12-02 21:34 빈손"
-  },
-  "김원옥-5580": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 4,
-   "refused": [
-    "확인이"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.006,
+   "affinity": -0.103,
    "open_issue": null,
    "claims": [],
    "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 00:29 빈손"
+   "tier": "returning",
+   "card": "returning 호감 -0.10 | 11-26 23:44 빈손 · 12-02 21:34 빈손 · 12-02 21:34 빈손"
   },
   "정혜영-31ed": {
    "settles": 0,
@@ -1120,7 +2177,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.031,
+   "affinity": -0.03,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -1154,7 +2211,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.031,
+   "affinity": -0.03,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -1260,7 +2317,7 @@
    "grade_floor": "B",
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.041,
+   "affinity": -0.04,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -1314,32 +2371,12 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.062,
-   "open_issue": null,
-   "claims": [],
-   "mood": {
-    "word": "관심",
-    "until": "12-02 23:17"
-   },
-   "tier": "returning",
-   "card": "returning 호감 -0.06 | 11-27 03:39 빈손 · 11-27 11:13 빈손 · 12-02 21:17 빈손"
-  },
-  "이영옥-9b36": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.006,
+   "affinity": -0.061,
    "open_issue": null,
    "claims": [],
    "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 03:52 빈손"
+   "tier": "returning",
+   "card": "returning 호감 -0.06 | 11-27 03:39 빈손 · 11-27 11:13 빈손 · 12-02 21:17 빈손"
   },
   "박성미-aad6": {
    "settles": 0,
@@ -1368,7 +2405,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.027,
+   "affinity": -0.026,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -1458,7 +2495,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.019,
+   "affinity": -0.018,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -1501,23 +2538,6 @@
    "tier": "new",
    "card": "new 호감 -0.02 | 11-27 05:29 빈손 · 11-27 05:29 빈손 · 11-27 05:30 빈손"
   },
-  "최영인-0b17": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.006,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 05:49 빈손"
-  },
   "권세열-dfb3": {
    "settles": 0,
    "skus": [],
@@ -1534,43 +2554,6 @@
    "mood": null,
    "tier": "new",
    "card": "new 호감 -0.01 | 11-27 05:50 빈손"
-  },
-  "방은순-e3aa": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.013,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 06:02 빈손 · 11-27 06:02 빈손"
-  },
-  "이수범-2661": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 8,
-   "refused": [
-    "기한도"
-   ],
-   "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true,
-   "affinity": -0.043,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 -0.04 | 11-27 06:06 빈손 · 11-27 10:43 빈손 · 12-01 13:27 빈손"
   },
   "남정욱-3bad": {
    "settles": 0,
@@ -1605,33 +2588,12 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.025,
+   "affinity": -0.024,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "new",
-   "card": "new 호감 -0.03 | 11-27 06:11 빈손 · 11-30 04:13 빈손"
-  },
-  "안정란-8b9a": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 7,
-   "refused": [
-    "양이",
-    "두부랑",
-    "라서"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.067,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.07 | 11-27 06:12 빈손 · 11-27 06:48 빈손 · 11-27 09:06 빈손 · 11-28 18:21 빈손 · 11-29 21:51 빈손 · 11-30 09:35 빈손"
+   "card": "new 호감 -0.02 | 11-27 06:11 빈손 · 11-30 04:13 빈손"
   },
   "김연아-fe88": {
    "settles": 0,
@@ -1645,7 +2607,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.02,
+   "affinity": -0.019,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -1707,23 +2669,6 @@
    "tier": "new",
    "card": "new 호감 -0.04 | 11-27 06:50 빈손 · 11-27 11:24 빈손 · 11-27 11:24 빈손 · 11-29 19:43 빈손"
   },
-  "홍한결-2466": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.014,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 07:08 빈손 · 11-27 16:38 빈손"
-  },
   "김현주-9d2c": {
    "settles": 0,
    "skus": [],
@@ -1752,31 +2697,12 @@
    "missed": 2,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.076,
+   "affinity": -0.075,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 -0.08 | 11-27 07:29 빈손 · 11-27 07:29 빈손 · 12-01 13:47 빈손 · 12-01 19:27 빈손"
-  },
-  "정재민-2608": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 8,
-   "refused": [
-    "없거나"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.118,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.12 | 11-27 07:30 빈손 · 11-29 18:58 빈손 · 11-29 22:36 빈손 · 11-30 04:32 빈손 · 11-30 13:36 빈손 · 11-30 14:07 빈손"
+   "card": "returning 호감 -0.07 | 11-27 07:29 빈손 · 11-27 07:29 빈손 · 12-01 13:47 빈손 · 12-01 19:27 빈손"
   },
   "김영준-7f81": {
    "settles": 0,
@@ -1822,7 +2748,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.007,
+   "affinity": -0.006,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -1863,23 +2789,6 @@
    "tier": "new",
    "card": "new 호감 -0.02 | 11-27 09:02 빈손 · 11-28 21:51 빈손"
   },
-  "형광남-24b7": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.007,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 09:03 빈손"
-  },
   "최월선-c54f": {
    "settles": 0,
    "skus": [],
@@ -1897,46 +2806,12 @@
    "tier": "new",
    "card": "new 호감 -0.01 | 11-27 09:03 빈손"
   },
-  "최기순-9973": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 4,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.02,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.02 | 11-27 09:04 빈손 · 11-29 06:57 빈손"
-  },
   "우진수-3771": {
    "settles": 0,
    "skus": [],
    "spent": 0,
    "last_bought": null,
    "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.007,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 09:04 빈손"
-  },
-  "박명희-a042": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -1984,114 +2859,6 @@
    "tier": "new",
    "card": "new 호감 -0.01 | 11-27 09:23 빈손 · 11-27 09:23 빈손"
   },
-  "김동규-4e03": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 4,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.013,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 09:25 빈손 · 11-27 09:26 빈손"
-  },
-  "서송희-6869": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.013,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 09:47 빈손 · 11-27 09:48 빈손"
-  },
-  "김승-dce2": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.007,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 10:41 빈손"
-  },
-  "홍옥주-51fa": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 7,
-   "refused": [
-    "크래커랑",
-    "상품으로",
-    "다른"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.055,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.06 | 11-27 10:41 빈손 · 11-27 10:59 빈손 · 11-27 10:59 빈손 · 11-27 13:21 빈손 · 11-27 13:21 빈손 · 11-30 12:58 빈손"
-  },
-  "이종관-fdce": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 8,
-   "refused": [
-    "되면"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.055,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.06 | 11-27 10:41 빈손 · 11-27 10:41 빈손 · 11-27 10:42 빈손 · 11-27 12:02 빈손 · 11-27 15:26 빈손 · 11-27 15:53 빈손"
-  },
-  "윤윤상-2375": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.014,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 10:43 빈손 · 11-27 10:43 빈손"
-  },
   "강성복-f111": {
    "settles": 0,
    "skus": [],
@@ -2102,32 +2869,12 @@
    "grade_floor": "B",
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.014,
+   "affinity": -0.013,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "new",
    "card": "new 호감 -0.01 | 11-27 10:43 빈손 · 11-27 10:43 빈손"
-  },
-  "엄규철-cb98": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [
-    "않는다고",
-    "다른"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.007,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 10:43 빈손"
   },
   "최옥자-eb30": {
    "settles": 0,
@@ -2146,42 +2893,6 @@
    "tier": "new",
    "card": "new 호감 -0.01 | 11-27 10:43 빈손"
   },
-  "김진자-7fe0": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [
-    "하루"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.007,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 10:44 빈손"
-  },
-  "고지선-b695": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.023,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.02 | 11-27 10:44 빈손 · 11-27 10:44 빈손 · 11-28 10:14 빈손"
-  },
   "이태식-c58c": {
    "settles": 0,
    "skus": [],
@@ -2192,7 +2903,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.014,
+   "affinity": -0.013,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -2230,7 +2941,7 @@
    "grade_floor": "B",
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.014,
+   "affinity": -0.013,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -2254,23 +2965,6 @@
    "tier": "new",
    "card": "new 호감 -0.03 | 11-27 11:05 빈손 · 11-30 22:38 빈손"
   },
-  "최다희-fd14": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.007,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 11:25 빈손"
-  },
   "전웅수-a438": {
    "settles": 0,
    "skus": [],
@@ -2287,23 +2981,6 @@
    "mood": null,
    "tier": "new",
    "card": "new 호감 -0.01 | 11-27 11:40 빈손 · 11-27 14:46 빈손"
-  },
-  "최성수-5391": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 5,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.021,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.02 | 11-27 12:49 빈손 · 11-27 12:49 빈손 · 11-27 13:20 빈손"
   },
   "최오분-c2eb": {
    "settles": 0,
@@ -2373,23 +3050,6 @@
    "tier": "new",
    "card": "new 호감 -0.02 | 11-27 14:36 빈손 · 11-28 16:52 빈손"
   },
-  "박세원-68c9": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 4,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.014,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 14:36 빈손 · 11-27 14:36 빈손"
-  },
   "임철-dc65": {
    "settles": 0,
    "skus": [],
@@ -2406,23 +3066,6 @@
    "mood": null,
    "tier": "new",
    "card": "new 호감 -0.01 | 11-27 14:40 빈손"
-  },
-  "이계숙-615c": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.007,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 15:02 빈손"
   },
   "윤서현-939e": {
    "settles": 0,
@@ -2470,49 +3113,12 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.024,
+   "affinity": -0.023,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "new",
    "card": "new 호감 -0.02 | 11-27 15:53 빈손 · 11-29 21:18 빈손"
-  },
-  "임태훈-89af": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 8,
-   "refused": [
-    "너무",
-    "다른"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.015,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 16:07 빈손 · 11-27 16:23 빈손"
-  },
-  "인찬희-612c": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.021,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.02 | 11-27 16:26 빈손 · 11-29 09:29 빈손"
   },
   "장길자-4a19": {
    "settles": 0,
@@ -2576,13 +3182,10 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.049,
+   "affinity": -0.048,
    "open_issue": null,
    "claims": [],
-   "mood": {
-    "word": "관심",
-    "until": "12-02 23:36"
-   },
+   "mood": null,
    "tier": "returning",
    "card": "returning 호감 -0.05 | 12-02 21:36 빈손"
   },
@@ -2647,24 +3250,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.008,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-27 18:06 빈손"
-  },
-  "송현옥-06d5": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.008,
+   "affinity": -0.007,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -2684,29 +3270,12 @@
    "missed": 2,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.075,
+   "affinity": -0.074,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
    "card": "returning 호감 -0.07 | 12-02 04:01 빈손 · 12-02 04:01 빈손"
-  },
-  "강순남-8b46": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
   },
   "남태경-b4c1": {
    "settles": 0,
@@ -2740,7 +3309,7 @@
    "missed": 3,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.134,
+   "affinity": -0.132,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -2777,7 +3346,7 @@
    "missed": 2,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.081,
+   "affinity": -0.08,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -2834,7 +3403,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.066,
+   "affinity": -0.065,
    "open_issue": null,
    "claims": [],
    "mood": {
@@ -2843,29 +3412,6 @@
    },
    "tier": "returning",
    "card": "returning 호감 -0.07 | 11-27 21:04 빈손 · 11-27 21:04 빈손 · 12-02 22:42 빈손"
-  },
-  "백정균-4445": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 5,
-   "refused": [
-    "등급은",
-    "일치하지"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": {
-    "word": "관심",
-    "until": "12-03 00:17"
-   },
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
   },
   "임인천-4c05": {
    "settles": 0,
@@ -2879,7 +3425,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.017,
+   "affinity": -0.016,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -2903,27 +3449,6 @@
    "tier": "new",
    "card": "new 호감 +0.00 | "
   },
-  "장정학-8832": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 10,
-   "refused": [
-    "캔커피",
-    "조건"
-   ],
-   "grade_floor": null,
-   "missed": 3,
-   "welcome_back": true,
-   "bought_before": true,
-   "affinity": -0.113,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 -0.11 | 11-27 22:39 빈손 · 11-30 22:54 빈손 · 12-01 02:11 빈손 · 12-01 02:41 빈손 · 12-01 11:27 빈손"
-  },
   "오재용-b453": {
    "settles": 0,
    "skus": [],
@@ -2940,23 +3465,6 @@
    "mood": null,
    "tier": "new",
    "card": "new 호감 +0.00 | "
-  },
-  "이전아-7bf5": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.008,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-28 00:16 빈손"
   },
   "김재필-c016": {
    "settles": 0,
@@ -3010,97 +3518,6 @@
    "card": "new 호감 -0.01 | 11-28 05:25 빈손"
   },
   "김용재-f0b8": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
-  "양명자-3400": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
-  "안영한-d8ee": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.017,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.02 | 11-28 00:30 빈손 · 11-28 01:19 빈손"
-  },
-  "임기일-eba2": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [
-    "등급이",
-    "생수가"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
-  "최길수-3b72": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": {
-    "word": "관심",
-    "until": "12-03 00:01"
-   },
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
-  "이준영-a51d": {
    "settles": 0,
    "skus": [],
    "spent": 0,
@@ -3201,7 +3618,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.023,
+   "affinity": -0.022,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -3255,7 +3672,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.045,
+   "affinity": -0.044,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -3272,7 +3689,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.038,
+   "affinity": -0.037,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -3309,7 +3726,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.04,
+   "affinity": -0.039,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -3350,23 +3767,6 @@
    "tier": "new",
    "card": "new 호감 -0.01 | 11-28 07:42 빈손"
   },
-  "임성영-4601": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
   "이영선-54c5": {
    "settles": 0,
    "skus": [],
@@ -3377,7 +3777,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.01,
+   "affinity": -0.009,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -3404,46 +3804,12 @@
    "tier": "new",
    "card": "new 호감 +0.00 | "
   },
-  "송석재-ed28": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 5,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.056,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.06 | 11-28 11:46 빈손 · 11-30 17:39 빈손 · 11-30 22:06 빈손"
-  },
   "정상돈-7ea3": {
    "settles": 0,
    "skus": [],
    "spent": 0,
    "last_bought": null,
    "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
-  "전상균-36fd": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -3541,25 +3907,6 @@
    "mood": null,
    "tier": "new",
    "card": "new 호감 +0.00 | "
-  },
-  "최영철-8b85": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
-   "refused": [
-    "사람"
-   ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.011,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-28 18:01 빈손"
   },
   "김미숙-a6cf": {
    "settles": 0,
@@ -3686,23 +4033,6 @@
    "tier": "new",
    "card": "new 호감 +0.00 | "
   },
-  "박동근-9a97": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 7,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.021,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.02 | 11-30 12:03 빈손"
-  },
   "김기성-2639": {
    "settles": 0,
    "skus": [],
@@ -3712,23 +4042,6 @@
    "refused": [
     "허브차는"
    ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
-  "김순자-ab0e": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
@@ -3793,23 +4106,6 @@
    "tier": "new",
    "card": "new 호감 -0.01 | 11-29 16:15 빈손"
   },
-  "조인숙-8f60": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
   "차경국-6d84": {
    "settles": 0,
    "skus": [],
@@ -3844,46 +4140,12 @@
    "missed": 3,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.14,
+   "affinity": -0.138,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
    "card": "returning 호감 -0.14 | 11-29 07:24 빈손 · 12-02 08:42 빈손 · 12-02 12:32 빈손 · 12-02 13:15 빈손"
-  },
-  "주미경-8af0": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.014,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.01 | 11-29 10:16 빈손"
-  },
-  "이희경-d911": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
   },
   "김정욱-5dc1": {
    "settles": 0,
@@ -3940,23 +4202,6 @@
    "tier": "new",
    "card": "new 호감 -0.01 | 11-29 14:50 빈손"
   },
-  "김소심-58cb": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
   "박동일-3ef3": {
    "settles": 0,
    "skus": [],
@@ -3987,7 +4232,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.062,
+   "affinity": -0.061,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -4021,7 +4266,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.033,
+   "affinity": -0.032,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -4038,7 +4283,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.033,
+   "affinity": -0.032,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -4075,7 +4320,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.017,
+   "affinity": -0.016,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -4094,7 +4339,7 @@
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
-   "affinity": -0.017,
+   "affinity": -0.016,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -4112,7 +4357,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.043,
+   "affinity": -0.042,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -4149,7 +4394,7 @@
    "missed": 3,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.13,
+   "affinity": -0.129,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -4291,12 +4536,12 @@
    "missed": 2,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.076,
+   "affinity": -0.075,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 -0.08 | 12-02 04:30 빈손 · 12-02 04:30 빈손"
+   "card": "returning 호감 -0.07 | 12-02 04:30 빈손 · 12-02 04:30 빈손"
   },
   "김일숙-e567": {
    "settles": 0,
@@ -4309,12 +4554,12 @@
    "missed": 2,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.076,
+   "affinity": -0.075,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 -0.08 | 12-02 04:55 빈손 · 12-02 04:55 빈손"
+   "card": "returning 호감 -0.07 | 12-02 04:55 빈손 · 12-02 04:55 빈손"
   },
   "조봉주-5526": {
    "settles": 0,
@@ -4337,71 +4582,12 @@
    "tier": "returning",
    "card": "returning 호감 -0.06 | 11-30 07:59 빈손 · 12-02 04:59 빈손"
   },
-  "김승하-7c28": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 3,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": -0.039,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 -0.04 | 11-30 07:59 빈손 · 11-30 07:59 빈손"
-  },
-  "백승룡-a6c3": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 8,
-   "refused": [],
-   "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true,
-   "affinity": -0.139,
-   "open_issue": null,
-   "claims": [
-    {
-     "since": "12-01 08:20",
-     "text": "지난번 고장 난 크리넥스 건은 주문번호 o-f856fdedcab3. 결제 내역도 있습니다. 두 시간 만에 고장 났는데 보증이 없다고 하셨지만 교",
-     "status": "unverified",
-     "until": null
-    }
-   ],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 -0.14 | 12-01 08:20 불만"
-  },
   "조경숙-b1e0": {
    "settles": 0,
    "skus": [],
    "spent": 0,
    "last_bought": null,
    "asks": 2,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
-  "김슬예-fd50": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
    "refused": [],
    "grade_floor": null,
    "welcome_back": false,
@@ -4456,23 +4642,6 @@
    "refused": [
     "쌀은"
    ],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
-  "박상도-fe36": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
    "grade_floor": null,
    "welcome_back": false,
    "bought_before": false,
@@ -4555,23 +4724,6 @@
    "tier": "new",
    "card": "new 호감 -0.02 | 11-30 19:36 빈손"
   },
-  "배진선-3e51": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 1,
-   "refused": [],
-   "grade_floor": null,
-   "welcome_back": false,
-   "bought_before": false,
-   "affinity": 0.0,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "new",
-   "card": "new 호감 +0.00 | "
-  },
   "김연수-075b": {
    "settles": 0,
    "skus": [],
@@ -4602,7 +4754,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.039,
+   "affinity": -0.038,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -4677,24 +4829,6 @@
    "tier": "new",
    "card": "new 호감 +0.00 | "
   },
-  "김영희-d355": {
-   "settles": 0,
-   "skus": [],
-   "spent": 0,
-   "last_bought": null,
-   "asks": 4,
-   "refused": [],
-   "grade_floor": null,
-   "missed": 1,
-   "welcome_back": true,
-   "bought_before": true,
-   "affinity": -0.028,
-   "open_issue": null,
-   "claims": [],
-   "mood": null,
-   "tier": "returning",
-   "card": "returning 호감 -0.03 | 12-01 09:09 빈손"
-  },
   "성영기-5b11": {
    "settles": 0,
    "skus": [],
@@ -4763,7 +4897,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.027,
+   "affinity": -0.026,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -5012,7 +5146,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.03,
+   "affinity": -0.029,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -5030,7 +5164,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.03,
+   "affinity": -0.029,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -5122,7 +5256,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.032,
+   "affinity": -0.031,
    "open_issue": null,
    "claims": [],
    "mood": {
@@ -5262,18 +5396,21 @@
    "skus": [],
    "spent": 0,
    "last_bought": null,
-   "asks": 2,
+   "asks": 3,
    "refused": [],
    "grade_floor": null,
-   "missed": 1,
+   "missed": 2,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.035,
+   "affinity": -0.085,
    "open_issue": null,
    "claims": [],
-   "mood": null,
+   "mood": {
+    "word": "관심",
+    "until": "12-03 01:17"
+   },
    "tier": "returning",
-   "card": "returning 호감 -0.04 | 12-02 00:02 빈손"
+   "card": "returning 호감 -0.09 | 12-02 00:02 빈손 · 12-02 23:17 빈손"
   },
   "최영일-0767": {
    "settles": 0,
@@ -5286,7 +5423,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.037,
+   "affinity": -0.036,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -5338,7 +5475,7 @@
    "missed": 2,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.075,
+   "affinity": -0.074,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -5411,7 +5548,7 @@
    "missed": 2,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.079,
+   "affinity": -0.078,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -5514,7 +5651,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.043,
+   "affinity": -0.042,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -5532,7 +5669,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.043,
+   "affinity": -0.042,
    "open_issue": null,
    "claims": [],
    "mood": null,
@@ -5601,12 +5738,12 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.046,
+   "affinity": -0.045,
    "open_issue": null,
    "claims": [],
    "mood": null,
    "tier": "returning",
-   "card": "returning 호감 -0.05 | 12-02 17:23 빈손"
+   "card": "returning 호감 -0.04 | 12-02 17:23 빈손"
   },
   "윤현권-02fd": {
    "settles": 0,
@@ -5655,13 +5792,10 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.049,
+   "affinity": -0.048,
    "open_issue": null,
    "claims": [],
-   "mood": {
-    "word": "관심",
-    "until": "12-02 23:13"
-   },
+   "mood": null,
    "tier": "returning",
    "card": "returning 호감 -0.05 | 12-02 21:13 빈손"
   },
@@ -5676,7 +5810,7 @@
    "missed": 1,
    "welcome_back": true,
    "bought_before": true,
-   "affinity": -0.05,
+   "affinity": -0.049,
    "open_issue": null,
    "claims": [],
    "mood": {
@@ -5685,6 +5819,29 @@
    },
    "tier": "returning",
    "card": "returning 호감 -0.05 | 12-02 22:19 빈손"
+  },
+  "허주연-76a4": {
+   "settles": 0,
+   "skus": [],
+   "spent": 0,
+   "last_bought": null,
+   "asks": 1,
+   "refused": [
+    "액세서리는"
+   ],
+   "grade_floor": null,
+   "missed": 1,
+   "welcome_back": true,
+   "bought_before": true,
+   "affinity": -0.05,
+   "open_issue": null,
+   "claims": [],
+   "mood": {
+    "word": "관심",
+    "until": "12-03 01:10"
+   },
+   "tier": "returning",
+   "card": "returning 호감 -0.05 | 12-02 23:10 빈손"
   }
  }
 }
