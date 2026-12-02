@@ -1425,19 +1425,6 @@ def run(now=None, ledger=None, catalog=None):
                                       "그다음 글 전문을 읽고 손님이 아직 찾는 경우에만 위 문장으로 답글(이미 샀거나 규격이 다르면 건너뜀)"))
     except (OSError, ValueError):
         pass
-    try:     # 12-01 owner (top-3 benchmark): 70% of market sales are A/B, C 8%; leaders open the card with B staples
-        desc = str(json.loads((R / "card.json").read_text(encoding="utf-8")).get("description") or "")
-        segs = re.findall(r"([^·.]+?)\s([ABC])등급\s?(\d+)원", desc.split(". ")[0])
-        prods = [(n.strip(), g, int(p)) for n, g, p in segs]
-        dup = [f"{n} {g}" for i, (n, g, _) in enumerate(prods) if any(n == m and g == h for m, h, _ in prods[:i])]
-        if prods and (prods[0][1] == "C" or dup):
-            out["problems"].append("카드 설명 첫 줄 수정(12-01 주인, 상위 3곳 벤치마킹): "
-                                   + (f"첫 상품이 C등급({prods[0][0]} C {prods[0][2]}원)으로 시작함; " if prods[0][1] == "C" else "")
-                                   + (f"같은 상품·등급이 두 번 나옴({', '.join(dup)}); " if dup else "")
-                                   + "시장 판매의 70%가 A·B등급이고 C는 8%. card_writer를 다시 forge할 것: 첫 줄은 쌀·계란·취나물처럼 많이 팔리는 상품의 B등급(없으면 A)으로 시작, "
-                                   "같은 상품·등급은 한 번만(가장 싼 가격), C등급은 뒤에 '떨이 · 남은 N시간'으로 따로 묶기. test.py에 지금 카드 문장으로 이 규칙을 assert")
-    except (OSError, ValueError):
-        pass
     try:     # 12-01 owner: inventory left at the close scores 0 -> taper buying, then sell down to the floor
         lim = json.loads((R / "owner_limits.json").read_text(encoding="utf-8"))
         end = time.mktime(time.strptime(lim.get("round_end_estimate") or "", "%Y-%m-%d %H:%M"))
@@ -1501,18 +1488,8 @@ def run(now=None, ledger=None, catalog=None):
         if hp:
             out["problems"].append("핵심 5개 가격을 같은 상품·등급의 시장 중간가로 맞출 것(원가 하한+3% 이상, 12-01 주인: 상위 3곳은 중간가의 1.00~1.10배로 팔고, 우리는 0.97배로 싸게 팔았는데도 판매가 1/10 — 손님은 가격보다 재고를 봄, 중간가 아래로 내리지 말 것): "
                                    + ", ".join(hp[:5]) + ". stock_and_price로 바로 반영")
-        card = json.loads((R / "card.json").read_text(encoding="utf-8"))
-        cat = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
-        rice = sorted((x for x in cat if x.get("sku") == "G08f8a849" and x.get("stock")), key=lambda x: x.get("price") or 10**9)
-        head = str(card.get("description") or "")[:60]
-        # 11-30 14:00: card_writer v16 writes "쌀 5kg C등급 8200원"; the old exact "쌀 5kg C 8200" never matched it
-        if rice and not re.search(rf"쌀 5kg {rice[0]['grade']}(?:등급)? {rice[0]['price']}", head):
-            out["problems"].append("카드 설명 첫 60자 안에 가장 싼 쌀 가격 '쌀 5kg " + str(rice[0]["grade"]) + "등급 " + str(rice[0]["price"]) + "원'이 없음(지금 비싼 A등급이 앞). "
-                                   "card_writer를 다시 forge할 것: 카드 headline은 DISCOUNT 다음에 SKU마다 지금 재고 중 가장 싼 등급 하나만(같은 SKU의 다른 등급은 뒤로), "
-                                   "순서는 ops/price_targets.json·harness_check restock의 hero(시장 이익 상위: 쌀 5kg → 크리넥스 → 둥굴레차) 먼저, 그다음 시장 중간가 이하 상품. "
-                                   "중간가 판정에 쓸 settle 표본이 없거나 적어도 hero는 빼지 말 것(ledger settle은 대부분 sealed라 sku·grade가 없음). 판매량 1위 lee-sungsoo 카드: "
-                                   "'지금 재고: 계란 C등급 3650원 · 둥굴레차 C등급 2090원 · 쌀 B등급 12310원 …'처럼 SKU당 최저가 하나. test.py에 쌀 A·B·C가 있을 때 첫 상품이 쌀 C 또는 B 최저가임을 assert")
-        hr = [r for r in out["restock"] if r.get("hero")]
+        # G-4 evaluates the published headline and clearance section under the Dec 1 owner policy.
+        hr = [r for r in out["restock"] if r.get("hero") and r.get("price_caps")]
         sw = supply_window(now, ledger)
         out["supply_window"] = sw
         if hr and sw:
@@ -1594,8 +1571,9 @@ def run(now=None, ledger=None, catalog=None):
         out["funnel"] = change_control.funnel(now, ledger, SHOP_URL)
         try:     # price history for scenario P-1 (one compact row per tick, last 2 days)
             ph = R / "ops" / "price_history.jsonl"
-            row = {"ts": now, "p": {f"{x['sku']}:{x.get('grade')}": x["price"] for x in json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items", [])
-                                    if isinstance(x.get("price"), int) and not x.get("time_sale")}}
+            rows = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
+            units = scenario_check._load("ops/shelf_units.json", {}).get("units") or {}
+            row = scenario_check.price_observation(now, rows, out["replies"].get("clock_skew_s"), units)
             keep = [l for l in (ph.read_text(encoding="utf-8").splitlines() if ph.exists() else [])
                     if now - json.loads(l).get("ts", 0) <= 172800]
             ph.write_text("\n".join(keep + [json.dumps(row, ensure_ascii=False)]) + "\n", encoding="utf-8")

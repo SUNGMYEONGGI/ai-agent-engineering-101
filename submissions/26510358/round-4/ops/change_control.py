@@ -41,6 +41,10 @@ CRITERIA_VERSIONS = {
        ("A-8", "A-9", "A-23", "A-24", "A-25", "B-8", "C-9", "D-15", "D-16", "F-2", "F-6", "F-7")},
     ("B-8", "audit"): 2,
     ("F-8", "audit"): 2,
+    ("G-4", "contract"): 2,
+    ("G-5", "contract"): 2,
+    ("P-1", "contract"): 2,
+    ("E-8", "contract"): 2,
 }
 
 
@@ -90,21 +94,34 @@ def failing(tool):
 
 
 # ---- 1. forge ---------------------------------------------------------------------------------------------------------
+def forge_retry_times(forges, scenarios, now):
+    """Earliest whole-second retry for each capped tool. Failed attempts also consume a slot."""
+    urgent = {r.get("tool") for r in scenarios if r.get("status") == "fail" and r.get("sev") == 1}
+    since = max(CONTROL_START, now - FORGE_WINDOW)
+    attempts = {}
+    for row in forges:
+        tool, ts = row.get("tool"), row.get("ts")
+        if tool and tool not in urgent and isinstance(ts, (int, float)) and since <= ts <= now:
+            attempts.setdefault(tool, []).append(ts)
+    return {tool: int(sorted(stamps)[-FORGE_MAX] + FORGE_WINDOW) + 1 for tool, stamps in attempts.items()
+            if len(stamps) >= FORGE_MAX}
+
+
 def forge_gate(tool, top_task, now=None):
     """None (allow) or why the forge is refused."""
     now = now or time.time()
-    fails = failing(tool)
-    sev1 = [r for r in fails if r.get("sev") == 1]
+    scenarios = _scenarios()
     named = tool in (top_task or "")[:200]
-    if not fails and not named:
+    if not named and not any(r.get("tool") == tool and r.get("status") == "fail" for r in scenarios):
         return (f"Blocked forge_tool {tool} (change control): no failed scenario names {tool} "
                 f"(ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it "
                 f"fixes a failed scenario of that tool. Work the [>] task.")
-    n = sum(1 for d in _rows("logs/forge.jsonl", max(now - FORGE_WINDOW, CONTROL_START)) if d.get("tool") == tool)
-    if n >= FORGE_MAX and not sev1:
-        return (f"Blocked forge_tool {tool} (change control): forged {n} times in 6 h (limit {FORGE_MAX}; only a "
-                f"failing sev-1 scenario lifts it). Each forge re-opens every buyer-facing behavior of the tool. "
-                f"Let the last version run; collect what still fails, then fix it all in one forge.")
+    forges = _rows("logs/forge.jsonl", max(now - FORGE_WINDOW, CONTROL_START))
+    retry_at = forge_retry_times(forges, scenarios, now).get(tool)
+    if retry_at:
+        retry = time.strftime("%m-%d %H:%M:%S", time.localtime(retry_at))
+        return (f"Blocked forge_tool {tool} (change control): limit {FORGE_MAX} attempts per 6 h. "
+                f"Next slot {retry} unless a measured severity-1 scenario fails. Continue an executable task.")
     return None
 
 
@@ -134,7 +151,11 @@ def regressions(results, now=None):
     base = R / "ops" / "tool_snapshots"
     if not base.exists():
         return out
-    cur = {(r["tool"], comparison_key(r)): r["status"] for r in results}
+    # These observations depend on a moving catalog or a ledger window. The G-5 replay separately
+    # runs the writer twice with the same fixture across forges to establish a code regression.
+    operational = {("G-4", "contract"), ("G-5", "contract"), ("P-1", "contract"), ("E-8", "contract")}
+    cur = {(r["tool"], comparison_key(r)): r["status"] for r in results
+           if (r["id"], r.get("kind")) not in operational}
     for tdir in base.iterdir():
         snaps = sorted(p for p in tdir.iterdir() if (p / "scenarios_before.json").exists())
         if not snaps:

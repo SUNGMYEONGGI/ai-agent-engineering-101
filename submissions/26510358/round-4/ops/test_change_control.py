@@ -52,6 +52,37 @@ class CriteriaVersionTest(unittest.TestCase):
         reg = control.regressions([{**passed[0], "status": "fail"}], self.now)
         self.assertEqual(reg[0]["broke"], ["B-8:conversation@2"])
 
+    def test_card_drift_never_rolls_back_but_fixture_regression_does(self):
+        d = self.root / "ops/tool_snapshots/card_writer/before"
+        d.mkdir(parents=True)
+        (d / "scenarios_before.json").write_text(json.dumps({"G-5:contract@2": "pass", "G-5:replay": "pass"}))
+        drift = row("G-5", "contract", "fail", tool="card_writer")
+        replay = row("G-5", "replay", "pass", tool="card_writer")
+        control.stamp_criteria([drift])
+        self.assertEqual(control.regressions([drift, replay], self.now), [])
+        replay["status"] = "fail"
+        self.assertEqual(control.regressions([drift, replay], self.now)[0]["broke"], ["G-5:replay"])
+
+    def test_retry_time_uses_same_window_attempts_and_s1_exception_as_forge_gate(self):
+        now = control.CONTROL_START + 3 * control.FORGE_WINDOW
+        (self.root / "logs").mkdir()
+        attempts = [{"tool": "writer", "ts": now - age, "passed": ok}
+                    for age, ok in [(1000, True), (300, False), (200, True), (control.FORGE_WINDOW + 1, True)]]
+        attempts.append({"tool": "pricer", "ts": now})
+        (self.root / "logs/forge.jsonl").write_text("\n".join(map(json.dumps, attempts)))
+        report = self.root / "ops/scenario_check.json"
+        report.write_text(json.dumps({"results": []}))
+        retry = now - 300 + control.FORGE_WINDOW + 1
+        self.assertEqual(control.forge_retry_times(attempts, [], now), {"writer": retry})
+        self.assertIn("Blocked", control.forge_gate("writer", "writer", retry - 1))
+        self.assertIsNone(control.forge_gate("writer", "writer", retry))
+        urgent = [{"tool": "writer", "status": "fail", "sev": 1}]
+        report.write_text(json.dumps({"results": urgent}))
+        self.assertEqual(control.forge_retry_times(attempts, urgent, now), {})
+        self.assertIsNone(control.forge_gate("writer", "writer", now))
+        early = [{"tool": "x", "ts": control.CONTROL_START - 1}, {"tool": "x", "ts": control.CONTROL_START}]
+        self.assertEqual(control.forge_retry_times(early, [], control.CONTROL_START), {})
+
 
 if __name__ == "__main__":
     unittest.main()

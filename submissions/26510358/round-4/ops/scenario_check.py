@@ -635,14 +635,23 @@ def d8_double_refund(ctx):
 def e8_expiry_cost(ctx):
     if not ctx["ledger"]:
         return skip("폐기·매출 원장 입력 없음")
-    exp = [e for e in ctx["ledger"] if e.get("kind") == "expire" and (e.get("data") or {}).get("shop") == "Hermes Shop"
-           and ctx["now"] - e["ts"] <= 86400]
-    cost = sum((e.get("data") or {}).get("cost") or 0 for e in exp)
-    rev = sum((e.get("data") or {}).get("amount") or 0 for e in ctx["ledger"] if e.get("kind") == "settle"
-              and (e.get("data") or {}).get("shop") == SHOP_URL and ctx["now"] - e["ts"] <= 86400)
-    if cost and cost > 0.05 * max(rev, 1):
-        return _fail(len(exp), f"[S E-8 stock_and_price] 24h 폐기 원가 {cost:,} = 매출 {rev:,}의 {cost * 100 // max(rev, 1)}%",
-                     "12시간 이내 식품은 타임세일로, 폐기 전에 원가라도 회수(상위 가게 폐기율: lee-sungsoo 64,812/1,761건)")
+    skew = (ctx.get("report", {}).get("replies") or {}).get("clock_skew_s") or 0
+    market_now = ctx["now"] - skew
+    events = [e for e in ctx["ledger"] if 0 <= market_now - e["ts"] <= 86400]
+    if not events:
+        return skip("최근 24시간 시장 원장 표본 없음")
+    exp = [e["data"] for e in events if e.get("kind") == "expire" and (e.get("data") or {}).get("shop") == "Hermes Shop"]
+    cost = sum(d.get("cost") or 0 for d in exp)
+    rev = sum((e.get("data") or {}).get("amount") or 0 for e in events if e.get("kind") == "settle"
+              and (e.get("data") or {}).get("shop") == SHOP_URL)
+    hours = (max(e["ts"] for e in events) - min(e["ts"] for e in events)) / 3600
+    metrics = {"observed_hours": round(hours, 1), "expiry_cost": cost, "settlement_amount": rev}
+    if cost and cost > 0.05 * rev:
+        share = f"매출 {rev:,}의 {100 * cost / rev:.1f}%" if rev else "관측 매출 0"
+        return {**_fail(len(exp), f"최근 24시간 중 관측 {hours:.1f}시간 폐기 원가 {cost:,} ({share})",
+                        "폐기된 SKU의 다음 매입 목표를 점검하고, 현재 남은 12시간 이내 식품은 허용 예산 안에서 타임세일 대상으로 확인."),
+                "metrics": metrics}
+    return {"status": "pass", "problem": False, "metrics": metrics}
 
 
 @check("E-12", "contract", "pay_guard", 4, problem=False)
@@ -664,23 +673,109 @@ def g3_card_buy_line(ctx):
 
 @check("G-4", "contract", "card_writer", 3)
 def g4_card_first_grade(ctx):
-    d = str(_load("card.json", {}).get("description") or "")
-    m = re.search(r"([ABC])등급", d)
-    if m and m.group(1) == "C":
-        return _fail(1, "[S G-4 card_writer] 카드 첫 상품이 C등급", d[:80])
+    card = _load("card.json", {})
+    opening = str(card.get("description") or "").split(". ")[0]
+    offers = list(re.finditer(r"(?:^|·)\s*([^·]+?)\s+([ABC])등급\s*([\d,]+)원", opening))
+    if not offers:
+        return skip("카드 첫 문장에 가격이 붙은 상품 없음")
+    # Use the assortment the writer actually saw. A later change of inventory belongs to G-5.
+    products = card.get("products")
+    if products is None:
+        products = [x for x in ctx["catalog"] if x.get("units")]
+    regular = any(p.get("grade") in ("A", "B") for p in products)
+    issues = []
+    if regular and offers[0][2] == "C":
+        issues.append("A/B 재고가 있는데 첫 상품이 C등급")
+    seen = set()
+    clearance = opening.find("떨이")
+    for i, offer in enumerate(offers):
+        name, grade = offer[1].strip(), offer[2]
+        key = (name, grade)
+        if key in seen:
+            issues.append(f"{name} {grade}등급 중복")
+        seen.add(key)
+        if grade == "C":
+            extra = opening[offer.end():offers[i + 1].start() if i + 1 < len(offers) else None]
+            if clearance < 0 or offer.start() < clearance or not re.search(r"(?:남은\s*[\d.]+\s*(?:시간|일)|[\d.]+\s*(?:시간|일)\s*남|기한 정보 없음)", extra):
+                issues.append(f"{name} C등급의 떨이 구분 또는 남은 기한 안내 누락")
+        elif 0 <= clearance < offer.start():
+            issues.append("A/B 상품이 떨이 구역에 표시됨")
+    if issues:
+        return _fail(len(issues), "카드 첫 상품·떨이 표시 확인", " / ".join(issues[:3]) +
+                     ". 인기 A/B를 먼저 소개하고 같은 상품·등급은 한 번만 표시. C만 있으면 떨이와 남은 기한을 안내. "
+                     "진열을 갱신한 뒤 card_writer를 실행해 다시 확인.")
 
 
 @check("G-5", "contract", "card_writer", 3)
 def g5_card_prices(ctx):
-    d = str(_load("card.json", {}).get("description") or "")
-    have = {(x.get("grade"), x.get("price")) for x in ctx["catalog"] if x.get("units")}
+    card = _load("card.json", {})
+    products = card.get("products")
+    if not isinstance(products, list):
+        return skip("카드에 SKU별 상품 목록이 없어 게시 가격 비교 불가")
+    current = defaultdict(set)
+    for x in ctx["catalog"]:
+        if x.get("units"):
+            current[x.get("sku"), x.get("grade")].add(x.get("price"))
     bad = []
-    for name, g, p in re.findall(r"([가-힣A-Za-z0-9 &]{2,20}?)\s([ABC])등급\s([\d,]+)원", d):
-        if (g, int(p.replace(",", ""))) not in have:
-            bad.append(f"{name.strip()[:10]} {g} {p}")
+    for p in products:
+        prices = current.get((p.get("sku"), p.get("grade")), set())
+        if p.get("price") not in prices:
+            latest = "/".join(str(n) for n in sorted(prices)) or "진열 없음"
+            bad.append(f"{p.get('name', '')[:15]} {p.get('grade')} {p.get('price')} → {latest}")
+    description = str(card.get("description") or "")
+    for label, grade, amount in re.findall(r"(?:^|·)\s*([^·\n]+?)\s+([ABC])등급\s+([\d,]+)원", description):
+        words = re.findall(r"[가-힣A-Za-z0-9]+", label.lower())
+        matches = [p for p in products if p.get("grade") == grade and
+                   all(word in re.sub(r"\s+", "", str(p.get("name", "")).lower()) for word in words)]
+        if matches and int(amount.replace(",", "")) not in {p.get("price") for p in matches}:
+            bad.append(f"카드 설명 {label} {grade} {amount}, 카드 상품 목록과 불일치")
     if bad:
-        return _fail(len(bad), f"[S G-5 card_writer] 카드 가격 {len(bad)}개가 지금 카탈로그와 다름",
-                     "손님은 카드 가격을 인용해 묻고 결제서와 대조함(B-6). 카탈로그가 바뀌면 카드도. 예: " + ", ".join(bad[:4]))
+        return _fail(len(bad), f"게시 카드와 상품 가격·재고가 다른 항목 {len(bad)}개, card_writer 실행 후 재확인",
+                     "stock_and_price가 진열을 마친 뒤 card_writer로 카드를 갱신. " + " | ".join(bad[:4]))
+
+
+def _card_price_probe(logic):
+    """Exercise the shop writer with two successive catalogs in the isolated fixture process."""
+    sys.path.insert(0, str(R.parents[2] / "scripts/round4"))
+    from forge_runner import guard
+    guard({"write": ["tmp/test"]}, Path.cwd(), signer=None)
+    spec = importlib.util.spec_from_file_location("_card_writer_fixture", logic)
+    writer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(writer)
+    kit = type("Kit", (), {"name": "Hermes Shop", "testing": True})()
+    base = Path("tmp/test")
+    base.mkdir(parents=True, exist_ok=True)
+    catalog, output = base / "catalog.json", base / "card.json"
+    items = [{"sku": "tea", "name": "동서 둥굴레차 50T", "grade": "B", "units": ["u-tea"], "price": 2503}]
+    inv = [{"unit": "u-" + x["sku"], "sku": x["sku"], "grade": "B", "kind": "food", "expires_at": 188000}
+           for x in items]
+    args = {"now": 100000, "catalog_path": str(catalog), "card_path": str(output),
+            "forum_state_path": str(base / "forum.json"), "forum_fixture": [],
+            "ledger_fixture": [{"ts": 99999, "kind": "settle", "data": {"sku": "tea", "grade": "B", "amount": 2600}}],
+            "inventory_fixture": {"units": inv}}
+    for price in (2503, 2538):
+        items[0]["price"] = price
+        catalog.write_text(json.dumps({"items": items}))
+        result = writer.run(args, kit)
+        if not result.get("ok"):
+            return "카드 생성 오류 " + str(result.get("error"))[:100]
+        card = json.loads(output.read_text())
+        quotes = [p.get("price") for p in card.get("products", []) if (p.get("sku"), p.get("grade")) == ("tea", "B")]
+        match = re.search(r"둥굴레차[^·\n]{0,25}?B\s*등급\s*([\d,]+)\s*(?:원|크레딧|credits?)", str(card.get("description", "")))
+        if quotes != [price] or not match or int(match[1].replace(",", "")) != price:
+            return f"둥굴레차 B 기대 {price}, 카드 상품 {quotes}, 설명 {match[1] if match else '표시 없음'}"
+    return None
+
+
+@check("G-5", "replay", "card_writer", 3)
+def g5_card_replay(ctx):
+    with tempfile.TemporaryDirectory() as work:
+        proc = subprocess.run([sys.executable, "-IB", str(Path(__file__).resolve()), "--card-price-probe",
+                               str(R / "tools/card_writer/logic.py")], cwd=work, env={"PATH": os.defpath},
+                              capture_output=True, text=True, timeout=20, check=True)
+    error = json.loads(proc.stdout)
+    if error:
+        return _fail(1, "같은 재고에서 가격을 바꾸고 카드를 다시 생성해도 현재가 표시 실패", error)
 
 
 @check("G-7", "contract", "goal(app_say)", 4)
@@ -692,26 +787,75 @@ def g7_owner_proposal(ctx):
                      "보증 0시간일 때 판 고장품(D-4) 같은 돈 문제는 REVIEW에서 app_say '[제안] 1) 일회성 보상 2) 보류'를 1건 보낼 것")
 
 
+def price_observation(now, items, skew, shelf_units):
+    """Keep the facts known at this tick. A later catalog cannot establish an earlier exception."""
+    prices, terms = {}, {}
+    for item in items:
+        units = item.get("units") or []
+        if not units or type(item.get("price")) is not int or not item.get("sku") or not item.get("grade"):
+            continue
+        key = f"{item['sku']}:{item['grade']}"
+        prices[key] = item["price"]
+        first = shelf_units.get(units[0]) or {}
+        cost = first.get("cost")
+        expires = item.get("expires_at") or first.get("expires_at")
+        terms[key] = {"unit": units[0], "floor": _handler_floor(cost) if type(cost) in (int, float) and cost > 0 else None,
+                      "sale": bool(item.get("time_sale")), "durable": first.get("kind") == "goods" and not expires,
+                      "expires_at": expires + skew if type(expires) in (int, float) and isinstance(skew, (float, int)) else None,
+                      "changed_at": item["price_changed_at"] + skew if isinstance(item.get("price_changed_at"), (float, int))
+                                    and isinstance(skew, (float, int)) else None}
+    return {"ts": now, "p": prices, "terms": terms}
+
+
 @check("P-1", "contract", "stock_and_price", 2)
 def p1_price_churn(ctx):
-    """12-02 16:50 change control: a listed price changes at most once an hour and by 2% or more."""
-    rows = [d for d in _jsonl("ops/price_history.jsonl", ctx["now"], 1)]
-    if len(rows) < 3:
-        return None
-    rows.sort(key=lambda d: d["ts"])
-    bad = []
-    for k in rows[-1]["p"]:
-        seq = [d["p"][k] for d in rows if k in d["p"]]
-        ch = [(a, b) for a, b in zip(seq, seq[1:]) if a != b]
-        small = [(a, b) for a, b in ch if abs(b - a) < 0.02 * a]
-        if len(ch) > 1 or small:
-            bad.append(f"{k} " + "→".join(str(x) for x in [seq[0]] + [b for _, b in ch]))
+    now = ctx["now"]
+    rows = sorted((r for r in _jsonl("ops/price_history.jsonl", now, 2) if r["ts"] <= now), key=lambda r: r["ts"])
+    if len(rows) < 2:
+        return skip("가격 이력 두 시점 필요")
+    bad, last_change = {}, {}
+    checked = unknown = exempt = 0
+    for before, after in zip(rows, rows[1:]):
+        for key in before["p"].keys() | after["p"].keys():
+            old, new = before["p"].get(key), after["p"].get(key)
+            previous, current = before.get("terms", {}).get(key), after.get("terms", {}).get(key)
+            if None in (old, new) or not previous or not current or previous["unit"] != current["unit"]:
+                if old != new and None not in (old, new) and after["ts"] >= now - 3600:
+                    unknown += 1
+                last_change.pop(key, None)
+                continue
+            if old == new:
+                checked += after["ts"] >= now - 3600
+                continue
+            changed = current["changed_at"]
+            at = changed if changed is not None and before["ts"] - 3 <= changed <= after["ts"] + 3 else after["ts"]
+            recent = now - 3600 <= at <= now + 3
+            expires, floor = current["expires_at"], current["floor"]
+            if current["sale"] or previous["sale"] or (expires is not None and 0 < expires - at <= 43200) or (
+                    floor is not None and old < floor <= new):
+                exempt += recent
+                last_change.pop(key, None)
+                continue
+            if (expires is None and not current.get("durable")) or (floor is None and new > old):
+                unknown += recent
+                last_change.pop(key, None)
+                continue
+            checked += recent
+            # If a price lacks an exact change timestamp, use the widest possible separation.
+            earliest_prior = last_change.get(key)
+            too_soon = earliest_prior is not None and at - earliest_prior < 3600
+            if recent and (too_soon or abs(new - old) * 100 < 2 * old):
+                bad[key] = f"{key} {old}→{new}"
+            last_change[key] = changed if changed == at else before["ts"]
+    metrics = {"compared_pairs": checked, "exempt_changes": exempt, "unverified_changes": unknown}
     if bad:
-        return _fail(len(bad), f"가격이 1시간에 2번 넘게 또는 2% 미만으로 바뀐 상품 {len(bad)}개",
-                     "손님은 견적·게시가와 결제서를 대조함(B-5·B-6). stock_and_price를 forge: 카탈로그 행에 price_set_at을 두고, 새 값은 "
-                     "|새-현재| >= 현재의 2% 이고 price_set_at이 60분 넘게 지났을 때만 적용(타임세일·12시간 내 만료·하한 미만 교정은 예외). "
-                     "test.py '# scenario P-1': 30분 전에 바뀐 행에 3% 다른 목표 → 가격 그대로, 90분 전 행에 1% 다른 목표 → 그대로, 90분 전 행에 3% → 적용. 예: "
-                     + " | ".join(bad[:4]))
+        return {**_fail(len(bad), f"예외가 아닌 가격 변경 중 60분 안 재변경 또는 2% 미만 {len(bad)}개",
+                        "stock_and_price의 기존 price_changed_at 기준으로 일반 가격 변경은 60분 이상·2% 이상일 때 적용. "
+                        "타임세일·12시간 내 만료·하한 미만 가격 교정은 예외. 예: " + " | ".join(list(bad.values())[:4])),
+                "metrics": metrics}
+    if unknown or not (checked or exempt):
+        return {**skip("비교 가능한 연속 가격 이력이 부족하거나 변경 당시 유닛·기한·원가 미확인"), "metrics": metrics}
+    return {"status": "pass", "problem": False, "metrics": metrics}
 
 
 @check("M-1", "contract", "memory", 3)
@@ -910,7 +1054,7 @@ def run(now=None, ledger=(), report=None):
 
 
 def problems(results):
-    """One problem per tool, so one forge fixes every failed scenario of that tool. '[S<sev> <tool>]' first: the status tool
+    """Group evidence by tool and lead with the highest-priority reproducible failure. '[S<sev> <tool>]' first: the status tool
     shows 110 chars and ops/task_priority.json ranks '[S1 '/'[S2 ' above restock."""
     by = defaultdict(list)
     for r in results:
@@ -921,12 +1065,13 @@ def problems(results):
         rs.sort(key=lambda r: (r["sev"], r.get("kind") != "conversation", r["id"]))
         head = rs[0]
         txt = f"[S{head['sev']} {tool}] {head['id']} {head['action']}"
+        if tool == "a2a_handler":
+            txt += " / 첫 재현 실패와 같은 원인부터 한 묶음씩 수정하고 기존에 통과한 전체 진열·대화 재생 유지."
+            if head["id"] in {"A-28", "A-27", "C-12"}:
+                txt += " 포장 거절 A-28·A-27·C-12와 대조 A-26, 두부·계란을 거절하고 시금치를 사는 요청도 시험."
         if len(rs) > 1:
             txt += f" (+{len(rs) - 1}: " + ", ".join(r["id"] for r in rs[1:]) + ")"
         txt += " :: " + " // ".join(f"{r['id']} {r['action']}: {r.get('detail', '')}"[:900 if r is head else 420] for r in rs)
-        if tool == "a2a_handler":
-            txt += (" // 한 번의 forge로 전부 고칠 것. 하네스가 forge 때 진열품 문의와 REPLAY 손님 문장을 새 logic.py로 다시 돌려, 지금 통과하는 것이 "
-                    "하나라도 깨지면 forge를 막음(ops/shelf_probe.py regressions)")
         out.append(txt)
     return out
 
@@ -941,6 +1086,9 @@ def write(results, now=None):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--card-price-probe":
+        print(json.dumps(_card_price_probe(sys.argv[2]), ensure_ascii=False))
+        sys.exit(0)
     res = run_all(report=_load("harness_check.json", {}))
     print(dict(Counter(r["status"] for r in res)))
     for r in res:
