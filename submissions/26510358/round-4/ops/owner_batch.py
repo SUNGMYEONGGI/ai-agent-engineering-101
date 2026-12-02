@@ -17,6 +17,7 @@ from pathlib import Path
 R = Path(__file__).resolve().parent.parent
 LOG = R / "ops" / "change_log.jsonl"
 OWNER_PATHS = ["agent.json", "ops/harness_check.py", "ops/scenario_check.py", "ops/change_control.py",
+               "ops/customer_scenarios.py", "ops/pack_scenarios.py", "ops/visit_outcomes.py", "ops/scenarios.md",
                "ops/hermes_loop.py", "ops/llm_shim.py", "ops/goal_patches.json", "ops/task_priority.json",
                "ops/shelf_probe.py", "ops/owner_desk.py"]
 
