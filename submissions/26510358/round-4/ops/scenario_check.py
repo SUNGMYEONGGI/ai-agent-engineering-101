@@ -14,6 +14,8 @@ import re
 import sys
 import time
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
+from statistics import median
 
 R = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(R / "ops"))
@@ -227,12 +229,19 @@ def _customers(now, hours):
                     r = json.loads(line)
                 except ValueError:
                     continue
-                if now - float(r.get("at") or 0) > hours * 3600:
+                if not isinstance(r, dict):
                     continue
-                co = [_jwt(c.get("checkout_jwt", "")) for c in ((r.get("response_data") or {}).get("checkouts") or [])
-                      if isinstance(c, dict)]
-                out.append({"at": float(r["at"]), "buyer": r.get("claimed_from"), "text": str(r.get("text") or ""),
-                            "reply": str(r.get("reply") or ""), "co": [c for c in co if c]})
+                try:
+                    at = float(r.get("at") or r.get("ts") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if not 0 <= now - at <= hours * 3600:
+                    continue
+                from harness_check import reply_of
+                reply, checkouts = reply_of(r)
+                co = [_jwt(c.get("checkout_jwt", "")) for c in checkouts if isinstance(c, dict)]
+                out.append({"at": at, "buyer": r.get("claimed_from"), "text": str(r.get("text") or r.get("them") or ""),
+                            "reply": reply, "co": [c for c in co if c]})
     except OSError:
         pass
     return out
@@ -653,11 +662,70 @@ def i7_notes_blockers(ctx):
                      "이런 줄이 12-01 보증을 2.7시간 멈춤. 지우거나 '다음: <도구 호출>'로. 예: " + " | ".join(l[:50] for l in bad[:3]))
 
 
-@check("I-11", "loop", "harness", 4, problem=False)
+def traffic_sample(rows, now):
+    """Use only buyer messages in the returned market sample, for all shops over the same interval."""
+    if not isinstance(rows, list):
+        return {}
+    counts = Counter(r["to"] for r in rows if isinstance(r, dict) and r.get("from_role") == "buyer"
+                     and isinstance(r.get("to"), str) and r["to"]
+                     and isinstance(r.get("ts"), (int, float)) and 0 <= now - r["ts"] <= 3600)
+    if not counts:
+        return {}
+    leaders = sorted(counts.values(), reverse=True)[:3]
+    return {"ours": counts["Hermes Shop"], "top_median": median(leaders), "sample": sum(counts.values()),
+            "shops": len(counts), "observed_at": now}
+
+
+def skip(detail):
+    return {"status": "skip", "problem": False, "detail": detail}
+
+
+@check("I-11", "loop", "harness", 4)
 def i11_traffic(ctx):
     t = ctx["report"].get("traffic") or {}
-    if t and t.get("ours", 0) * 5 < t.get("top_median", 0):
-        return _fail(1, f"[S I-11] 문의 유입 우리 {t['ours']} vs 상위 중간 {t['top_median']}", "")
+    if (not t.get("sample") or t.get("shops", 0) < 3
+            or not 0 <= ctx["now"] - t.get("observed_at", 0) <= 1200):
+        return skip("최근 시장 문의 비교 표본 부족 또는 만료")
+    detail = f"최근 1시간 조회 표본 {t['sample']}건, 우리 {t['ours']}건, 문의 상위 3곳 중앙값 {t['top_median']:g}건"
+    if t["ours"] * 5 < t["top_median"]:
+        return _fail(1, "문의 유입이 상위 중앙값의 1/5 미만. 찾는 상품과 실제 진열이 일치하는지 확인", detail)
+    return {"status": "pass", "problem": False, "detail": detail}
+
+
+SUPPORT = re.compile(r"재발급|다시.{0,12}발급|서명.{0,20}(?:실패|거절|안 맞|맞지|불일치|오류)|"
+                     r"환불.{0,6}(?:해 ?주|요청|못 받)|결제.{0,12}(?:두 번|거절됐|실패했)")
+SHOPPING = re.compile(r"찾[고습아는]|필요|재고|사려고|사러|구매하고|있나요|있습니까")
+KST = timezone(timedelta(hours=9))
+
+
+@check("F-8", "audit", "customer_memory", 4, problem=False)
+def return_visits(ctx):
+    # First inquiry of each KST day defines its purpose. Count buyers and return days separately.
+    first = {}
+    for r in ctx["cust"](24 * 7):
+        buyer = r["buyer"]
+        if not re.search(r"-[0-9a-f]{4}$", buyer or "") or not r["text"].strip():
+            continue
+        day = datetime.fromtimestamp(r["at"], KST).date()
+        key = (buyer, day)
+        if key not in first or r["at"] < first[key]["at"]:
+            first[key] = r
+    if not first:
+        return skip("최근 7일 손님 문의 없음")
+    seen, returning = set(), set()
+    purposes = Counter()
+    for (buyer, day), r in sorted(first.items()):
+        if buyer in seen:
+            returning.add(buyer)
+            purpose = "support" if SUPPORT.search(r["text"]) else "shopping" if SHOPPING.search(r["text"]) else "unknown"
+            purposes[purpose] += 1
+        seen.add(buyer)
+    metrics = {"unique_buyers": len(seen), "market_households": 500, "return_buyers": len(returning),
+               "return_days": sum(purposes.values()), "support": purposes["support"],
+               "shopping": purposes["shopping"], "unknown": purposes["unknown"]}
+    return {"status": "pass", "problem": False, "metrics": metrics,
+            "detail": f"7일 문의 {len(seen)}/500명, 다른 날 재문의 {len(returning)}명. 재문의일 첫 문장 기준 "
+                      f"구매 문의 {purposes['shopping']}, 문제 해결 {purposes['support']}, 불명 {purposes['unknown']}일"}
 
 
 def run_all(now=None, ledger=(), report=None):
@@ -688,7 +756,8 @@ def run_all(now=None, ledger=(), report=None):
         row = {"id": sid, "kind": kind, "tool": tool, "sev": sev, "status": "fail" if r else "pass", "problem": bool(r) and prob}
         if r:
             row.update({k: v for k, v in r.items() if k not in ("id", "tool")})
-            row["action"] = re.sub(r"^\[S [^\]]*\]", "", row.get("action") or "").strip()
+            if row["status"] == "fail":
+                row["action"] = re.sub(r"^\[S [^\]]*\]", "", row.get("action") or "").strip()
         out.append(row)
     out += replay_checks(now)
     out.sort(key=lambda r: (r["status"] != "fail", r["sev"], r["id"]))

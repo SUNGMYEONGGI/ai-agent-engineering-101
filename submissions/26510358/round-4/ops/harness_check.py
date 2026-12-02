@@ -1564,6 +1564,10 @@ def run(now=None, ledger=None, catalog=None):
             ph.write_text("\n".join(keep + [json.dumps(row, ensure_ascii=False)]) + "\n", encoding="utf-8")
         except (OSError, ValueError):
             pass
+        try:
+            out["traffic"] = scenario_check.traffic_sample(get("/api/talks?limit=500"), now)
+        except (OSError, ValueError):
+            out["traffic"] = {}
         res = scenario_check.run_all(now, ledger, out)
         scenario_check.write(res, now)
         out["scenarios"] = {"summary": dict(Counter(r["status"] for r in res)),
