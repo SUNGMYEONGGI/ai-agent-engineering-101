@@ -1,5 +1,11 @@
 [
  {
+  "match": "보증 blocker 해제",
+  "rank": -2,
+  "label": "owner: warranty 24h",
+  "why": "12-02 10:55 owner: 12-01 20:20 order said warranty before every other problem; restock (-1) held [>] so the churn guard blocked stock_and_price forges (11:20)"
+ },
+ {
   "match": "늘 갖출 것",
   "rank": -1,
   "label": "owner: restock",
