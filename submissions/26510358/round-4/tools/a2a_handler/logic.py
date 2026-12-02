@@ -398,8 +398,8 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
   if low is not None and p<low and not sale:
    reserved_loss=0
    for r in res:
-    if not isinstance(r,dict) or r.get('active') is not True or r.get('day')!=day or type(r.get('loss')) is not int:continue
-    if r.get('unit')==uid and r.get('sku')==u.get('sku'):reserved_loss+=max(0,r['loss'])
+    if not isinstance(r,dict) or r.get('active') is False or r.get('day')!=day or type(r.get('loss')) is not int:continue
+    if r.get('sku')==u.get('sku'):reserved_loss+=max(0,r['loss'])
    cost=u.get('cost')
    if type(cost) not in (int,float) or cost<=0 or reserved_loss < max(0,cost-(p-p//100-210)):continue
   y=dict(x);y['regular_discount']=False

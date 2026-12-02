@@ -108,6 +108,12 @@ def test(run,k):
  rows=[{'day':day,'unit':'u-loss-sum','sku':'G001','active':True,'loss':n} for n in (1186,245)]
  call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=rows)
  denied=call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=rows[:1]);assert '오늘은 이 가격에 팔 수 없습니다' in denied['reply']
+ # H-1: 오늘 같은 SKU에 예약된 손실은 여러 단위에 걸쳐 합산한다.
+ cross=[dict(rows[0],unit='u-other'),rows[1]]
+ call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=cross)
+ implicit=[{k:v for k,v in row.items() if k!='active'} for row in rows]
+ call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=implicit)
+ call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=[implicit[0],dict(implicit[1],active=False)])
  items[0]['price']=7340;save()
  items[0]['units'].append('excluded');save();call('계란 B등급',[],fresh_inventory_fixture={'units':[bad]})
  reserve={'day':time.strftime('%Y-%m-%d',time.gmtime(now+32400)),'unit':'excluded','sku':'G001','grade':'B','active':True,'loss':1500,'price':7340};assert call('계란 B등급',['G001'],fresh_inventory_fixture={'units':[bad]},loss_fixture=[reserve],profile_fixture={'bought_before':True})['data']['price']==7340
