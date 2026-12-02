@@ -26,6 +26,7 @@ import json
 import re
 import shutil
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 R = Path(__file__).resolve().parent.parent
@@ -239,12 +240,13 @@ def gate(move, top_task="", now=None):
 
 
 # ---- funnel computed by code (replaces the agent's FUNNEL / WANTED lines) --------------------------------------------
-def funnel(now, ledger, shop_url):
-    hour = [e for e in ledger if now - e.get("ts", 0) <= 3600]
+def funnel(now, ledger, shop_url, skew=0):
+    hour = [e for e in ledger if 0 <= now - (e["ts"] + skew) <= 3600]
     m = sum(1 for e in hour if e.get("kind") == "settle")
     s = sum(1 for e in hour if e.get("kind") == "settle" and (e.get("data") or {}).get("shop") == shop_url)
-    day0 = time.mktime(time.strptime(time.strftime("%Y-%m-%d", time.localtime(now)), "%Y-%m-%d"))
-    today = sum(1 for e in ledger if e.get("kind") == "settle" and e.get("ts", 0) >= day0
+    kst = timezone(timedelta(hours=9))
+    day0 = datetime.fromtimestamp(now, kst).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    today = sum(1 for e in ledger if e.get("kind") == "settle" and day0 <= e["ts"] + skew <= now
                 and (e.get("data") or {}).get("shop") == shop_url)
     i = c = 0
     for d in _rows("customers.jsonl", now - 3600):

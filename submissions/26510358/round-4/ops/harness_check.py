@@ -45,20 +45,31 @@ def get(path):
         return json.loads(r.read())
 
 
-def ledger_since(seconds, now):
-    """Ledger entries of the last `seconds`, paged forward (one call returns at most 500)."""
-    last = get("/api/ledger?after=-1")
-    seq = (last[-1]["seq"] if last else 0) - 7000
-    out = []
-    for _ in range(30):
-        page = get(f"/api/ledger?after={max(seq, 0)}")
-        if not page:
+def ledger_since(seconds, now, fetch=None):
+    """Read through the time boundary at a fixed market head, even on a busy day."""
+    fetch = fetch or get
+    head = fetch("/api/ledger?after=-1")
+    if not head:
+        return []
+    end = head[-1]["seq"]
+    chunks = []
+    cutoff = now - seconds
+    while end > 0:
+        start = max(0, end - 500)
+        cursor = start
+        chunk = []
+        while cursor < end:
+            page = fetch(f"/api/ledger?after={cursor}")
+            rows = [event for event in page if event["seq"] <= end]
+            if not rows or any(event["seq"] != cursor + n for n, event in enumerate(rows, 1)):
+                raise ValueError(f"공개 원장 구간 누락 (seq {cursor + 1})")
+            chunk.extend(rows)
+            cursor = rows[-1]["seq"]
+        chunks.append([event for event in chunk if event["ts"] >= cutoff])
+        if chunk[0]["ts"] < cutoff:
             break
-        out += [e for e in page if now - e.get("ts", 0) <= seconds]
-        seq = page[-1]["seq"]
-        if len(page) < 50:
-            break
-    return out
+        end = start
+    return [event for chunk in reversed(chunks) for event in chunk]
 
 
 def jwt_body(tok):
@@ -130,12 +141,13 @@ def tokens_today(now):
     return {"used": used, "cap": cap, "pct": round(100 * used / cap) if cap else None}
 
 
-def replies(now, ledger, held=()):
+def replies(now, ledger, held=(), skew=None):
     """Only replies written after a2a_handler's latest forge count as problems (older ones were made by code that no
     longer runs; they show up as before_forge so the agent can judge its fix, without holding it in WORK MODE)."""
     since = max(now - 7200, handler_forged_at())
     old = sum(1 for r in lines(R / "customers.jsonl") if now - 7200 < (r.get("at") or r.get("ts") or 0) <= since)
-    gone, skew = {}, clock_skew()
+    gone = {}
+    skew = clock_skew() if skew is None else skew
     for e in ledger:
         d = e.get("data") or {}
         if e.get("kind") == "settle" and d.get("shop") == SHOP_URL and d.get("unit"):
@@ -1174,10 +1186,11 @@ def time_sale_blocked(now):
 
 def run(now=None, ledger=None, catalog=None):
     now = now or time.time()
-    ledger = ledger if ledger is not None else ledger_since(86400, now)
+    skew = clock_skew()
+    ledger = ledger if ledger is not None else ledger_since(86400, now - skew)
     catalog = catalog if catalog is not None else get("/api/catalog")
     held = stocked_names(catalog) if catalog else []
-    out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "replies": replies(now, ledger, held),
+    out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "replies": replies(now, ledger, held, skew),
            "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog),
            "tokens": tokens_today(now), "shelf": shelf(now, ledger),
            "notes": notes_health(), "learning": learning(), "tool_use": tool_use()}
@@ -1586,7 +1599,7 @@ def run(now=None, ledger=None, catalog=None):
         importlib.reload(scenario_check)
         import change_control
         importlib.reload(change_control)
-        out["funnel"] = change_control.funnel(now, ledger, SHOP_URL)
+        out["funnel"] = change_control.funnel(now, ledger, SHOP_URL, skew=skew)
         try:     # price history for scenario P-1 (one compact row per tick, last 2 days)
             ph = R / "ops" / "price_history.jsonl"
             rows = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
