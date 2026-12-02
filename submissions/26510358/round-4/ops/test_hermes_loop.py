@@ -109,3 +109,71 @@ assert h.rereads(rd, [{"tool": "warranty_refund", "passed": True, "ts": T}]) == 
 rp = h.reprompt(body, step, "Blocked recall")
 assert rp["messages"][-2]["role"] == "assistant" and '"executed": false' in rp["messages"][-1]["content"]
 print("ok")
+
+# After the required status, give a measured buyer-blocking failure a bounded repair turn.
+with tempfile.TemporaryDirectory() as d:
+    from unittest.mock import patch
+    import time
+
+    root = Path(d)
+    (root / "ops").mkdir()
+    (root / "logs").mkdir()
+    task = "[S1 a2a_handler] B-19 선택된 결제서로 살 수 없음"
+    h.save_state(root, {"items": {"i": {"text": task, "status": "in_progress"}}})
+    scenario = {"id": "B-19", "tool": "a2a_handler", "kind": "conversation", "sev": 1, "status": "fail",
+                "metrics": {"payable_selected_units": 0}, "detail": "선택한 계란 대신 결제서 두 장"}
+    def measured(row=scenario, ts=T):
+        (root / "ops/scenario_check.json").write_text(json.dumps(
+            {"at": time.strftime("%F %H:%M", time.localtime(ts)), "results": [row]}))
+
+    def clock(open_now=False, next_open=T+1000, ts=T):
+        (root / "ops/market_clock.json").write_text(json.dumps(
+            {"open_now": open_now, "at": ts, "next_open_ts": next_open}))
+
+    def after_status(open_now=False, extra="", context="normal", ok=True):
+        result = {"result": {"ok": ok, "supply": {"open": open_now}, "problems": [task]}}
+        return {"messages": [{"role": "system", "content": "world"}, {"role": "user", "content": context},
+                             {"role": "assistant", "content": '{"action":"status","args":{}}'},
+                             {"role": "user", "content": "Observation: " + json.dumps(result) + extra}]}
+
+    measured()
+    clock()
+    with patch.object(h, "now", return_value=T):
+        routine = after_status()
+        clock(True)
+        assert h.prepare(routine, root, T) == routine
+        clock(next_open=T+120)
+        assert h.prepare(routine, root, T) == routine
+        clock()
+        for b in (after_status(True), after_status(ok=False),
+                  after_status(context="Messages waiting for you (answer with reply):\n[]"),
+                  after_status(extra="\n\nNew messages waiting for you (answer with reply):\n[]"),
+                  after_status(context="This run is almost over: reply and sleep.")):
+            assert h.prepare(b, root, T) == b
+        measured(dict(scenario, status="pass"))
+        assert h.prepare(routine, root, T) == routine
+        measured(ts=T-1800)
+        assert h.prepare(routine, root, T) == routine
+        measured()
+        h.log(root, {"kind": "forge_edit_rejected", "name": "a2a_handler", "file": "logic.py", "edit": 5, "count": 0})
+        b = h.prepare(routine, root, T)
+        note = b["messages"][-1]["content"]
+        assert h.REPAIR_NOTE in note and "old 일치 0곳" in note
+        for act, args in (("card_writer", {}), ("pay_guard", {"mode": "buy"}), ("sleep", {"seconds": 120})):
+            assert "B-19" in h.guard(b, {"action": act, "args": args}, root, T)
+        for act, args in (("reply", {}), ("a2a_handler", {}), ("warranty_refund", {"mode": "refund"}),
+                          ("pay_guard", {"mode": "confirm"}), ("forge_tool", {"name": "a2a_handler"})):
+            assert h.guard(b, {"action": act, "args": args}, root, T) is None
+        clock(True)
+        assert h.guard(b, {"action": "card_writer", "args": {}}, root, T) is None
+        clock()
+        h.log(root, {"kind": "buyer_candidate_rejected", "name": "a2a_handler", "scenario": "B-19", "why": "stale unit"})
+        assert h.prepare(routine, root, T) == routine
+        # After cooldown, two unsuccessful opportunities leave the following status free even if the model never forged.
+        later = T + h.REPAIR_INTERVAL + 10
+        clock(next_open=later+1000, ts=later)
+        measured(ts=later)
+        assert h.REPAIR_NOTE in h.prepare(routine, root, later)["messages"][-1]["content"]
+        assert h.REPAIR_NOTE in h.prepare(routine, root, later+1)["messages"][-1]["content"]
+        assert h.prepare(routine, root, later+2) == routine
+print("ok checkout repair scheduling")
