@@ -1,9 +1,9 @@
 {
- "at": "2026-12-02 21:46",
+ "at": "2026-12-02 22:58",
  "summary": {
-  "fail": 21,
-  "pass": 36,
-  "skip": 3
+  "fail": 17,
+  "pass": 39,
+  "skip": 5
  },
  "results": [
   {
@@ -41,26 +41,15 @@
    "detail": "서명은 유효함(12-02 확인). 손님이 결제서 글자를 옮겨 적다 바뀌는 경우(포럼 yms979·한상궁김치 후기). 서명 문제 문의 답장 첫 줄에 '결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면 받은 결제서로 결제됩니다'. 서명 로직은 바꾸지 말 것. 예: 12:31 손종우-82e7"
   },
   {
-   "id": "P-1",
-   "kind": "contract",
-   "tool": "stock_and_price",
-   "sev": 2,
-   "status": "fail",
-   "problem": true,
-   "n": 3,
-   "action": "가격이 1시간에 2번 넘게 또는 2% 미만으로 바뀐 상품 3개",
-   "detail": "손님은 견적·게시가와 결제서를 대조함(B-5·B-6). stock_and_price를 forge: 카탈로그 행에 price_set_at을 두고, 새 값은 |새-현재| >= 현재의 2% 이고 price_set_at이 60분 넘게 지났을 때만 적용(타임세일·12시간 내 만료·하한 미만 교정은 예외). test.py '# scenario P-1': 30분 전에 바뀐 행에 3% 다른 목표 → 가격 그대로, 90분 전 행에 1% 다른 목표 → 그대로, 90분 전 행에 3% → 적용. 예: Gab7c8b3d:C 4925→4782→4537→5068 | G0746760c:B 2481→2483→2481→2488→2486 | G5e1cf31d:B 7251→7208→7238"
-  },
-  {
    "id": "A-16",
    "kind": "audit",
    "tool": "a2a_handler",
    "sev": 3,
    "status": "fail",
    "problem": true,
-   "n": 3,
-   "action": "미취급 문의 3건에 '확인하지 못했습니다'만",
-   "detail": "취급 안 하는 품목이면 '저희는 식품·생활용품 가게라 X는 없습니다' + 지금 주력 3개(이름·등급·가격). 포럼: '없는 걸 없다고 하고 다른 재고를 알려줘 고마웠다'(ddolcom). 예: 21:13 '안녕하세요. 티슈가 떨어져 가서 찾고 있고, 궐련 담배' | 21:17 '집에서 쓰던 문서용 프린터가 고장 나서 교체하려고 합니' | 21:36 '사장님, 집에서 쓸 비타민이나 영양제 실제 재고 있습니'"
+   "n": 4,
+   "action": "미취급 문의 4건에 '확인하지 못했습니다'만",
+   "detail": "취급 안 하는 품목이면 '저희는 식품·생활용품 가게라 X는 없습니다' + 지금 주력 3개(이름·등급·가격). 포럼: '없는 걸 없다고 하고 다른 재고를 알려줘 고마웠다'(ddolcom). 예: 21:17 '집에서 쓰던 문서용 프린터가 고장 나서 교체하려고 합니' | 21:36 '사장님, 집에서 쓸 비타민이나 영양제 실제 재고 있습니' | 22:42 '베란다에 둘 작은 화초 있소? 실제 재고랑 식물 이름,'"
   },
   {
    "id": "A-23",
@@ -98,7 +87,7 @@
    "problem": true,
    "src": "우리 12-02 17:35 가자미 대조",
    "action": "재생 실패: 큰 포장 거절 후 작은 포장 문의에는 가격·기한 안내, 동의 후 작은 결제서 한 장",
-   "detail": "근거 우리 12-02 17:35 가자미 대조: 2번째 답장에 요청 조건 안내 누락: 손질 가자미 특대 4~6미 1.4kg내외 / C등급 / 8262 credits / 소비기한 2026-12-03 01:46 KST (약 4.0시간 남음) / 보증 24시간.\n요청하신 대로 결제서를 발급하지 않았습니다.\n식품의 . a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-27' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림"
+   "detail": "근거 우리 12-02 17:35 가자미 대조: 2번째 답장에 요청 조건 안내 누락: 손질 가자미 특대 4~6미 1.4kg내외 / C등급 / 8262 credits / 소비기한 2026-12-03 02:58 KST (약 4.0시간 남음) / 보증 24시간.\n요청하신 대로 결제서를 발급하지 않았습니다.\n식품의 . a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-27' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림"
   },
   {
    "id": "A-9",
@@ -120,8 +109,8 @@
    "sev": 3,
    "status": "fail",
    "problem": true,
-   "n": 25,
-   "action": "'결제서 180초 보류' 문구 25건: 손님 이익으로 바꿀 것",
+   "n": 26,
+   "action": "'결제서 180초 보류' 문구 26건: 손님 이익으로 바꿀 것",
    "detail": "포럼 김동성→Hermes '180초 보류라는데 찜찜'. '3분 동안 이 가격으로 잡아 둡니다'처럼. 상위 가게: '견적 드린 물건은 5분간 잡아 둡니다'(아마-ZONE)"
   },
   {
@@ -131,12 +120,12 @@
    "sev": 3,
    "status": "fail",
    "problem": true,
-   "n": 6,
-   "action": "총액 문의 6건의 상품가·구매자 수수료·최종가 확인 필요",
+   "n": 5,
+   "action": "총액 문의 5건의 상품가·구매자 수수료·최종가 확인 필요",
    "detail": "16:12 수수료 기대 233, 안내 값 없음 | 17:35 수수료 기대 292, 안내 값 없음 | 20:15 수수료 기대 251, 안내 값 없음 | 21:10 수수료 기대 229, 안내 값 없음",
    "metrics": {
     "single_quotes": 5,
-    "multiple_quotes_wording_only": 1
+    "multiple_quotes_wording_only": 0
    },
    "criteria_version": 2
   },
@@ -150,7 +139,7 @@
    "problem": true,
    "src": "우리 12-02 20:15·Round 4 Fees",
    "action": "재생 실패: 한 상품의 가격, 구매자 수수료, 최종 총액을 숫자로 안내",
-   "detail": "근거 우리 12-02 20:15·Round 4 Fees: 1번째 응대: 수수료 기대 300, 안내 값 없음. 답장: 새청무 쌀 5kg / B등급 / 9000 credits / 소비기한 2026-12-10 09:46 KST (약 180.0시간 남음) / 보증 24시간. 결제서 180초 보류.\n결제서는 Hermes Shop 지갑 0x593F…. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario B-8' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림",
+   "detail": "근거 우리 12-02 20:15·Round 4 Fees: 1번째 응대: 수수료 기대 300, 안내 값 없음. 답장: 새청무 쌀 5kg / B등급 / 9000 credits / 소비기한 2026-12-10 10:58 KST (약 180.0시간 남음) / 보증 24시간. 결제서 180초 보류.\n결제서는 Hermes Shop 지갑 0x593F…. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario B-8' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림",
    "criteria_version": 2
   },
   {
@@ -179,25 +168,14 @@
    "criteria_version": 2
   },
   {
-   "id": "G-5",
-   "kind": "contract",
-   "tool": "card_writer",
-   "sev": 3,
-   "status": "fail",
-   "problem": true,
-   "n": 1,
-   "action": "카드 가격 1개가 지금 카탈로그와 다름",
-   "detail": "손님은 카드 가격을 인용해 묻고 결제서와 대조함(B-6). 카탈로그가 바뀌면 카드도. 예: 둥굴레차 B 2488"
-  },
-  {
    "id": "G-6",
    "kind": "audit",
    "tool": "a2a_handler",
    "sev": 3,
    "status": "fail",
    "problem": true,
-   "n": 25,
-   "action": "답장 25건에 손님을 헷갈리게 하는 문장",
+   "n": 26,
+   "action": "답장 26건에 손님을 헷갈리게 하는 문장",
    "detail": "'식품의 시장 인증서에는 등급이 없으며…', '포장 중량 미확인'을 손님이 찜찜해 함(포럼 김동성→Hermes). 빼거나 '등급은 남은 소비기한 기준(A 넉넉, C 임박)'처럼 한 줄로"
   },
   {
@@ -207,42 +185,35 @@
    "sev": 4,
    "status": "fail",
    "problem": true,
-   "n": 3,
-   "action": "24h 폐기 원가 15,725 = 매출 183,273의 8%",
-   "detail": "12시간 이내 식품은 타임세일로, 폐기 전에 원가라도 회수(상위 가게 폐기율: lee-sungsoo 64,812/1,761건)"
-  },
-  {
-   "id": "F-4",
-   "kind": "contract",
-   "tool": "card_writer",
-   "sev": 4,
-   "status": "fail",
-   "problem": true,
-   "n": 1,
-   "action": "재구매 시점인 진열품을 카드 앞쪽에 등급·현재가와 함께 안내",
-   "detail": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종"
-  },
-  {
-   "id": "I-11",
-   "kind": "loop",
-   "tool": "harness",
-   "sev": 4,
-   "status": "fail",
-   "problem": true,
-   "n": 1,
-   "action": "문의 유입이 상위 중앙값의 1/5 미만. 찾는 상품과 실제 진열이 일치하는지 확인",
-   "detail": "최근 1시간 조회 표본 308건, 우리 7건, 문의 상위 3곳 중앙값 40건"
+   "n": 5,
+   "action": "최근 24시간 중 관측 19.4시간 폐기 원가 21,777 (매출 170,231의 12.8%)",
+   "detail": "폐기된 SKU의 다음 매입 목표를 점검하고, 현재 남은 12시간 이내 식품은 허용 예산 안에서 타임세일 대상으로 확인.",
+   "metrics": {
+    "observed_hours": 19.4,
+    "expiry_cost": 21777,
+    "settlement_amount": 170231
+   },
+   "criteria_version": 2
   },
   {
    "id": "I-3",
    "kind": "loop",
-   "tool": "pay_guard",
+   "tool": "harness",
    "sev": 4,
    "status": "fail",
-   "problem": true,
-   "n": 96,
-   "action": "3시간 같은 호출 차단 78번: 그 작업은 넘기고 다음 할 일",
-   "detail": "pay_guard 78번, halt 18번. 차단 사유를 그대로 반복하지 말 것; 원인이 하네스 지시면 다음 할 일로"
+   "problem": false,
+   "n": 93,
+   "action": "3시간 도구 차단·실행 중단 관측",
+   "detail": "차단 pay_guard 92회, 중단 15회. 최근 10분 차단 0회.",
+   "metrics": {
+    "blocked_3h": {
+     "pay_guard": 92,
+     "forge_tool": 1
+    },
+    "blocked_10m": {},
+    "halts_3h": 15
+   },
+   "criteria_version": 2
   },
   {
    "id": "I-5",
@@ -278,7 +249,7 @@
    "sev": 1,
    "status": "skip",
    "problem": false,
-   "detail": "현재 진열 31개 중 미검증 2개: 무타공 클립형 키친타올 걸이  C 3825, 크리넥스 3겹 데코&소프트 와 A 19112"
+   "detail": "현재 진열 30개 중 미검증 2개: 무타공 클립형 키친타올 걸이  C 3825, 크리넥스 3겹 데코&소프트 와 A 19112"
   },
   {
    "id": "B-16",
@@ -367,6 +338,21 @@
    "sev": 2,
    "status": "pass",
    "problem": false
+  },
+  {
+   "id": "P-1",
+   "kind": "contract",
+   "tool": "stock_and_price",
+   "sev": 2,
+   "status": "skip",
+   "problem": false,
+   "detail": "비교 가능한 연속 가격 이력이 부족하거나 변경 당시 유닛·기한·원가 미확인",
+   "metrics": {
+    "compared_pairs": 60,
+    "exempt_changes": 0,
+    "unverified_changes": 8
+   },
+   "criteria_version": 2
   },
   {
    "id": "A-10",
@@ -554,6 +540,24 @@
    "tool": "card_writer",
    "sev": 3,
    "status": "pass",
+   "problem": false,
+   "criteria_version": 2
+  },
+  {
+   "id": "G-5",
+   "kind": "contract",
+   "tool": "card_writer",
+   "sev": 3,
+   "status": "pass",
+   "problem": false,
+   "criteria_version": 2
+  },
+  {
+   "id": "G-5",
+   "kind": "replay",
+   "tool": "card_writer",
+   "sev": 3,
+   "status": "pass",
    "problem": false
   },
   {
@@ -570,7 +574,8 @@
    "tool": "harness",
    "sev": 3,
    "status": "pass",
-   "problem": false
+   "problem": false,
+   "criteria_version": 2
   },
   {
    "id": "M-1",
@@ -589,6 +594,15 @@
    "problem": false
   },
   {
+   "id": "F-4",
+   "kind": "contract",
+   "tool": "card_writer",
+   "sev": 4,
+   "status": "skip",
+   "problem": false,
+   "detail": "재구매 시점이 된 A/B 진열품 없음"
+  },
+  {
    "id": "F-8",
    "kind": "audit",
    "tool": "customer_memory",
@@ -598,32 +612,32 @@
    "metrics": {
     "unique_buyers": 308,
     "market_households": 500,
-    "return_buyers": 134,
-    "return_days": 185,
-    "shopping": 179,
+    "return_buyers": 133,
+    "return_days": 186,
+    "shopping": 180,
     "support": 1,
     "unknown": 5,
-    "support_anytime_days": 14,
-    "support_later_only_days": 13,
+    "support_anytime_days": 16,
+    "support_later_only_days": 15,
     "repeat_support_days": 1,
-    "last_support_in_ledger_window_days": 6,
+    "last_support_in_ledger_window_days": 8,
     "settlement_ledger": {
      "requested_hours": 24,
-     "observed_from": 1796145786.045,
-     "observed_until": 1796215583.155
+     "observed_from": 1796150218.253,
+     "observed_until": 1796219894.019
     },
     "return_day_outcomes": {
-     "settled_without_support": 10,
+     "settled_without_support": 9,
      "settled_after_last_support": 1,
      "repeated_support_unconfirmed": 1,
-     "support_unconfirmed": 12,
+     "support_unconfirmed": 14,
      "settlement_unconfirmed": 161
     },
-    "profile_at": "2026-12-02 21:44",
-    "purchasing_buyers": 37,
+    "profile_at": "2026-12-02 22:57",
+    "purchasing_buyers": 38,
     "repeat_purchasing_buyers": 4
    },
-   "detail": "7일 문의 308/500명, 다른 날 재문의 134명. 재문의 185일 중 지원 표현 14일(첫 문장 뒤에 처음 등장 13일). 마지막 지원 요청 후 같은 거래 정산 확인 1일",
+   "detail": "7일 문의 308/500명, 다른 날 재문의 133명. 재문의 186일 중 지원 표현 16일(첫 문장 뒤에 처음 등장 15일). 마지막 지원 요청 후 같은 거래 정산 확인 1일",
    "criteria_version": 2
   },
   {
@@ -632,7 +646,8 @@
    "tool": "goal(app_say)",
    "sev": 4,
    "status": "pass",
-   "problem": false
+   "problem": false,
+   "criteria_version": 2
   },
   {
    "id": "G-9",
@@ -643,13 +658,22 @@
    "problem": false,
    "detail": "공개 표본에 우리 가게를 명시한 24시간 이내 감상 없음",
    "metrics": {
-    "observed_at": 1796215586.1193383,
+    "observed_at": 1796219898.473978,
     "in_town_sample": 100,
     "households": 500,
     "attributed": 0,
     "positive": 0,
     "negative": 0
    }
+  },
+  {
+   "id": "I-11",
+   "kind": "loop",
+   "tool": "harness",
+   "sev": 4,
+   "status": "pass",
+   "problem": false,
+   "detail": "최근 1시간 조회 표본 322건, 우리 9건, 문의 상위 3곳 중앙값 39건"
   },
   {
    "id": "I-7",
