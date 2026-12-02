@@ -249,6 +249,11 @@ def parse(text,history,profile,items):
    if name!=n and name not in WORDS and product(n,{'name':name}):
     allowed=generic['grades'] & c['grades'];generic['grades'].intersection_update(allowed);c['grades'].intersection_update(allowed)
  if len(req)==1 and selected:
+  prefix=text[:selected[0][0]]
+  wanted,bs,bp=size_constraints(prefix)
+  c=next(iter(req.values()))
+  if wanted:c['sizes'].update(wanted)
+  c['ban_size'].update(bs);c['ban_pack'].update(bp)
   m=re.search(r'(?<![a-z])([ABC])\s*(?:등급|급)\s*(?:이상\s*)?$',text[:selected[0][0]],re.I)
   if m:grade_rule(next(iter(req.values())),m.group(0))
  # Apply explicit grade refusals and storage exclusions even across clauses.
@@ -308,7 +313,7 @@ def match(text,req,items,units,a,k):
 
 def fits(x,u,c):
  x=x or {};name=str(x.get('name') or u.get('name') or '');details=name+' '+str(u.get('storage') or x.get('storage') or '')+' '+str(u.get('pack') or x.get('pack') or '')
- return ((not c.get('min_life_hours') or (stamp(u.get('expires_at'))>0 and stamp(u.get('expires_at'))-time.time()>=c['min_life_hours']*3600)) and (not c.get('warranty_required') or (isinstance(x.get('warranty_hours',0),(int,float)) and x.get('warranty_hours',0)>0)) and u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or bool(c['sizes']&sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or bool(re.search(r'낱개|소량|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-4]\d\d|[1-9]\d)\s*g\b',name,re.I))))
+ return ((not c.get('min_life_hours') or (stamp(u.get('expires_at'))>0 and stamp(u.get('expires_at'))-time.time()>=c['min_life_hours']*3600)) and (not c.get('warranty_required') or (isinstance(x.get('warranty_hours',0),(int,float)) and x.get('warranty_hours',0)>0)) and u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or c['sizes'].issubset(sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or bool(re.search(r'낱개|소량|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-4]\d\d|[1-9]\d)\s*g\b',name,re.I))))
 
 def floor(x,u):
  c=u.get('cost');p=x.get('floor_price',x.get('floor'))
