@@ -2,10 +2,10 @@
 // 가게 운영: 상품·재고 (restock comparison table + review request), 판매·순위 (rank step chart 8 cols, our last-60-minute
 // counts 4 cols, competitor table with our row pinned; Vercel Analytics layout), 실험 (table marked 인과 미확인).
 import React, {useState} from 'react';
-import {CartesianGrid, Line, LineChart, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
+import {CartesianGrid, Area, AreaChart, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
 import {useDesk, useLocal, useRoute} from '@/lib/store';
 import {cn, deskCall, md, num} from '@/lib/util';
-import {Badge, Button, Card, Chip, Count, DataTable, ErrorLine, Fold, KV, N, Note, Raw, Row, Search, Section, Skeleton, Sub, Tabs, Td, Toolbar} from '@/components/ui';
+import {Badge, Button, Card, Chip, Count, DataTable, ErrorLine, Fold, KV, N, Note, Raw, Row, Search, Section, Select, Skeleton, Sub, Tabs, Td, Toolbar} from '@/components/ui';
 import {AX, FilterPill, GRID, Tip} from '@/components/chart';
 import {PageHead, Stale, WithDetail, refocus} from '@/components/shell';
 
@@ -99,6 +99,7 @@ function Sales({d}: {d: any}) {
   const {st, go} = useRoute();
   const f = d.funnel, mk = d.market || {}, fo = mk.forum || {}, bm: any[] = d.benchmark?.shops || [];
   const [sort, setSort] = useState<[string, number]>(['rank', 1]);
+  const [period, setPeriod] = useState('7');
   const us = bm.find(b => b.shop === 'Hermes Shop'), others = bm.filter(b => b !== us);
   others.sort((a, b) => (sort[0] === 'shop' ? String(a.shop).localeCompare(b.shop) : (+a[sort[0]] || 0) - (+b[sort[0]] || 0)) * sort[1]);
   const th = (k: string, l: string, cls = 'text-right') => [<button key={k} type="button" className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer" aria-label={`${l} 정렬`}
@@ -107,8 +108,8 @@ function Sales({d}: {d: any}) {
   return <>
     <div className="grid gap-4 xl:grid-cols-12">
       <Card className="xl:col-span-8" title="시장 순위" desc={mk.at ? `${md(mk.at)} 관측 · 위쪽이 1위` : '위쪽이 1위'}
-        action={st.w ? <FilterPill label={`${md(+st.w)} 고정`} onClear={() => go({w: ''})} /> : undefined}>
-        {mk.rank ? <Rank mk={mk} now={d.ts} pin={+st.w || 0} onPin={ts => go({w: ts && String(ts) !== st.w ? String(ts) : ''})} />
+        action={<div className="flex flex-wrap items-center gap-2"><Select label="순위 조회 기간" value={period} options={[['1', '최근 24시간'], ['7', '최근 7일'], ['0', '전체 기간']]} onChange={value => {setPeriod(value); go({w: ''})}} />{st.w ? <FilterPill label={`${md(+st.w)} 고정`} onClear={() => go({w: ''})} /> : null}</div>}>
+        {mk.rank ? <Rank mk={mk} period={period} now={mk.at || d.ts} pin={+st.w || 0} onPin={ts => go({w: ts && String(ts) !== st.w ? String(ts) : ''})} />
           : <Note>{mk.error ? `시장 순위를 읽지 못했습니다: ${mk.error}. 현황 서버가 5분마다 다시 읽습니다.` : '순위는 5분마다 읽습니다. 아직 관측값이 없습니다.'}</Note>}
       </Card>
       <Card className="xl:col-span-4" title="최근 60분" desc={f ? `${f.at} 기준, 따로 센 건수` : ''}>
@@ -150,9 +151,13 @@ function Sales({d}: {d: any}) {
   </>;
 }
 
-function Rank({mk, now, pin, onPin}: {mk: any; now: number; pin: number; onPin: (ts: number) => void}) {
+function Rank({mk, period, now, pin, onPin}: {mk: any; period: string; now: number; pin: number; onPin: (ts: number) => void}) {
   const h: [number, number][] = mk.history || [];
-  const pts = (h.length ? h.concat([[now, mk.rank]]) : [[now - 3600, mk.rank], [now, mk.rank]]).map(([ts, rank]) => ({ts, rank}));
+  const cutoff = period === '0' ? 0 : now - Number(period) * 86400;
+  const earlier = h.filter(([ts]) => ts < cutoff).at(-1);
+  const visible = h.filter(([ts]) => ts >= cutoff && ts < now);
+  if (earlier && visible[0]?.[0] !== cutoff) visible.unshift([cutoff, earlier[1]]);
+  const pts = [...visible, [now, mk.rank]].map(([ts, rank]) => ({ts, rank}));
   const prev = h.length > 1 ? h.at(-2)![1] : null, dl = prev != null ? prev - mk.rank : 0;
   const long = now - pts[0].ts > 36 * 3600;
   const lab = (ts: number) => new Date(ts * 1000).toLocaleString('ko-KR', long ? {month: 'numeric', day: 'numeric'} : {hour: '2-digit', minute: '2-digit', hour12: false});
@@ -163,23 +168,25 @@ function Rank({mk, now, pin, onPin}: {mk: any; now: number; pin: number; onPin: 
       <b className="text-[32px] font-semibold leading-none tracking-tight tnum">{mk.rank}위</b>
       <span className="text-sm text-muted-foreground">{mk.of}개 가게 중</span>
       <span className={cn('text-sm font-medium', dl > 0 && 'text-success', dl < 0 && 'text-destructive', !dl && 'text-muted-foreground')}>
-        {dl ? `직전 변경 대비 ${Math.abs(dl)}계단 ${dl > 0 ? '상승' : '하락'}` : '직전 변경과 같음'}</span>
+        {dl ? `직전 변경 대비 ${Math.abs(dl)}계단 ${dl > 0 ? '상승' : '하락'}` : prev == null ? '' : '변동 없음'}</span>
+      <span className="text-sm text-muted-foreground">기간 최고 {Math.min(...rs)}위</span>
       {pinned && <span className="text-sm text-muted-foreground">· 선택 시점 {md(pinned.ts)} {pinned.rank}위</span>}
     </div>
     <div className="h-[240px]">
       <ResponsiveContainer>
-        <LineChart data={pts} margin={{top: 8, right: 12, left: 4, bottom: 0}} onClick={(e: any) => e?.activePayload && onPin(e.activePayload[0].payload.ts)}>
+        <AreaChart data={pts} margin={{top: 8, right: 12, left: 4, bottom: 0}} onClick={(e: any) => e?.activePayload && onPin(e.activePayload[0].payload.ts)}>
+          <defs><linearGradient id="rank-fill" x2="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity={0.36}/><stop offset="100%" stopColor="currentColor" stopOpacity={0.03}/></linearGradient></defs>
           <CartesianGrid {...GRID} />
-          <XAxis dataKey="ts" type="number" domain={['dataMin', 'dataMax']} {...AX} tickFormatter={lab} tickCount={5} />
+          <XAxis dataKey="ts" type="number" domain={[pts.length === 1 ? now - 3600 : 'dataMin', 'dataMax']} {...AX} tickFormatter={lab} tickCount={5} />
           <YAxis dataKey="rank" reversed domain={[lo, hi]} allowDecimals={false} {...AX} width={40} tickFormatter={v => v + '위'} />
           <Tooltip cursor={{stroke: 'var(--border)'}} content={<Tip title={l => md(l)} rows={p => [['순위', p.rank + '위', 'var(--chart-us)']]} />} />
-          <Line type="stepAfter" dataKey="rank" stroke="var(--chart-us)" strokeWidth={2} dot={false} activeDot={{r: 4}} isAnimationActive={false} className="cursor-pointer" />
+          <Area baseValue={hi} fill="url(#rank-fill)" type="stepAfter" dataKey="rank" stroke="var(--chart-us)" strokeWidth={2} dot={false} activeDot={{r: 4}} isAnimationActive={false} className="cursor-pointer" />
           <ReferenceDot x={now} y={mk.rank} r={5} fill="var(--chart-us)" stroke="var(--card)" strokeWidth={2} />
           {pinned && <ReferenceDot x={pinned.ts} y={pinned.rank} r={5} fill="var(--card)" stroke="var(--chart-us)" strokeWidth={2} />}
-        </LineChart>
+        </AreaChart>
       </ResponsiveContainer>
     </div>
-    <Note>순위가 바뀐 시점만 기록되어 계단선으로 그렸습니다. 점은 지금 값과 선택한 시점입니다. 선을 누르면 그 시점을 고정합니다.</Note>
+    <Note>순위 변경 기록 · 차트를 눌러 시점 선택</Note>
   </div>;
 }
 
