@@ -182,3 +182,17 @@ v1(같은 파일 이전 커밋)은 우리 가게 사례만 봤다. v2는 시장 
 3. **D는 fixture**: broken 원장 행 + 가짜 지갑으로 warranty_refund test.py에서 D-1·D-8·D-9·D-10.
 4. **I는 로그 집계**: hermes-loop.jsonl로 I-1·I-3·I-5를 시나리오 단위 "N분째"로 측정.
 5. **새 사고 → 한 줄 추가**: 근거 칸에 시각.
+
+---
+
+## 자동 판정 현황 (12-02 17:30, `ops/scenario_check.py` → `ops/scenario_check.json`, 매 5분 desk)
+
+| 종류 | 시나리오 | 방법 |
+|---|---|---|
+| replay | A-7 A-8 A-9 A-10 A-12 A-14 A-15 A-16 A-17 C-9 (+ shelf_probe CASES A-3~A-6·A-11) | 실제 손님 문장을 지금 a2a_handler의 parse()+decide()에 넣음. a2a_handler forge 때 새 logic.py로도 돌려 통과하던 것이 깨지면 forge 차단 |
+| audit | A-12 A-16 B-4 B-5 B-6 B-7 B-8 B-10 B-15 B-16 B-17 C-9 C-11 F-1 G-6 | customers.jsonl 결제서 JWT와 talk.jsonl 답장 |
+| contract | H-1(+H-12 손실 정의, forge 게이트) H-2 H-4 H-6 H-8 D-2 D-8 E-8 E-12 G-3 G-4 G-5 G-7 | 파일 간 계약, 원장 broken·expire·settle |
+| loop | I-3 I-5 I-7 I-11 | hermes-loop.jsonl, forge.jsonl, notes.md |
+
+하네스 문제는 도구별로 하나: `[S<심각도> <도구>] <대표 시나리오> … (+N: 나머지 ID) :: 각 시나리오 상세`. 심각도 1 = 지금 판매 손실, 2 = 돈·신뢰, 3 = 응대 품질, 4 = 성장·루프. `ops/task_priority.json`이 `[S1 a2a_handler]`(-3), `[S2 `(-2)를 재입고(-1)보다 앞에 둠.
+아직 코드 판정 없음: C-1~C-8·C-10, D-1·D-3~D-7·D-9~D-14, E-1~E-7·E-9~E-11, F-2~F-7, G-1·G-2·G-8, H-3·H-5·H-7·H-9~H-11, I-1·I-2·I-4·I-6·I-8~I-10 (일부는 기존 harness_check 문제가 같은 내용을 이미 다룸).
