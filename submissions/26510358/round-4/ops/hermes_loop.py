@@ -447,10 +447,111 @@ def ready_tasks(root, problems, items, forges, t):
     return update_tasks(problems, items, t, load_overrides(root), retry, next_supply)
 
 
+REPAIR_NOTE = "[Checkout repair after status]"
+REPAIR_INTERVAL = 15 * 60
+
+
+def repair_window(clock, t):
+    """The latest supply observation must leave time for the kit's 180-second forge call."""
+    return (clock.get("open_now") is False and 0 <= t - clock.get("at", 0) <= 180
+            and clock.get("next_open_ts", 0) > t + 180)
+
+
+def checkout_repair_note(root, messages, run, t):
+    if not run or run[-1][0] != "status" or not run[-1][2] or not repair_window(load_clock(root), t):
+        return None
+    waiting = r"(?m)^(?:New messages waiting for you|Messages waiting for you) \(answer with reply\):|^This run is almost over:"
+    if any(m.get("role") == "user" and re.search(waiting, str(m.get("content", ""))) for m in messages):
+        return None
+    try:
+        result = json.JSONDecoder().raw_decode(run[-1][2])[0]["result"]
+        report = json.loads((root / "ops/scenario_check.json").read_text())
+        measured = time.mktime(time.strptime(report["at"], "%Y-%m-%d %H:%M"))
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+    if (not isinstance(result, dict) or result.get("ok") is not True or (result.get("supply") or {}).get("open") is not False
+            or not 0 <= t - measured <= REPAIR_INTERVAL):
+        return None
+    active = next((r.get("text", "") for r in load_state(root)["items"].values()
+                   if r.get("status") == "in_progress" and r.get("retry_at", 0) <= t), "")
+    for row in report.get("results", []):
+        sid, tool = row["id"], row["tool"]
+        marker = f"[S1 {tool}] {sid} "
+        if (not active.startswith(marker) or not any(str(p).startswith(marker) for p in result.get("problems", []))
+                or row.get("sev") != 1 or row.get("kind") != "conversation"
+                or row.get("status") != "fail" or tool != "a2a_handler"
+                or (row.get("metrics") or {}).get("payable_selected_units") != 0):
+            continue
+        forges = [r for r in tail_jsonl(root / "logs/forge.jsonl", t - REPAIR_INTERVAL) if r.get("tool") == tool]
+        if any(r.get("passed") and r["ts"] >= measured for r in forges):
+            return None  # Wait for a replay of the installed version.
+        events = tail_jsonl(root / "logs/hermes-loop.jsonl", t - REPAIR_INTERVAL)
+        offers = [r for r in events if r.get("kind") == "checkout_repair_turn" and r.get("scenario") == sid]
+        errors = [r for r in events if r.get("name") == tool and r.get("kind") in
+                  ("forge_edit_rejected", "buyer_candidate_rejected")]
+        failures = [r for r in forges if not r.get("passed")] + errors
+        if len(offers) >= 2 or len(failures) >= 2:
+            return None  # Release the next decisions to ordinary work; the failed evidence stays visible.
+        log(root, {"kind": "checkout_repair_turn", "scenario": sid, "name": tool}, t)
+        note = (f"{REPAIR_NOTE} {sid} 실제 구매 가능한 선택 결제서 0장. {row.get('detail', '')[:320]}\n"
+                f"공급창이 닫힌 이번 status 다음 행동은 forge_tool(name={tool})입니다. "
+                "이 사례부터 고치고 정상 구매를 보존하는 테스트를 기존 forge 절차로 실행하세요.")
+        if failures:
+            last = max(failures, key=lambda r: r["ts"])
+            reason = last.get("why") or last.get("error") or f"{last.get('file')} edit #{last.get('edit')} old 일치 {last.get('count')}곳"
+            note += f" 직전 후보 거절 근거: {str(reason)[:240]}. 현재 파일에서 일치하는 문맥을 사용하세요."
+        return note
+    return None
+
+
+def status_funnel_view(body, root, t, record=False):
+    """Show the most recent status with the desk's paged ledger and checkout counts at each model decision."""
+    import change_control
+    messages = body.get("messages") or []
+    for i in range(len(messages) - 1, 1, -1):
+        prev, msg = messages[i-1:i+1]
+        if prev.get("role") != "assistant" or msg.get("role") != "user":
+            continue
+        move = first_move(prev.get("content") or "")
+        prefix = "Observation: "
+        if not move or move.get("action") != "status" or not str(msg.get("content", "")).startswith(prefix):
+            continue
+        raw = msg["content"][len(prefix):]
+        try:
+            envelope, end = json.JSONDecoder().raw_decode(raw)
+            result = envelope["result"]
+            if not isinstance(result, dict) or not any(k in result for k in change_control.FUNNEL_FIELDS):
+                return body
+        except (ValueError, TypeError, KeyError):
+            return body
+        try:
+            snapshot = json.loads((root / "ops/funnel.json").read_text())
+        except (OSError, ValueError):
+            snapshot = {}
+        fields = change_control.FUNNEL_FIELDS
+        original = result.get("status_reported", {k: result.get(k) for k in fields})
+        if change_control.fresh_funnel(snapshot, t):
+            if (record and i == len(messages) - 1 and "status_reported" not in result
+                    and any(original.get(k) != snapshot[k] for k in fields)):
+                log(root, {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": snapshot["observed_at"],
+                           "reported": original, "model_view": {k: snapshot[k] for k in fields}}, t)
+            result.update({k: snapshot[k] for k in fields}, status_reported=original,
+                          funnel_basis={"source": "ops/funnel.json", "observed_at": snapshot["observed_at"],
+                                       "as_of_kst": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(snapshot["observed_at"] + 9*3600)),
+                                       "window": "최근 60분, today는 한국 시각 자정부터", "verified": True})
+        else:
+            result.update(original, funnel_basis={"source": "status", "verified": False,
+                          "reason": "최근 하네스 집계 미확인. status 조회 범위의 수치입니다."})
+        updated = prefix + json.dumps(envelope, ensure_ascii=False) + raw[end:]
+        return dict(body, messages=messages[:i] + [dict(msg, content=updated)] + messages[i+1:])
+    return body
+
+
 def prepare(body, root, t=None):
     """At the first step of a run (system + context only): inject the task list and loop warnings into the context,
     once (Hermes: frozen at session start). Later steps: append in-run no-progress warnings to the last observation."""
     t = t or now()
+    body = status_funnel_view(body, root, t, record=True)
     msgs = body.get("messages") or []
     if len(msgs) == 2 and isinstance(msgs[1].get("content"), str):
         steps, forges = history(root, t)
@@ -470,6 +571,12 @@ def prepare(body, root, t=None):
         top = state["items"][open_[0]]["text"] if open_ else ""
         block = [x for x in [format_tasks(state["items"], open_, t)] + warnings(exact, same, churn, reset, top)
                  + reread_warnings(rereads(steps, forges)) + [memory_review(root)] if x]
+        funnel = report.get("funnel") or {}
+        if funnel.get("trace_summary") and 0 <= t - funnel.get("observed_at", 0) <= 900:
+            trace = funnel["checkout_trace"]
+            block.append(f"{funnel['trace_summary']}. 등록 지갑 서명·조건 일치 {trace['verified']}장, "
+                         f"검증 실패 {trace['invalid']}장, 조건 불일치 {trace['field_mismatch']}장, "
+                         f"미검증 {trace['unchecked']}장. 정산 0건의 원인은 손님 답장·시장 원장으로 확인하세요.")
         review = report.get("rank_review") or {}
         rank_context = (review.get("status") in ("open", "recovered") and
                         0 <= t - review.get("observed_at", 0) <= 900 and bool(review.get("guidance")))
@@ -482,7 +589,11 @@ def prepare(body, root, t=None):
             log(root, {"kind": "inject", "open": len(open_), "top": open_[0] if open_ else None,
                        "warnings": len(block) - (1 if open_ else 0), **evidence})
         return body
-    np_ = no_progress(run_steps(msgs))
+    run = run_steps(msgs)
+    repair = checkout_repair_note(root, msgs, run, t)
+    if repair:
+        return dict(body, messages=msgs[:-1] + [dict(msgs[-1], content=msgs[-1]["content"] + "\n\n" + repair)])
+    np_ = no_progress(run)
     hot = [(s, n) for s, n in np_.items() if n >= NO_PROGRESS_WARN]
     if hot and msgs and msgs[-1].get("role") == "user" and isinstance(msgs[-1].get("content"), str):
         s, n = max(hot, key=lambda x: x[1])
@@ -519,6 +630,19 @@ def guard(body, move, root, t=None):
         log(root, {"kind": "change_control_error", "why": f"{type(e).__name__}: {e}"[:200]})
     msg = msg or check_move(move, exact, same, churn, no_progress(run), top, rereads(steps, forges))
     args = move.get("args") or {}
+    # Only routine work competes for this decision. Incoming messages, settlement, cancellation
+    # and refund operations continue through their existing checks.
+    routine = (move["action"] in {"card_writer", "stock_and_price", "market_call", "sleep", "status", "recall", "read_tool"}
+               or (move["action"] == "pay_guard" and args.get("mode") == "buy")
+               or (move["action"] == "forge_tool" and args.get("name") != "a2a_handler"))
+    if not msg and routine and repair_window(clock, t):
+        for action, _, observation in reversed(run):
+            if action == "status" and observation and "\n\n" + REPAIR_NOTE in observation:
+                reminder = observation.split("\n\n" + REPAIR_NOTE, 1)[1].strip()
+                if top.startswith("[S1 a2a_handler] " + reminder.split(" ", 1)[0] + " "):
+                    msg = reminder
+            if action == "status" or not observation or '"guardrail": "hermes_loop"' not in observation:
+                break
     if (not msg and start and clock.get("open_now") and move["action"] == "pay_guard" and args.get("mode") == "buy"
             and tried_in_window(steps, start)[1].get(args.get("sku"), 0) >= 4):
         msg = f"이번 공급창에서 {args['sku']}에 첫 요청과 재시도 3회가 모두 429였습니다. 다른 부족분 또는 고객 작업을 진행하세요."
@@ -571,10 +695,10 @@ def save_state(root, state):
     tmp.replace(p)
 
 
-def log(root, row):
+def log(root, row, t=None):
     try:
         with open(root / "logs" / "hermes-loop.jsonl", "a", encoding="utf-8") as f:
-            f.write(json.dumps(dict(row, ts=int(now())), ensure_ascii=False) + "\n")
+            f.write(json.dumps(dict(row, ts=int(now() if t is None else t)), ensure_ascii=False) + "\n")
     except OSError:
         pass
 

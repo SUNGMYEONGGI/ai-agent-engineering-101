@@ -132,7 +132,7 @@ case "${1:-}" in
     # market listing a dead URL until the kit joined again (11-26: 12:46-12:50). SHOP_PUBLIC_URL= (empty) goes back to --tunnel.
     SHOP_PUBLIC_URL=${SHOP_PUBLIC_URL-https://shop.hermes-market.shop}; SHOP_PORT=${SHOP_PORT:-8890}
     if [ -n "$SHOP_PUBLIC_URL" ]; then WHERE=(--public-url "$SHOP_PUBLIC_URL" --port "$SHOP_PORT"); else WHERE=(--tunnel); fi
-    forever kit "$PY" scripts/round4/agent_kit.py run --dir "$R" --market "$MARKET" --name "$NAME" "${WHERE[@]}" \
+    forever kit "$PY" "$R/kit/agent_kit.py" run --dir "$R" --market "$MARKET" --name "$NAME" "${WHERE[@]}" \
       "${APP[@]}" ${EXTRA[@]+"${EXTRA[@]}"} ;;
   link)
     grep -o 'https://[^ ]*?k=[^ ]*' "$R/.kit/kit.log" 2>/dev/null | tail -1 || echo "no link yet: is the kit up?" ;;

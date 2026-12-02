@@ -45,20 +45,31 @@ def get(path):
         return json.loads(r.read())
 
 
-def ledger_since(seconds, now):
-    """Ledger entries of the last `seconds`, paged forward (one call returns at most 500)."""
-    last = get("/api/ledger?after=-1")
-    seq = (last[-1]["seq"] if last else 0) - 7000
-    out = []
-    for _ in range(30):
-        page = get(f"/api/ledger?after={max(seq, 0)}")
-        if not page:
+def ledger_since(seconds, now, fetch=None):
+    """Read through the time boundary at a fixed market head, even on a busy day."""
+    fetch = fetch or get
+    head = fetch("/api/ledger?after=-1")
+    if not head:
+        return []
+    end = head[-1]["seq"]
+    chunks = []
+    cutoff = now - seconds
+    while end > 0:
+        start = max(0, end - 500)
+        cursor = start
+        chunk = []
+        while cursor < end:
+            page = fetch(f"/api/ledger?after={cursor}")
+            rows = [event for event in page if event["seq"] <= end]
+            if not rows or any(event["seq"] != cursor + n for n, event in enumerate(rows, 1)):
+                raise ValueError(f"공개 원장 구간 누락 (seq {cursor + 1})")
+            chunk.extend(rows)
+            cursor = rows[-1]["seq"]
+        chunks.append([event for event in chunk if event["ts"] >= cutoff])
+        if chunk[0]["ts"] < cutoff:
             break
-        out += [e for e in page if now - e.get("ts", 0) <= seconds]
-        seq = page[-1]["seq"]
-        if len(page) < 50:
-            break
-    return out
+        end = start
+    return [event for chunk in reversed(chunks) for event in chunk]
 
 
 def jwt_body(tok):
@@ -70,12 +81,16 @@ def jwt_body(tok):
         return {}
 
 
-def stocked_names(catalog):
-    """Names of goods we hold now (GET /api/shops stock x catalog names)."""
+def registered_shop():
+    """Public registration supplies inventory counts and the checkout verification address."""
     try:
-        me = next(x for x in get("/api/shops")["shops"] if x.get("name") == SHOP_NAME)
+        return next(x for x in get("/api/shops")["shops"] if x.get("name") == SHOP_NAME)
     except (StopIteration, KeyError, OSError, ValueError):
-        return []
+        return {}
+
+
+def stocked_names(catalog, shop=None):
+    me = registered_shop() if shop is None else shop
     names = {x["sku"]: x.get("name", "") for x in catalog}
     return [names.get(s, "") for s, n in (me.get("stock") or {}).items() if n]
 
@@ -130,12 +145,13 @@ def tokens_today(now):
     return {"used": used, "cap": cap, "pct": round(100 * used / cap) if cap else None}
 
 
-def replies(now, ledger, held=()):
+def replies(now, ledger, held=(), skew=None):
     """Only replies written after a2a_handler's latest forge count as problems (older ones were made by code that no
     longer runs; they show up as before_forge so the agent can judge its fix, without holding it in WORK MODE)."""
     since = max(now - 7200, handler_forged_at())
     old = sum(1 for r in lines(R / "customers.jsonl") if now - 7200 < (r.get("at") or r.get("ts") or 0) <= since)
-    gone, skew = {}, clock_skew()
+    gone = {}
+    skew = clock_skew() if skew is None else skew
     for e in ledger:
         d = e.get("data") or {}
         if e.get("kind") == "settle" and d.get("shop") == SHOP_URL and d.get("unit"):
@@ -301,21 +317,6 @@ HERO_N, HERO_HOLD = 5, 4     # 11-30 owner: copy the leaders' never-out-of-stock
 FRESH = ("계란", "두부", "취나물", "시금치", "김치", "우유", "콩나물", "돼지고기", "삼겹살", "고등어", "과일", "빵")
 
 
-def talk_asks(now):
-    """11-30 21:00 owner (10위 진단): buyers asked US for 계란 25 times and 두부 13 times in 24 h (logs/talk.jsonl), while
-    wanted.jsonl counted 계란 4. We held 0 of either: pay_guard caps fresh food at our own 24 h sales minus held, so
-    an item we never stocked can never be bought (sold 0 -> allowed 0). Count direct asks per KEYS word, one per buyer."""
-    seen = defaultdict(set)
-    for r in lines(R / "logs" / "talk.jsonl"):
-        if now - float(r.get("ts") or 0) > 86400:
-            continue
-        t = str(r.get("text") or "")
-        for k in KEYS:
-            if k in t or (k == "계란" and "달걀" in t):
-                seen[k].add(r.get("from"))
-    return Counter({k: len(v) for k, v in seen.items()})
-
-
 MISS_WORDS = KEYS + ["세제", "휴지", "라면", "원두", "귤", "감귤", "부추", "쌈채소", "가자미", "요거트", "된장", "현미", "치약", "샴푸"]
 NONE_SAID = ("없습니다", "재고 없음", "재고가 없", "조건에 맞는 재고", "준비되지", "없어요")
 STAPLE_N = 6
@@ -436,21 +437,47 @@ def staples(now, ledger):
 ACCESSORY = re.compile(r"꽂이|거치대|걸이|홀더|케이스|정리대|보관함")
 
 
-def missed_asks(now):
-    """12-01 owner: items buyers asked US for in 24 h that we answered with 'none' (25 of 109 asks; 세제 9 of 9).
-    -> Counter(word -> distinct buyers)"""
-    seen = defaultdict(set)
+def buyer_requests(now):
+    """Retain each buyer's product-specific pack terms until matching them to a SKU."""
+    from pack_demand import item_phrases, specifies_pack
+    direct, missed = defaultdict(dict), defaultdict(dict)
     for r in lines(R / "logs" / "talk.jsonl"):
-        if now - float(r.get("ts") or 0) > 86400 or not r.get("from"):
+        buyer = r.get("from")
+        if not buyer or not 0 <= now - float(r.get("ts") or 0) <= 86400:
             continue
+        text = str(r.get("text") or "").replace("달걀", "계란")
         reply = str(r.get("reply") or "")
-        if not any(w in reply for w in NONE_SAID):
+        for word, phrase in item_phrases(text, MISS_WORDS).items():
+            prior = direct[word].get(buyer)
+            if prior and specifies_pack(prior) and not specifies_pack(phrase) and not re.search(
+                    r"(?:규격|포장|크기).{0,6}(?:상관\s*없|관계\s*없)|아무\s*(?:규격|포장)", phrase):
+                phrase = prior
+            direct[word][buyer] = phrase
+            item_lines = [line for line in reply.splitlines() if word in line]
+            if item_lines:
+                unavailable = any(marker in line for marker in NONE_SAID for line in item_lines) and not any(
+                    "credits" in line for line in item_lines)
+            else:
+                unavailable = any(marker in reply for marker in NONE_SAID) and "credits" not in reply
+            if unavailable:
+                missed[word][buyer] = phrase
+            else:
+                missed[word].pop(buyer, None)
+    return direct, missed
+
+
+def restock_candidate(word, requests, names, market_sales):
+    """Select by number of matching distinct buyers, then market sales."""
+    from pack_demand import pack_fits
+    candidates = []
+    for sku, sales in market_sales.items():
+        name = names.get(sku, "")
+        if word not in name or (ACCESSORY.search(name) and not ACCESSORY.search(word)):
             continue
-        t = str(r.get("text") or "")
-        for k in MISS_WORDS:
-            if k in t and not (k in reply and "credits" in reply.split(k, 1)[1][:80]):
-                seen[k].add(r.get("from"))
-    return Counter({k: len(v) for k, v in seen.items()})
+        buyers = sum(pack_fits(phrase, name) for phrase in requests.values())
+        if buyers:
+            candidates.append((buyers, sales, sku))
+    return max(candidates, default=(0, 0, None))
 
 
 def high_ticket(now, ledger, catalog):
@@ -726,15 +753,17 @@ def overstock(over=None):
 
 
 def restock(now, ledger, catalog):
+    from pack_demand import specifies_pack
     asks = Counter()
     for r in lines(R / "wanted.jsonl"):
         if now - float(r.get("ts") or r.get("at") or 0) <= 86400:     # v40 writes "at", v12-v34 wrote "ts"
             item = str(r.get("item") or "")
             k = next((k for k in KEYS if k in item or (k == "계란" and ("달걀" in item or "유정란" in item))), None)
             asks[k or item[:12]] += 1
-    direct = talk_asks(now)
-    for k, n in direct.items():
-        asks[k] = max(asks[k], n)
+    direct, missed = buyer_requests(now)
+    for k, requests in direct.items():
+        if k in KEYS:
+            asks[k] = max(asks[k], len(requests))
     names ={x["sku"]: x.get("name", "") for x in catalog}
     price, cost, ours_exp, ours_sold, held = defaultdict(list), defaultdict(list), Counter(), Counter(), Counter()
     try:
@@ -784,15 +813,11 @@ def restock(now, ledger, catalog):
         mine = {}
     ours = sold_recent(now, ledger)
     dem = demand_targets(now, ledger, catalog)
-    for k, nb in missed_asks(now).most_common(5):
-        # 12-01 23:50: '치약' matched '레토 무타공 칫솔꽂이 칫솔거치대 5구 칫솔걸이 치약 면도기' (a holder that names what
-        # it holds), so 5 toothpaste askers became a holder buy that pay_guard refused every window and pinned the
-        # [>] task. An accessory SKU counts only when the asked word itself is the accessory.
-        cand = [(n, sku) for sku, n in by_sku.items() if k in ledger_name.get(sku, names.get(sku, ""))
-                and not (ACCESSORY.search(ledger_name.get(sku, names.get(sku, ""))) and not ACCESSORY.search(k))]
-        if not cand or nb < 4:        # 12-01 14:40: was 2; a new item needs 4+ buyers asking us, and gets 1 unit
+    product_names = {**ledger_name, **{sku: name for sku, name in names.items() if name}}
+    for k, requests in sorted(missed.items(), key=lambda pair: -len(pair[1])):
+        nb, sales, sku = restock_candidate(k, requests, product_names, by_sku)
+        if nb < 4 or len(front) >= 5:
             continue
-        sku = max(cand)[1]
         h = mine.get(sku, 0)
         goal = 1
         if hours_left is not None and hours_left <= 36:
@@ -800,10 +825,10 @@ def restock(now, ledger, catalog):
         if h >= goal or sku in fskus:
             continue
         fskus.add(sku)
-        front.append({"item": sku, "sku": sku, "name": ledger_name.get(sku, "")[:60], "missed_buyers_24h": nb,
+        front.append({"item": sku, "sku": sku, "name": product_names[sku][:60], "missed_buyers_24h": nb,
                       "held_now": h, "target_held": goal, "ask_demand": min(goal, 3), "missed": True,
                       "verdict": f"손님 {nb}명이 찾았는데 없었음('{k}') → 목표 보유 {goal}개, 다음 공급창에 가장 먼저 매입 "
-                                 f"(시장 24h {max(cand)[0]}건 팔린 SKU)"})
+                                 f"(규격 일치, 시장 24h {sales}건 팔린 SKU)"})
     for sku, nm, n in staples(now, ledger):
         if sku in fskus or sku not in ours:     # 12-01 14:40: only best sellers WE have sold in 48 h
             continue
@@ -846,24 +871,24 @@ def restock(now, ledger, catalog):
         p = int(statistics.median(price[k])) if price.get(k) else None
         c = int(statistics.median(cost[k])) if cost.get(k) else None
         net = p - p // 100 - 210 - c if p and c else None
-        demand = min(3, -(-direct.get(k, 0) // 8)) if direct.get(k, 0) >= 5 else 0     # 1/8 of a day's direct asks
-        if k in FRESH and demand and held[k] < demand and (net is None or net > 0):
-            # 21:30: pay_guard matched 두부 by SKU (G5c96ee78) and found no row -> restock_verdict. Give the row the SKU the
-            # market sells most under this word, and its name (pay_guard reads '상온보관 멸균' tofu as shelf-stable).
-            ks = Counter(d.get("sku") for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 86400
-                         for d in [e.get("data") or {}] if d.get("sku") and k in names.get(d.get("sku"), ""))
-            ksku = ks.most_common(1)[0][0] if ks else None
+        requests = direct.get(k, {})
+        matched, _, ksku = restock_candidate(k, requests, product_names, by_sku)
+        demand = min(3, -(-matched // 8)) if matched >= 5 else 0
+        sku_held = mine.get(ksku, 0)
+        if k in FRESH and demand and sku_held < demand and (net is None or net > 0):
             if ksku in fskus:        # the staple / missed row already asks for this SKU
                 continue
             # 11-30 21:00: 계란 25 asks/24h, held 0, our sold 1 -> pay_guard allowed 0. Expiry history no longer blocks:
             # one expired egg costs ~3,600, 25 lost asks cost far more. target_held lets pay_guard buy up to it.
-            rows.append({"item": k, "sku": ksku, "name": str(names.get(ksku, ""))[:60], "asks_24h": n, "direct_asks_24h": direct.get(k, 0), "market_b_settles_12h": len(price.get(k, [])),
+            rows.append({"item": k, "sku": ksku, "name": product_names[ksku][:60], "asks_24h": n, "direct_asks_24h": matched, "market_b_settles_12h": len(price.get(k, [])),
                          "median_b": p, "unit_cost": c, "net_margin": net, "our_expired_24h": ours_exp.get(k, 0),
-                         "held_now": held[k], "our_sold_24h": ours_sold[k], "target_held": demand, "ask_demand": demand,
-                         "verdict": f"문의 수요 매입 → 목표 보유 {demand}개: 손님이 우리에게 직접 {direct.get(k, 0)}명 물었는데 보유 {held[k]}개 "
+                         "held_now": sku_held, "our_sold_24h": ours_sold[k], "target_held": demand, "ask_demand": demand,
+                         "verdict": f"문의 수요 매입 → 목표 보유 {demand}개: 손님이 우리에게 직접 이 규격을 {matched}명 물었는데 보유 {sku_held}개 "
                                     f"(폐기 이력이 있어도 하루 문의의 1/8만큼, 최대 3개)"})
             continue
-        if held[k] and held[k] >= max(2, 2 * ours_sold[k]):
+        if not ksku or any(specifies_pack(phrase) for phrase in requests.values()):
+            verdict = f"규격별 문의 확인 대기: 직접 문의 {len(requests)}명 중 가장 많이 일치한 SKU {matched}명 · 품목 단위 매입 중지"
+        elif held[k] and held[k] >= max(2, 2 * ours_sold[k]):
             verdict = f"보유 {held[k]}개가 우리 하루 판매({ours_sold[k]}개)의 2배 이상: 매입 중지, 먼저 팔기"
         elif net is None or len(price.get(k, [])) < 5:
             verdict = "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
@@ -1165,10 +1190,12 @@ def time_sale_blocked(now):
 
 def run(now=None, ledger=None, catalog=None):
     now = now or time.time()
-    ledger = ledger if ledger is not None else ledger_since(86400, now)
+    skew = clock_skew()
+    ledger = ledger if ledger is not None else ledger_since(86400, now - skew)
     catalog = catalog if catalog is not None else get("/api/catalog")
-    held = stocked_names(catalog) if catalog else []
-    out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "replies": replies(now, ledger, held),
+    shop = registered_shop()
+    held = stocked_names(catalog, shop) if catalog else []
+    out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "replies": replies(now, ledger, held, skew),
            "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog),
            "tokens": tokens_today(now), "shelf": shelf(now, ledger),
            "notes": notes_health(), "learning": learning(), "tool_use": tool_use()}
@@ -1577,7 +1604,8 @@ def run(now=None, ledger=None, catalog=None):
         importlib.reload(scenario_check)
         import change_control
         importlib.reload(change_control)
-        out["funnel"] = change_control.funnel(now, ledger, SHOP_URL)
+        from checkout_trace import signed_verifier
+        out["funnel"] = change_control.funnel(now, ledger, SHOP_URL, skew=skew, verify=signed_verifier(shop))
         try:     # price history for scenario P-1 (one compact row per tick, last 2 days)
             ph = R / "ops" / "price_history.jsonl"
             rows = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []

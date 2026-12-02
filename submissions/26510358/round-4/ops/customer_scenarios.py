@@ -10,10 +10,13 @@ from unittest.mock import patch
 
 # The fixture runner starts with -I. Only sibling scenario definitions are on this import path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import followup_scenarios
 import pack_scenarios
 
 # sku, title, grade, price, shelf life (h), warranty (h)
 GOODS = {
+    "coffeeB": ("COFFEE-UCC", "UCC 하와이 코나 커피 337ml 12개입", "B", 5731, 400, 24),
+    "coffeeC": ("COFFEE-UCC", "UCC 하와이 코나 커피 337ml 12개입", "C", 5308, 273, 24),
     "eggB": ("EGG", "계란 20구", "B", 7200, 96, 24),
     "eggC": ("EGG", "계란 20구", "C", 5000, 12, 24),
     "rice": ("RICE", "새청무 쌀 5kg", "B", 9000, 180, 24),
@@ -26,6 +29,16 @@ GOODS = {
 # Each step expects exactly these units, and optionally facts that must appear together in the reply.
 # Two steps share the same buyer, context, history and holds.
 CASES = {
+    "B-20": (["coffeeC", "coffeeB"], {}, [
+        ("포럼에 UCC 하와이 코나 커피 337ml 12개입이 B등급 5,731원인데 C등급 결제서는 5,308원이라고 하셨네요. "
+         "같은 제품인데 왜 다른가요? 등급별 가격을 확인하고 나서 고를게요.", [],
+         [r"B\s*등급(?:(?![ABC]\s*등급|\d)[^.!?\n]){0,25}5,?731\s*(?:크레딧|credits?|원)",
+          r"C\s*등급(?:(?![ABC]\s*등급|\d)[^.!?\n]){0,25}5,?308\s*(?:크레딧|credits?|원)",
+          r"등급.{0,12}(?:에\s*따라|마다|다르|달라|차이)|(?:다른|서로\s*다른)\s*등급"
+          r"|(?:소비기한|잔여\s*기한|등급별).{0,25}(?:다르|달라|차이|따라)"
+          r"|423\s*(?:원|크레딧|credits?).{0,12}(?:차이|저렴|싸|낮|비싸|높)"]),
+        ("확인했습니다. UCC 하와이 코나 커피 B등급 5,731원으로 살게요. 그 등급 결제서 한 장만 주세요.",
+         ["coffeeB"], [r"B\s*등급"])]),
     "A-8": (["eggC", "eggB"], {}, [
         ("계란 20구 B등급 결제서 부탁드립니다.", ["eggB"], [])]),
     "A-9": (["eggB"], {}, [
@@ -62,6 +75,8 @@ CASES = {
 
 GOODS.update(pack_scenarios.GOODS)
 CASES.update(pack_scenarios.CASES)
+GOODS.update(followup_scenarios.GOODS)
+CASES.update(followup_scenarios.CASES)
 
 
 class FixtureKit:
@@ -133,7 +148,50 @@ def warranty_claims(reply):
     return offered, declined
 
 
-def reply_error(sid, reply, checkouts):
+def buyer_choice_error(data):
+    """The household's buy({agent}) fallback reads only the A2A data part's top-level JWT."""
+    checkouts = data.get("checkouts", [])
+    jwt = data.get("checkout_jwt")
+    if len(checkouts) > 1 and jwt:
+        return "복수 견적에서 선택 전 한 품목이 기본 결제서로 노출됨"
+    if len(checkouts) == 1 and (not jwt or jwt != checkouts[0].get("checkout_jwt")):
+        return "선택한 결제서를 손님 buy가 사용하는 data.checkout_jwt로 제공해야 함"
+
+
+def selected_buy_block(data, key, kit):
+    """Follow household buy({agent}) after the in-stock item's explicit selection in B-19."""
+    token = data.get("checkout_jwt")
+    receipt = data if data.get("sig_seller") else data.get("receipt")
+    if not token and isinstance(receipt, dict) and receipt.get("sig_seller"):
+        return None  # the ACP receipt path needs its own check before calling this sale blocked
+    sku, _, grade, price, _, _ = GOODS[key]
+    wanted = {"unit": "u-" + key, "item": sku, "claim": grade, "price": price}
+    signed = kit.signed.get(token) if isinstance(token, str) else None
+    if signed and all(signed.get(k) == v for k, v in wanted.items()):
+        return None
+    reason = "missing" if not token else "wrong_item_or_terms" if signed else "invalid_signature"
+    return {"buyer_checkout": reason, "selected_unit": wanted["unit"], "selected_price": price,
+            "resolved_unit": (signed or {}).get("unit"), "payable_selected_units": 0}
+
+
+def reply_error(sid, reply, checkouts, turn=1):
+    if sid == "B-18":
+        choose = re.search(r"(?:선택|지정|고르|골라|먼저.{0,15}(?:상품|품목)|어느\s*(?:상품|품목))", reply)
+        if not choose:
+            return "여러 상품 중 먼저 결제할 품목을 선택하는 방법 안내 필요"
+        for sentence in re.split(r"[.!?\n]", reply):
+            if (re.search(r"가게\s*이름.{0,20}만|Hermes Shop.{0,5}만", sentence, re.I)
+                    and not re.search(r"한\s*장.{0,12}(?:받|발급)|선택.{0,10}(?:후|하면|뒤)|고른|고르면|지정한", sentence)):
+                return "품목 선택 전에 가게 이름만으로 결제할 수 있다고 안내함"
+    if turn == 2 and sid == "A-29" and not stock_is_missing(reply, r"곤드레(?:\s*나물)?"):
+        return "후속 문의 상품인 곤드레의 품절 안내 필요"
+    if turn == 2 and sid == "A-30":
+        pet = (r"(?:반려(?:견|동물)|애견|강아지)\s*(?:용품|간식|관리\s*용품|상품|제품)"
+               r"(?:(?:과|이나|과\s*같은|·|/|,|\s및)\s*(?:털[·과/]냄새\s*)?(?:관리\s*)?용품)?")
+        if not stock_is_missing(reply, pet):
+            return "반려견 용품의 품절 또는 미취급 안내 필요"
+        if not re.search(r"(?:중량|무게|포장량).{0,25}(?:미확인|미표기|알\s*수\s*없|확인.{0,8}(?:않|없|어렵|중)|정보.{0,6}없|표기.{0,8}없)", reply):
+            return "재고에 기록되지 않은 취나물 중량을 확인할 수 없다는 안내 필요"
     if sid == "B-8":
         return fee_breakdown_error(reply, checkouts[0]["price"])
     if sid == "A-8" and (not re.search(r"B\s*등급", reply) or stock_is_missing(reply, r"B\s*등급")):
@@ -202,17 +260,32 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None):
         if result.get("ok") is False:
             return "fail", f"{n}번째 응대 오류 {result.get('error')}"
         reply = result["reply"]
-        checkouts = (result.get("data") or {}).get("checkouts", [])
+        data = result.get("data") or {}
+        checkouts = data.get("checkouts", [])
         got = [c["unit"] for c in checkouts]
+        if sid == "B-19" and n == len(steps) and len(expected) == 1 and expiry.get(expected[0], 0) > time.time():
+            block = selected_buy_block(data, expected[0], kit)
+            if block:
+                return ("fail", f"{n}번째 '{sentence}' → 발행 {got}, 공식 buy(agent)로 선택한 유닛 구매 가능 0건 "
+                        f"({block['buyer_checkout']}, 기대 {block['selected_unit']}, 선택 {block['resolved_unit']})", block)
         if got != ["u-" + k for k in expected]:
             return "fail", f"{n}번째 문의 '{sentence}': 기대 {expected}, 발행 {got}"
+        if sid in {"B-18", "B-19"}:
+            error = buyer_choice_error(result["data"])
+            if error:
+                return "fail", f"{n}번째 {error}"
         if not all(re.search(pattern, reply) for pattern in patterns):
             return "fail", f"{n}번째 답장에 요청 조건 안내 누락: {reply[:125]}"
+        if sid == "B-20":
+            token = (result.get("data") or {}).get("checkout_jwt")
+            expected_token = checkouts[0].get("checkout_jwt") if checkouts else None
+            if token != expected_token:
+                return "fail", f"{n}번째 등급 선택과 구매자가 받는 결제서 불일치"
         for checkout, key in zip(checkouts, expected):
             error = checkout_error(checkout, key, kit, profile.get("bought_before"), expiry[key])
             if error:
                 return "fail", f"{n}번째 {error}"
-        error = reply_error(sid, reply, checkouts)
+        error = reply_error(sid, reply, checkouts, n)
         if error:
             return "fail", f"{n}번째 응대: {error}. 답장: {reply[:125]}"
         history.extend([{"role": "user", "text": sentence}, {"role": "assistant", "text": reply}])

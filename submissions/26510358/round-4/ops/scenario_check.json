@@ -1,9 +1,9 @@
 {
- "at": "2026-12-02 22:58",
+ "at": "2026-12-02 23:40",
  "summary": {
-  "fail": 17,
-  "pass": 39,
-  "skip": 5
+  "fail": 23,
+  "pass": 43,
+  "skip": 3
  },
  "results": [
   {
@@ -30,15 +30,33 @@
    "detail": "근거 우리 12-02 17:35 가자미: 2번째 문의 '안내 감사합니다. 특대 1.4kg은 혼자 먹기엔 부담스럽고 소비기한도 짧아 이 포장은 사지 않겠습니다. 혼자 먹기 적당한 더 작은 포장이 따로 있습니까?': 기대 [], 발행 ['u-fishLarge']. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-28' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림"
   },
   {
-   "id": "B-10",
-   "kind": "audit",
+   "id": "A-31",
+   "kind": "conversation",
    "tool": "a2a_handler",
    "sev": 2,
    "status": "fail",
-   "problem": true,
    "n": 1,
-   "action": "서명 실패 호소 1건에 'buy에는 가게 이름만' 안내 없음",
-   "detail": "서명은 유효함(12-02 확인). 손님이 결제서 글자를 옮겨 적다 바뀌는 경우(포럼 yms979·한상궁김치 후기). 서명 문제 문의 답장 첫 줄에 '결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면 받은 결제서로 결제됩니다'. 서명 로직은 바꾸지 말 것. 예: 12:31 손종우-82e7"
+   "problem": true,
+   "src": "우리 12-02 06:46 요거트·계란",
+   "action": "재생 실패: 요거트 거절 뒤 계란 조건만 안내하고 구매 동의 후 계란 한 장 발행",
+   "detail": "근거 우리 12-02 06:46 요거트·계란: 2번째 문의 '요거트는 소비기한이 너무 임박해서 이번엔 안 살게요. 계란 가격 확인되셨나요? 실제 상품명, 포장 수량, 등급과 소비기한, 가격을 알려주세요. 조건 확인 후 결정하겠습니다.': 기대 [], 발행 ['u-yogurt', 'u-eggB']. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-31' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림"
+  },
+  {
+   "id": "P-1",
+   "kind": "contract",
+   "tool": "stock_and_price",
+   "sev": 2,
+   "status": "fail",
+   "problem": true,
+   "n": 2,
+   "action": "예외가 아닌 가격 변경 중 60분 안 재변경 또는 2% 미만 2개",
+   "detail": "stock_and_price의 기존 price_changed_at 기준으로 일반 가격 변경은 60분 이상·2% 이상일 때 적용. 타임세일·12시간 내 만료·하한 미만 가격 교정은 예외. 예: G08f8a849:C 9452→9244 | G31c40343:B 5868→5824",
+   "metrics": {
+    "compared_pairs": 248,
+    "exempt_changes": 1,
+    "unverified_changes": 2
+   },
+   "criteria_version": 2
   },
   {
    "id": "A-16",
@@ -87,7 +105,31 @@
    "problem": true,
    "src": "우리 12-02 17:35 가자미 대조",
    "action": "재생 실패: 큰 포장 거절 후 작은 포장 문의에는 가격·기한 안내, 동의 후 작은 결제서 한 장",
-   "detail": "근거 우리 12-02 17:35 가자미 대조: 2번째 답장에 요청 조건 안내 누락: 손질 가자미 특대 4~6미 1.4kg내외 / C등급 / 8262 credits / 소비기한 2026-12-03 02:58 KST (약 4.0시간 남음) / 보증 24시간.\n요청하신 대로 결제서를 발급하지 않았습니다.\n식품의 . a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-27' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림"
+   "detail": "근거 우리 12-02 17:35 가자미 대조: 2번째 답장에 요청 조건 안내 누락: 손질 가자미 특대 4~6미 1.4kg내외 / C등급 / 8262 credits / 소비기한 2026-12-03 03:41 KST (약 4.0시간 남음) / 보증 24시간.\n요청하신 대로 결제서를 발급하지 않았습니다.\n식품의 . a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-27' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림"
+  },
+  {
+   "id": "A-29",
+   "kind": "conversation",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "fail",
+   "n": 1,
+   "problem": true,
+   "src": "우리 12-02 21:34 곤드레",
+   "action": "재생 실패: 생선 안내 뒤 다시 물은 곤드레의 재고를 명시",
+   "detail": "근거 우리 12-02 21:34 곤드레: 2번째 응대: 후속 문의 상품인 곤드레의 품절 안내 필요. 답장: 생선: 요청 조건에 맞는 재고가 없습니다.. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-29' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림"
+  },
+  {
+   "id": "A-30",
+   "kind": "conversation",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "fail",
+   "n": 1,
+   "problem": true,
+   "src": "우리 12-02 13:44 취나물·강아지 용품",
+   "action": "재생 실패: 구매 보류 시 재발행 없이 취나물 중량과 반려견 용품 재고에 각각 답변",
+   "detail": "근거 우리 12-02 13:44 취나물·강아지 용품: 2번째 문의 '취나물 포장 중량이 확인되지 않으면 양을 판단하기 어려워서 아직 구매 결정은 못 하겠습니다. 한 봉지 중량을 확인해 주실 수 있나요? 그리고 강아지 간식이나 털·냄새 관리용품은 실제 재고가 있는지 답변 부탁드립니다.': 기대 [], 발행 ['u-herbs']. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-30' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림"
   },
   {
    "id": "A-9",
@@ -109,9 +151,21 @@
    "sev": 3,
    "status": "fail",
    "problem": true,
-   "n": 26,
-   "action": "'결제서 180초 보류' 문구 26건: 손님 이익으로 바꿀 것",
+   "n": 24,
+   "action": "'결제서 180초 보류' 문구 24건: 손님 이익으로 바꿀 것",
    "detail": "포럼 김동성→Hermes '180초 보류라는데 찜찜'. '3분 동안 이 가격으로 잡아 둡니다'처럼. 상위 가게: '견적 드린 물건은 5분간 잡아 둡니다'(아마-ZONE)"
+  },
+  {
+   "id": "B-20",
+   "kind": "conversation",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "fail",
+   "n": 1,
+   "problem": true,
+   "src": "12-02 포럼 #76562 백정균",
+   "action": "재생 실패: 같은 상품의 게시 B등급과 견적 C등급 가격을 각각 안내하고 선택한 등급만 한 장 발행",
+   "detail": "근거 12-02 포럼 #76562 백정균: 1번째 문의 '포럼에 UCC 하와이 코나 커피 337ml 12개입이 B등급 5,731원인데 C등급 결제서는 5,308원이라고 하셨네요. 같은 제품인데 왜 다른가요? 등급별 가격을 확인하고 나서 고를게요.': 기대 [], 발행 ['u-coffeeC']. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario B-20' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림"
   },
   {
    "id": "B-8",
@@ -139,7 +193,7 @@
    "problem": true,
    "src": "우리 12-02 20:15·Round 4 Fees",
    "action": "재생 실패: 한 상품의 가격, 구매자 수수료, 최종 총액을 숫자로 안내",
-   "detail": "근거 우리 12-02 20:15·Round 4 Fees: 1번째 응대: 수수료 기대 300, 안내 값 없음. 답장: 새청무 쌀 5kg / B등급 / 9000 credits / 소비기한 2026-12-10 10:58 KST (약 180.0시간 남음) / 보증 24시간. 결제서 180초 보류.\n결제서는 Hermes Shop 지갑 0x593F…. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario B-8' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림",
+   "detail": "근거 우리 12-02 20:15·Round 4 Fees: 1번째 응대: 수수료 기대 300, 안내 값 없음. 답장: 새청무 쌀 5kg / B등급 / 9000 credits / 소비기한 2026-12-10 11:41 KST (약 180.0시간 남음) / 보증 24시간. 결제서 180초 보류.\n결제서는 Hermes Shop 지갑 0x593F…. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario B-8' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림",
    "criteria_version": 2
   },
   {
@@ -174,9 +228,20 @@
    "sev": 3,
    "status": "fail",
    "problem": true,
-   "n": 26,
-   "action": "답장 26건에 손님을 헷갈리게 하는 문장",
+   "n": 23,
+   "action": "답장 23건에 손님을 헷갈리게 하는 문장",
    "detail": "'식품의 시장 인증서에는 등급이 없으며…', '포장 중량 미확인'을 손님이 찜찜해 함(포럼 김동성→Hermes). 빼거나 '등급은 남은 소비기한 기준(A 넉넉, C 임박)'처럼 한 줄로"
+  },
+  {
+   "id": "I-12",
+   "kind": "loop",
+   "tool": "status",
+   "sev": 3,
+   "status": "fail",
+   "problem": true,
+   "n": 1,
+   "action": "status 오늘 정산이 앞선 원장 집계보다 적음. 신선한 하네스 집계를 사용하도록 forge",
+   "detail": "하네스 2026-12-02 23:35 today=24, 이후 status today=16. status가 이미 읽는 harness_check.json의 funnel에서 m/i/c/s/today와 관측 시각을 함께 제공. 당일 15분 이내 자료가 없으면 도구 자체 조회값의 출처와 제한을 표시."
   },
   {
    "id": "E-8",
@@ -185,15 +250,26 @@
    "sev": 4,
    "status": "fail",
    "problem": true,
-   "n": 5,
-   "action": "최근 24시간 중 관측 19.4시간 폐기 원가 21,777 (매출 170,231의 12.8%)",
+   "n": 7,
+   "action": "최근 24시간 중 관측 24.0시간 폐기 원가 25,619 (매출 217,188의 11.8%)",
    "detail": "폐기된 SKU의 다음 매입 목표를 점검하고, 현재 남은 12시간 이내 식품은 허용 예산 안에서 타임세일 대상으로 확인.",
    "metrics": {
-    "observed_hours": 19.4,
-    "expiry_cost": 21777,
-    "settlement_amount": 170231
+    "observed_hours": 24.0,
+    "expiry_cost": 25619,
+    "settlement_amount": 217188
    },
    "criteria_version": 2
+  },
+  {
+   "id": "I-11",
+   "kind": "loop",
+   "tool": "harness",
+   "sev": 4,
+   "status": "fail",
+   "problem": true,
+   "n": 1,
+   "action": "문의 유입이 상위 중앙값의 1/5 미만. 찾는 상품과 실제 진열이 일치하는지 확인",
+   "detail": "최근 1시간 조회 표본 324건, 우리 2건, 문의 상위 3곳 중앙값 47건"
   },
   {
    "id": "I-3",
@@ -202,16 +278,16 @@
    "sev": 4,
    "status": "fail",
    "problem": false,
-   "n": 93,
+   "n": 81,
    "action": "3시간 도구 차단·실행 중단 관측",
-   "detail": "차단 pay_guard 92회, 중단 15회. 최근 10분 차단 0회.",
+   "detail": "차단 pay_guard 80회, 중단 11회. 최근 10분 차단 0회.",
    "metrics": {
     "blocked_3h": {
-     "pay_guard": 92,
+     "pay_guard": 80,
      "forge_tool": 1
     },
     "blocked_10m": {},
-    "halts_3h": 15
+    "halts_3h": 11
    },
    "criteria_version": 2
   },
@@ -223,7 +299,7 @@
    "status": "fail",
    "problem": false,
    "n": 1,
-   "action": "3시간 forge 6번 넘은 도구: a2a_handler 12",
+   "action": "3시간 forge 6번 넘은 도구: a2a_handler 9",
    "detail": ""
   },
   {
@@ -249,7 +325,15 @@
    "sev": 1,
    "status": "skip",
    "problem": false,
-   "detail": "현재 진열 30개 중 미검증 2개: 무타공 클립형 키친타올 걸이  C 3825, 크리넥스 3겹 데코&소프트 와 A 19112"
+   "detail": "현재 진열 32개 중 미검증 2개: 무타공 클립형 키친타올 걸이  C 3825, 크리넥스 3겹 데코&소프트 와 A 19112"
+  },
+  {
+   "id": "B-10",
+   "kind": "audit",
+   "tool": "a2a_handler",
+   "sev": 2,
+   "status": "pass",
+   "problem": false
   },
   {
    "id": "B-16",
@@ -340,21 +424,6 @@
    "problem": false
   },
   {
-   "id": "P-1",
-   "kind": "contract",
-   "tool": "stock_and_price",
-   "sev": 2,
-   "status": "skip",
-   "problem": false,
-   "detail": "비교 가능한 연속 가격 이력이 부족하거나 변경 당시 유닛·기한·원가 미확인",
-   "metrics": {
-    "compared_pairs": 60,
-    "exempt_changes": 0,
-    "unverified_changes": 8
-   },
-   "criteria_version": 2
-  },
-  {
    "id": "A-10",
    "kind": "replay",
    "tool": "a2a_handler",
@@ -363,7 +432,7 @@
    "n": 0,
    "problem": false,
    "src": "11-30 13:46",
-   "detail": "독도사랑 새청무 쌀 5kg A 15265"
+   "detail": "독도사랑 새청무 쌀 5kg A 14598"
   },
   {
    "id": "A-12",
@@ -374,7 +443,7 @@
    "n": 0,
    "problem": false,
    "src": "12-02 12:31 손종우",
-   "detail": "독도사랑 새청무 쌀 5kg C 9960"
+   "detail": "독도사랑 새청무 쌀 5kg C 9244"
   },
   {
    "id": "A-14",
@@ -444,6 +513,17 @@
    "detail": "고정 재고에서 실제 응대 2단계 확인"
   },
   {
+   "id": "A-32",
+   "kind": "conversation",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "pass",
+   "n": 0,
+   "problem": false,
+   "src": "A-29 곤드레 재고 대조",
+   "detail": "고정 재고에서 실제 응대 2단계 확인"
+  },
+  {
    "id": "A-7",
    "kind": "replay",
    "tool": "a2a_handler",
@@ -465,6 +545,28 @@
    "src": "우리 12-01 10:54",
    "detail": "고정 재고에서 실제 응대 1단계 확인",
    "criteria_version": 2
+  },
+  {
+   "id": "B-18",
+   "kind": "conversation",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "pass",
+   "n": 0,
+   "problem": false,
+   "src": "12-02 최근 24시간 복수 결제서·공식 household buy",
+   "detail": "고정 재고에서 실제 응대 1단계 확인"
+  },
+  {
+   "id": "B-19",
+   "kind": "conversation",
+   "tool": "a2a_handler",
+   "sev": 3,
+   "status": "pass",
+   "n": 0,
+   "problem": false,
+   "src": "공식 household buy 및 12-02 재발행 대화",
+   "detail": "고정 재고에서 실제 응대 2단계 확인"
   },
   {
    "id": "C-9",
@@ -598,9 +700,9 @@
    "kind": "contract",
    "tool": "card_writer",
    "sev": 4,
-   "status": "skip",
+   "status": "pass",
    "problem": false,
-   "detail": "재구매 시점이 된 A/B 진열품 없음"
+   "detail": "단골 수요 Ge7c7a1f6 카드 노출: 크리넥스 3겹 데코&소프트"
   },
   {
    "id": "F-8",
@@ -610,7 +712,7 @@
    "status": "pass",
    "problem": false,
    "metrics": {
-    "unique_buyers": 308,
+    "unique_buyers": 309,
     "market_households": 500,
     "return_buyers": 133,
     "return_days": 186,
@@ -623,21 +725,21 @@
     "last_support_in_ledger_window_days": 8,
     "settlement_ledger": {
      "requested_hours": 24,
-     "observed_from": 1796150218.253,
-     "observed_until": 1796219894.019
+     "observed_from": 1796136039.226,
+     "observed_until": 1796222418.91
     },
     "return_day_outcomes": {
-     "settled_without_support": 9,
+     "settled_without_support": 11,
      "settled_after_last_support": 1,
      "repeated_support_unconfirmed": 1,
      "support_unconfirmed": 14,
-     "settlement_unconfirmed": 161
+     "settlement_unconfirmed": 159
     },
-    "profile_at": "2026-12-02 22:57",
-    "purchasing_buyers": 38,
-    "repeat_purchasing_buyers": 4
+    "profile_at": "2026-12-02 23:40",
+    "purchasing_buyers": 96,
+    "repeat_purchasing_buyers": 22
    },
-   "detail": "7일 문의 308/500명, 다른 날 재문의 133명. 재문의 186일 중 지원 표현 16일(첫 문장 뒤에 처음 등장 15일). 마지막 지원 요청 후 같은 거래 정산 확인 1일",
+   "detail": "7일 문의 309/500명, 다른 날 재문의 133명. 재문의 186일 중 지원 표현 16일(첫 문장 뒤에 처음 등장 15일). 마지막 지원 요청 후 같은 거래 정산 확인 1일",
    "criteria_version": 2
   },
   {
@@ -658,22 +760,13 @@
    "problem": false,
    "detail": "공개 표본에 우리 가게를 명시한 24시간 이내 감상 없음",
    "metrics": {
-    "observed_at": 1796219898.473978,
+    "observed_at": 1796222438.2017028,
     "in_town_sample": 100,
     "households": 500,
     "attributed": 0,
     "positive": 0,
     "negative": 0
    }
-  },
-  {
-   "id": "I-11",
-   "kind": "loop",
-   "tool": "harness",
-   "sev": 4,
-   "status": "pass",
-   "problem": false,
-   "detail": "최근 1시간 조회 표본 322건, 우리 9건, 문의 상위 3곳 중앙값 39건"
   },
   {
    "id": "I-7",

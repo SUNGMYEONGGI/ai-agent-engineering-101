@@ -219,8 +219,11 @@ def clean_limits(body):
 def parse_funnel(notes):
     try:     # 12-02 16:50 change control: the harness computes the funnel (ops/funnel.json); notes FUNNEL only as fallback
         f = json.loads((R / "ops" / "funnel.json").read_text(encoding="utf-8"))
-        if time.time() - time.mktime(time.strptime(f["at"], "%Y-%m-%d %H:%M")) < 1800:
-            return {k: f[k] for k in ("at", "m", "i", "c", "s", "today")}
+        age = time.time() - time.mktime(time.strptime(f["at"], "%Y-%m-%d %H:%M"))
+        result = {k: f[k] for k in ("at", "m", "i", "c", "s", "today")}
+        result.update({k: f[k] for k in ("checkout_trace", "trace_summary") if k in f})
+        result["stale"] = age >= 1800
+        return result
     except (OSError, ValueError, KeyError):
         pass
     found = list(FUNNEL.finditer(notes))
@@ -237,7 +240,7 @@ def parse_funnel(notes):
 
 def blocked_stage(f):
     """The first stage that is 0 while the one before it is not: the funnel's problem (agent.json goal, FUNNEL)."""
-    if not f:
+    if not f or f.get("stale"):
         return None
     for (prev, _), (key, _) in zip(STAGES, STAGES[1:]):
         if f[prev] > 0 and f[key] == 0:
@@ -465,7 +468,7 @@ def dash(now=None, notes=None):
     if stage and now - since >= STUCK_ALERT_S:
         name = dict(STAGES)[stage]
         alerts.append({"kind": "stuck", "key": f"stuck-{stage}-{int(since)}",
-                       "text": f"FUNNEL이 {int((now - since) // 3600)}시간째 '{name}' 단계에서 멈춰 있습니다."})
+                       "text": f"최근 60분 {name} 0건이라는 관측이 {int((now - since) // 3600)}시간째 이어졌습니다."})
     if lim["max_loss_per_day"] and loss >= 0.8 * lim["max_loss_per_day"]:
         alerts.append({"kind": "loss", "key": f"loss-{day}",
                        "text": f"오늘 처분 손실 {loss:,} / 한도 {lim['max_loss_per_day']:,} credits (80% 이상)."})
@@ -1091,6 +1094,11 @@ def tick():
             refresh_market()
         if time.time() - _led["at"] >= 300:               # our ledger rows for the income statement, every 5 minutes
             sync_ledger()
+            try:
+                import buyer_profiles
+                buyer_profiles.write()
+            except Exception as e:
+                print(f"[desk] buyer_profiles: {type(e).__name__}: {e}", flush=True)
         try:
             apply_app_limits()
             materialize_limits()
@@ -1102,8 +1110,6 @@ def tick():
                 sys.path.insert(0, str(Path(__file__).resolve().parent))
                 import benchmark as bm
                 bm.write()
-                import buyer_profiles      # regulars for a2a_handler (11-29: the agent never built it)
-                buyer_profiles.write()
             except Exception as e:
                 print(f"[desk] benchmark: {type(e).__name__}: {e}", flush=True)
         if time.time() - _chk["at"] >= 600:                # code-run harness checks for the agent's REVIEW and the app

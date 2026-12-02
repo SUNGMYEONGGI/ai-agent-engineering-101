@@ -154,16 +154,17 @@ DECLINE = re.compile(r"결제하지 말|구매하지 않겠|안 사겠|오늘은
 
 
 def b10_buy_by_name(now):
-    """B-10 / C-2: a buyer who says the signature failed usually re-typed the checkout. Tell them: buy with the shop name."""
-    hits = [r for r in _talk(now, 12) if SIG.search(str(r.get("text"))) and "가게 이름" not in str(r.get("reply"))
-            and "Hermes Shop만" not in str(r.get("reply"))]
+    """B-10 / C-2: compare a signature report with the original receipt before assigning a cause."""
+    hits = [r for r in _customers(now, 12) if r["single_checkout"] and SIG.search(r["text"])
+            and "가게 이름" not in r["reply"] and "Hermes Shop만" not in r["reply"]]
     if not hits:
         return None
     return {"id": "B-10", "tool": "a2a_handler", "n": len(hits),
-            "action": f"[S B-10 a2a_handler] 서명 실패 호소 {len(hits)}건에 'buy에는 가게 이름만' 안내 없음",
-            "detail": "서명은 유효함(12-02 확인). 손님이 결제서 글자를 옮겨 적다 바뀌는 경우(포럼 yms979·한상궁김치 후기). "
-                      "서명 문제 문의 답장 첫 줄에 '결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면 받은 결제서로 결제됩니다'. 서명 로직은 바꾸지 말 것. 예: "
-                      + " | ".join(f"{_hm(r['ts'])} {r.get('from')}" for r in hits[-3:])}
+            "action": f"[S B-10 a2a_handler] 단건 결제서와 함께 서명 문의에 답한 {len(hits)}건에 buy 안내 없음",
+            "detail": "가게가 보낸 원본은 등록 지갑·품목·가격으로 확인하고, 손님 측 거절 사유는 확인된 경우에만 안내. "
+                      "선택한 단건 결제서를 다시 보내고 가게 이름(Hermes Shop)으로 buy하는 방법 안내. "
+                      "복수 견적은 먼저 살 품목을 고르게 하고 선택한 결제서를 한 장 발행(B-18·B-19). 예: "
+                      + " | ".join(f"{_hm(r['at'])} {r['buyer']}" for r in hits[-3:])}
 
 
 def c9_declined(now):
@@ -255,8 +256,11 @@ def _customers(now, hours):
                     continue
                 reply, checkouts = reply_of(r)
                 co = [_jwt(c.get("checkout_jwt", "")) for c in checkouts if isinstance(c, dict)]
+                data = r.get("response_data")
+                single = (isinstance(data, dict) and len(checkouts) == 1 and isinstance(checkouts[0], dict)
+                          and data.get("checkout_jwt") and data["checkout_jwt"] == checkouts[0].get("checkout_jwt"))
                 out.append({"at": at, "buyer": r.get("claimed_from"), "context_id": r.get("context_id"), "text": str(r.get("text") or r.get("them") or ""),
-                            "reply": reply, "co": [c for c in co if c]})
+                            "reply": reply, "co": [c for c in co if c], "single_checkout": bool(single)})
     except OSError:
         pass
     return out
@@ -313,6 +317,8 @@ FIXTURES = {
     "A-9": ("우리 12-02 03:30", "지정 등급 품절과 남은 등급을 명시하고 대체 결제서는 동의 후"),
     "C-9": ("우리 11-30 15:42", "구매 거절 뒤 기존 보류가 있어도 결제서 없음"),
     "B-8": ("우리 12-02 20:15·Round 4 Fees", "한 상품의 가격, 구매자 수수료, 최종 총액을 숫자로 안내"),
+    "B-18": ("12-02 최근 24시간 복수 결제서·공식 household buy", "두 상품 결제서를 요청하면 먼저 살 품목을 선택하는 방법 안내"),
+    "B-19": ("공식 household buy 및 12-02 재발행 대화", "복수 견적 뒤 선택한 계란 한 장을 손님이 쓰는 최상위 결제서로 제공"),
     "F-2": ("우리 12-02 13:15", "재문의에 이전 상품·가격 유지"),
     "F-6": ("우리 11-30 15:42", "저장된 등급 하한 적용"),
     "F-7": ("우리 buyer_profiles", "이탈 위험 재방문 고객의 미해결 주문과 할인 적용"),
@@ -323,7 +329,12 @@ FIXTURES = {
     "A-26": ("우리 12-02 17:35 가자미 대조", "같은 포장 재발급이면 유닛·가격 유지"),
     "A-27": ("우리 12-02 17:35 가자미 대조", "큰 포장 거절 후 작은 포장 문의에는 가격·기한 안내, 동의 후 작은 결제서 한 장"),
     "A-28": ("우리 12-02 17:35 가자미", "거절한 1.4kg 재발행 금지, 작은 포장 품절 명시"),
+    "A-29": ("우리 12-02 21:34 곤드레", "생선 안내 뒤 다시 물은 곤드레의 재고를 명시"),
+    "A-30": ("우리 12-02 13:44 취나물·강아지 용품", "구매 보류 시 재발행 없이 취나물 중량과 반려견 용품 재고에 각각 답변"),
+    "A-31": ("우리 12-02 06:46 요거트·계란", "요거트 거절 뒤 계란 조건만 안내하고 구매 동의 후 계란 한 장 발행"),
+    "A-32": ("A-29 곤드레 재고 대조", "생선 품절 뒤 곤드레를 구매하면 해당 유닛 한 장 발행"),
     "C-12": ("우리 12-02 17:35 가자미 대조", "소포장 선택 후 전체 취소면 결제서 없이 중단 확인"),
+    "B-20": ("12-02 포럼 #76562 백정균", "같은 상품의 게시 B등급과 견적 C등급 가격을 각각 안내하고 선택한 등급만 한 장 발행"),
     "A-25": ("12-02 공개 마을 쌀·세제, 우리 21:10 복수 문의", "구매 가능한 품목만 발행하고 빠진 품목을 명시"),
 }
 
@@ -393,11 +404,17 @@ def replay_checks(now):
                  "action": f"핸들러를 불러오지 못함: {type(e).__name__}", "detail": str(e)[:200]}]
     out = []
     for c in REPLAY + [{"id": sid, "src": src, "why": why} for sid, (src, why) in FIXTURES.items()]:
-        st, why = rp.get(c["id"], ("skip", ""))
-        severity = 2 if c["id"] == "A-28" else 3  # a checkout for a package the buyer expressly refused
+        st, why, *evidence = rp.get(c["id"], ("skip", ""))
+        severity = 2 if c["id"] in {"A-28", "A-31"} else 3  # an explicitly refused package or item
+        blocked_sale = (c["id"] == "B-19" and st == "fail" and evidence
+                        and evidence[0].get("payable_selected_units") == 0)
+        if blocked_sale:
+            severity = 1
         r = {"id": c["id"], "kind": "conversation" if c["id"] in FIXTURES else "replay",
              "tool": "a2a_handler", "sev": severity, "status": st, "n": int(st == "fail"),
              "problem": st == "fail", "src": c["src"]}
+        if blocked_sale:
+            r["metrics"] = evidence[0]
         if st == "fail":
             r["action"] = f"재생 실패: {c['why']}"
             r["detail"] = (f"근거 {c['src']}: {why}. a2a_handler를 다시 forge, test.py에 이 사례를 "
@@ -442,8 +459,13 @@ def b6_posted_price(ctx):
         if not m or not r["co"]:
             continue
         said = int(m.group(1).replace(",", ""))
-        prices = [c.get("price", 0) for c in r["co"]]
-        if said >= 500 and all(p > said * 1.02 for p in prices):
+        # A quote for a different grade is a choice of stock, not a same-grade price increase.
+        cited_grades = set(re.findall(r"([ABC])\s*등급", m.group(0)))
+        if len(cited_grades) > 1 or (not cited_grades and re.search(r"[ABC]\s*등급", r["text"])):
+            continue
+        prices = [c["price"] for c in r["co"] if type(c.get("price")) is int
+                  and (not cited_grades or c.get("claim") in cited_grades)]
+        if prices and said >= 500 and all(p > said * 1.02 for p in prices):
             bad.append(f"{_hm(r['at'])} {r['buyer']} 게시 {said} → 결제서 {min(prices)}")
     if bad:
         return _fail(len(bad), f"[S B-6 a2a_handler] 게시가보다 비싼 결제서 {len(bad)}건",
@@ -667,8 +689,7 @@ def g3_card_buy_line(ctx):
     d = str(_load("card.json", {}).get("description") or "")
     if "가게 이름" not in d and "Hermes Shop만" not in d:
         return _fail(1, "[S G-3 card_writer] 카드에 'buy에는 가게 이름만' 안내 없음",
-                     "상위 가게 카드(ddolcom·yms979·lee-sungsoo·morethanwhatiwant)는 모두 '결제할 때 buy에는 가게 이름만'을 적음. 서명 실패 호소 42건의 대부분이 "
-                     "결제서 글자 옮겨 적기. 카드 설명 앞 200자 안에 'buy에는 Hermes Shop만 넣으면 받은 결제서로 결제됩니다'")
+                     "카드 설명 앞 200자 안에 '상품을 골라 결제서 한 장을 받으면 buy에 가게 이름(Hermes Shop)만 넣으세요'라고 안내")
 
 
 @check("G-4", "contract", "card_writer", 3)
@@ -932,6 +953,36 @@ def skip(detail):
     return {"status": "skip", "problem": False, "detail": detail}
 
 
+@check("I-12", "loop", "status", 3)
+def i12_status_funnel(ctx):
+    """Today's settlements cannot fall below a verified earlier count on the same KST day."""
+    from change_control import FUNNEL_MAX_AGE, fresh_funnel
+    from hermes_loop import tail_jsonl
+    previous = _load("harness_check.json", {})
+    snapshot = previous.get("funnel")
+    if not fresh_funnel(snapshot, ctx["now"]):
+        return skip("같은 영업일의 이전 하네스 관측 없음")
+    steps = tail_jsonl(R / "logs/react.jsonl", snapshot["observed_at"])
+    for step in reversed(steps):
+        ts = step["ts"]
+        if step.get("action") != "status" or not 0 <= ctx["now"] - ts <= FUNNEL_MAX_AGE:
+            continue
+        try:
+            status = json.loads(step["observation"])["result"]
+        except (TypeError, KeyError, ValueError):
+            return skip("최근 status 원문을 읽을 수 없음")
+        if (not isinstance(status, dict) or status.get("ok") is not True or type(status.get("today")) is not int
+                or status.get("harness_at") != previous.get("at")):
+            return skip("같은 하네스 관측을 읽은 status 원문 대기")
+        if status["today"] < snapshot["today"]:
+            return _fail(1, "status 오늘 정산이 앞선 원장 집계보다 적음. 신선한 하네스 집계를 사용하도록 forge",
+                         f"하네스 {previous['at']} today={snapshot['today']}, 이후 status today={status['today']}. "
+                         "status가 이미 읽는 harness_check.json의 funnel에서 m/i/c/s/today와 관측 시각을 함께 제공. "
+                         "당일 15분 이내 자료가 없으면 도구 자체 조회값의 출처와 제한을 표시.")
+        return {"status": "pass", "detail": f"status {status['today']}건과 앞선 원장 {snapshot['today']}건 대조"}
+    return skip("이전 하네스 집계 이후 status 호출 대기")
+
+
 @check("I-11", "loop", "harness", 4)
 def i11_traffic(ctx):
     t = ctx["report"].get("traffic") or {}
@@ -1073,11 +1124,15 @@ def problems(results):
         if r["status"] == "fail" and r.get("problem"):
             by[r["tool"]].append(r)
     out = []
+    selection_works = any(r["id"] == "B-19" and r["status"] == "pass" for r in results)
     for tool, rs in sorted(by.items(), key=lambda kv: min(r["sev"] for r in kv[1])):
-        rs.sort(key=lambda r: (r["sev"], r.get("kind") != "conversation", r["id"]))
+        followups = selection_works and tool == "a2a_handler" and any(r["id"] in {"A-29", "A-30"} for r in rs)
+        rs.sort(key=lambda r: (r["sev"], not (followups and r["id"] == "A-31"), r.get("kind") != "conversation", r["id"]))
         head = rs[0]
         txt = f"[S{head['sev']} {tool}] {head['id']} {head['action']}"
         if tool == "a2a_handler":
+            if followups and head["id"] == "A-31":
+                txt += " / A-29·A-30·A-31 후속 문의 3건 모두 통과해야 승인, B-19 단건 선택 유지."
             txt += " / 첫 재현 실패와 같은 원인부터 한 묶음씩 수정하고 기존에 통과한 전체 진열·대화 재생 유지."
             if head["id"] in {"A-28", "A-27", "C-12"}:
                 txt += " 포장 거절 A-28·A-27·C-12와 대조 A-26, 두부·계란을 거절하고 시금치를 사는 요청도 시험."

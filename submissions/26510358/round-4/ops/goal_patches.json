@@ -29,7 +29,7 @@
  },
  {
   "old": "FUNNEL (every run, one line in NOW, exactly `FUNNEL <YYYY-MM-DD HH:MM> m=<n> i=<n> c=<n> s=<n> today=<our settles today>`, last 60 min; the owner's app reads it): market settles -> our inquiries -> checkouts -> settles.",
-  "new": "FUNNEL (computed by the harness every 5 min: harness_check.json funnel and ops/funnel.json, last 60 min; the owner's app reads it there; do not write it to notes.md): market settles -> our inquiries -> checkouts -> settles."
+  "new": "FUNNEL is computed by the harness every 10 minutes (harness_check.json funnel and ops/funnel.json). The desk shows the market's settlements, our messages, receipts issued, and our settlements during 60 minutes. The counts use different populations. Do not copy them into notes.md."
  },
  {
   "old": "Keep a WANTED line in NOW (top 5 of wanted.jsonl in 24 h).",
@@ -38,5 +38,9 @@
  {
   "old": "3. FORUM: card_writer runs in every run and posts when our last post is 5+ min old",
   "new": "3. FORUM: when repricing or a time sale is due, run stock_and_price first, then run card_writer against the resulting catalog. Verify the featured SKU, grade and price in card.json match public/catalog.json. A card refresh alone keeps its current publishing cooldown. card_writer runs in every run and posts when our last post is 5+ min old"
+ },
+ {
+  "old": "Work on the first stage that is 0 while the one before is not: inquiries 0 = TOP 15, forum, card; checkouts 0 = handler/stock mismatch (replay those messages in the a2a_handler test); settles 0 = read those chats (contradictions, grade below the ask, price above median).",
+  "new": "Read the last 60-minute counts as observations. For zero checkouts, replay the newest request and distinguish a deliberate refusal, no matching stock, and a missed accepted sale. For zero settlements, inspect funnel.checkout_trace, the buyer's words, the selected checkout the household actually receives, and the market receipt hash. Distinguish buyer-reported signature issues from verification failures. Prioritize a reproducible failure for an accepted purchase."
  }
 ]

@@ -33,6 +33,7 @@ CLAUDE_TIMEOUT (110 s), the same request goes to OpenAI as above, so the shop ke
 Stdlib only. Listens on 127.0.0.1 only.
 """
 import argparse
+import difflib
 import json
 import os
 import shutil
@@ -344,28 +345,96 @@ def current_tool_files(name):
     return {f: (d / f).read_text(encoding="utf-8") for f in ("permission.yml", "logic.py", "test.py") if (d / f).exists()}
 
 
-def customer_repair_context(name):
+def active_handler_repair():
+    for item in hermes_loop.load_state(ROOT)["items"].values():
+        if item.get("status") == "in_progress":
+            title = item.get("text", "")
+            if title.startswith("[S1 a2a_handler] B-19 "):
+                return "B-19"
+            if title.startswith("[S2 a2a_handler] A-31 ") and "A-29·A-30·A-31" in title:
+                return "A-31"
+    return None
+
+
+def customer_repair_context(name, files=None):
     """Give the shop its reproducible buyer journeys when it is already repairing the sales tool."""
     if name != "a2a_handler":
         return ""
     try:
-        from pack_scenarios import CASES, GOODS
+        import followup_scenarios
+        import pack_scenarios
+        from customer_scenarios import GOODS
         rows = json.loads((ROOT / "ops/scenario_check.json").read_text())["results"]
     except (ImportError, OSError, KeyError, ValueError):
         return ""
     failures = {r["id"] for r in rows if r.get("kind") == "conversation" and r.get("status") == "fail"}
+    target = active_handler_repair()
+    urgent = target == "B-19" and any(r.get("id") == "B-19" and r.get("sev") == 1 and r.get("status") == "fail"
+                                         and (r.get("metrics") or {}).get("payable_selected_units") == 0 for r in rows)
     lines = []
-    if failures.intersection(CASES):
+    if target == "A-31" and any(r.get("id") == "B-19" and r.get("status") == "pass" for r in rows):
+        lines.append("This ordinary S2 repair must pass all three customer follow-ups. Handle every question in the "
+                     "newest message and require current consent before reusing a held checkout.")
+        for sid, facts in followup_scenarios.FOLLOWUP_FACTS.items():
+            row = next((r for r in rows if r.get("id") == sid and r.get("kind") == "conversation"), {})
+            sentence, expected, _ = followup_scenarios.CASES[sid][2][1]
+            lines.append(f"{sid} ({row.get('src', '')}): {sentence} → checkouts {len(expected)}; {facts}.")
+            if row.get("status") == "fail":
+                observed = row.get("detail", "").split(". a2a_handler를 다시 forge", 1)[0]
+                lines.append("Live replay: " + observed.rsplit("': ", 1)[-1][-120:])
+        lines.append("Controls: A-32 fish unavailable then in-stock gondre selected → one gondre; "
+                     "F-2/A-26 (12-02 13:15 and 17:35) explicit same-item reissue → same unit and price; "
+                     "B-18/B-19 two requested quotes then only eggs selected → one usable egg checkout.")
+        recent = hermes_loop.tail_jsonl(ROOT / "logs/hermes-loop.jsonl", time.time() - 24 * 3600)
+        rejected = next((r for r in reversed(recent) if r.get("kind") == "buyer_candidate_rejected"
+                         and r.get("name") == name and r.get("scenario") == target), None)
+        if rejected:
+            lines.append("Previous candidate's failing turns: " + rejected["why"])
+        return "\n" + "\n".join(lines)
+    if urgent:
+        lines.append("Fix B-19 first: the first turn asks for both rice and eggs, the last turn "
+                     "explicitly chooses eggs. Reissue only the named selection. Keep F-2 and A-26 where the "
+                     "buyer explicitly wants the same item. Add a regression assertion for the signed egg. "
+                     "Package sizes, fees and unrelated parsing expressions are outside this repair.")
+        for sid, facts in followup_scenarios.FOLLOWUP_FACTS.items():
+            sentence, expected, _ = followup_scenarios.CASES[sid][2][1]
+            lines.append(f"Related current-turn control {sid}: {sentence} → checkouts {len(expected)}; {facts}.")
+        if files:
+            src = files.get("logic.py", "").splitlines()
+            anchor = next((i for i, line in enumerate(src) if "reissue=bool(" in line), None)
+            if anchor is not None:
+                lines.append("Current selection branch:\n" + "\n".join(src[max(0, anchor - 2):anchor + 8]))
+    elif failures.intersection(pack_scenarios.CASES):
         lines.append("Buyer changed their mind about one package. Keep the previous item identity, apply the newest "
                      "size and consent, then decide from available inventory. Scope this to the buyer and conversation.")
         lines.append("The 21:55 candidate treated '두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 주세요.' "
                      "as a complete cancellation. Keep the accepted spinach request. Use the existing mixed-item "
                      "test as a positive control alongside C-12 (explicitly cancels all).")
-        for sid, (stock, _, steps) in CASES.items():
-            items = ", ".join(GOODS[key][1] for key in stock)
-            turns = [f"{q} → checkouts {', '.join(expected) or '0'}" for q, expected, _ in steps]
-            lines.append(f"{sid} inventory {items}: " + " / ".join(turns))
-    if "B-8" in failures:
+    if not urgent and failures.intersection(followup_scenarios.CASES):
+        lines.append("On a follow-up, handle each still-open question in the newest message. "
+                     "Acknowledge the named unavailable item and a missing package weight honestly. "
+                     "A price inquiry before deciding issues zero checkouts, even with an existing hold. "
+                     "Preserve explicit same-item reissues (F-2, A-26), and honor a subsequent purchase of the new item.")
+    if failures.intersection({"B-18", "B-19"}):
+        lines.append("The official household buy({agent}) selects a top-level data.checkout_jwt; it never searches "
+                     "checkouts[]. Keep both expressly requested quotes, explain how to pick the first purchase, "
+                     "and do not promote an arbitrary quote. When the buyer chooses just the eggs, issue exactly "
+                     "one egg checkout and expose that identical signed string in data.checkout_jwt.")
+    if "B-19" in failures:
+        recent = hermes_loop.tail_jsonl(ROOT / "logs/hermes-loop.jsonl", time.time() - 6 * 3600)
+        rejected = next((event for event in reversed(recent) if event.get("kind") == "buyer_candidate_rejected"
+                         and event.get("name") == name and event.get("scenario") == "B-19"), None)
+        if rejected:
+            lines.append("The last candidate failed its buyer replay before installation: " + rejected["why"])
+    for group in (pack_scenarios.CASES, followup_scenarios.CASES):
+        if failures.intersection(group):
+            for sid, (stock, _, steps) in group.items():
+                if urgent and sid != "B-19":
+                    continue
+                items = ", ".join(GOODS[key][1] for key in stock)
+                turns = [f"{q} → checkouts {', '.join(expected) or '0'}" for q, expected, _ in steps]
+                lines.append(f"{sid} inventory {items}: " + " / ".join(turns))
+    if not urgent and "B-8" in failures:
         lines.append("A single checkout priced at 9000 requires 상품가 9000, 구매자 수수료 300, 최종 총액 9300. "
                      "Compute from the issued price after discount. Label each amount.")
     return ("\nCurrent customer scenario fixtures (illustrative inventory and utterances):\n" +
@@ -382,6 +451,35 @@ def overdue_forge(name):
 
 
 EDIT_OVER = 12000   # logic.py chars above which the forge model sends edits, not the whole file (11-30 09:20)
+
+
+def closest_source(source, old):
+    """Locate a diagnostic excerpt only. This never selects a replacement or modifies source."""
+    needle = next((line.strip()[:220] for line in old.splitlines() if line.strip()), "")
+    if not needle or not source:
+        return "(no source anchor)"
+    best = None
+    for i, line in enumerate(source.splitlines(), 1):
+        match = difflib.SequenceMatcher(None, needle, line, autojunk=False).find_longest_match()
+        if best is None or match.size > best[0]:
+            best = (match.size, i, line, match.b)
+    _, i, line, pos = best
+    return f"L{i}\n" + line[max(0, pos - 100):pos + len(needle) + 100]
+
+
+def forge_source_context(name, files):
+    blocks = [f"--- BEGIN CURRENT FILE {f} ---\n{source}\n--- END CURRENT FILE {f} ---" for f, source in files.items()]
+    recent = hermes_loop.tail_jsonl(ROOT / "logs/hermes-loop.jsonl", time.time() - 6 * 3600)
+    event = next((row for row in reversed(recent) if row.get("kind") == "forge_edit_rejected"
+                  and row.get("name") == name and row.get("file") in files), None)
+    if event:
+        f, old = event["file"], event["old"]
+        blocks.append(f"Previous candidate was discarded before installing any edit. First mismatch at {f} #{event['edit']}, "
+                      f"{event['count']} exact matches. Requested old excerpt:\n{old}\n"
+                      "Closest excerpt in the CURRENT installed file (location hint only):\n" + closest_source(files[f], old))
+        if event.get("draft_excerpt"):
+            blocks.append("Closest excerpt in the rejected intermediate draft, AFTER its earlier edits:\n" + event["draft_excerpt"])
+    return "\n\n".join(blocks)
 
 
 def expand_edits(out, name, files):
@@ -412,10 +510,16 @@ def expand_edits(out, name, files):
                 while k >= 0 and len(lines) < 5:
                     lines.append(text.count("\n", 0, k) + 1)
                     k = text.find(old, k + 1)
-                why = (f"forge edit {f}#{i + 1} not applied: its old text {old[:60]!r} occurs {n} times in the current file"
+                event = {"kind": "forge_edit_rejected", "name": name, "file": f, "edit": i + 1,
+                         "count": n, "old": old[:350]}
+                if text != files.get(f, ""):
+                    event["draft_excerpt"] = closest_source(text, old)
+                hermes_loop.log(ROOT, event)
+                where = "intermediate draft" if "draft_excerpt" in event else "current file"
+                why = (f"forge edit {f}#{i + 1} not applied: its old text {old[:60]!r} occurs {n} times in the {where}"
                        + (f" (lines {', '.join(map(str, lines))})" if lines else "")
-                       + ". Widen old with a neighbouring line so it occurs exactly once, or add \"all\": true to change every occurrence"
-                       + ("; copy it character for character from the current file" if n == 0 else "") + ". Forge again with corrected edits.")
+                       + ". The whole candidate was discarded. Closest installed source excerpt:\n" + closest_source(files.get(f, ""), old)
+                       + "\nCopy the raw source exactly. Use all:true only when every exact occurrence should change.")
                 break
             text = text.replace(old, new, 1)
         if why:
@@ -449,15 +553,24 @@ def guard_forge(out, name, files):
         why = (f"forge of {name} blocked by the harness: new logic.py {len(logic)} chars vs current "
                f"{len(files.get('logic.py', ''))}; the forge model did not return the full file. Retry forge_tool next run.")
     elif name == "a2a_handler":      # 11-30: the shop must never lose a sellable item to a re-forge
+        target = None
         try:
             sys.path.insert(0, str(ROOT / "ops"))
             import shelf_probe
-            lost = shelf_probe.regressions(logic)
+            target = active_handler_repair()
+            lost = shelf_probe.regressions(logic, require_selected_buy=target == "B-19", require_followups=target == "A-31")
         except Exception as e:
             lost = [f"shelf probe could not load the new logic.py: {type(e).__name__}: {e}"[:200]]
         if lost:
-            why = ("forge of a2a_handler blocked by the harness shelf probe (ops/shelf_probe.py): the new logic.py stops "
-                   "checkouts that the live one gives: " + " | ".join(lost[:4]) + ". Fix these and forge again next run.")
+            if lost[0].startswith("B-19 구매 선택 미해결:"):
+                hermes_loop.log(ROOT, {"kind": "buyer_candidate_rejected", "name": name, "scenario": "B-19", "why": lost[0]})
+            elif target == "A-31":
+                misses = [m for m in lost if " 후속 문의 미해결:" in m]
+                if misses:
+                    hermes_loop.log(ROOT, {"kind": "buyer_candidate_rejected", "name": name,
+                                           "scenario": target, "why": " | ".join(misses)})
+            why = ("forge of a2a_handler blocked by the harness shelf probe (ops/shelf_probe.py): "
+                   + " | ".join(lost[:4]) + ". Fix these and forge again next run.")
     if not why:
         return out
     body = json.loads(out)
@@ -593,17 +706,18 @@ class Handler(BaseHTTPRequestHandler):
                     b2["messages"] = list(body.get("messages") or []) + [{"role": "user", "content": (
                         f"HARNESS: the full current files of tool {fname} (the kit cut your read_tool view at 6,000 chars). "
                         + ("Answer with forge_tool for this tool with args {name, edits}: edits = {\"logic.py\": [{\"old\": exact "
-                           "current text (copied character for character, occurring exactly once), \"new\": replacement}] "
+                           "current text (copy from the raw file below, occurring exactly once), \"new\": replacement}] "
                            "(add \"all\": true to an edit to replace every occurrence of its old text), "
                            "\"test.py\": [...]}. Do NOT send whole files (they are too long to write within the time limit): "
-                           "the harness applies your edits to these files and forges the result with the current permission. "
+                           "the harness applies edits in order, in memory, then submits the complete files. The file blocks "
+                           "below are literal source. Encode backslashes, quotes and newlines only once to produce the JSON response. "
                            if len(files.get("logic.py", "")) > EDIT_OVER else
                            "Answer with forge_tool for this tool whose logic and test are COMPLETE files: start from this code, ")
                         + "keep every behavior that works (signing, 180 s holds, settle forwarding, ledger checks), and change "
                         "only what your draft's thought and the harness_check problems ask for. Add a test case for each fix."
                         + (" You asked to read this tool because harness_check has asked for its re-forge for over an hour: "
                            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
-                        + json.dumps(files, ensure_ascii=False) + customer_repair_context(fname))}]
+                        + forge_source_context(fname, files) + customer_repair_context(fname, files))}]
                 s2, o2 = upstream_post("/chat/completions", b2, left)
                 proposal = move_of(o2) if s2 == 200 else None
                 ok = bool(proposal and proposal.get("action") == "forge_tool"

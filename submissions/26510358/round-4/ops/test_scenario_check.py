@@ -11,6 +11,16 @@ import scenario_check as sc
 class ScenarioEvidenceTest(unittest.TestCase):
     now = 1_800_000_000
 
+    def test_posted_price_overage_compares_the_cited_grade(self):
+        def result(grade):
+            row = {"at": self.now, "buyer": "손님", "text": "게시판에는 UCC 커피 C등급 5,308원이라고 봤어요.",
+                   "co": [{"price": 5731, "claim": grade}]}
+            return sc.b6_posted_price({"cust": lambda h: [row]})
+
+        self.assertIsNone(result("B"))
+        self.assertIsNone(result(None))
+        self.assertEqual(result("C")["n"], 1)
+
     def test_logged_total_checks_labels_against_one_issued_checkout(self):
         def ask(reply, prices):
             return {"at": self.now, "text": "총액 얼마인가요?", "reply": reply,

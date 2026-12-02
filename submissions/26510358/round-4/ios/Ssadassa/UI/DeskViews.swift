@@ -62,7 +62,7 @@ struct FunnelLine: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("최근 60분 FUNNEL" + (funnel.blocked.map { ", 막힌 단계 \($0)" } ?? ""))
+        .accessibilityLabel("최근 60분 FUNNEL" + (funnel.blocked.map { ", 최근 60분 0건인 항목 \($0)" } ?? ""))
     }
 }
 

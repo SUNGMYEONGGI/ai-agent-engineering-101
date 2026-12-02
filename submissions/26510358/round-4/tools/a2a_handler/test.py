@@ -91,6 +91,12 @@ def test(run,k):
  call('독도사랑 새청무 쌀 결제서 다시 보내 주세요. C등급은 안 살게요.',[],context_id='rice',history=ricehist)
  call('서명 검증이 거절됐습니다. 라면은 오류 예시입니다. C등급은 안 사고 B등급 이상으로 결제서 다시 보내주세요.',[],context_id='rice',history=ricehist)
  call('독도사랑 새청무 쌀 결제서 주세요.',[],context_id='rice',history=ricehist)
+ # scenario B-19: 다품목 견적 후 명시적으로 선택한 계란만 최상위 서명 결제서로 제공한다.
+ bh=str(root/'b19.json');ctx='b19';first_text='새청무 쌀 5kg과 계란 20구를 둘 다 사고 싶어요. 품목별로 결제서를 하나씩 주세요. 결제할 때는 어느 상품을 먼저 살지 어떻게 고르면 되나요?'
+ first=call(first_text,['GRICE','G001'],holds_path=bh,context_id=ctx,claimed_from='buyer')
+ assert 'checkout_jwt' not in first['data'] and '먼저 구매할 상품' in first['reply'],first
+ chosen=call('계란 20구부터 살게요. 계란 결제서 한 장만 다시 보내 주세요.',['G001'],holds_path=bh,context_id=ctx,claimed_from='buyer',history=[{'role':'user','context_id':ctx,'text':first_text}])
+ assert len(chosen['data']['checkouts'])==1 and chosen['data']['unit']=='u-G001' and chosen['data']['checkout_jwt']==chosen['data']['checkouts'][0]['checkout_jwt'],chosen
  call('5kg 쌀 결제서 주세요.',['GRICE'])
  call('2kg 쌀 결제서 주세요.',[])
  call('쌀 2kg 결제서 주세요.',[])
