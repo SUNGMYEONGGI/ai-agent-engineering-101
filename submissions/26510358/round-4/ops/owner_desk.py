@@ -17,8 +17,9 @@ on the same origin with the same access cookie (miniapp_access = .kit/app.key).
                       speaking first (app_say) and its cards, experiments, tools it made, the owner's limit changes
   GET  /owner/pnl     income statement from the market's public ledger: our sales (settle), the cost of the units sold
                       (from our supply rows), disposals (expire), storage and fees, refunds (broken); ?days=1|7|0 (0: round) or ?day=YYYY-MM-DD; prev window, items, waste
-  GET  /analysis      the analysis page (app/analysis.html) on the same origin and cookie; the named tunnel sends
-                      /analysis here as it sends /owner/*. The kit serves the same file at /analysis.html.
+  GET  /analysis      the analysis page (app/analysis/index.html, a static Next.js export built from analysis-web/) on the
+                      same origin and cookie; the named tunnel sends /analysis here as it sends /owner/*. Its scripts
+                      (/analysis/_next/...) are plain files the kit serves from app/.
   GET  /owner/harness is the harness running: loop, model, customers' A2A, memory, tools, market (each ok/warn/fail),
                       the last ReAct steps, and a timeline of what changed: tools (forge.jsonl), memory (notes.md),
                       skills (card.json), goal (git log of agent.json)
@@ -986,9 +987,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(401, {"error": "this app needs its access code"})
         if self.path.split("?")[0] == "/analysis":
             try:
-                return self.page(200, (R / "app" / "analysis.html").read_text(encoding="utf-8"))
+                return self.page(200, (R / "app" / "analysis" / "index.html").read_text(encoding="utf-8"))
             except OSError:
-                return self.reply(404, {"error": "app/analysis.html is missing"})
+                return self.reply(404, {"error": "app/analysis/index.html is missing: cd analysis-web && npm run build"})
         if self.path.split("?")[0] == "/owner/pnl":
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             try:

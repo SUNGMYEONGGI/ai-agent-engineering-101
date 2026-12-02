@@ -1,4 +1,4 @@
-// Shared by the chat page (index.html) and the analysis page (analysis.html): helpers, the owner desk call, labels.
+// Shared by the chat page (index.html): helpers, the owner desk call, labels. The analysis page (analysis-web/, Next.js) has its own copy in lib/util.ts.
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const DEFAULT_LIMITS = {max_loss_per_day: 30000, max_pay_per_call: 20000, max_pay_per_day: 200000, daily_tokens: 15000000, note: ''};

@@ -78,7 +78,7 @@ function Body({p, src, D, per}: {p: any; src: any; D: any; per: string}) {
           </div>
           <Note>영업비용 {num(opex)} 중 폐기 손실 {pct(t.expire, opex, 0)}, 보관·수수료 {pct(t.fees, opex, 0)}{t.refunds ? `, 보증 환불 ${pct(t.refunds, opex, 0)}` : ''}</Note>
         </div>}
-        {p.counts.expires > 0 && <Button className="mt-4 w-full" onClick={() => go({sel: 'waste'}, true)}>폐기 내역 {num(p.counts.expires)}건 보기</Button>}
+        {p.counts.expires > 0 && <Button className="mt-4 w-full" onClick={() => go({sel: 'waste'}, true)}>{st.day ? `${dayLabel(st.day)} 폐기 내역 보기` : `폐기 내역 ${num(p.counts.expires)}건 보기`}</Button>}
       </Card>
     </div>
     <Card title="상품별 손익" desc={st.day ? dayLabel(st.day) : per} bodyClass="grid gap-3"
