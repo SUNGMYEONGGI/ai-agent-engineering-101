@@ -50,7 +50,10 @@ class SelectedBuyForgeTest(unittest.TestCase):
             (root / "ops/scenario_check.json").write_text(json.dumps({"results": rows}))
             with patch.object(llm_shim, "ROOT", root):
                 ctx = llm_shim.customer_repair_context("a2a_handler", {"logic.py": " reissue=bool(previous)"})
+            self.assertIn("Fix B-19 first", ctx)
             self.assertIn("B-19 inventory", ctx)
+            for sid in ("A-29", "A-30", "A-31"):
+                self.assertRegex(ctx, f"Related current-turn control {sid}: .*?→ checkouts 0")
             self.assertIn("F-2 and A-26", ctx)
             self.assertIn(" reissue=bool(previous)", ctx)
             self.assertNotIn("A-28 inventory", ctx)

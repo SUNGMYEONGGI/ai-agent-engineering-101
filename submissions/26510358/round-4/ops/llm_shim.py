@@ -367,10 +367,16 @@ def customer_repair_context(name, files=None):
                                          and (r.get("metrics") or {}).get("payable_selected_units") == 0 for r in rows)
     lines = []
     if urgent:
-        lines.append("This candidate fixes only B-19: the first turn asks for both rice and eggs, the last turn "
+        lines.append("Fix B-19 first: the first turn asks for both rice and eggs, the last turn "
                      "explicitly chooses eggs. Reissue only the named selection. Keep F-2 and A-26 where the "
                      "buyer explicitly wants the same item. Add a regression assertion for the signed egg. "
                      "Package sizes, fees and unrelated parsing expressions are outside this repair.")
+        nearby = {"A-29": "name the unavailable gondre after the fish was already answered",
+                  "A-30": "answer both unknown herb weight and unavailable dog goods while the purchase is on hold",
+                  "A-31": "answer the egg details and price after yogurt is refused; issue only eggs when later accepted"}
+        for sid, facts in nearby.items():
+            sentence, expected, _ = followup_scenarios.CASES[sid][2][1]
+            lines.append(f"Related current-turn control {sid}: {sentence} → checkouts {len(expected)}; {facts}.")
         if files:
             src = files.get("logic.py", "").splitlines()
             anchor = next((i for i, line in enumerate(src) if "reissue=bool(" in line), None)
