@@ -9,6 +9,12 @@ GOODS = {
 TWO_CHECKOUTS = ("새청무 쌀 5kg과 계란 20구를 둘 다 사고 싶어요. 품목별로 결제서를 하나씩 주세요. "
                  "결제할 때는 어느 상품을 먼저 살지 어떻게 고르면 되나요?", ["rice", "eggB"], [])
 
+FOLLOWUP_FACTS = {
+    "A-29": "name the unavailable gondre after the fish was already answered",
+    "A-30": "answer both unknown herb weight and unavailable dog supplies while the purchase is on hold",
+    "A-31": "quote the egg pack, price, grade and expiry after yogurt is refused; issue one egg only when later accepted",
+}
+
 # Start the latter two conversations with a requested purchase to establish a valid,
 # reusable hold. On the next turn the buyer asks for information before deciding.
 CASES = {

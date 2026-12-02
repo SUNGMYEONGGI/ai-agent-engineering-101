@@ -94,10 +94,61 @@ class SelectedBuyForgeTest(unittest.TestCase):
                 with (patch.object(llm_shim, "ROOT", root),
                       patch.object(shelf_probe, "regressions", return_value=[failure] if required else []) as probe):
                     out = llm_shim.guard_forge(response, "a2a_handler", {"logic.py": "old"})
-                    probe.assert_called_once_with("candidate", require_selected_buy=required)
+                    probe.assert_called_once_with("candidate", require_selected_buy=required, require_followups=False)
                     self.assertEqual(llm_shim.move_action(out), "sleep" if required else "forge_tool")
                     if required:
                         self.assertIn(failure, llm_shim.customer_repair_context("a2a_handler"))
                     probe.reset_mock()
                     self.assertEqual(llm_shim.guard_forge(response, "card_writer", {"logic.py": "old"}), response)
                     probe.assert_not_called()
+
+    def test_followup_repair_requires_all_three_only_on_its_ordinary_s2_task(self):
+        ids = ("A-29", "A-30", "A-31")
+        passed = ("pass", "accurate reply")
+        failed = ("fail", "wrong item quoted")
+        live = dict.fromkeys(ids, failed)
+        live["B-19"] = passed
+        for required, missing, expected in [
+            (True, ["A-29", "A-30", "A-31"], 3), (True, ["A-30"], 1),
+            (True, [], 0), (False, ["A-29", "A-30", "A-31"], 0),
+        ]:
+            candidate = dict.fromkeys(live, passed)
+            candidate.update(dict.fromkeys(missing, failed))
+            with (self.subTest(required=required, missing=missing),
+                  patch("importlib.reload", side_effect=lambda module: module),
+                  patch.object(shelf_probe, "run", return_value={"ok": [], "fail": []}),
+                  patch.object(scenario_check, "h1_loss_reservations", return_value={}),
+                  patch.object(scenario_check, "replay", side_effect=[live, candidate])):
+                errors = shelf_probe.regressions("candidate", require_followups=required)
+                self.assertEqual(len(errors), expected)
+                for sid in missing if required else []:
+                    self.assertTrue(any(sid in e and "wrong item quoted" in e for e in errors))
+
+    def test_s2_followup_task_priority_prompt_and_candidate_feedback(self):
+        def result(sid, status, severity):
+            return {"id": sid, "status": status, "kind": "conversation", "tool": "a2a_handler", "sev": severity,
+                    "problem": status == "fail", "action": "재생 실패", "src": "손님 로그", "detail": "두번째 답장"}
+        rows = [result(sid, "fail", severity) for sid, severity in (("A-28", 2), ("A-31", 2), ("A-29", 3), ("A-30", 3))]
+        rows.append(result("B-19", "pass", 3))
+        title = scenario_check.problems(rows)[0]
+        self.assertTrue(title.startswith("[S2 a2a_handler] A-31 "))
+        self.assertIn("A-29·A-30·A-31", title[:110])
+        self.assertTrue(scenario_check.problems(rows + [result("H-1", "fail", 1)])[0].startswith("[S1 a2a_handler] H-1 "))
+        self.assertTrue(scenario_check.problems(rows[:-1])[0].startswith("[S2 a2a_handler] A-28 "))
+        move = {"action": "forge_tool", "args": {"name": "a2a_handler", "logic": "candidate"}}
+        response = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+        misses = ["A-29 후속 문의 미해결: 생선만 안내", "A-30 후속 문의 미해결: 취나물 발행"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ops").mkdir()
+            (root / "logs").mkdir()
+            (root / "ops/scenario_check.json").write_text(json.dumps({"results": rows}))
+            (root / "ops/task_list.json").write_text(json.dumps({"items": {"x": {"status": "in_progress", "text": title}}}))
+            with (patch.object(llm_shim, "ROOT", root), patch.object(shelf_probe, "regressions", return_value=misses) as probe):
+                out = llm_shim.guard_forge(response, "a2a_handler", {"logic.py": "old"})
+                probe.assert_called_once_with("candidate", require_selected_buy=False, require_followups=True)
+                self.assertEqual(llm_shim.move_action(out), "sleep")
+                prompt = llm_shim.customer_repair_context("a2a_handler")
+                for fact in ("A-29", "A-30", "A-31", "A-32", "F-2/A-26", "B-18/B-19", *misses):
+                    self.assertIn(fact, prompt)
+                self.assertNotIn("A-28 inventory", prompt)

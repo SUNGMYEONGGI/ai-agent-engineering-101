@@ -199,7 +199,7 @@ def run(now=None, logic=None, write=True):
     return out
 
 
-def regressions(logic_text, require_selected_buy=False):
+def regressions(logic_text, require_selected_buy=False, require_followups=False):
     """Items the live handler sells and the proposed logic.py would not; plus past wrong-item cases it brings back."""
     import tempfile
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as f:
@@ -224,6 +224,12 @@ def regressions(logic_text, require_selected_buy=False):
             if (len(live) == 3 and live[0] == "fail" and live[2].get("payable_selected_units") == 0
                     and candidate[0] != "pass"):
                 required.append(f"B-19 구매 선택 미해결: {candidate[1]}"[:420])
+        if require_followups:
+            from followup_scenarios import FOLLOWUP_FACTS
+            for sid in FOLLOWUP_FACTS:
+                status, detail, *_ = new_rp.get(sid, ("skip", "후보 재생 결과 없음"))
+                if status != "pass":
+                    required.append(f"{sid} 후속 문의 미해결: {detail}"[:420])
         h1miss += [f"시나리오 {k} 재발: {new_rp[k][1]}"[:160] for k, v in live_rp.items() if v[0] == "pass" and new_rp.get(k, v)[0] == "fail"]
     except Exception as exc:
         h1miss.append(f"후보 시나리오 비교 미완료: {type(exc).__name__}")

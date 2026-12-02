@@ -345,10 +345,15 @@ def current_tool_files(name):
     return {f: (d / f).read_text(encoding="utf-8") for f in ("permission.yml", "logic.py", "test.py") if (d / f).exists()}
 
 
-def active_buy_repair():
-    tasks = hermes_loop.load_state(ROOT)["items"]
-    return any(it.get("status") == "in_progress" and it.get("text", "").startswith("[S1 a2a_handler] B-19 ")
-               for it in tasks.values())
+def active_handler_repair():
+    for item in hermes_loop.load_state(ROOT)["items"].values():
+        if item.get("status") == "in_progress":
+            title = item.get("text", "")
+            if title.startswith("[S1 a2a_handler] B-19 "):
+                return "B-19"
+            if title.startswith("[S2 a2a_handler] A-31 ") and "A-29·A-30·A-31" in title:
+                return "A-31"
+    return None
 
 
 def customer_repair_context(name, files=None):
@@ -363,18 +368,35 @@ def customer_repair_context(name, files=None):
     except (ImportError, OSError, KeyError, ValueError):
         return ""
     failures = {r["id"] for r in rows if r.get("kind") == "conversation" and r.get("status") == "fail"}
-    urgent = active_buy_repair() and any(r.get("id") == "B-19" and r.get("sev") == 1 and r.get("status") == "fail"
+    target = active_handler_repair()
+    urgent = target == "B-19" and any(r.get("id") == "B-19" and r.get("sev") == 1 and r.get("status") == "fail"
                                          and (r.get("metrics") or {}).get("payable_selected_units") == 0 for r in rows)
     lines = []
+    if target == "A-31" and any(r.get("id") == "B-19" and r.get("status") == "pass" for r in rows):
+        lines.append("This ordinary S2 repair must pass all three customer follow-ups. Handle every question in the "
+                     "newest message and require current consent before reusing a held checkout.")
+        for sid, facts in followup_scenarios.FOLLOWUP_FACTS.items():
+            row = next((r for r in rows if r.get("id") == sid and r.get("kind") == "conversation"), {})
+            sentence, expected, _ = followup_scenarios.CASES[sid][2][1]
+            lines.append(f"{sid} ({row.get('src', '')}): {sentence} → checkouts {len(expected)}; {facts}.")
+            if row.get("status") == "fail":
+                observed = row.get("detail", "").split(". a2a_handler를 다시 forge", 1)[0]
+                lines.append("Live replay: " + observed.rsplit("': ", 1)[-1][-120:])
+        lines.append("Controls: A-32 fish unavailable then in-stock gondre selected → one gondre; "
+                     "F-2/A-26 (12-02 13:15 and 17:35) explicit same-item reissue → same unit and price; "
+                     "B-18/B-19 two requested quotes then only eggs selected → one usable egg checkout.")
+        recent = hermes_loop.tail_jsonl(ROOT / "logs/hermes-loop.jsonl", time.time() - 24 * 3600)
+        rejected = next((r for r in reversed(recent) if r.get("kind") == "buyer_candidate_rejected"
+                         and r.get("name") == name and r.get("scenario") == target), None)
+        if rejected:
+            lines.append("Previous candidate's failing turns: " + rejected["why"])
+        return "\n" + "\n".join(lines)
     if urgent:
         lines.append("Fix B-19 first: the first turn asks for both rice and eggs, the last turn "
                      "explicitly chooses eggs. Reissue only the named selection. Keep F-2 and A-26 where the "
                      "buyer explicitly wants the same item. Add a regression assertion for the signed egg. "
                      "Package sizes, fees and unrelated parsing expressions are outside this repair.")
-        nearby = {"A-29": "name the unavailable gondre after the fish was already answered",
-                  "A-30": "answer both unknown herb weight and unavailable dog goods while the purchase is on hold",
-                  "A-31": "answer the egg details and price after yogurt is refused; issue only eggs when later accepted"}
-        for sid, facts in nearby.items():
+        for sid, facts in followup_scenarios.FOLLOWUP_FACTS.items():
             sentence, expected, _ = followup_scenarios.CASES[sid][2][1]
             lines.append(f"Related current-turn control {sid}: {sentence} → checkouts {len(expected)}; {facts}.")
         if files:
@@ -531,15 +553,22 @@ def guard_forge(out, name, files):
         why = (f"forge of {name} blocked by the harness: new logic.py {len(logic)} chars vs current "
                f"{len(files.get('logic.py', ''))}; the forge model did not return the full file. Retry forge_tool next run.")
     elif name == "a2a_handler":      # 11-30: the shop must never lose a sellable item to a re-forge
+        target = None
         try:
             sys.path.insert(0, str(ROOT / "ops"))
             import shelf_probe
-            lost = shelf_probe.regressions(logic, require_selected_buy=active_buy_repair())
+            target = active_handler_repair()
+            lost = shelf_probe.regressions(logic, require_selected_buy=target == "B-19", require_followups=target == "A-31")
         except Exception as e:
             lost = [f"shelf probe could not load the new logic.py: {type(e).__name__}: {e}"[:200]]
         if lost:
             if lost[0].startswith("B-19 구매 선택 미해결:"):
                 hermes_loop.log(ROOT, {"kind": "buyer_candidate_rejected", "name": name, "scenario": "B-19", "why": lost[0]})
+            elif target == "A-31":
+                misses = [m for m in lost if " 후속 문의 미해결:" in m]
+                if misses:
+                    hermes_loop.log(ROOT, {"kind": "buyer_candidate_rejected", "name": name,
+                                           "scenario": target, "why": " | ".join(misses)})
             why = ("forge of a2a_handler blocked by the harness shelf probe (ops/shelf_probe.py): "
                    + " | ".join(lost[:4]) + ". Fix these and forge again next run.")
     if not why:

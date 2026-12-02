@@ -1124,11 +1124,15 @@ def problems(results):
         if r["status"] == "fail" and r.get("problem"):
             by[r["tool"]].append(r)
     out = []
+    selection_works = any(r["id"] == "B-19" and r["status"] == "pass" for r in results)
     for tool, rs in sorted(by.items(), key=lambda kv: min(r["sev"] for r in kv[1])):
-        rs.sort(key=lambda r: (r["sev"], r.get("kind") != "conversation", r["id"]))
+        followups = selection_works and tool == "a2a_handler" and any(r["id"] in {"A-29", "A-30"} for r in rs)
+        rs.sort(key=lambda r: (r["sev"], not (followups and r["id"] == "A-31"), r.get("kind") != "conversation", r["id"]))
         head = rs[0]
         txt = f"[S{head['sev']} {tool}] {head['id']} {head['action']}"
         if tool == "a2a_handler":
+            if followups and head["id"] == "A-31":
+                txt += " / A-29·A-30·A-31 후속 문의 3건 모두 통과해야 승인, B-19 단건 선택 유지."
             txt += " / 첫 재현 실패와 같은 원인부터 한 묶음씩 수정하고 기존에 통과한 전체 진열·대화 재생 유지."
             if head["id"] in {"A-28", "A-27", "C-12"}:
                 txt += " 포장 거절 A-28·A-27·C-12와 대조 A-26, 두부·계란을 거절하고 시금치를 사는 요청도 시험."
