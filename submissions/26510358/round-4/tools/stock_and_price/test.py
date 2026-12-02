@@ -251,6 +251,25 @@ def test(run,kit):
  result=run({**paths,'now':now,'inventory':inv,'ledger_fixture':events,'limits_fixture':[0,0]},kit)
  assert result['ok'],result
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3500
+ # Overstock may use the 97% loss cut only within the daily loss budget.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ over=[{'sku':'over','grade':'B','name':'과잉 상품','unit':'ov'+str(i),'cost':3000,'supplied_at':now-100,'expires_at':now+90000} for i in range(3)]
+ ev=[{'kind':'settle','ts':now-10,'data':{'sku':'over','grade':'B','amount':3000,'shop':kit.name}}]
+ result=run({**paths,'now':now,'inventory':over,'ledger_fixture':ev,'limits_fixture':[2000,2000]},kit)
+ assert result['ok'],result
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert rows[0]['price']==2910 and result['reserved_loss']>0,rows
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ result=run({**paths,'now':now,'inventory':over,'ledger_fixture':ev,'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert rows[0]['price']>=run.__globals__['floor'](over[0]) and result['reserved_loss']==0,rows
+ # An external target cannot overwrite a budgeted 97% overstock loss cut.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ result=run({**paths,'now':now,'inventory':over,'ledger_fixture':ev,'targets_fixture':{'items':[{'sku':'over','grade':'B','target_price':3500}]},'limits_fixture':[2000,2000]},kit)
+ assert result['ok'],result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==2910
  # A target below the median cannot undercut normal fresh stock.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()

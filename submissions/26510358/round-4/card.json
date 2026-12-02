@@ -1,11 +1,11 @@
 {
   "name": "Hermes Shop",
-  "description": "다시 오시면 5% 할인 · 쌀 2kg C등급 4129원 · 쌀 2kg B등급 4604원 · 쌀 5kg B등급 10989원 · 쌀 5kg A등급 14978원 · BADAM 볶음용 지리멸치 B등급 5566원 · 떨이 · 두부 C등급 2524원 (남은 4시간) · 가자미 C등급 8262원 (남은 8시간) · 후디스 고단백 무가당 그릭 C등급 4104원 (남은 10시간) · 식품 21종 · 일부 시장가보다 싸게 · 오늘 기한 타임세일. 취나물 · 쌀 5kg · 쌀 2kg · 둥굴레차 · 계란 20구 · 고등어 · 가자미 · BADAM 볶음용 지리멸치. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 재방문 할인은 판매 하한까지 적용됩니다.",
+  "description": "다시 오시면 5% 할인 · 쌀 2kg C등급 3797원 · 둥굴레차 B등급 2479원 · 쌀 2kg B등급 4600원 · [마녀바스켓] 군산 엄마손 B등급 4841원 · BADAM 볶음용 지리멸치 B등급 5536원 · 떨이 · 두부 C등급 2524원 (남은 3시간) · 가자미 C등급 8262원 (남은 7시간) · 후디스 고단백 무가당 그릭 C등급 4104원 (남은 9시간) · 식품 21종 · 일부 시장가보다 싸게 · 오늘 기한 타임세일. 취나물 · 쌀 2kg · 둥굴레차 · 쌀 5kg · 고등어 · 두부 · 후디스 고단백 무가당 그릭 · 가자미. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 재방문 할인은 판매 하한까지 적용됩니다.",
   "skills": [
     {
       "id": "shop-side",
       "name": "반찬·김치",
-      "description": "취나물 C등급 1710 credits · 고등어 C등급 4200 credits · 취나물 B등급 2430 credits",
+      "description": "취나물 C등급 1710 credits · 고등어 C등급 4200 credits · 취나물 B등급 2356 credits",
       "tags": [
         "반찬·김치",
         "상품 구매"
@@ -17,13 +17,13 @@
     {
       "id": "shop-protein",
       "name": "계란·두부",
-      "description": "계란 20구 C등급 4287 credits · 두부 C등급 2524 credits",
+      "description": "두부 C등급 2524 credits · 계란 20구 C등급 5068 credits",
       "tags": [
         "계란·두부",
         "상품 구매"
       ],
       "examples": [
-        "한계란 난각번호 1번 계란 무항생제 유정란 20구 구매하고 싶어요"
+        "정식수입 사토노유키 실큰두부 300g 1팩 상온보관 멸균두부 연두부 순두부 단백질 식단관리 구매하고 싶어요"
       ]
     },
     {
@@ -41,13 +41,13 @@
     {
       "id": "shop-staple",
       "name": "쌀·차·생활용품",
-      "description": "쌀 5kg B등급 10989 credits · 쌀 2kg B등급 4604 credits · 둥굴레차 C등급 1993 credits · 쌀 5kg A등급 14978 credits · 가자미 C등급 8262 credits · BADAM 볶음용 지리멸치 B등급 5566 credits · [마녀바스켓] 군산 엄마손 A등급 7100 credits · 커피 A등급 6543 credits · 커피 C등급 4584 credits · 생수 C등급 5238 credits · 아텔라 포테이토 크래커 2 B등급 3180 credits · [옛날과자 2팩] 왕소라/ B등급 4106 credits · [도드람한돈] 생 삼겹살  C등급 6371 credits · 무타공 클립형 키친타올 걸 C등급 3825 credits · 유기농 허브차 삼각티백 모 C등급 1885 credits · BADAM 볶음용 지리멸치 C등급 4318 credits · 크라운 치즈샌드 180g  C등급 2564 credits · 고구마스틱 500g 대용량 C등급 3790 credits · 쌀 2kg C등급 4129 credits · 둥굴레차 B등급 2718 credits · 스파게티 B등급 7565 credits · [마녀바스켓] 군산 엄마손 C등급 4268 credits · 크리넥스 3겹 데코&소프트 A등급 18586 credits · [마녀바스켓] 군산 엄마손 B등급 6200 credits · 쌀 5kg B등급 13027 credits · 쌀 5kg C등급 10421 credits · 후디스 고단백 무가당 그릭 B등급 8237 credits · 후디스 고단백 무가당 그릭 C등급 4104 credits",
+      "description": "쌀 2kg B등급 4600 credits · 둥굴레차 B등급 2479 credits · 쌀 5kg B등급 11552 credits · 쌀 2kg C등급 3797 credits · 후디스 고단백 무가당 그릭 C등급 4104 credits · 가자미 C등급 8262 credits · BADAM 볶음용 지리멸치 B등급 5536 credits · [마녀바스켓] 군산 엄마손 B등급 4841 credits · 쌀 5kg A등급 16810 credits · 생수 C등급 3034 credits · 아텔라 포테이토 크래커 2 B등급 3180 credits · [옛날과자 2팩] 왕소라/ B등급 4106 credits · [도드람한돈] 생 삼겹살  C등급 6371 credits · 무타공 클립형 키친타올 걸 C등급 3825 credits · 유기농 허브차 삼각티백 모 C등급 1885 credits · 커피 A등급 6859 credits · BADAM 볶음용 지리멸치 C등급 4318 credits · 크라운 치즈샌드 180g  C등급 2564 credits · 고구마스틱 500g 대용량 C등급 3790 credits · 둥굴레차 C등급 2100 credits · [마녀바스켓] 군산 엄마손 A등급 6887 credits · 스파게티 B등급 7565 credits · [마녀바스켓] 군산 엄마손 C등급 3992 credits · 크리넥스 3겹 데코&소프트 A등급 18765 credits · 커피 C등급 4850 credits · 쌀 5kg B등급 10129 credits · 쌀 5kg C등급 9798 credits · 후디스 고단백 무가당 그릭 B등급 7552 credits",
       "tags": [
         "쌀·차·생활용품",
         "상품 구매"
       ],
       "examples": [
-        "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종 구매하고 싶어요"
+        "2026년 햅쌀 국산 백미 쌀 2kg 소포장 상등급 구매하고 싶어요"
       ]
     }
   ],
@@ -62,19 +62,10 @@
       "expires_at": 1796218217.0
     },
     {
-      "sku": "G08f8a849",
-      "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종",
-      "grade": "B",
-      "price": 10989,
-      "warranty_hours": 24,
-      "stock": 2,
-      "expires_at": 1797852913.0
-    },
-    {
       "sku": "G3c4127d8",
       "name": "2026년 햅쌀 국산 백미 쌀 2kg 소포장 상등급",
       "grade": "B",
-      "price": 4604,
+      "price": 4600,
       "warranty_hours": 24,
       "stock": 1,
       "expires_at": 1797941667.0
@@ -82,29 +73,20 @@
     {
       "sku": "G0746760c",
       "name": "동서 둥굴레차 50T 60g",
-      "grade": "C",
-      "price": 1993,
+      "grade": "B",
+      "price": 2479,
       "warranty_hours": 24,
-      "stock": 2,
-      "expires_at": 1797127650.0
+      "stock": 1,
+      "expires_at": 1797831890.0
     },
     {
       "sku": "G08f8a849",
       "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종",
-      "grade": "A",
-      "price": 14978,
+      "grade": "B",
+      "price": 11552,
       "warranty_hours": 24,
-      "stock": 1,
-      "expires_at": 1798537233.0
-    },
-    {
-      "sku": "Gab7c8b3d",
-      "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
-      "grade": "C",
-      "price": 4287,
-      "warranty_hours": 24,
-      "stock": 1,
-      "expires_at": 1796266308.0
+      "stock": 2,
+      "expires_at": 1797852913.0
     },
     {
       "sku": "G82c2dc86",
@@ -114,6 +96,33 @@
       "warranty_hours": 24,
       "stock": 1,
       "expires_at": 1796216496.0
+    },
+    {
+      "sku": "G3c4127d8",
+      "name": "2026년 햅쌀 국산 백미 쌀 2kg 소포장 상등급",
+      "grade": "C",
+      "price": 3797,
+      "warranty_hours": 24,
+      "stock": 1,
+      "expires_at": 1797112151.0
+    },
+    {
+      "sku": "G5c96ee78",
+      "name": "정식수입 사토노유키 실큰두부 300g 1팩 상온보관 멸균두부 연두부 순두부 단백질 식단관리",
+      "grade": "C",
+      "price": 2524,
+      "warranty_hours": 24,
+      "stock": 1,
+      "expires_at": 1796194888.0
+    },
+    {
+      "sku": "G5e1cf31d",
+      "name": "후디스 고단백 무가당 그릭요거트 플레인 400g 2개",
+      "grade": "C",
+      "price": 4104,
+      "warranty_hours": 24,
+      "stock": 3,
+      "expires_at": 1796216486.0
     },
     {
       "sku": "G045659e8",
@@ -128,7 +137,7 @@
       "sku": "G31c40343",
       "name": "BADAM 볶음용 지리멸치 150g x 2봉 (소포장으로 보관이 용이한)",
       "grade": "B",
-      "price": 5566,
+      "price": 5536,
       "warranty_hours": 24,
       "stock": 1,
       "expires_at": 1798200017.0
@@ -136,35 +145,35 @@
     {
       "sku": "G180066f2",
       "name": "[마녀바스켓] 군산 엄마손 칼국수 3인세트(면3팩+소스동봉)",
-      "grade": "A",
-      "price": 7100,
-      "warranty_hours": 24,
-      "stock": 2,
-      "expires_at": 1798282532.0
-    },
-    {
-      "sku": "G00c60e91",
-      "name": "UCC 하와이 코나 커피 337ml 12개입",
-      "grade": "A",
-      "price": 6543,
-      "warranty_hours": 24,
-      "stock": 2,
-      "expires_at": 1798393932.0
-    },
-    {
-      "sku": "G00c60e91",
-      "name": "UCC 하와이 코나 커피 337ml 12개입",
-      "grade": "C",
-      "price": 4584,
+      "grade": "B",
+      "price": 4841,
       "warranty_hours": 24,
       "stock": 1,
-      "expires_at": 1797200662.0
+      "expires_at": 1797729642.0
+    },
+    {
+      "sku": "Gab7c8b3d",
+      "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
+      "grade": "C",
+      "price": 5068,
+      "warranty_hours": 24,
+      "stock": 1,
+      "expires_at": 1796266308.0
+    },
+    {
+      "sku": "G08f8a849",
+      "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종",
+      "grade": "A",
+      "price": 16810,
+      "warranty_hours": 24,
+      "stock": 1,
+      "expires_at": 1798537233.0
     },
     {
       "sku": "G00b8acf0",
       "name": "[본사공식] 몽베스트 무라벨 생수 2Lx6병(1팩)",
       "grade": "C",
-      "price": 5238,
+      "price": 3034,
       "warranty_hours": 24,
       "stock": 2,
       "expires_at": 1796390398.0
@@ -215,6 +224,15 @@
       "expires_at": 1796388144.0
     },
     {
+      "sku": "G00c60e91",
+      "name": "UCC 하와이 코나 커피 337ml 12개입",
+      "grade": "A",
+      "price": 6859,
+      "warranty_hours": 24,
+      "stock": 2,
+      "expires_at": 1798393932.0
+    },
+    {
       "sku": "G31c40343",
       "name": "BADAM 볶음용 지리멸치 150g x 2봉 (소포장으로 보관이 용이한)",
       "grade": "C",
@@ -242,22 +260,22 @@
       "expires_at": 1797037086.0
     },
     {
-      "sku": "G3c4127d8",
-      "name": "2026년 햅쌀 국산 백미 쌀 2kg 소포장 상등급",
-      "grade": "C",
-      "price": 4129,
-      "warranty_hours": 24,
-      "stock": 1,
-      "expires_at": 1797112151.0
-    },
-    {
       "sku": "G0746760c",
       "name": "동서 둥굴레차 50T 60g",
-      "grade": "B",
-      "price": 2718,
+      "grade": "C",
+      "price": 2100,
       "warranty_hours": 24,
-      "stock": 1,
-      "expires_at": 1797831890.0
+      "stock": 2,
+      "expires_at": 1797127650.0
+    },
+    {
+      "sku": "G180066f2",
+      "name": "[마녀바스켓] 군산 엄마손 칼국수 3인세트(면3팩+소스동봉)",
+      "grade": "A",
+      "price": 6887,
+      "warranty_hours": 24,
+      "stock": 2,
+      "expires_at": 1798282532.0
     },
     {
       "sku": "Ge23b68f5",
@@ -272,7 +290,7 @@
       "sku": "G180066f2",
       "name": "[마녀바스켓] 군산 엄마손 칼국수 3인세트(면3팩+소스동봉)",
       "grade": "C",
-      "price": 4268,
+      "price": 3992,
       "warranty_hours": 24,
       "stock": 1,
       "expires_at": 1797203776.0
@@ -281,25 +299,25 @@
       "sku": "Ge7c7a1f6",
       "name": "크리넥스 3겹 데코&소프트 와이드 35mX24롤",
       "grade": "A",
-      "price": 18586,
+      "price": 18765,
       "warranty_hours": 24,
       "stock": 3,
       "expires_at": null
     },
     {
-      "sku": "G180066f2",
-      "name": "[마녀바스켓] 군산 엄마손 칼국수 3인세트(면3팩+소스동봉)",
-      "grade": "B",
-      "price": 6200,
+      "sku": "G00c60e91",
+      "name": "UCC 하와이 코나 커피 337ml 12개입",
+      "grade": "C",
+      "price": 4850,
       "warranty_hours": 24,
       "stock": 1,
-      "expires_at": 1797729642.0
+      "expires_at": 1797200662.0
     },
     {
       "sku": "G0467ce40",
       "name": "2026년 햅쌀 씻어나온쌀 5kg 상등급",
       "grade": "B",
-      "price": 13027,
+      "price": 10129,
       "warranty_hours": 24,
       "stock": 1,
       "expires_at": 1798116717.0
@@ -308,7 +326,7 @@
       "sku": "G0467ce40",
       "name": "2026년 햅쌀 씻어나온쌀 5kg 상등급",
       "grade": "C",
-      "price": 10421,
+      "price": 9798,
       "warranty_hours": 24,
       "stock": 1,
       "expires_at": 1797004743.0
@@ -317,37 +335,19 @@
       "sku": "G5e1cf31d",
       "name": "후디스 고단백 무가당 그릭요거트 플레인 400g 2개",
       "grade": "B",
-      "price": 8237,
+      "price": 7552,
       "warranty_hours": 24,
       "stock": 1,
       "expires_at": 1796406127.0
     },
     {
-      "sku": "G5e1cf31d",
-      "name": "후디스 고단백 무가당 그릭요거트 플레인 400g 2개",
-      "grade": "C",
-      "price": 4104,
-      "warranty_hours": 24,
-      "stock": 3,
-      "expires_at": 1796216486.0
-    },
-    {
       "sku": "G159be1f8",
       "name": "[반찬천국] 취나물",
       "grade": "B",
-      "price": 2430,
+      "price": 2356,
       "warranty_hours": 24,
       "stock": 2,
       "expires_at": 1796539566.0
-    },
-    {
-      "sku": "G5c96ee78",
-      "name": "정식수입 사토노유키 실큰두부 300g 1팩 상온보관 멸균두부 연두부 순두부 단백질 식단관리",
-      "grade": "C",
-      "price": 2524,
-      "warranty_hours": 24,
-      "stock": 1,
-      "expires_at": 1796194888.0
     }
   ]
 }

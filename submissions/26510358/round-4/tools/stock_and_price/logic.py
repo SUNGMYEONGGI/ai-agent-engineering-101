@@ -239,6 +239,12 @@ def run(args,kit):
    first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);slow=age>=86400 or len(us)>2*len(our[k]);eligible=age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med)
    desired=math.floor(med*(.97 if slow else 1.0)) if med else (math.floor(.8*statistics.median(b)) if k[1]=='C' and b else math.floor(.85*int(first.get('list_price') or low)))
    price=max(low,desired);tprice=None
+   if not only and not expiring(first) and slow and med:
+    eligible=True
+    candidate=math.floor(med*.97)
+    if candidate>=low or spent+max(0,int(first['cost'])-proceeds(candidate)-reserved.get(first['unit'],0))<=cap:
+     price=candidate
+     allowed.update(u['unit'] for u in us)
    if expiring(first):
     fallback=[v for g in ('A','B','C') for v in sales[k[0],g]]
     base=med or (statistics.median(fallback) if fallback else None)
@@ -250,7 +256,8 @@ def run(args,kit):
    elif not only and not expiring(first) and k in targets:
     target=targets[k]
     extra=max(0,max(0,int(first['cost'])-proceeds(target))-reserved.get(first['unit'],0))
-    if target>=low and (not med or target>=med or slow):price=target;applied.append([k[0],k[1],target])
+    if slow and med and target>math.floor(med*.97):rejected.append([k[0],k[1],target,low])
+    elif target>=low and (not med or target>=med or slow):price=target;applied.append([k[0],k[1],target])
     elif eligible and med and target>=math.floor(med*.97) and spent+extra<=cap:
      price=target;allowed.update(u['unit'] for u in us);applied.append([k[0],k[1],target])
     else:rejected.append([k[0],k[1],target,low])
