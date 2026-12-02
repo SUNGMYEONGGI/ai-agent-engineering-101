@@ -194,6 +194,9 @@ def parse(text,history,profile,items):
   if n=='두부':
    fmt=next((v for v in ('연두부','멸균두부','순두부') if s[:e].endswith(v)),None)
    if fmt:c['format'].add(fmt)
+   phrase=prefix+s[b:e]+t
+   if re.search(r'단단한|단단하게|일반\s*(?:냉장\s*)?두부',phrase):c['ban'].update(('실큰두','연두부','순두부','멸균두부'))
+   for m in re.finditer(r'(상온|냉장|냉동)\s*(?:두부|제품)?\s*(?:은|는|이|가|을|를)?\s*'+NEG,phrase):c['ban'].add(m.group(1))
   grade_rule(c,t)
   life=re.search(r'(?:소비기한|유통기한|기한|남은\s*기간)[^,.;!?\n]{0,35}?(?:(\d+(?:\.\d+)?)\s*(시간|일)|하루|이틀)\s*(?:이상|넘|이\s*상)',t)
   if life:

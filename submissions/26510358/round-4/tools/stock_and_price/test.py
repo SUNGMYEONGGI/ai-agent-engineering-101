@@ -98,6 +98,10 @@ def test(run,kit):
  rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert sorted(x['warranty_hours'] for x in rows)==[0,0,12]
  r=run({**paths,'mode':'time_sale','now':now,'inventory':inv,'limits_fixture':[0,0]},kit);assert r['ok'],r
  rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert sorted(x['warranty_hours'] for x in rows)==[0,0,12]
+ # Invalid legacy warranty values must not become unsupported promises.
+ rows[0]['warranty_hours']=None;Path(paths['catalog_path']).write_text(json.dumps({'items':rows}))
+ r=run({**paths,'now':now,'inventory':inv,'limits_fixture':[0,0]},kit);assert r['ok'],r
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert all(isinstance(x['warranty_hours'],(int,float)) and 0<=x['warranty_hours']<=72 for x in rows)
  # An inventory response missing expiry may use the catalog expiry only for its exact single unit.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()

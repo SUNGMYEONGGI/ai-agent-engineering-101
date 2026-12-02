@@ -132,6 +132,8 @@ def test(run,k):
   assert '빵:' in call(text,[],decision_fixture={'answers':[{'choice':'G021:B','probability':.99}]})['reply']
  bread='안녕하세요. 주말에 커피와 함께 먹을 천연 발효종 빵만 찾고 있어요. 오늘 실제 재고가 있으면 정확한 상품명과 결제서를 알려 주세요.'
  z=call(bread,[],decision_fixture={'answers':[{'choice':'G021:B','probability':.99}]});assert '빵:' in z['reply'] and '커피:' not in z['reply']
+ call('안녕하세요. 할머니와 먹을 된장찌개용 단단한 두부를 찾고 있어요. 실제 재고가 있나요? 결제서도 보내주세요.',[])
+ call('찌개에 넣을 일반 냉장 두부 한 모를 찾고 있어요. 상온 두부는 사지 않을게요.',[])
  tofu='안녕하세요. 찌개에 넣을 일반 두부 한 모를 찾고 있어요. 실큰두부나 연두부, 두부면은 원하지 않습니다. 오늘 재고가 있으면 결제서 부탁해요.'
  z=call(tofu,[],decision_fixture={'answers':[{'choice':'G003:B','probability':.99}]});assert '두부:' in z['reply'] and '재고가 없습니다' in z['reply']
  call('두부 B등급 있나요?',[],history=[{'role':'user','text':tofu}])
