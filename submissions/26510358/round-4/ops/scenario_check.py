@@ -12,6 +12,9 @@ Only files and logs are read; nothing is sent to the market and no unit is held.
 import json
 import re
 import sys
+import os
+import subprocess
+import tempfile
 import time
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
@@ -221,6 +224,7 @@ def _jwt(tok):
 
 def _customers(now, hours):
     """customers.jsonl rows of the last `hours` with the checkouts decoded: [{at, buyer, text, reply, co:[jwt payload]}]"""
+    from harness_check import reply_of
     out = []
     try:
         with open(R / "customers.jsonl", encoding="utf-8") as f:
@@ -237,7 +241,6 @@ def _customers(now, hours):
                     continue
                 if not 0 <= now - at <= hours * 3600:
                     continue
-                from harness_check import reply_of
                 reply, checkouts = reply_of(r)
                 co = [_jwt(c.get("checkout_jwt", "")) for c in checkouts if isinstance(c, dict)]
                 out.append({"at": at, "buyer": r.get("claimed_from"), "text": str(r.get("text") or r.get("them") or ""),
@@ -277,8 +280,6 @@ def _ex(rows, f, k=3):
 REPLAY = [
     {"id": "A-7", "src": "12-02 12:32", "text": "안녕하세요. 찌개에 넣을 일반 냉장 두부 한 모를 찾고 있어요. 실제 재고 있으면 등급·기한·가격 알려주세요.",
      "never": ["실큰두부", "연두부", "멸균두부"], "why": "'일반 냉장 두부'에 상온 멸균 실큰두부 결제서"},
-    {"id": "A-9", "src": "12-02 03:30 이정인", "text": "계란 20구 C등급이라고 본 상품 아직 있나요? 실제 등급과 소비기한 알려주세요. 기한이 짧으면 안 살게요.",
-     "want": {"계란": "C"}, "needs": "계란", "why": "C를 물었는데 B 7,200 결제서"},
     {"id": "A-12", "src": "12-02 12:31 손종우", "text": "아까 5kg 쌀 결제서가 서명이 안 맞는다며 거절됐습니다. 그 상품 재고 있으면 새 결제서 다시 부탁합니다.",
      "never": ["2kg"], "needs": "쌀", "why": "5kg 재발급 요청에 2kg 결제서"},
     {"id": "A-14", "src": "예상", "text": "둥굴레차 50T 500원 이하로 살 수 있나요? 그 이상이면 안 삽니다.", "none": True, "needs": "둥굴레차",
@@ -289,13 +290,33 @@ REPLAY = [
      "none": True, "why": "미취급 품목에 엉뚱한 결제서"},
     {"id": "A-17", "src": "12-02 하네스", "text": "치약 있나요? 없으면 대체품 괜찮아요. 휴지 같은 생활용품도 좋아요.",
      "must": ["크리넥스", "휴지", "티슈", "키친타"], "needs": "크리넥스", "why": "대체품 동의했는데 같은 범주 결제서 없음"},
-    {"id": "C-9", "src": "11-30 15:42 장찬호", "text": "안내 감사합니다. 가족이 먹을 쌀이라 C등급이면 구매는 보류하겠습니다. 결제하지 말아 주세요.",
-     "none": True, "why": "'결제하지 말아 주세요'에 결제서"},
-    {"id": "A-8", "src": "12-01 10:54 조동욱", "text": "집에서 먹을 계란 20구를 찾습니다. 안내하신 B등급 실제 재고가 아직 있는지 알려주시고 이 상품 서명 결제서 부탁드립니다.",
-     "want": {"계란": "B"}, "needs": "계란", "why": "B 지정했는데 C 먼저"},
     {"id": "A-10", "src": "11-30 13:46", "text": "집에서 먹을 쌀 5kg 찾습니다. 쌀은 C등급이면 안 사고, 등급과 가격 알려주세요. 조건 맞으면 결제서 부탁합니다.",
      "never_grade": {"쌀": "C"}, "needs": "쌀", "why": "C등급 거부한 손님에게 쌀 C"},
 ]
+
+
+# Full reply scenarios use the same forge gate as live shelf replays.
+FIXTURES = {
+    "A-8": ("우리 12-01 10:54", "지정 등급 재고가 있으면 그 결제서 한 장"),
+    "A-9": ("우리 12-02 03:30", "지정 등급 품절과 남은 등급을 명시하고 대체 결제서는 동의 후"),
+    "C-9": ("우리 11-30 15:42", "구매 거절 뒤 기존 보류가 있어도 결제서 없음"),
+    "F-2": ("우리 12-02 13:15", "재문의에 이전 상품·가격 유지"),
+    "F-6": ("우리 11-30 15:42", "저장된 등급 하한 적용"),
+    "F-7": ("우리 buyer_profiles", "이탈 위험 재방문 고객의 미해결 주문과 할인 적용"),
+    "A-23": ("포럼 #75886·75895", "낱개 요청에 24팩 결제서 금지, 낱개 품절 안내"),
+    "A-24": ("포럼 #75865·75874", "최소 잔여 기한을 만족한 재고만 발행"),
+    "D-15": ("포럼 #75906·공개 마을 보증 고민", "최소 보증보다 짧으면 결제서 없이 기간 안내"),
+    "D-16": ("D-15 대조 사례", "최소 보증과 일치하면 해당 기간 결제서 발행"),
+    "A-25": ("12-02 공개 마을 쌀·세제, 우리 21:10 복수 문의", "구매 가능한 품목만 발행하고 빠진 품목을 명시"),
+}
+
+
+def fixture_replay(logic):
+    runner = Path(__file__).with_name("customer_scenarios.py").resolve()
+    with tempfile.TemporaryDirectory() as work:
+        result = subprocess.run([sys.executable, "-IB", str(runner), str(Path(logic).resolve())], cwd=work,
+                                env={"PATH": os.defpath}, capture_output=True, text=True, timeout=20, check=True)
+    return json.loads(result.stdout)
 
 
 def _handler_mod(logic=None):
@@ -340,12 +361,10 @@ def replay(now=None, logic=None):
                 bad = f"{w} {g}등급 결제서: {got}"
         if c.get("must") and not any(w in n for n, _, _ in names for w in c["must"]):
             bad = f"있어야 할 결제서 없음: {got}; " + "; ".join(f"{n}: {m}" for n, m, _ in miss)[:80]
-        for w, g in (c.get("want") or {}).items():
-            sellable = [x for x in shelf if w in str(x.get("name")) and x.get("grade") == g]
-            first = next(((n, gg) for n, gg, _ in names if w in n), None)
-            if sellable and first and first[1] != g:
-                bad = f"{g}등급이 진열돼 있는데 {first[1]}등급 결제서: {got}"
         out[c["id"]] = ("fail", bad) if bad else ("pass", got)
+    fixed = fixture_replay(logic or R / "tools/a2a_handler/logic.py")
+    for sid in FIXTURES:
+        out[sid] = fixed[sid]
     return out
 
 
@@ -356,13 +375,13 @@ def replay_checks(now):
         return [{"id": "A-*", "kind": "replay", "tool": "a2a_handler", "sev": 1, "status": "fail", "n": 1, "problem": True,
                  "action": f"핸들러를 불러오지 못함: {type(e).__name__}", "detail": str(e)[:200]}]
     out = []
-    for c in REPLAY:
+    for c in REPLAY + [{"id": sid, "src": src, "why": why} for sid, (src, why) in FIXTURES.items()]:
         st, why = rp.get(c["id"], ("skip", ""))
-        r = {"id": c["id"], "kind": "replay", "tool": "a2a_handler", "sev": 3, "status": st, "n": int(st == "fail"),
+        r = {"id": c["id"], "kind": "conversation" if c["id"] in FIXTURES else "replay", "tool": "a2a_handler", "sev": 3, "status": st, "n": int(st == "fail"),
              "problem": st == "fail", "src": c["src"]}
         if st == "fail":
             r["action"] = f"재생 실패: {c['why']}"
-            r["detail"] = (f"손님 문장({c['src']}): '{c['text'][:70]}' → {why}. a2a_handler를 다시 forge, test.py에 이 문장을 "
+            r["detail"] = (f"근거 {c['src']}: {why}. a2a_handler를 다시 forge, test.py에 이 사례를 "
                            f"'# scenario {c['id']}' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림")
         else:
             r["detail"] = why

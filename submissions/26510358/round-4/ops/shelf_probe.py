@@ -218,8 +218,8 @@ def regressions(logic_text):
         live_rp = scenario_check.replay(now)                # 12-02 16:40 REPLAY buyer sentences must not regress
         new_rp = scenario_check.replay(now, logic=f.name)
         h1miss += [f"시나리오 {k} 재발: {new_rp[k][1]}"[:160] for k, v in live_rp.items() if v[0] == "pass" and new_rp.get(k, v)[0] == "fail"]
-    except Exception:
-        pass
+    except Exception as exc:
+        h1miss.append(f"후보 시나리오 비교 미완료: {type(exc).__name__}")
     finally:
         Path(f.name).unlink(missing_ok=True)
     back = [c["at"] for c in new.get("cases") or [] if c["at"] not in {o["at"] for o in old.get("cases") or []}]
