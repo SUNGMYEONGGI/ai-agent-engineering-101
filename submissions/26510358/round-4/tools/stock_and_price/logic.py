@@ -78,6 +78,18 @@ def harness_targets(report,groups,now):
    if len(keys)==1:out[keys[0]]=v
  return out
 
+def harness_overstock(report,groups,now):
+ if not fresh_report(report,now):return set()
+ result=set()
+ for text in report.get('problems',[]):
+  if not isinstance(text,str) or not text.startswith('수요 예측보다 많이 보유'):continue
+  body=text.split(':',1)[-1].split('→',1)[0]
+  for name,held,target in re.findall(r'([^,;\n]+?)\s+(\d+)개\s*\(목표\s*(\d+)\)',body):
+   if int(held)<=int(target):continue
+   matches={k[0] for k,us in groups.items() if any(name_starts(u.get('name',''),name.strip()) for u in us)}
+   if len(matches)==1:result.update(matches)
+ return result
+
 def target_map(doc):
  out={}
  def visit(x,sku=None,grade=None):
@@ -226,20 +238,27 @@ def run(args,kit):
   priority={}
   for x in args.get('featured',[])+old:priority.setdefault((x['sku'],x['grade']),len(priority))
   out=[];changed=[];nloss=0;norefs=[];applied=[];rejected=[]
+  reported_overstock=harness_overstock(report,groups,now)
   keys=list(dict.fromkeys(list(prev)+list(caps)+list(groups))) if only else sorted(groups,key=lambda k:(priority.get(k,len(priority)),k))
   for k in keys:
    us=sorted(groups.get(k,[]),key=lambda u:(u.get('expires_at') or float('inf'),u.get('supplied_at') or 0));old_row=prev.get(k,{})
    def expiring(u):return 0<float(u.get('expires_at') or 0)-now<=43200 and (soon(u,now) or k in caps)
    if only:
-    us=[u for u in us if expiring(u)]
+    exp_us=[u for u in us if expiring(u)]
+    total_held=sum(len(groups.get((k[0],g),[])) for g in ('A','B','C'))
+    total_sold=sum(len(our[(k[0],g)]) for g in ('A','B','C'))
+    overstock=bool(us and sales[k] and (k[0] in reported_overstock or now-float(us[0].get('supplied_at') or now)>=86400 or total_held>2*total_sold))
+    us=exp_us if exp_us else (us if overstock else [])
     if not us or (k not in caps and not any(sales[k[0],g] for g in ('A','B','C'))):
-     if old_row and groups.get(k):out.append({**old_row,'warranty_hours':24})
+     if old_row and groups.get(k):
+      live=sorted(groups[k],key=lambda u:(u.get('expires_at') or float('inf'),u.get('supplied_at') or 0))
+      out.append({**old_row,'units':[u['unit'] for u in live],'stock':len(live),'expires_at':live[0].get('expires_at'),'warranty_hours':24})
      continue
    if not us:continue
-   first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);slow=age>=86400 or sum(len(groups.get((k[0],g),[])) for g in ('A','B','C'))>2*sum(len(our[(k[0],g)]) for g in ('A','B','C'));eligible=age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med)
+   first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);slow=k[0] in reported_overstock or age>=86400 or sum(len(groups.get((k[0],g),[])) for g in ('A','B','C'))>2*sum(len(our[(k[0],g)]) for g in ('A','B','C'));eligible=age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med)
    desired=math.floor(med*(.97 if slow else 1.0)) if med else (math.floor(.8*statistics.median(b)) if k[1]=='C' and b else math.floor(.85*int(first.get('list_price') or low)))
    price=max(low,desired);tprice=None
-   if not only and not expiring(first) and slow and med:
+   if not expiring(first) and slow and med:
     eligible=True
     candidate=math.floor(med*.97)
     if any(candidate>=floor(u) or spent+max(0,int(u['cost'])-proceeds(candidate)-reserved.get(u['unit'],0))<=cap for u in us):

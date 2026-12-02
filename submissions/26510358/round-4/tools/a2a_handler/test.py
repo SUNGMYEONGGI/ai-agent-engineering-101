@@ -17,6 +17,9 @@ def test(run,k):
   for c in out:
    assert c['name'] in r['reply'] and c['grade']+'등급' in r['reply'] and str(c['price']) in r['reply'];parts=c['checkout_jwt'].split('.');payload=json.loads(base64.urlsafe_b64decode(parts[1]+'='*((-len(parts[1]))%4)));assert payload['item']==c['sku'] and payload['unit']==c['unit'] and payload['price']==c['price'] and payload['shop_url']==k.shop_url and payload['claim']==c['grade'];assert c['checkout_jwt']==k.sign_jwt(payload,'shop') and k.address('shop')
   return r
+ # substitute-when-missing: 명시적 동의가 있을 때만 같은 범주 결제서.
+ z=call('치약 있나요? 없으면 대체품 괜찮아요',[],fresh_inventory_fixture={'units':[units[12]]});assert '섬유유연제' not in z['reply'] and not z['data']['checkouts']
+ z=call('보리차 있나요? 없으면 대체품 괜찮아요',['G002'],fresh_inventory_fixture={'units':[units[1]]});assert '둥굴레차' in z['reply']
  # one-checkout-per-item: 상품명의 35m×24롤은 주문 수량이 아니다.
  tissue={'sku':'GTISSUE','name':'크리넥스 3겹 데코&소프트 와이드 35m×24롤','grade':'B','price':5000,'floor_price':4500}
  items.append(tissue)

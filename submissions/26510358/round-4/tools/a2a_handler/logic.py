@@ -421,6 +421,13 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
     msg='조건에 맞는 재고가 현재 보류 중입니다. 약 %d초 후 다시 확인해 주세요.'%max(1,math.ceil(until-now))
    else:msg='조건에 맞는 재고는 있으나 판매가를 확인 중입니다.'
    missing.append((n,msg,False));continue
+  # Explicit consent is required before issuing an alternative checkout.
+  if re.search(r'대체품.{0,15}(?:괜찮|좋|주세요|부탁|가능)',text):
+   household={'치약','칫솔','휴지','크리넥스','세제','섬유유연제','샴푸','키친타월'}
+   is_household=n in household
+   substitutes=[(x,u) for x,u in pool if u['unit'] not in used and not product(n,x) and product(n,x,True) and ((u.get('kind') or x.get('kind'))!='food')==is_household and fits(x,u,c) and (c['cap'] is None or x['price']<=c['cap'])]
+   if substitutes:
+    x,u=substitutes[0];used.add(u['unit']);rows.append((n,x,u));answered.add(x['name']);missing.append((n,'요청 상품 대신 동의하신 같은 범주 대체품을 안내합니다.',False));continue
   grades=sorted({u.get('grade') for _,u in same_live if u.get('grade') in ('A','B','C')});alts=[]
   for x,u in pool:
    if not product(n,x,True) or product(n,x) or not fits(x,u,c) or c['cap'] is not None and x['price']>c['cap']:continue
