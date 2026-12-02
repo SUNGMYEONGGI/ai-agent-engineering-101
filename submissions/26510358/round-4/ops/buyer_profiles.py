@@ -12,17 +12,19 @@ agent should not spend model steps on.
                   (said, not yet verified), mood (2 h), card (<=400 chars, strongest+latest events). Top-level tiers,
                   open_issues and a once-a-day reflection row in ops/customer_memory_daily.jsonl.
 """
+import fcntl
 import json
 import re
 import time
 from collections import defaultdict
 from pathlib import Path
 
-import benchmark                     # ledger reader and market GET
 import customer_memory as cm
+import market_clock
 
 R = Path(__file__).resolve().parent.parent
 SHOP_URL = "https://shop.hermes-market.shop"
+WEEK = 7 * 86400
 REFUSE = re.compile(r"([가-힣]{2,6})(?:은|는|랑|와|과)?\s?[^.?!]{0,10}(?:안 살|안 사|사지 않|찾는 게 아니|필요 없|됐습니다)")
 FLOOR = re.compile(r"([AB])\s?등급\s?이상")
 # a complaint about US: a refund, or something we sold breaking ("세탁기가 고장 나서 교체" is a reason to shop, not a complaint)
@@ -56,17 +58,85 @@ def complaint_text(text):
     return ". ".join(relevant) if claimed else ""
 
 
+def purchase_history(root, now):
+    """Checkpoint our receipts while traversing the public sequence. Publish only a complete window."""
+    path = root / ".kit" / "buyer_ledger.json"
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        state = {}
+    if not (isinstance(state, dict) and type(state.get("seq")) is int and
+            isinstance(state.get("rows"), list) and isinstance(state.get("urls"), list)):
+        state = {"seq": 0, "urls": [SHOP_URL], "rows": []}
+    tail = market_clock._get("/api/ledger?after=-1")
+    if not tail or tail[-1]["seq"] < state["seq"]:
+        raise ValueError("공개 원장 최신 번호를 확인할 수 없어 구매 이력 갱신을 보류합니다")
+    target = tail[-1]["seq"]
+    skew = market_clock.SERVER["skew"]
+    if skew is None:
+        raise ValueError("시장 시각을 확인할 수 없어 7일 구매 이력 갱신을 보류합니다")
+    urls = set(state["urls"])
+    fields = ("order", "buyer", "amount", "name", "sku", "unit", "hours_after_sale", "warranty_hours")
+    pages = 0
+    while state["seq"] < target:
+        page = market_clock._get(f"/api/ledger?after={state['seq']}")
+        if not page:
+            raise ValueError(f"공개 원장이 {state['seq']}에서 끊겼습니다 (조회 목표 {target})")
+        for event in page:
+            if event["seq"] != state["seq"] + 1:
+                raise ValueError(f"공개 원장 누락: {state['seq']} 다음에 {event['seq']}")
+            data = event.get("data") or {}
+            kind = event["kind"]
+            if kind == "join" and data.get("name") == "Hermes Shop" and data.get("url"):
+                urls.add(data["url"])
+            if (kind in ("settle", "broken") and data.get("buyer") and
+                    (data.get("shop") in urls or data.get("shop") == "Hermes Shop")):
+                state["rows"].append({"seq": event["seq"], "ts": event["ts"], "kind": kind,
+                                      "data": {k: data[k] for k in fields if k in data}})
+            state["seq"] = event["seq"]
+            if state["seq"] == target:
+                break
+        pages += 1
+        if pages % 20 == 0 or state["seq"] == target:
+            state["urls"] = sorted(urls)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(path)
+    seen, window = set(), []
+    for row in state["rows"]:
+        data = row["data"]
+        # An order can have both a settle and a warranty event. Older entries may lack order IDs.
+        key = (row["kind"], data.get("order") or data.get("unit") or row["seq"])
+        if key in seen:
+            continue
+        seen.add(key)
+        at = row["ts"] + skew
+        if now - WEEK <= at <= now:
+            window.append(dict(row, ts=at))
+    window.sort(key=lambda e: (e["ts"], e["seq"]))
+    return window, {"from": now - WEEK, "until": now, "through_seq": target, "clock_skew_s": round(skew)}
+
+
 def run(now=None):
-    now = now or time.time()
+    cache_dir = R / ".kit"
+    cache_dir.mkdir(exist_ok=True)
+    with (cache_dir / "buyer_ledger.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        now = time.time() if now is None else now
+        history, coverage = purchase_history(R, now)
+        return build_profiles(now, history, coverage)
+
+
+def build_profiles(now, history, coverage):
     b = defaultdict(lambda: {"settles": 0, "skus": [], "spent": 0, "last_bought": None, "asks": 0,
                              "refused": [], "grade_floor": None})
     ev, broken, complaints, amounts, last = defaultdict(list), defaultdict(list), defaultdict(list), {}, {}
-    for e in benchmark.ledger(7 * 86400, now):
+    for e in history:
         d = e.get("data") or {}
-        if e.get("kind") == "broken" and d.get("shop") == SHOP_URL and d.get("buyer"):
+        if e["kind"] == "broken":
             broken[d["buyer"]].append(dict(d, ts=e["ts"]))
             ev[d["buyer"]].append((e["ts"], "broken", f"{d.get('hours_after_sale', 0):.1f}h"))
-        if e.get("kind") == "settle" and d.get("shop") == SHOP_URL and d.get("buyer"):
+        if e["kind"] == "settle":
             p = b[d["buyer"]]
             amounts[d.get("order")] = d.get("amount")
             ev[d["buyer"]].append((e["ts"], "settle", str(d.get("name") or d.get("sku") or "")[:12]))
@@ -133,7 +203,8 @@ def run(now=None):
         p["mood"] = cm.mood(p.pop("_last_text", None), p.pop("_bad", False), now)
         p["tier"] = cm.tier(p["settles"], p["welcome_back"], aff, issue, seen, now)
         p["card"] = cm.card(e, aff, p["tier"], issue)
-    out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "regulars": sum(1 for p in b.values() if p["settles"]),
+    out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "purchase_window": coverage,
+           "regulars": sum(1 for p in b.values() if p["settles"]),
            "repeat": sum(1 for p in b.values() if p["settles"] >= 2),
            "welcome_back": sum(1 for p in b.values() if p.get("welcome_back")),
            "tiers": {t: sum(1 for p in b.values() if p["tier"] == t) for t in ("regular", "returning", "new", "at_risk", "lost", "shop")},
