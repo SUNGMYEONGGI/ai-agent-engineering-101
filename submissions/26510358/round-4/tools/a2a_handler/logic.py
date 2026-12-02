@@ -221,8 +221,13 @@ def parse(text,history,profile,items):
  inherited=False
  if context and ((not selected and (re.search(FOLLOW,text) or any(size_constraints(text)))) or (reissue and not explicit_new)):
   s,p=context
+  named={n for _,_,n,_ in selected if n not in ref}
+  select_one=reissue and len(named)==1 and bool(re.search(r'(?:부터\s*(?:살|구매)|한\s*장만|만\s*다시)',text))
   for b,e,n,t in p:
-   if n not in ref:update(req.setdefault(n,constraints()),s,n,b,e,t)
+   if n not in ref and (not select_one or any(n==v or product(n,{'name':v}) or product(v,{'name':n}) for v in named)):update(req.setdefault(n,constraints()),s,n,b,e,t)
+  if select_one and not req:
+   for b,e,n,t in selected:
+    if n not in ref:update(req.setdefault(n,constraints()),text,n,b,e,t)
   if len(req)==1 and p:grade_rule(next(iter(req.values())),s[:p[0][0]])
   for n,c in req.items():
    same=[(b,e,t) for b,e,nn,t in selected if nn==n]
@@ -516,6 +521,7 @@ def reply(out,lines,rows,missing,ref,no):
  lines.extend(n+': '+m for n,m,_ in missing)
  if not lines:lines.append('거절하신 상품은 다시 제안하지 않겠습니다.' if ref else '문의하신 상품과 일치하는 판매 상품을 확인하지 못했습니다.')
  if no and rows:lines.append('요청하신 대로 결제서를 발급하지 않았습니다.')
+ if len(out)>1:lines.append('먼저 구매할 상품을 말씀해 주시면 해당 상품의 결제서 한 장을 다시 보내드립니다.')
  if out:lines.append(WALLET)
  if any((u.get('kind') or x.get('kind'))=='food' for _,x,u in rows):lines.append(FOOD)
  data={'checkouts':out}
