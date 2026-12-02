@@ -1,10 +1,21 @@
 """Deliberately wrong replies must not pass the same checks as the normal buyer conversations."""
+import re
 import unittest
 
 import customer_scenarios as scenarios
 
 
 class BuyerReplyTest(unittest.TestCase):
+    def test_compare_posted_grade_and_choose(self):
+        _, _, steps = scenarios.CASES["B-20"]
+        self.assertEqual([expected for _, expected, _ in steps], [[], ["coffeeB"]])
+        checks = steps[0][2]
+        good = "같은 상품도 등급에 따라 가격이 달라요. 게시된 B등급은 5,731원이고 C등급은 5,308원이에요."
+        self.assertTrue(all(re.search(pattern, good) for pattern in checks))
+        for wrong in (good.replace("5,731원", "5,308원", 1), good.replace("C등급은 5,308원", "B등급은 5,308원"),
+                      "C등급 5,308원, B등급 5,731원입니다."):
+            self.assertFalse(all(re.search(pattern, wrong) for pattern in checks), wrong)
+
     def test_fee_labels_and_checkout_price(self):
         good = "상품가는 9,000원이며 구매자 수수료는 300원, 최종 총액은 9,300원입니다."
         self.assertIsNone(scenarios.fee_breakdown_error(good, 9000))

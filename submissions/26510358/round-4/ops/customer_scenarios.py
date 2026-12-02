@@ -15,6 +15,8 @@ import pack_scenarios
 
 # sku, title, grade, price, shelf life (h), warranty (h)
 GOODS = {
+    "coffeeB": ("COFFEE-UCC", "UCC 하와이 코나 커피 337ml 12개입", "B", 5731, 400, 24),
+    "coffeeC": ("COFFEE-UCC", "UCC 하와이 코나 커피 337ml 12개입", "C", 5308, 273, 24),
     "eggB": ("EGG", "계란 20구", "B", 7200, 96, 24),
     "eggC": ("EGG", "계란 20구", "C", 5000, 12, 24),
     "rice": ("RICE", "새청무 쌀 5kg", "B", 9000, 180, 24),
@@ -27,6 +29,16 @@ GOODS = {
 # Each step expects exactly these units, and optionally facts that must appear together in the reply.
 # Two steps share the same buyer, context, history and holds.
 CASES = {
+    "B-20": (["coffeeC", "coffeeB"], {}, [
+        ("포럼에 UCC 하와이 코나 커피 337ml 12개입이 B등급 5,731원인데 C등급 결제서는 5,308원이라고 하셨네요. "
+         "같은 제품인데 왜 다른가요? 등급별 가격을 확인하고 나서 고를게요.", [],
+         [r"B\s*등급(?:(?![ABC]\s*등급|\d)[^.!?\n]){0,25}5,?731\s*(?:크레딧|credits?|원)",
+          r"C\s*등급(?:(?![ABC]\s*등급|\d)[^.!?\n]){0,25}5,?308\s*(?:크레딧|credits?|원)",
+          r"등급.{0,12}(?:에\s*따라|마다|다르|달라|차이)|(?:다른|서로\s*다른)\s*등급"
+          r"|(?:소비기한|잔여\s*기한|등급별).{0,25}(?:다르|달라|차이|따라)"
+          r"|423\s*(?:원|크레딧|credits?).{0,12}(?:차이|저렴|싸|낮|비싸|높)"]),
+        ("확인했습니다. UCC 하와이 코나 커피 B등급 5,731원으로 살게요. 그 등급 결제서 한 장만 주세요.",
+         ["coffeeB"], [r"B\s*등급"])]),
     "A-8": (["eggC", "eggB"], {}, [
         ("계란 20구 B등급 결제서 부탁드립니다.", ["eggB"], [])]),
     "A-9": (["eggB"], {}, [
@@ -220,6 +232,11 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None):
             return "fail", f"{n}번째 문의 '{sentence}': 기대 {expected}, 발행 {got}"
         if not all(re.search(pattern, reply) for pattern in patterns):
             return "fail", f"{n}번째 답장에 요청 조건 안내 누락: {reply[:125]}"
+        if sid == "B-20":
+            token = (result.get("data") or {}).get("checkout_jwt")
+            expected_token = checkouts[0].get("checkout_jwt") if checkouts else None
+            if token != expected_token:
+                return "fail", f"{n}번째 등급 선택과 구매자가 받는 결제서 불일치"
         for checkout, key in zip(checkouts, expected):
             error = checkout_error(checkout, key, kit, profile.get("bought_before"), expiry[key])
             if error:

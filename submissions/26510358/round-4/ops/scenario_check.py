@@ -328,6 +328,7 @@ FIXTURES = {
     "A-31": ("우리 12-02 06:46 요거트·계란", "요거트 거절 뒤 계란 조건만 안내하고 구매 동의 후 계란 한 장 발행"),
     "A-32": ("A-29 곤드레 재고 대조", "생선 품절 뒤 곤드레를 구매하면 해당 유닛 한 장 발행"),
     "C-12": ("우리 12-02 17:35 가자미 대조", "소포장 선택 후 전체 취소면 결제서 없이 중단 확인"),
+    "B-20": ("12-02 포럼 #76562 백정균", "같은 상품의 게시 B등급과 견적 C등급 가격을 각각 안내하고 선택한 등급만 한 장 발행"),
     "A-25": ("12-02 공개 마을 쌀·세제, 우리 21:10 복수 문의", "구매 가능한 품목만 발행하고 빠진 품목을 명시"),
 }
 
@@ -446,8 +447,13 @@ def b6_posted_price(ctx):
         if not m or not r["co"]:
             continue
         said = int(m.group(1).replace(",", ""))
-        prices = [c.get("price", 0) for c in r["co"]]
-        if said >= 500 and all(p > said * 1.02 for p in prices):
+        # A quote for a different grade is a choice of stock, not a same-grade price increase.
+        cited_grades = set(re.findall(r"([ABC])\s*등급", m.group(0)))
+        if len(cited_grades) > 1 or (not cited_grades and re.search(r"[ABC]\s*등급", r["text"])):
+            continue
+        prices = [c["price"] for c in r["co"] if type(c.get("price")) is int
+                  and (not cited_grades or c.get("claim") in cited_grades)]
+        if prices and said >= 500 and all(p > said * 1.02 for p in prices):
             bad.append(f"{_hm(r['at'])} {r['buyer']} 게시 {said} → 결제서 {min(prices)}")
     if bad:
         return _fail(len(bad), f"[S B-6 a2a_handler] 게시가보다 비싼 결제서 {len(bad)}건",
