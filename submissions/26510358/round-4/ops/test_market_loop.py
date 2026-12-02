@@ -7,6 +7,7 @@ from unittest.mock import patch
 import hermes_loop as loop
 import llm_shim as shim
 import rank_review
+import scenario_check
 
 
 class MarketLoopTest(unittest.TestCase):
@@ -74,6 +75,15 @@ class MarketLoopTest(unittest.TestCase):
         report = {"restock": [{"name": "요거트", "verdict": "매입 중지", "held_now": 3}]}
         self.assertIn("요거트", rank_review.action(review, report))
         self.assertEqual(rank_review.action({"status": "recovered"}, report), "")
+
+    def test_block_history_counts_halts_separately_without_assigning_a_forge(self):
+        old = [{"kind": "block", "action": "pay_guard", "ts": 800}] * 12
+        rows = old + [{"kind": "halt", "ts": 1600}, {"kind": "block", "action": "read_tool", "ts": 1600}]
+        with patch.object(scenario_check, "_jsonl", return_value=rows):
+            result = scenario_check.i3_blocked_calls({"now": 1700})
+        self.assertEqual(result["status"], "fail")
+        self.assertEqual(result["metrics"]["blocked_10m"], {"read_tool": 1})
+        self.assertEqual(result["metrics"]["halts_3h"], 1)
 
 
 if __name__ == "__main__":

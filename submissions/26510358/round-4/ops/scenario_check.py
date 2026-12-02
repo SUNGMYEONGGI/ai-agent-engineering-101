@@ -871,14 +871,19 @@ def m1_notes_computed(ctx):
 
 
 # ---- loop -------------------------------------------------------------------------------------------------------------
-@check("I-3", "loop", "pay_guard", 4)
+@check("I-3", "loop", "harness", 4, problem=False)
 def i3_blocked_calls(ctx):
     rows = [d for d in _jsonl("logs/hermes-loop.jsonl", ctx["now"], 3) if d.get("kind") in ("block", "halt")]
-    c = Counter((d.get("action") or "halt") for d in rows)
-    top = [(a, n) for a, n in c.most_common(3) if n >= 10]
-    if top:
-        return _fail(sum(n for _, n in top), f"[S I-3 {top[0][0]}] 3시간 같은 호출 차단 {top[0][1]}번: 그 작업은 넘기고 다음 할 일",
-                     ", ".join(f"{a} {n}번" for a, n in top) + ". 차단 사유를 그대로 반복하지 말 것; 원인이 하네스 지시면 다음 할 일로")
+    blocked = Counter(d.get("action") or "unknown" for d in rows if d["kind"] == "block")
+    recent = Counter(d.get("action") or "unknown" for d in rows if d["kind"] == "block" and d["ts"] >= ctx["now"] - 600)
+    halts = sum(d["kind"] == "halt" for d in rows)
+    metrics = {"blocked_3h": dict(blocked), "blocked_10m": dict(recent), "halts_3h": halts}
+    hot = [f"{a} {n}회" for a, n in blocked.most_common() if n >= 10]
+    if hot or halts >= 10:
+        return {"status": "fail", **_fail(sum(blocked.values()), "3시간 도구 차단·실행 중단 관측",
+                        f"차단 {', '.join(hot) or '도구별 10회 미만'}, 중단 {halts}회. 최근 10분 차단 {sum(recent.values())}회."),
+                "metrics": metrics}
+    return {"status": "pass", "metrics": metrics}
 
 
 @check("I-5", "loop", "harness", 4, problem=False)

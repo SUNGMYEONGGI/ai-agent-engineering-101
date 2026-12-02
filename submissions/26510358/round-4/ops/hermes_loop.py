@@ -213,7 +213,7 @@ def update_tasks(problems, state, t=None, overrides=(), retry_at=None, supply_op
         it.pop("retry_at", None)
         it.pop("wait_for", None)
         headline = p.split(" :: ")[0]
-        if supply_opens_at and supply_opens_at > t and "다음 공급창" in headline and "pay_guard" in headline:
+        if supply_opens_at and supply_opens_at > t and "공급창" in headline and "pay_guard" in headline and "매입" in headline:
             it.update(retry_at=supply_opens_at, wait_for="supply window")
         for tool, until in (retry_at or {}).items():
             group = re.match(r"^\[S\d+ (\w+)\]", p)
