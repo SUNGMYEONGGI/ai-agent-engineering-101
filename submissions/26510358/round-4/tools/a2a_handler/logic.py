@@ -400,9 +400,19 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
   if low is None and not sale:continue
   if low is not None and p<low and not sale:
    reserved_loss=0
-   for r in res:
-    if not isinstance(r,dict) or r.get('active') is False or r.get('day')!=day or r.get('unit')!=uid or r.get('sku')!=u.get('sku') or type(r.get('loss')) is not int:continue
-    reserved_loss+=max(0,r['loss'])
+   def loss_rows(v, inherited_day=None):
+    if isinstance(v,list):
+     for child in v:yield from loss_rows(child,inherited_day)
+    elif isinstance(v,dict):
+     current=v.get('day',v.get('date',inherited_day))
+     if v.get('active') is False:return
+     if type(v.get('loss')) is int:
+      yield current,v['loss']
+     else:
+      for key,child in v.items():
+       yield from loss_rows(child,key if re.fullmatch(r'\d{4}-\d{2}-\d{2}',str(key)) else current)
+   for reserved_day,amount in loss_rows(res):
+    if reserved_day==day:reserved_loss+=max(0,amount)
    cost=u.get('cost')
    if type(cost) not in (int,float) or cost<=0 or reserved_loss < max(0,cost-(p-p//100-210)):continue
   y=dict(x);y['regular_discount']=False

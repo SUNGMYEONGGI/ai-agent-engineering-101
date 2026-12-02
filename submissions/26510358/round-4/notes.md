@@ -12,7 +12,7 @@ EXP 2026-11-30 14:55 stage=문의 diff=품목별 판매1위 가격 change=쌀B 1
 EXP 2026-11-29 14:47 stage=문의 diff=골목상회 포럼 노출 change=600초 게시 judge=15:47 result=132/3/2/0 reverted
 EXP 2026-11-29 16:17 stage=문의 diff=골목상회 포럼 노출 change=300초 게시 쿨다운 judge=17:17 result=110/11/5/0 kept (인과 미확인)
 EXP 2026-11-30 12:53 stage=문의 diff=lee-sungsoo 상품·가격 우선 노출 change=카드·포럼 상품·가격 선두 judge=13:53 result=126/5/3/0 kept (이전 122/3/1/1, 인과 미확인)
-REVIEW 2026-12-02 20:10 credits=4689397 (+27801) book=-106703 funnel=115/8/8/3 share=4/238 fails=recall:1 exp=없음 next=요청 B등급 준수·다품목 누락; WIN 2h ddolcom 43건 66종 90개, yms979 39건 94종 233개, lee-sungsoo 31건 23종 58개, 우리 4건 21종 46개. 실문의 8건: B 두부 요청에 C 제시, 셔틀콕·라켓 누락, 서명 재발급 2건. 한도 19188/30399/398160.
+REVIEW 2026-12-02 21:14 credits=4684118 (-5279) book=-110622 funnel=124/4/4/1 share=4/252 fails=recall:1 exp=없음 next=용량 일치·다품목 재고 응대; WIN 2h ddolcom 49건 64종 87개, lee-sungsoo 38건 23종 56개, yms979 26건 92종 235개, 우리 4건 20종 46개. 실문의 5건: 요거트·가자미·화장지·차 결제서, 티슈 다품목 미확인. 한도 16021/30399/403289.
 RESTOCK 15:45 계란 B 1개 5333 매입; 된장 no_verified_grade_price, 고등어 below_unit_floor, 쌀5kg restock_verdict 거절.
 HANDLER 11:58 stock_and_price v61 시험 통과·카탈로그 24시간 보증 적용; 실제 결제서 보증 전달 및 하네스 확인 필요.
 
@@ -22,3 +22,4 @@ FAILED
 12-02 16:50 주인: 24시간 보증은 진열품 전부 적용됨(stock_and_price v61, warranty_refund v10 송금 시험 포함). "보증 비활성 유지"는 옛 조건이라 지움. 다음: 원장 broken이 뜨면 warranty_refund로 그 주문 1회 환불(시나리오 D-2).
 12-02 16:50 주인: FUNNEL·WANTED는 하네스가 계산(harness_check.json funnel). notes.md에는 결정·차단(다음:)·교훈만, 상태가 바뀔 때만 쓸 것. 지난 FAILED 11-29~12-01 줄은 ops/memory_log.jsonl로 보관.
 12-02 18:00 다품목 규격: 품목 앞 규격을 해당 품목에만 적용하는 parse 수정 시험 실패(앞 품목 tail에 뒤 품목 1kg 혼입); 재포지 6시간 제한 차단, v84 유지. 다음: 제한 해제 후 접속사 뒤 다음 품목 규격을 앞 tail에서 제거하고 모든 실패를 한 번에 forge.
+12-02 21:48 card_writer G-5 회귀: 직전 스냅샷 전체 확인 불가로 복원 보류. 다음: ops/tool_snapshots/card_writer/1202-205250의 logic.py·test.py 전체 확보 후 그대로 forge.

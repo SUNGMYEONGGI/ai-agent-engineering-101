@@ -17,6 +17,8 @@ def test(run,k):
   for c in out:
    assert c['name'] in r['reply'] and c['grade']+'등급' in r['reply'] and str(c['price']) in r['reply'];parts=c['checkout_jwt'].split('.');payload=json.loads(base64.urlsafe_b64decode(parts[1]+'='*((-len(parts[1]))%4)));assert payload['item']==c['sku'] and payload['unit']==c['unit'] and payload['price']==c['price'] and payload['shop_url']==k.shop_url and payload['claim']==c['grade'];assert c['checkout_jwt']==k.sign_jwt(payload,'shop') and k.address('shop')
   return r
+ # A-16: 상품별 규격을 분리하고 없는 규격의 결제서를 발급하지 않는다.
+ call('20구 계란과 2kg 시금치 결제서 주세요.',['G001'])
  # C-9: 명시적 구매 중단 시 기존 대화가 있어도 결제서를 재발급하지 않는다.
  cancelled=run(args('오늘은 안 사겠습니다. 결제서 다시 보내지 마세요.',context_id='cancel',history=[{'role':'user','context_id':'cancel','text':'계란 B등급 주세요.'}]),k)
  assert cancelled['state']=='completed' and not cancelled['data']['checkouts'],cancelled
@@ -111,10 +113,13 @@ def test(run,k):
  rows=[{'day':day,'unit':'u-loss-sum','sku':'G001','active':True,'loss':n} for n in (1186,245)]
  call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=rows)
  denied=call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=rows[:1]);assert '오늘은 이 가격에 팔 수 없습니다' in denied['reply']
- # 다른 단위·SKU의 예약은 이 단위의 손실을 승인하지 않는다.
+ # H-1: 오늘의 활성 손실 예약을 합산한다.
  cross=[dict(rows[0],unit='u-other',sku='G002'),rows[1]]
- call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=cross)
+ call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=cross)
  call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=[dict(cross[0],active=False),cross[1]])
+ nested={'reservations':{day:[{'loss':1186},{'loss':245}]}}
+ call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=nested)
+ call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture={'reservations':{day:[{'loss':1186},{'loss':245,'active':False}]}})
  implicit=[{k:v for k,v in row.items() if k!='active'} for row in rows]
  call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=implicit)
  call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=[implicit[0],dict(implicit[1],active=False)])
