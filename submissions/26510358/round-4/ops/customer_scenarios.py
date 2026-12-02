@@ -148,7 +148,25 @@ def warranty_claims(reply):
     return offered, declined
 
 
+def buyer_choice_error(data):
+    """The household's buy({agent}) fallback reads only the A2A data part's top-level JWT."""
+    checkouts = data.get("checkouts", [])
+    jwt = data.get("checkout_jwt")
+    if len(checkouts) > 1 and jwt:
+        return "복수 견적에서 선택 전 한 품목이 기본 결제서로 노출됨"
+    if len(checkouts) == 1 and (not jwt or jwt != checkouts[0].get("checkout_jwt")):
+        return "선택한 결제서를 손님 buy가 사용하는 data.checkout_jwt로 제공해야 함"
+
+
 def reply_error(sid, reply, checkouts, turn=1):
+    if sid == "B-18":
+        choose = re.search(r"(?:선택|지정|고르|골라|먼저.{0,15}(?:상품|품목)|어느\s*(?:상품|품목))", reply)
+        if not choose:
+            return "여러 상품 중 먼저 결제할 품목을 선택하는 방법 안내 필요"
+        for sentence in re.split(r"[.!?\n]", reply):
+            if (re.search(r"가게\s*이름.{0,20}만|Hermes Shop.{0,5}만", sentence, re.I)
+                    and not re.search(r"한\s*장.{0,12}(?:받|발급)|선택.{0,10}(?:후|하면|뒤)|고른|고르면|지정한", sentence)):
+                return "품목 선택 전에 가게 이름만으로 결제할 수 있다고 안내함"
     if turn == 2 and sid == "A-29" and not stock_is_missing(reply, r"곤드레(?:\s*나물)?"):
         return "후속 문의 상품인 곤드레의 품절 안내 필요"
     if turn == 2 and sid == "A-30":
@@ -230,6 +248,10 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None):
         got = [c["unit"] for c in checkouts]
         if got != ["u-" + k for k in expected]:
             return "fail", f"{n}번째 문의 '{sentence}': 기대 {expected}, 발행 {got}"
+        if sid in {"B-18", "B-19"}:
+            error = buyer_choice_error(result["data"])
+            if error:
+                return "fail", f"{n}번째 {error}"
         if not all(re.search(pattern, reply) for pattern in patterns):
             return "fail", f"{n}번째 답장에 요청 조건 안내 누락: {reply[:125]}"
         if sid == "B-20":

@@ -368,6 +368,11 @@ def customer_repair_context(name):
                      "Acknowledge the named unavailable item and a missing package weight honestly. "
                      "A price inquiry before deciding issues zero checkouts, even with an existing hold. "
                      "Preserve explicit same-item reissues (F-2, A-26), and honor a subsequent purchase of the new item.")
+    if failures.intersection({"B-18", "B-19"}):
+        lines.append("The official household buy({agent}) selects a top-level data.checkout_jwt; it never searches "
+                     "checkouts[]. Keep both expressly requested quotes, explain how to pick the first purchase, "
+                     "and do not promote an arbitrary quote. When the buyer chooses just the eggs, issue exactly "
+                     "one egg checkout and expose that identical signed string in data.checkout_jwt.")
     for group in (pack_scenarios.CASES, followup_scenarios.CASES):
         if failures.intersection(group):
             for sid, (stock, _, steps) in group.items():

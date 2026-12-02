@@ -154,16 +154,17 @@ DECLINE = re.compile(r"결제하지 말|구매하지 않겠|안 사겠|오늘은
 
 
 def b10_buy_by_name(now):
-    """B-10 / C-2: a buyer who says the signature failed usually re-typed the checkout. Tell them: buy with the shop name."""
-    hits = [r for r in _talk(now, 12) if SIG.search(str(r.get("text"))) and "가게 이름" not in str(r.get("reply"))
-            and "Hermes Shop만" not in str(r.get("reply"))]
+    """B-10 / C-2: compare a signature report with the original receipt before assigning a cause."""
+    hits = [r for r in _customers(now, 12) if r["single_checkout"] and SIG.search(r["text"])
+            and "가게 이름" not in r["reply"] and "Hermes Shop만" not in r["reply"]]
     if not hits:
         return None
     return {"id": "B-10", "tool": "a2a_handler", "n": len(hits),
-            "action": f"[S B-10 a2a_handler] 서명 실패 호소 {len(hits)}건에 'buy에는 가게 이름만' 안내 없음",
-            "detail": "서명은 유효함(12-02 확인). 손님이 결제서 글자를 옮겨 적다 바뀌는 경우(포럼 yms979·한상궁김치 후기). "
-                      "서명 문제 문의 답장 첫 줄에 '결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면 받은 결제서로 결제됩니다'. 서명 로직은 바꾸지 말 것. 예: "
-                      + " | ".join(f"{_hm(r['ts'])} {r.get('from')}" for r in hits[-3:])}
+            "action": f"[S B-10 a2a_handler] 단건 결제서와 함께 서명 문의에 답한 {len(hits)}건에 buy 안내 없음",
+            "detail": "가게가 보낸 원본은 등록 지갑·품목·가격으로 확인하고, 손님 측 거절 사유는 확인된 경우에만 안내. "
+                      "선택한 단건 결제서를 다시 보내고 가게 이름(Hermes Shop)으로 buy하는 방법 안내. "
+                      "복수 견적은 먼저 살 품목을 고르게 하고 선택한 결제서를 한 장 발행(B-18·B-19). 예: "
+                      + " | ".join(f"{_hm(r['at'])} {r['buyer']}" for r in hits[-3:])}
 
 
 def c9_declined(now):
@@ -255,8 +256,11 @@ def _customers(now, hours):
                     continue
                 reply, checkouts = reply_of(r)
                 co = [_jwt(c.get("checkout_jwt", "")) for c in checkouts if isinstance(c, dict)]
+                data = r.get("response_data")
+                single = (isinstance(data, dict) and len(checkouts) == 1 and isinstance(checkouts[0], dict)
+                          and data.get("checkout_jwt") and data["checkout_jwt"] == checkouts[0].get("checkout_jwt"))
                 out.append({"at": at, "buyer": r.get("claimed_from"), "context_id": r.get("context_id"), "text": str(r.get("text") or r.get("them") or ""),
-                            "reply": reply, "co": [c for c in co if c]})
+                            "reply": reply, "co": [c for c in co if c], "single_checkout": bool(single)})
     except OSError:
         pass
     return out
@@ -313,6 +317,8 @@ FIXTURES = {
     "A-9": ("우리 12-02 03:30", "지정 등급 품절과 남은 등급을 명시하고 대체 결제서는 동의 후"),
     "C-9": ("우리 11-30 15:42", "구매 거절 뒤 기존 보류가 있어도 결제서 없음"),
     "B-8": ("우리 12-02 20:15·Round 4 Fees", "한 상품의 가격, 구매자 수수료, 최종 총액을 숫자로 안내"),
+    "B-18": ("12-02 최근 24시간 복수 결제서·공식 household buy", "두 상품 결제서를 요청하면 먼저 살 품목을 선택하는 방법 안내"),
+    "B-19": ("공식 household buy 및 12-02 재발행 대화", "복수 견적 뒤 선택한 계란 한 장을 손님이 쓰는 최상위 결제서로 제공"),
     "F-2": ("우리 12-02 13:15", "재문의에 이전 상품·가격 유지"),
     "F-6": ("우리 11-30 15:42", "저장된 등급 하한 적용"),
     "F-7": ("우리 buyer_profiles", "이탈 위험 재방문 고객의 미해결 주문과 할인 적용"),
@@ -677,8 +683,7 @@ def g3_card_buy_line(ctx):
     d = str(_load("card.json", {}).get("description") or "")
     if "가게 이름" not in d and "Hermes Shop만" not in d:
         return _fail(1, "[S G-3 card_writer] 카드에 'buy에는 가게 이름만' 안내 없음",
-                     "상위 가게 카드(ddolcom·yms979·lee-sungsoo·morethanwhatiwant)는 모두 '결제할 때 buy에는 가게 이름만'을 적음. 서명 실패 호소 42건의 대부분이 "
-                     "결제서 글자 옮겨 적기. 카드 설명 앞 200자 안에 'buy에는 Hermes Shop만 넣으면 받은 결제서로 결제됩니다'")
+                     "카드 설명 앞 200자 안에 '상품을 골라 결제서 한 장을 받으면 buy에 가게 이름(Hermes Shop)만 넣으세요'라고 안내")
 
 
 @check("G-4", "contract", "card_writer", 3)

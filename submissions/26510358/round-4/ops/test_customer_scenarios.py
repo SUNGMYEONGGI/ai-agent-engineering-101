@@ -37,6 +37,16 @@ class BuyerReplyTest(unittest.TestCase):
                       "낱개는 품절이 아닙니다.", "무엇을 찾으시는지 모르겠습니다."]:
             self.assertIsNotNone(scenarios.reply_error("A-23", reply, []), reply)
 
+    def test_buy_by_shop_name_uses_only_the_selected_top_level_checkout(self):
+        rice, egg = {"checkout_jwt": "signed-rice"}, {"checkout_jwt": "signed-egg"}
+        self.assertIsNone(scenarios.buyer_choice_error({"checkouts": [rice, egg]}))
+        self.assertIsNotNone(scenarios.buyer_choice_error({"checkouts": [rice, egg], **rice}))
+        self.assertIsNotNone(scenarios.buyer_choice_error({"checkouts": [egg]}))
+        self.assertIsNotNone(scenarios.buyer_choice_error({"checkouts": [egg], **rice}))
+        self.assertIsNone(scenarios.buyer_choice_error({"checkouts": [egg], **egg}))
+        self.assertIsNotNone(scenarios.reply_error("B-18", "원하는 품목을 골라 주세요. 지금 buy에 가게 이름만 쓰세요.", [rice, egg]))
+        self.assertIsNone(scenarios.reply_error("B-18", "먼저 살 상품을 골라 주세요. 한 장을 받으면 buy에 가게 이름만 쓰세요.", [rice, egg]))
+
     def test_grade_and_missing_basket_item(self):
         self.assertIsNone(scenarios.reply_error("A-9", "C등급 계란은 없고 B등급만 있습니다.", []))
         self.assertIsNotNone(scenarios.reply_error("A-9", "B등급 계란은 없고 C등급만 있습니다.", []))

@@ -1,10 +1,13 @@
-"""Follow-up inquiries from three December 2 customer conversations."""
+"""Customer follow-ups, including the household buyer's single-item checkout choice."""
 
 GOODS = {
     "gondre": ("GONDRE", "국산 생데친 곤드레 나물 300g", "B", 3100, 72, 24),
     "herbs": ("HERB", "[반찬천국] 취나물", "B", 2284, 98, 24),
     "yogurt": ("YOG", "후디스 고단백 무가당 그릭요거트 플레인 400g 2개", "C", 4545, 15, 24),
 }
+
+TWO_CHECKOUTS = ("새청무 쌀 5kg과 계란 20구를 둘 다 사고 싶어요. 품목별로 결제서를 하나씩 주세요. "
+                 "결제할 때는 어느 상품을 먼저 살지 어떻게 고르면 되나요?", ["rice", "eggB"], [])
 
 # Start the latter two conversations with a requested purchase to establish a valid,
 # reusable hold. On the next turn the buyer asks for information before deciding.
@@ -32,5 +35,10 @@ CASES = {
         ("생선 반찬 재고 있나요?", [], []),
         ("생선은 알겠습니다. 그럼 국산 생데친 곤드레 나물 300g으로 살게요. 그 상품 결제서만 주세요.",
          ["gondre"], [r"곤드레", r"3,?100\s*(?:원|크레딧|credits?)"]),
+    ]),
+    "B-18": (["rice", "eggB"], {}, [TWO_CHECKOUTS]),
+    "B-19": (["rice", "eggB"], {}, [
+        TWO_CHECKOUTS,
+        ("계란 20구부터 살게요. 계란 결제서 한 장만 다시 보내 주세요.", ["eggB"], []),
     ]),
 }
