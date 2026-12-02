@@ -55,14 +55,14 @@ function Body({p, src, D, per}: {p: any; src: any; D: any; per: string}) {
       {p.start_credits ? ` (시작 ${won(p.start_credits)})` : ''} · {hhmm(p.ts)} 현재
     </p>
     <div className="grid gap-4 xl:grid-cols-12">
-      <Card className="xl:col-span-8" title="일별 실적" desc="막대를 누르면 아래 상품 표가 그날로 좁혀집니다"
+      <Card className="xl:col-span-8" title="일별 실적" desc="막대 선택 시 해당 날짜의 상품별 손익 표시"
         action={<div className="flex flex-wrap items-center gap-2">
           <Select label="날짜 선택" value={st.day} onChange={day => go({day, sel: ''}, true)} options={[['', '날짜 선택'], ...p.daily.map((d: any) => [d.day, dayLabel(d.day)] as [string, string])]} />
           <Seg label="지표" value={st.m} options={[['op', '영업이익'], ['rev', '매출']]} onChange={m => go({m})} />
         </div>}>
         {p.daily.length ? <Daily days={p.daily} m={st.m} sel={st.day} onPick={day => go({day: day === st.day ? '' : day, sel: ''}, true)} /> : <Note>기록이 없습니다.</Note>}
       </Card>
-      <Card className="xl:col-span-4" title="손실 구성 요약" desc={`${per}, 크레딧`}>
+      <Card className="xl:col-span-4" title="손익계산서" desc={`${per}, 크레딧`}>
         <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm tnum">
           <dt>매출</dt><dd className="text-right">{won(t.revenue)}</dd>
           <dt className="text-muted-foreground">매출원가</dt><dd className="text-right text-muted-foreground">−{num(t.cogs)}</dd>
@@ -88,7 +88,7 @@ function Body({p, src, D, per}: {p: any; src: any; D: any; per: string}) {
       action={st.day ? <FilterPill label={`${dayShort(st.day)}만 보기`} onClear={() => go({day: ''}, true)} /> : undefined}>
       {src ? <Items all={src.items} /> : D.error ? <ErrorLine error={D.error} onRetry={D.reload} /> : <Skeleton rows={5} />}
     </Card>
-    <Card title="손익 상세" desc={`${per} 워터폴, 크레딧. 폐기 손실 막대를 누르면 폐기 내역이 열립니다`}>
+    <Card title="손익 상세" desc={`${per} · 크레딧`}>
       {t.revenue || opex ? <Waterfall t={t} onWaste={() => go({sel: 'waste'}, true)} /> : <Note>이 기간에 판매나 비용 기록이 없습니다.</Note>}
     </Card>
     <Basis p={p} per={per} />

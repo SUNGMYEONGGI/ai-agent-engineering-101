@@ -67,7 +67,7 @@ function Body({c}: {c: any}) {
         </Row>)}
       </DataTable>
       {rows.length > n && <div className="flex justify-center"><Button onClick={() => go({n: String(n + 25)})}>{Math.min(25, rows.length - n)}명 더 보기 ({num(rows.length - n)}명 남음)</Button></div>}
-      <Note>결제서는 발급한 수입니다. 실제 결제(정산)는 시장 원장 기준이라 고객별로 나뉘어 있지 않아 손익 화면에서 확인합니다.</Note>
+      <Note>결제서는 발급 건수입니다. 정산 합계는 손익에서 확인하세요.</Note>
     </Card>
   </>;
 }

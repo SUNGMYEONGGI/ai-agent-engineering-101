@@ -58,7 +58,7 @@ function Stock({d, all}: {d: any; all: Rec[]}) {
   const reset = () => go({f: 'all', q: ''});
   const w: any[] = d.wanted?.items || [], wmx = Math.max(1, ...w.map(x => +x.n || 0));
   return <>
-    <Card title="매입 검토 후보" desc="행을 선택하면 추천 근거와 검토 요청이 열립니다. 이 화면은 매입하지 않습니다" bodyClass="grid gap-3">
+    <Card title="매입 검토 후보" desc="상품 선택 시 추천 근거 확인" bodyClass="grid gap-3">
       <Toolbar count={<Count shown={rows.length} total={all.length} unit="건" filtered={st.f !== 'all' || !!q} onReset={reset} />}>
         <Search value={st.q} onChange={q => go({q})} placeholder="상품 검색" />
         {SHOPF.map(([k, l, f]) => <Chip key={k} on={st.f === k} onClick={() => go({f: k})}>{l}{k !== 'all' && <span className="tnum opacity-70">{all.filter(f).length}</span>}</Chip>)}
@@ -80,7 +80,7 @@ function Stock({d, all}: {d: any; all: Rec[]}) {
           </Row>)}
         </DataTable>}
     </Card>
-    <Card title="재고가 없었던 문의" desc="수요 단서 · 최근 24시간, 손님이 물었는데 재고가 없던 횟수">
+    <Card title="재고가 없었던 문의" desc="최근 24시간 품절 문의">
       {w.length && w[0].n != null ? <>
         <ul className="grid gap-2">{w.map(x => { const hit = all.find(r => r.name.includes(x.item));
           return <li key={x.item} className="grid grid-cols-[minmax(0,160px)_1fr_56px] items-center gap-3 text-sm">
@@ -88,7 +88,7 @@ function Stock({d, all}: {d: any; all: Rec[]}) {
             <span className="h-2 rounded-full bg-muted"><span className="block h-full rounded-full bg-chart-other" style={{width: (100 * x.n / wmx).toFixed(1) + '%', background: 'var(--chart-other)'}} /></span>
             <span className="text-right tnum">{num(x.n)}번</span>
           </li> })}</ul>
-        <div className="mt-3"><Note>밑줄 친 키워드는 매입 후보 이름에 들어 있어, 누르면 그 후보로 좁혀집니다.</Note></div>
+        <div className="mt-3"><Note>키워드를 선택하면 관련 매입 후보를 봅니다.</Note></div>
       </> : <Note>없습니다.</Note>}
     </Card>
   </>;
@@ -217,10 +217,10 @@ function Exp({d}: {d: any}) {
             <Td><div className="flex flex-wrap gap-1"><Badge tone={s[1]}>{s[0]}</Badge>{e.veto && <Badge tone="fail">주인 거부: {e.veto === 'stop' ? '중단' : '되돌리기'}</Badge>}</div></Td>
             <Td>{live ? <span className="text-[13px]">{judgeLeft(e)}</span> : <Badge tone="outline">인과 미확인</Badge>}</Td>
           </Row> })}
-      </DataTable> : <Note>아직 실험이 없습니다. 에이전트가 EXP 줄을 쓰면 여기에 보입니다.</Note>}
-      <Note>기간 중 다른 원인이 섞일 수 있어, 유지·되돌림과 별개로 효과는 검증되지 않은 것으로 표시합니다.</Note>
+      </DataTable> : <Note>아직 등록된 실험이 없습니다.</Note>}
+      <Note>전후 차이에는 시장 변화도 포함됩니다.</Note>
     </Card>
-    <Card title="에이전트가 배운 것" desc="에이전트 메모의 관찰 기록">
+    <Card title="운영 메모" desc="에이전트 메모의 관찰 기록">
       {lr.length ? <><ul className="divide-y text-sm">{lr.map((x, i) => <li key={i} className="flex gap-3 py-2"><Badge>관찰</Badge><span>{x}</span></li>)}</ul>
         <div className="mt-2"><Note>메모에는 관찰만 적혀 있습니다. 적용 여부와 이후 결과는 기록되지 않아 표시하지 않습니다.</Note></div></> : <Note>아직 없습니다.</Note>}
     </Card>

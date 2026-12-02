@@ -65,7 +65,7 @@ function Run({h, d}: {h: any; d: any}) {
     </div>
     <div className="grid gap-4 xl:grid-cols-12">
       <div className="grid content-start gap-4 xl:col-span-8">
-        <Card title="최근 60분 활동" desc="5분 단위 누적. 막대를 누르면 아래 행동 목록이 그 구간으로 좁혀집니다"
+        <Card title="최근 60분 활동" desc="5분 단위 · 막대 선택 시 활동 내역 표시"
           action={<span className="text-xs text-muted-foreground tnum">{hhmm(h.ts)} 기준 · {total}개</span>}>
           {total ? <div className="grid gap-3">
             <div className="h-[200px]"><ResponsiveContainer>
@@ -185,7 +185,7 @@ function changeGroups(h: any) {
 function Changes({h}: {h: any}) {
   const {st, go} = useRoute();
   const all = changeGroups(h), rows = all.filter(x => st.f === 'all' || x.kind === st.f), have = new Set(all.map(x => x.kind));
-  return <Card title="변경 기록" desc="같은 대상의 변경은 한 줄로 묶었습니다. 행을 열면 버전별 바뀐 줄을 봅니다" bodyClass="grid gap-3">
+  return <Card title="변경 기록" desc="대상별 변경 내역" bodyClass="grid gap-3">
     <Toolbar count={<Count shown={rows.length} total={all.length} unit="개 대상" filtered={st.f !== 'all'} onReset={() => go({f: 'all'})} />}>
       {Object.entries(KINDS).filter(([k]) => k === 'all' || have.has(k)).map(([k, l]) => <Chip key={k} on={st.f === k} onClick={() => go({f: k})}>{l}</Chip>)}
     </Toolbar>
@@ -223,7 +223,7 @@ function Activity({a}: {a: any}) {
   const rows = evs.filter((e: any) => (st.f === 'all' || evKind(e) === st.f) && now - e.ts <= span && (!q || (e.title + ' ' + e.text + ' ' + (e.more || '')).toLowerCase().includes(q)));
   const groups = actGroups(rows);
   const reset = () => go({f: 'all', q: '', t: 'all'});
-  return <Card title="전체 활동" desc="현황 서버가 보관한 이틀치 기록. 이어진 같은 손님의 문의, 같은 도구의 연속 버전은 한 줄로 묶었습니다" bodyClass="grid gap-3"
+  return <Card title="전체 활동" desc="최근 이틀 · 연속된 문의와 도구 변경은 묶어서 표시" bodyClass="grid gap-3"
     action={fresh > 0 ? <Button variant="primary" size="sm" onClick={() => { shownUpTo = a.events[0].ts; setUpTo(shownUpTo) }}>새 활동 {fresh}건 보기</Button> : undefined}>
     <Toolbar count={<Count shown={rows.length} total={evs.length} unit="건" filtered={st.f !== 'all' || !!q || st.t !== 'all'} onReset={reset} />}>
       <Search value={st.q} onChange={q => go({q})} placeholder="활동 검색" />

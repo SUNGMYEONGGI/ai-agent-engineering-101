@@ -49,7 +49,7 @@ function Body({all}: {all: any[]}) {
       <Kpi label="최근 운영 오류" value={cnt('err')} sub="최근 600단계 안에 실패한 도구" onClick={() => pick('err')} on={st.f === 'err'} tone={cnt('err') ? 'neg' : undefined} />
       <Kpi label="최근 1시간 실행" value={cnt('fresh')} sub="도구 수" onClick={() => pick('fresh')} on={st.f === 'fresh'} />
     </div>
-    <Card title="도구 목록" desc="행을 열면 현재 버전, 테스트 결과, 최근 운영 오류를 따로 봅니다" bodyClass="grid gap-3">
+    <Card title="도구 목록" desc="버전 · 테스트 · 최근 오류" bodyClass="grid gap-3">
       <Toolbar count={<Count shown={rows.length} total={all.length} unit="개" filtered={st.f !== 'all' || !!q || !!st.a} onReset={reset} />}>
         <Search value={st.q} onChange={q => go({q})} placeholder="도구 검색" />
         {Object.entries(TF).map(([k, [l]]) => <Chip key={k} on={st.f === k} onClick={() => go({f: k})}>{l}{k !== 'all' && <span className="tnum opacity-70">{cnt(k)}</span>}</Chip>)}
