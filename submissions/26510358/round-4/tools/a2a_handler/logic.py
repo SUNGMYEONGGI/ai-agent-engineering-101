@@ -244,14 +244,25 @@ def parse(text,history,profile,items):
      # inherited turn before replacing the requested size with small.
      refused_before=set(c.get('ban_size') or ())
      c['sizes'].clear();c['small']=True
+     # Preserve every explicitly refused package size in the current follow-up,
+     # including wording where the refusal is separated by particles or a
+     # short explanation (for example: 1.4kg은 필요 없다).
      for source in (text,):
       for m in re.finditer(SIZE,source,re.I):
-       tail=source[m.end():m.end()+120]
+       tail=source[m.end():m.end()+160]
        nm=re.search(NEG,tail)
        if nm and not re.search(r'[.!?\n]',tail[:nm.start()]):
         refused_before.update(sizes(m.group(0)))
        elif not nm:
         c['sizes'].update(sizes(m.group(0)))
+     # Also retain sizes refused in the inherited conversation, even when
+     # the newest turn only asks for a smaller package.
+     for old_text,_old_segments in prior:
+      for m in re.finditer(SIZE,old_text,re.I):
+       tail=old_text[m.end():m.end()+160]
+       nm=re.search(NEG,tail)
+       if nm and not re.search(r'[.!?\n]',tail[:nm.start()]):
+        refused_before.update(sizes(m.group(0)))
      # A refused inherited large package remains refused even when the
      # catalog name adds 4~6미 or 1.4kg내외 qualifiers (A-28).
      # Normalize approximate catalog weights such as 1.4kg내외 and keep
@@ -575,7 +586,7 @@ def run(a,k):
       if unit:h['_sold']=sorted(set(h.get('_sold',[]))|{unit});h.pop(unit,None)
     r={'reply':'정산이 완료되었습니다. 감사합니다.' if ok else '정산을 확인하지 못했습니다. 다시 송금하지 말고 같은 주문 번호로 문의해 주세요.','data':{'order':d['order'],'settled':ok},'state':'completed' if ok else 'input_required'}
   elif re.search(r'환불|파손|보증\s*청구',text):r={'reply':'주문 번호와 원결제 거래 해시를 알려 주세요. 장부에서 확인하겠습니다. 추가 송금은 하지 마세요.','state':'input_required'}
-  elif re.search(r'(?:오늘은\s*)?(?:전부\s*)?(?:안\s*살게요|안\s*사겠(?:습니다|어요|다|네요)|구매하지\s*않겠(?:습니다|어요|다)|구매를?\s*(?:취소|안\s*하겠)|사지는\s*않겠(?:습니다|어요|다))',text) and (re.search(r'전부|모두|어느\s*포장도',text) or (not mentions(text) and not re.search(r'작은\s*포장|소포장|다른\s*(?:포장|규격)',text))) and not re.search(r'(?:대신|다른\s*상품|별도로|추가로).{0,30}(?:주세요|살게|구매)',text) and not (mentions(text) and re.search(r'(?:주세요|부탁|확인|알려|필요|찾습니다|찾아요|살게요|구매)',text)) and not (re.search(r'(?:두부|계란|요거트|쌀|김치|취나물).{0,20}찾는\s*게\s*아니라서',text) and re.search(r'(?:시금치|부추|계란|생수|쌀).{0,12}(?:주세요|부탁|구매)',text)) :r={'reply':'알겠습니다. 구매를 진행하지 않고 결제서도 보내지 않겠습니다. 필요하실 때 다시 말씀해 주세요.','data':{'checkouts':[]},'state':'completed'}
+  elif not (mentions(text) and re.search(r'(?:주세요|부탁|확인|알려|필요|찾습니다|찾아요|살게요|구매)',text) and re.search(r'(?:찾는\s*게\s*아니라서|필요\s*없|원하지\s*않|안\s*살)',text)) and not (mentions(text) and re.search(r'(?:주세요|부탁|확인|알려|필요|찾습니다|찾아요|살게요|구매)',text) and re.search(r'(?:시금치|계란|두부|요거트|생수|상품|품목).{0,30}(?:주세요|부탁|찾|구매|살게)',text)) and re.search(r'(?:오늘은\s*)?(?:전부\s*)?(?:안\s*살게요|안\s*사겠(?:습니다|어요|다|네요)|구매하지\s*않겠(?:습니다|어요|다)|구매를?\s*(?:취소|안\s*하겠)|사지는\s*않겠(?:습니다|어요|다))',text) and (re.search(r'전부|모두|어느\s*포장도',text) or (not mentions(text) and not re.search(r'작은\s*포장|소포장|다른\s*(?:포장|규격)',text))) and not re.search(r'(?:대신|다른\s*상품|별도로|추가로).{0,30}(?:주세요|살게|구매)',text) and not (mentions(text) and re.search(r'(?:주세요|부탁|확인|알려|필요|찾습니다|찾아요|살게요|구매)',text)) and not (mentions(text) and re.search(r'(?:찾는\s*게\s*아니라서|필요\s*없|원하지\s*않|안\s*살)',text) and re.search(r'(?:주세요|부탁|구매|찾습니다|찾아요)',text)) :r={'reply':'알겠습니다. 구매를 진행하지 않고 결제서도 보내지 않겠습니다. 필요하실 때 다시 말씀해 주세요.','data':{'checkouts':[]},'state':'completed'}
   else:
    ctx=a.get('context_id');buyer=a.get('claimed_from');scope=[ctx,buyer] if isinstance(ctx,str) and ctx and isinstance(buyer,str) and buyer else None;profile={};history=[]
    for v in a.get('history') or []:

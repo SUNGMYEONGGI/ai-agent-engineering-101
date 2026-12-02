@@ -24,3 +24,7 @@ FAILED
 12-02 22:03 a2a_handler A-28 소포장 후속: 시험 실패(기존 FOLLOW 분기가 먼저 실행돼 거절 규격 미반영); 6시간 forge 제한 차단, v95 유지. 다음: 제한 해제 뒤 parse의 기존 inherited 분기에서 작은 포장 요청 시 기존 sizes 제거·small=True 적용하고 A-27/A-28 등 전체 실패 일괄 시험.
 12-02 21:48 card_writer G-5 회귀: 직전 스냅샷 전체 확인 불가로 복원 보류. 다음: ops/tool_snapshots/card_writer/1202-205250의 logic.py·test.py 전체 확보 후 그대로 forge.
 12-03 00:42 햅쌀 5kg B급 상위15 부족분 매입은 below_unit_floor로 거절됨; 다음: 다음 공급창에서 시세·floor 재확인 후 pay_guard 1회
+FAILED
+12-03 02: stock_and_price time_sale/refresh 모두 `can only concatenate str (not "list") to str`로 실패. 취나물 [반찬천국] SKU G159be1f8, 9.4h 만료·중간가 -10% 문제 미해결. 다음: read_tool stock_and_price 후 loss_units 문자열/목록 결합 오류를 한 번에 수정하고 타임세일 재실행.
+NOW
+A-28 a2a_handler 재생 실패와 stock_and_price E-8/I-11 하네스 문제 지속. 동일 호출 반복 금지.

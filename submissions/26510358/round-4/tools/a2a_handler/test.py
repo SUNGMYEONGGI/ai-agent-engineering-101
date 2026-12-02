@@ -293,6 +293,15 @@ def test(run,k):
  # Partial cancellation must preserve the separately accepted item.
  mixed2=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 주세요.'),k)
  assert sorted(x['sku'] for x in mixed2['data']['checkouts'])==['G004'],mixed2
+ # Mixed refusal plus an accepted item must never enter complete-cancellation mode.
+ mixed3=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 부탁드립니다.'),k)
+ assert sorted(x['sku'] for x in mixed3['data']['checkouts'])==['G004'],mixed3
+ # Partial cancellation must not cancel an explicitly accepted item.
+ partial=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 주세요.'),k)
+ assert sorted(x['sku'] for x in partial['data']['checkouts'])==['G004'],partial
+ # Explicit all-item cancellation remains a complete cancellation.
+ all_cancel=run(args('생각이 바뀌었어요. 오늘은 전부 안 살게요. 어느 포장도 결제하지 말아 주세요.'),k)
+ assert not all_cancel['data']['checkouts'] and all_cancel['state']=='completed',all_cancel
  # 일부 상품만 거절한 다품목 문의는 수락한 시금치 요청을 유지한다.
  mixed=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 주세요.'),k)
  assert sorted(x['sku'] for x in mixed['data']['checkouts'])==['G004'],mixed
