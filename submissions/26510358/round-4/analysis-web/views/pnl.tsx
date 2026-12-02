@@ -81,6 +81,9 @@ function Body({p, src, D, per}: {p: any; src: any; D: any; per: string}) {
         {p.counts.expires > 0 && <Button className="mt-4 w-full" onClick={() => go({sel: 'waste'}, true)}>{st.day ? `${dayLabel(st.day)} 폐기 내역 보기` : `폐기 내역 ${num(p.counts.expires)}건 보기`}</Button>}
       </Card>
     </div>
+    <Card title="손익 흐름" desc={per + ' · 크레딧'}>
+      <IncomeFlow t={t} />
+    </Card>
     <Card title="상품별 손익" desc={st.day ? dayLabel(st.day) : per} bodyClass="grid gap-3"
       action={st.day ? <FilterPill label={`${dayShort(st.day)}만 보기`} onClear={() => go({day: ''}, true)} /> : undefined}>
       {src ? <Items all={src.items} /> : D.error ? <ErrorLine error={D.error} onRetry={D.reload} /> : <Skeleton rows={5} />}
@@ -90,6 +93,39 @@ function Body({p, src, D, per}: {p: any; src: any; D: any; per: string}) {
     </Card>
     <Basis p={p} per={per} />
   </>;
+}
+
+function IncomeFlow({t}: {t: any}) {
+  const income = '#188568', cost = '#ba5862', sales = '#4577ac';
+  type Entry = [string, number, string];
+  const inputs: Entry[] = [['매출', t.revenue, sales], ['영업손실', Math.max(0, -t.operating), cost]];
+  const outputs: Entry[] = [['영업이익', Math.max(0, t.operating), income], ['매출원가', t.cogs, cost],
+    ['폐기 손실', t.expire, cost], ['보관·수수료', t.fees, cost], ['보증 환불', t.refunds, cost]];
+  const total = inputs.reduce((sum, [, value]) => sum + value, 0);
+  if (!total) return <Note>이 기간에 매출과 비용이 없습니다.</Note>;
+  const bands = (entries: Entry[], left: boolean) => {
+    const rows = entries.filter(([, value]) => value > 0);
+    const gap = 22;
+    let middle = 76, edge = middle - (rows.length - 1) * gap / 2;
+    return rows.map(([label, value, color]) => {
+      const height = value / total * 132;
+      const y = edge, center = middle;
+      edge += height + gap;
+      middle += height;
+      const x = left ? 152 : 568, bend = (360 + x) / 2;
+      const path = `M ${x} ${y} C ${bend} ${y} ${bend} ${center} 360 ${center}
+        v ${height} C ${bend} ${center + height} ${bend} ${y + height} ${x} ${y + height} Z`;
+      return <g key={label}><title>{label} {num(value)} 크레딧</title>
+        <path d={path} fill={color} opacity={0.34} />
+        <rect x={left ? x - 6 : x} y={y} width={6} height={height} fill={color}/>
+        <text x={left ? x - 14 : x + 14} y={y + height / 2} dominantBaseline="middle" textAnchor={left ? 'end' : 'start'} fill="currentColor" fontSize={14}>{label} {num(value)}</text>
+      </g>;
+    });
+  };
+  return <div className="overflow-x-auto"><svg viewBox="0 0 730 284" className="w-full min-w-[560px]" role="img"
+    aria-label={[...inputs, ...outputs].filter(([, value]) => value > 0).map(([label, value]) => label + ' ' + num(value)).join(', ')}>
+    {bands(inputs, true)}{bands(outputs, false)}
+  </svg></div>;
 }
 
 function Daily({days, m, sel, onPick}: {days: any[]; m: string; sel: string; onPick: (d: string) => void}) {
