@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import owner_desk as d  # noqa: E402
 
 tmp = Path(tempfile.mkdtemp(prefix="owner-desk-"))
-d.R, d.STATE = tmp, tmp / ".kit" / "desk_state.json"
+d.R, d.STATE, d.LEDGER = tmp, tmp / ".kit" / "desk_state.json", tmp / ".kit" / "desk_ledger.json"
 (tmp / "logs").mkdir()
 NOTES = """NOW
 FUNNEL 2026-11-26 14:30 m=81 i=0 c=0 s=0 today=0
