@@ -29,6 +29,9 @@ CASES = {
     "C-9": (["rice"], {}, [
         ("쌀 5kg 결제서 부탁합니다.", ["rice"], []),
         ("안내 감사합니다. 가족이 먹을 쌀이라 C등급이면 구매는 보류하겠습니다. 결제하지 말아 주세요.", [], [])]),
+    "B-8": (["rice"], {}, [
+        ("쌀 5kg 한 개 결제서 주세요. 상품가, 수수료, 수수료 포함 최종 총액도 알려주세요.", ["rice"],
+         [r"(?<![0-9])9,?000(?![0-9])", r"(?<![0-9])300(?![0-9])", r"(?<![0-9])9,?300(?![0-9])"])]),
     "F-2": (["eggC", "rice"], {}, [
         ("쌀 5kg 결제서 부탁합니다.", ["rice"], []),
         ("아까 그 상품 결제서 다시 부탁합니다.", ["rice"], [])]),
@@ -107,6 +110,9 @@ def run_case(handler, sid):
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/round4"))
+    from forge_runner import guard
+    guard({"write": ["tmp/test"]}, Path.cwd(), signer=None)
     spec = importlib.util.spec_from_file_location("scenario_handler", sys.argv[1])
     handler = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(handler)
