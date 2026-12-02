@@ -104,7 +104,7 @@ public enum DemoData {
          "tokens": {"today": 9485381, "cap": 15000000, "per_settle": 4742690, "settles_today": 2},
          "loss_today": 26000,
          "limits": {"max_loss_per_day": 30000, "max_pay_per_call": 20000, "max_pay_per_day": 200000, "daily_tokens": 15000000, "note": ""},
-         "alerts": [{"kind": "stuck", "key": "demo-stuck", "text": "FUNNEL이 3시간째 '문의' 단계에서 멈춰 있습니다."},
+         "alerts": [{"kind": "stuck", "key": "demo-stuck", "text": "최근 60분 문의 0건이라는 관측이 3시간째 이어졌습니다."},
                     {"kind": "loss", "key": "demo-loss", "text": "오늘 처분 손실 26,000 / 한도 30,000 credits (80% 이상)."}]}
         """
         return try! Dash.decode(Data(json.utf8))

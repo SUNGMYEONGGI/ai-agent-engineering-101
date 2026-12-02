@@ -289,10 +289,12 @@ function drawFunnel() {
   const f = desk && desk.funnel;
   if (!f) { $('funnel').innerHTML = `<p class="none">${deskErr ? '현황 서버에 닿지 못했습니다: ' + esc(deskErr) : 'FUNNEL 줄이 아직 없습니다.'}</p>`; return }
   const mx = Math.max(1, ...desk.stages.map(([k]) => +f[k] || 0));
-  $('funnel').innerHTML = '<div class="fn">' + desk.stages.map(([k, label], i) => { const prev = i ? +f[desk.stages[i - 1][0]] : 0;
-    return `<div class="${f.blocked === k ? 'bad' : ''}"><span>${esc(label)}</span><em style="--w:${(100 * (+f[k] || 0) / mx).toFixed(1)}%"></em><b>${num(f[k])}</b>` +
-      (i ? `<small>앞 단계 대비 ${prev ? Math.round(100 * f[k] / prev) + '%' : '-'}${f.blocked === k ? ' · 여기서 막힘' : ''}</small>` : '') + '</div>' }).join('') +
-    `</div><p class="cap">${esc(f.at || '')} 기준, 최근 60분</p>`;
+  const trace = f.checkout_trace;
+  $('funnel').innerHTML = '<div class="fn">' + desk.stages.map(([k, label]) =>
+    `<div class="${f.blocked === k ? 'bad' : ''}"><span>${esc(label)}</span><em style="--w:${(100 * (+f[k] || 0) / mx).toFixed(1)}%"></em><b>${num(f[k])}</b></div>`).join('') +
+    `</div><p class="cap">${esc(f.at || '')} 기준${f.stale ? ' (갱신 지연)' : ''}, 최근 60분 · 해당일 우리 가게 정산 ${f.today == null ? '집계 대기' : num(f.today) + '건'}</p>` +
+    (trace ? `<p>${esc(f.trace_summary)}</p><p class="cap">등록 지갑 서명과 발행 조건 일치 ${num(trace.verified)}장 · 검증 실패 ${num(trace.invalid)}장 · 조건 불일치 ${num(trace.field_mismatch)}장 · 미검증 ${num(trace.unchecked)}장</p>` : '');
+
 }
 
 // ---- views and their refresh -------------------------------------------------------------------------------------------

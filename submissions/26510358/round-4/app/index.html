@@ -133,14 +133,12 @@ function drawDesk() {
   // one panel: the 60-minute funnel as four numbers with the step-to-step rates under them, then rank / tokens / round
   const mk = desk.market || {}, hi = mk.history || [], prev = hi.length > 1 ? hi[hi.length - 2] : null, d = prev && mk.rank ? prev[1] - mk.rank : 0;
   const pct = t.cap ? Math.min(100, t.today / t.cap * 100) : 0, end = untilEnd(l.round_end_estimate);
-  const RATE = {i: '문의율', c: '결제서율', s: '정산율'};
   h += `<section class="panel" aria-label="시장 현황"><div class="phead"><b>시장 현황</b>` +
     `<button type="button" class="pgo" id="pgo">${f ? '최근 60분 · ' + esc(String(f.at || '').slice(11, 16)) : '자세히'}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>` +
     `<button type="button" id="dfold" aria-label="현황 접기" title="접기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button></div>` +
     (f ? `<div class="fbox">` + desk.stages.map(([k, label]) => `<button type="button" data-k="${k}" class="${f.blocked === k ? 'bad' : ''}" style="--c:var(--st-${k})"` +
-        ` aria-label="${esc(label)} ${num(f[k])}${f.blocked === k ? ', 여기서 막힘' : ''}"><small>${esc(label)}${f.blocked === k ? ' · 막힘' : ''}</small><b>${num(f[k])}</b></button>`).join('') + '</div>' +
-      `<div class="conv">` + desk.stages.slice(1).map(([k], i) => { const pk = desk.stages[i][0], r = f[pk] ? Math.round(100 * f[k] / f[pk]) : null;
-        return `<span class="${f.blocked === k ? 'bad' : ''}">${RATE[k] || k} <b>${r == null ? '-' : r + '%'}</b></span>` }).join('') + '</div>'
+        ` aria-label="${esc(label)} ${num(f[k])}${f.blocked === k ? ', 최근 60분 0건' : ''}"><small>${esc(label)}${f.blocked === k ? ' · 0건' : ''}</small><b>${num(f[k])}</b></button>`).join('') + '</div>' +
+      (f.trace_summary ? `<p class="cap">${esc(f.trace_summary)}</p>` : '')
       : '<p class="cap">FUNNEL 줄이 아직 없습니다. 에이전트의 다음 실행 뒤에 보입니다.</p>') +
     `<div class="mets"><button type="button" data-go="rank"><small>현재 순위<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></small><b class="big">${mk.rank ? num(mk.rank) + `<i>/${num(mk.of)}</i>` : '-'}` +
       `${d ? `<em class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</em>` : ''}</b>` +
@@ -152,9 +150,9 @@ function drawDesk() {
       `<span class="note">${end ? '남은 시간' : '오늘 기준'}</span></button></div></section>`;
   const blocked = f && f.blocked ? desk.stages.find(x => x[0] === f.blocked) : null;
   h += `<button type="button" class="mini" id="mini" aria-label="시장 현황 펼치기"><span>순위 <b>${mk.rank ? num(mk.rank) : '-'}</b></span>` +
-    (f ? `<span>정산 <b>${num(f.s)}</b></span>` : '') + (blocked ? `<span class="bad">${esc(blocked[1])}에서 막힘</span>` : '') +
+    (f ? `<span>정산 <b>${num(f.s)}</b></span>` : '') + (blocked ? `<span class="bad">${esc(blocked[1])} 최근 60분 0건</span>` : '') +
     `<span>토큰 <b>${Math.round(pct)}%</b></span>${end ? `<span>${esc(end)}</span>` : ''}</button>`;
-  if (desk.stale) h += '<div class="meter">현황 서버에 닿지 못해 마지막 값을 보여 줍니다.</div>';
+  if (desk.stale || (f && f.stale)) h += '<div class="meter">가장 최근에 확인한 집계입니다. 다음 갱신을 기다리고 있습니다.</div>';
   $('desk').innerHTML = h;
   $('desk').classList.add('fold');                // numbers live on /analysis; the chat keeps one line that links there
   if ($('stopband')) $('stopband').onclick = openSettings;
@@ -602,7 +600,7 @@ function suggestions() {
   const out = [], f = desk && desk.funnel, mk = desk && desk.market || {}, hi = mk.history || [];
   const prev = hi.length > 1 ? hi[hi.length - 2][1] : null;
   if (prev && mk.rank > prev) out.push([`순위가 ${prev}위에서 ${mk.rank}위로 내려간 이유는?`, SUGGEST[0][1]]);
-  if (f && f.blocked) { const st = desk.stages.find(x => x[0] === f.blocked); if (st) out.push([`${st[1]} 단계에서 막힌 이유는?`, SUGGEST[2][1]]) }
+  if (f && f.blocked) { const st = desk.stages.find(x => x[0] === f.blocked); if (st) out.push([`${st[1]} 최근 60분 기록을 확인해 줘`, SUGGEST[2][1]]) }
   if (desk && (desk.experiments || []).some(e => e.state === 'open')) out.push(['진행 중인 실험 어떻게 돼 가?', SUGGEST[3][1]]);
   for (const x of SUGGEST) if (out.length < 4 && !out.some(o => o[0] === x[0])) out.push(x);
   return out.slice(0, 4);
