@@ -1313,7 +1313,11 @@ def run(now=None, ledger=None, catalog=None):
     wg["pay_guard_refund"] = has_refund
     if cat_zero or not has_refund:
         out["problems"].insert(0,
-            "[주인 최우선 12-01 20:20: 다른 문제보다 먼저, 이번 실행에서 바로 forge_tool. 순서: ① 새 tool warranty_refund ② 통과하면 stock_and_price 24h] "
+            # 12-02 10:55 owner: status shows only the first 110 chars of each problem, so the agent never saw the
+            # "not a blocker" sentence below and kept 24 h off for 14 h on its own notes.md blocker. Lead with the action.
+            ("[주인 12-02: 보증 blocker 해제(통지·재제안 검증은 조건 아님). 지금 stock_and_price forge: 새 행도 warranty_hours=24, 지금은 0] "
+             if has_refund else "")
+            + "[주인 최우선 12-01 20:20: 다른 문제보다 먼저, 이번 실행에서 바로 forge_tool. 순서: ① 새 tool warranty_refund ② 통과하면 stock_and_price 24h] "
             f"보증 24시간 정책(12-01 20:05 주인, lee-sungsoo 벤치마크) 미적용: 카탈로그 {len(cat_items)}개 중 {len(cat_zero)}개가 24h 미만"
             # 12-01 23:55: the agent gated step ② on 'customer notification after refund' (FAILED 20:57-23:50), which
             # nobody asked for; its form passed the Hermes memory guard, so the harness names it.
