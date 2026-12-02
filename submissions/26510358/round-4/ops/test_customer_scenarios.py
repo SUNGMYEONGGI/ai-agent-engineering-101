@@ -1,0 +1,65 @@
+"""Deliberately wrong replies must not pass the same checks as the normal buyer conversations."""
+import unittest
+
+import customer_scenarios as scenarios
+
+
+class BuyerReplyTest(unittest.TestCase):
+    def test_fee_labels_and_checkout_price(self):
+        good = "상품가는 9,000원이며 구매자 수수료는 300원, 최종 총액은 9,300원입니다."
+        self.assertIsNone(scenarios.fee_breakdown_error(good, 9000))
+        self.assertIsNone(scenarios.fee_breakdown_error(
+            "새청무 쌀 / B등급 / 9000 credits / 보증 24시간. 수수료 300원. 수수료 포함 9300원.", 9000))
+        for bad, price in [
+            ("상품가 9,000원, 수수료 9,300원, 최종 총액 300원", 9000),
+            ("상품가 9,000원. 총액은 확인 중입니다.", 9000),
+            ("상품가 9,000원, 수수료 300원, 합계 9,300원이 아닙니다.", 9000),
+            (good, 100),
+        ]:
+            with self.subTest(reply=bad, checkout_price=price):
+                self.assertIsNotNone(scenarios.fee_breakdown_error(bad, price))
+
+    def test_single_pack_unavailable(self):
+        for reply in ["낱개 두유는 품절입니다. 24팩은 있어요.", "두유는 24팩 묶음만 판매합니다."]:
+            self.assertIsNone(scenarios.reply_error("A-23", reply, []), reply)
+        for reply in ["낱개 재고는 충분하고 배송비는 없습니다.", "24팩 묶음이 없습니다.",
+                      "낱개는 품절이 아닙니다.", "무엇을 찾으시는지 모르겠습니다."]:
+            self.assertIsNotNone(scenarios.reply_error("A-23", reply, []), reply)
+
+    def test_grade_and_missing_basket_item(self):
+        self.assertIsNone(scenarios.reply_error("A-9", "C등급 계란은 없고 B등급만 있습니다.", []))
+        self.assertIsNotNone(scenarios.reply_error("A-9", "B등급 계란은 없고 C등급만 있습니다.", []))
+        self.assertIsNotNone(scenarios.reply_error("A-8", "B등급은 품절이라 C등급을 드립니다.", []))
+        self.assertIsNone(scenarios.reply_error("A-25", "세제: 요청 조건에 맞는 재고가 없습니다.", []))
+        self.assertIsNotNone(scenarios.reply_error("A-25", "세제는 있습니다. 쌀은 없습니다.", []))
+
+    def test_warranty_subject_duration_polarity(self):
+        for good in ("크리넥스 / 보증 72시간.", "72시간 보증을 제공합니다."):
+            self.assertIsNone(scenarios.reply_error("D-16", good, []))
+        for bad in ("72시간 보증은 제공하지 않습니다.", "배송 72시간, 보증은 24시간입니다.",
+                    "재고는 72시간 뒤에 확인됩니다."):
+            self.assertIsNotNone(scenarios.reply_error("D-16", bad, []), bad)
+        self.assertIsNone(scenarios.reply_error("D-15", "보증 기간은 24시간입니다.", []))
+        self.assertIsNone(scenarios.reply_error("D-15", "72시간 보증은 제공하지 않습니다.", []))
+        self.assertIsNotNone(scenarios.reply_error("D-15", "배송은 24시간, 72시간 보증 제공.", []))
+
+    def test_checkout_and_signed_claim_match_fixture(self):
+        kit = scenarios.FixtureKit()
+        payload = dict(unit="u-eggB", item="EGG", claim="B", price=7200, warranty_hours=24,
+                       shop_url=kit.shop_url, currency="credits")
+        co = dict(unit="u-eggB", name="계란 20구", sku="EGG", grade="B", price=7200, warranty_hours=24, expires_at=100000,
+                  checkout_jwt=kit.sign_jwt(payload, "shop"))
+        self.assertIsNone(scenarios.checkout_error(co, "eggB", kit, False, 100000))
+        for field, wrong in (("price", 100), ("grade", "C"), ("sku", "BAD"), ("unit", "u-eggC"),
+                             ("warranty_hours", 72), ("expires_at", 200000), ("checkout_jwt", "unused")):
+            with self.subTest(field=field):
+                self.assertIsNotNone(scenarios.checkout_error({**co, field: wrong}, "eggB", kit, False, 100000))
+        for field, wrong in (("price", 100), ("claim", "C"), ("item", "BAD"), ("unit", "u-eggC"),
+                             ("warranty_hours", 72), ("shop_url", "other"), ("currency", "other")):
+            with self.subTest(signed_field=field):
+                token = kit.sign_jwt({**payload, field: wrong}, "shop")
+                self.assertIsNotNone(scenarios.checkout_error({**co, "checkout_jwt": token}, "eggB", kit, False, 100000))
+
+
+if __name__ == "__main__":
+    unittest.main()

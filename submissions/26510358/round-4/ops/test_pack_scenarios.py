@@ -10,7 +10,8 @@ class PackEvidenceTest(unittest.TestCase):
         good = "손질 가자미 소포장은 0.5kg에 3,200원이고 소비기한은 약 3일 남았습니다."
         self.assertTrue(all(re.search(pattern, good) for pattern in SMALL_OFFER))
         for bad in (good.replace("0.5kg", "1.4kg"), good.replace("3,200원", "8,262원"),
-                    good.replace("3일", "4시간"), good.replace("0.5kg", "10.5kg")):
+                    good.replace("3일", "4시간"), good.replace("0.5kg", "10.5kg"),
+                    good.replace("소비기한은 약 3일 남았습니다", "보증은 72시간입니다")):
             with self.subTest(reply=bad):
                 self.assertFalse(all(re.search(pattern, bad) for pattern in SMALL_OFFER))
 

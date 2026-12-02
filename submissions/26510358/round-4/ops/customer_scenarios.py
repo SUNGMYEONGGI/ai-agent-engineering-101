@@ -6,6 +6,11 @@ import re
 import sys
 import time
 from pathlib import Path
+from unittest.mock import patch
+
+# The fixture runner starts with -I. Only sibling scenario definitions are on this import path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pack_scenarios
 
 # sku, title, grade, price, shelf life (h), warranty (h)
 GOODS = {
@@ -25,13 +30,13 @@ CASES = {
         ("계란 20구 B등급 결제서 부탁드립니다.", ["eggB"], [])]),
     "A-9": (["eggB"], {}, [
         ("본 계란 20구 C등급만 살게요. 없으면 어떤 등급만 남았는지 알려주세요.", [],
-         [r"C\s*(?:등급)?.{0,35}(?:없|품절|매진|소진|팔렸)|(?:없|품절|매진|소진|팔렸).{0,25}C\s*등급", r"B\s*등급|보유 등급.{0,8}B"])]),
+         [])]),
     "C-9": (["rice"], {}, [
         ("쌀 5kg 결제서 부탁합니다.", ["rice"], []),
         ("안내 감사합니다. 가족이 먹을 쌀이라 C등급이면 구매는 보류하겠습니다. 결제하지 말아 주세요.", [], [])]),
     "B-8": (["rice"], {}, [
         ("쌀 5kg 한 개 결제서 주세요. 상품가, 수수료, 수수료 포함 최종 총액도 알려주세요.", ["rice"],
-         [r"(?<![0-9])9,?000(?![0-9])", r"(?<![0-9])300(?![0-9])", r"(?<![0-9])9,?300(?![0-9])"])]),
+         [])]),
     "F-2": (["eggC", "rice"], {}, [
         ("쌀 5kg 결제서 부탁합니다.", ["rice"], []),
         ("아까 그 상품 결제서 다시 부탁합니다.", ["rice"], [])]),
@@ -42,18 +47,21 @@ CASES = {
         ("다시 왔어요. 쌀 5kg 주세요.", ["rice"], [r"^[^\n]*o-fixture", r"재방문.{0,15}할인|단골.{0,15}할인"])]),
     "A-23": (["milk"], {}, [
         ("두유 190ml 한 팩만 살게요. 24팩 묶음은 필요 없습니다. 낱개가 없으면 없다고 해 주세요.", [],
-         [r"없|품절|낱개.{0,15}(?:어렵|불가)|묶음만"])]),
+         [])]),
     "A-24": (["eggC", "eggB"], {}, [
         ("계란 20구 한 판 주세요. 소비기한이 최소 48시간 남은 것만 살게요.", ["eggB"], [])]),
     "D-15": (["roll"], {}, [
         ("크리넥스 24롤은 보증이 최소 72시간이어야 살게요. 조건이 맞으면 결제서 주세요.", [],
-         [r"(?:24\s*시간|72\s*시간.{0,25}(?:없|어렵|불가))"])]),
+         [])]),
     "D-16": (["roll72"], {}, [
-        ("크리넥스 24롤은 보증이 최소 72시간이어야 살게요. 조건이 맞으면 결제서 주세요.", ["roll72"], [r"72\s*시간"])]),
+        ("크리넥스 24롤은 보증이 최소 72시간이어야 살게요. 조건이 맞으면 결제서 주세요.", ["roll72"], [])]),
     "A-25": (["rice"], {}, [
         ("새청무 쌀 5kg과 세탁세제가 필요해요. 있는 품목만 결제서를 주시고 없는 품목도 알려주세요.", ["rice"],
-         [r"세제[^\n]{0,60}(?:없|품절|취급하지)|(?:없|품절)[^\n]{0,25}세제"])]),
+         [])]),
 }
+
+GOODS.update(pack_scenarios.GOODS)
+CASES.update(pack_scenarios.CASES)
 
 
 class FixtureKit:
@@ -61,35 +69,136 @@ class FixtureKit:
     shop_url = "https://fixture.invalid"
     name = "Hermes Shop"
 
+    def __init__(self):
+        self.signed = {}
+
     def address(self, role):
         return "fixture"
 
     def sign_jwt(self, payload, role):
-        body = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode().rstrip("=")
-        return "fixture." + body + ".fixture"
+        raw = json.dumps(payload).encode()
+        body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
+        token = "fixture." + body + ".fixture"
+        if role == "shop":
+            self.signed[token] = json.loads(raw)
+        return token
 
 
-def run_case(handler, sid):
-    keys, profile, steps = CASES[sid]
-    root = Path("tmp/test") / sid
+# Match an amount attached to its label. A date or package size elsewhere in a quote is not a price.
+LABEL_AMOUNT = r"\s*(?:은|는|이|가|으로|로)?\s*[:：=]?\s*(\d+(?:,\d{3})*)(?![\d.]\d)\s*(?:크레딧|credits?|원)?"
+PRICE_LABEL = r"(?:상품\s*(?:가격|금액|가)|제품\s*가격|물품\s*가격|판매가|단가)"
+FEE_LABEL = r"(?:구매자\s*)?수수료"
+TOTAL_LABEL = r"(?:총\s*(?:결제\s*)?(?:금액|가격|액)|합계|최종\s*(?:결제\s*)?(?:금액|가격|가|총액)|수수료\s*포함\s*(?:가격|금액)?)"
+DENIAL = (r"\s*(?:은|는|이|가|을|를)?\s*"
+          r"(?:(?:제공|보장|적용|판매|지원|가능)(?:하|되)?지(?:는|도)?\s*않"
+          r"|안\s*(?:됩|되|해|하)|불가|아닙|아니|없|못\s*(?:합|해|드))")
+
+
+def fee_breakdown_error(reply, price):
+    """Return the first mismatching amount for a one-item, fee-inclusive Round 4 quote."""
+    fee = price // 100 + 210
+    for label, meaning, expected in ((PRICE_LABEL, "상품가", price), (FEE_LABEL, "수수료", fee),
+                                     (TOTAL_LABEL, "총액", price + fee)):
+        matches = list(re.finditer(label + LABEL_AMOUNT, reply, re.I))
+        if not matches and label == PRICE_LABEL:
+            # The shop's standard product line carries the unit price immediately after its grade.
+            matches = list(re.finditer(r"[ABC]\s*등급\s*/\s*(\d+(?:,\d{3})*)\s*(?:원|크레딧|credits?)", reply, re.I))
+        values = [int(m[1].replace(",", "")) for m in matches]
+        if not values or set(values) != {expected} or any(re.match(DENIAL, reply[m.end():]) for m in matches):
+            return f"{meaning} 기대 {expected}, 안내 {values or '값 없음'}"
+    return None
+
+
+STOCK_LINK = (r"(?:\s*(?:은|는|이|가|을|를|도|의|만|으로|로|현재|지금|해당|요청\s*조건에\s*맞는"
+              r"|판매|구매|입고|재고|상품|제품|두유|계란|포장|규격|단위|판매할|구할|살|수|따로|별도|:))*\s*")
+MISSING = r"(?:없|품절|매진|소진|팔렸|불가|어렵|하지\s*않|되지\s*않|안\s*(?:됩|되)|취급하지\s*않)"
+AVAILABLE = r"(?:있|충분|가능|남아|남았|판매\s*중|판매합니다)"
+SINGLE = r"(?:낱개|낱팩|한\s*팩(?:씩)?|(?<!\d)1\s*팩(?:씩)?|개별)"
+
+
+def stock_is_missing(reply, subject):
+    phrase = subject + STOCK_LINK
+    negative = any(not re.match(DENIAL, reply[m.end():]) for m in re.finditer(phrase + MISSING, reply))
+    positive = re.search(phrase + AVAILABLE, reply)
+    return bool(negative and not positive)
+
+
+def warranty_claims(reply):
+    """Return the offered and explicitly declined durations, each tied to the warranty noun."""
+    pairs = r"(?:보증(?:\s*기간)?(?:은|이|는|이\s*최대|은\s*최대)?\s*[:：]?\s*(\d+)\s*시간|(?<!\d)(\d+)\s*시간(?:의|만)?\s*보증)"
+    offered, declined = set(), set()
+    for m in re.finditer(pairs, reply):
+        hours = int(m[1] or m[2])
+        (declined if re.match(DENIAL, reply[m.end():]) else offered).add(hours)
+    return offered, declined
+
+
+def reply_error(sid, reply, checkouts):
+    if sid == "B-8":
+        return fee_breakdown_error(reply, checkouts[0]["price"])
+    if sid == "A-8" and (not re.search(r"B\s*등급", reply) or stock_is_missing(reply, r"B\s*등급")):
+        return "결제서와 같은 B등급 상품 안내 필요"
+    if sid == "A-23":
+        bundle_only = re.search(r"24\s*팩(?:\s*(?:짜리|단위|묶음|포장))?만\s*(?:있|가능|판매합니다|판매해|취급합니다|남)", reply)
+        if re.search(SINGLE + STOCK_LINK + AVAILABLE, reply) or not (stock_is_missing(reply, SINGLE) or bundle_only):
+            return "낱개 두유의 품절 또는 묶음만 판매한다는 안내 필요"
+    if sid == "A-25" and not stock_is_missing(reply, r"(?:세탁\s*)?세제"):
+        return "세제 품절 안내 필요"
+    if sid == "A-9":
+        has_b = re.search(r"B\s*등급" + STOCK_LINK + AVAILABLE + r"|보유\s*등급\s*[:：]\s*B", reply)
+        if not stock_is_missing(reply, r"C\s*등급") or not has_b or stock_is_missing(reply, r"B\s*등급"):
+            return "C등급 품절 및 B등급 재고 안내 필요"
+    if sid in ("D-15", "D-16"):
+        offered, declined = warranty_claims(reply)
+        if sid == "D-16" and (offered != {72} or 72 in declined or re.search(r"보증" + DENIAL, reply)):
+            return "72시간 보증을 제공한다는 안내가 결제서와 일치해야 함"
+        if sid == "D-15" and (offered - {24} or not (24 in offered or 72 in declined)):
+            return "실제 24시간 보증 또는 요청한 72시간 보증의 제공 불가 안내 필요"
+    return None
+
+
+def checkout_error(checkout, key, kit, regular, expires_at):
+    sku, name, grade, price, _, warranty = GOODS[key]
+    if regular:
+        price = max(price - 600, price * 95 // 100)
+    envelope = {"unit": "u-" + key, "sku": sku, "name": name, "grade": grade, "price": price,
+                "warranty_hours": warranty, "expires_at": expires_at}
+    claims = {"unit": envelope["unit"], "item": sku, "claim": grade, "price": price, "warranty_hours": warranty,
+              "shop_url": kit.shop_url, "currency": "credits"}
+    signed = kit.signed.get(checkout.get("checkout_jwt"))
+    if signed is None:
+        return "시험 가게가 발급한 서명 결제서 없음"
+    for source, actual, expected in (("결제서", checkout, envelope), ("서명 본문", signed, claims)):
+        for field, value in expected.items():
+            if actual.get(field) != value:
+                return f"{source} {field} 기대 {value}, 실제 {actual.get(field)}"
+    return None
+
+
+def run_steps(handler, sid, case, directory, lifetime_seconds=None):
+    keys, profile, steps = case
+    root = Path("tmp/test") / directory
     root.mkdir(parents=True)
     items, units = [], []
+    expiry = {}
     now = time.time()
     for key in keys:
         sku, name, grade, price, hours, warranty = GOODS[key]
+        expiry[key] = now + (hours * 3600 if lifetime_seconds is None else lifetime_seconds)
         items.append(dict(sku=sku, name=name, grade=grade, price=price, warranty_hours=warranty,
                           units=["u-" + key], floor_price=price - 600))
         units.append(dict(unit="u-" + key, sku=sku, name=name, grade=grade,
-                          kind="goods" if sku == "ROLL" else "food", expires_at=now + hours * 3600,
+                          kind="goods" if sku == "ROLL" else "food", expires_at=expiry[key],
                           cert={"sig": "fixture"}))
     cat = root / "catalog.json"
     cat.write_text(json.dumps({"items": items}))
     history = []
+    kit = FixtureKit()
     for n, (sentence, expected, patterns) in enumerate(steps, 1):
         args = dict(text=sentence, claimed_from="테스트-0000", context_id=sid, history=history, profile_fixture=profile,
                     catalog_path=str(cat), holds_path=str(root / "holds.json"), customers_path=str(root / "log.jsonl"),
                     wanted_path=str(root / "wanted.jsonl"), inventory_fixture={"units": units})
-        result = handler.run(args, FixtureKit())
+        result = handler.run(args, kit)
         if result.get("ok") is False:
             return "fail", f"{n}번째 응대 오류 {result.get('error')}"
         reply = result["reply"]
@@ -99,14 +208,35 @@ def run_case(handler, sid):
             return "fail", f"{n}번째 문의 '{sentence}': 기대 {expected}, 발행 {got}"
         if not all(re.search(pattern, reply) for pattern in patterns):
             return "fail", f"{n}번째 답장에 요청 조건 안내 누락: {reply[:125]}"
-        if sid in ("F-2", "F-7"):
-            price = 8550 if sid == "F-7" else 9000
-            if checkouts[0]["price"] != price:
-                return "fail", f"{n}번째 결제서 가격 {checkouts[0]['price']}, 기대 {price}"
-        if sid == "D-16" and checkouts[0].get("warranty_hours") != 72:
-            return "fail", "결제서 보증 시간이 안내와 다름"
+        for checkout, key in zip(checkouts, expected):
+            error = checkout_error(checkout, key, kit, profile.get("bought_before"), expiry[key])
+            if error:
+                return "fail", f"{n}번째 {error}"
+        error = reply_error(sid, reply, checkouts)
+        if error:
+            return "fail", f"{n}번째 응대: {error}. 답장: {reply[:125]}"
         history.extend([{"role": "user", "text": sentence}, {"role": "assistant", "text": reply}])
     return "pass", f"고정 재고에서 실제 응대 {len(steps)}단계 확인"
+
+
+def run_case(handler, sid):
+    if sid != "A-24":
+        return run_steps(handler, sid, CASES[sid], sid)
+    # Freeze both the inventory clock and the handler clock, including its final eligibility check.
+    # A request at the exact limit must still have exactly 48 h left when the handler evaluates it.
+    with patch.object(time, "time", return_value=1796212800):
+        status, detail = run_steps(handler, sid, CASES[sid], sid)
+        failures = [] if status == "pass" else ["12h/96h 혼합: " + detail]
+        sentence = CASES[sid][2][0][0]
+        for minutes, label in ((2879, "47시간59분"), (2880, "48시간00분"), (2881, "48시간01분")):
+            expected = [] if minutes < 2880 else ["eggB"]
+            case = (["eggB"], {}, [(sentence, expected, [])])
+            status, detail = run_steps(handler, sid, case, f"{sid}-{minutes}", lifetime_seconds=minutes * 60)
+            if status == "fail":
+                failures.append(f"{label}: {detail}")
+        if failures:
+            return "fail", " | ".join(failures)
+    return "pass", "12h/96h 혼합 및 47시간59분·48시간00분·48시간01분 확인"
 
 
 if __name__ == "__main__":
