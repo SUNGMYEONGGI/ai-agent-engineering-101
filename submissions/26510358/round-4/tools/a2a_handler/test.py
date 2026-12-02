@@ -17,6 +17,30 @@ def test(run,k):
   for c in out:
    assert c['name'] in r['reply'] and c['grade']+'등급' in r['reply'] and str(c['price']) in r['reply'];parts=c['checkout_jwt'].split('.');payload=json.loads(base64.urlsafe_b64decode(parts[1]+'='*((-len(parts[1]))%4)));assert payload['item']==c['sku'] and payload['unit']==c['unit'] and payload['price']==c['price'] and payload['shop_url']==k.shop_url and payload['claim']==c['grade'];assert c['checkout_jwt']==k.sign_jwt(payload,'shop') and k.address('shop')
   return r
+ # A-26/A-27/A-28: 후속 규격 변경은 이전 큰 포장을 재발급하지 않는다.
+ fish=[('FL','손질 가자미 특대 1.4kg','C'),('FS','손질 가자미 소포장 500g','C')]
+ for sku,name,g in fish:
+  uid='u-'+sku;items.append(dict(sku=sku,name=name,grade=g,price=5000,floor_price=4500,units=[uid]));units.append(dict(unit=uid,sku=sku,name=name,grade=g,kind='food',expires_at=now+10000,cert={'cert':{'unit':uid},'sig':'fixture'}))
+ save();fishhist=[{'role':'user','context_id':'fish','text':'가자미 1.4kg C등급 한 팩 결제서 부탁합니다.'}]
+ call('방금 본 그 1.4kg 그대로 살게요. 같은 상품 결제서를 다시 보내 주세요.',['FL'],context_id='fish',history=fishhist)
+ followfish='안내 감사합니다. 특대 1.4kg은 혼자 먹기엔 부담스럽고 소비기한도 짧아 이 포장은 사지 않겠습니다. 혼자 먹기 적당한 더 작은 포장이 따로 있습니까?'
+ # scenario A-28: 실제 진열명에 내외와 미 수량이 붙어도 거절한 큰 포장을 재발급하지 않는다.
+ original=items[-2]['name'];items[-2]['name']='손질 가자미 특대 4~6미 1.4kg내외';units[-2]['name']=items[-2]['name'];save()
+ z=call(followfish,[],context_id='fish',history=fishhist,fresh_inventory_fixture={'units':[units[-2]]});assert '재고가 없습니다' in z['reply'],z
+ z=call('1.4kg은 필요 없다. 더 작은 포장 있습니까?',[],context_id='fish',history=fishhist,fresh_inventory_fixture={'units':[units[-2]]});assert '재고가 없습니다' in z['reply'],z
+ items[-2]['name']=original;units[-2]['name']=original;save()
+ z=call('1.4kg은 사지 않겠습니다. 더 작은 포장이 있나요?',[],context_id='fish',history=fishhist,fresh_inventory_fixture={'units':[units[-2]]});assert '재고가 없습니다' in z['reply'],z
+ z=call('1.4kg은 혼자 먹기엔 부담스럽고 소비기한도 짧아 이 포장은 사지 않겠습니다. 더 작은 포장 있나요?',[],context_id='fish',history=fishhist,fresh_inventory_fixture={'units':[units[-2]]});assert '재고가 없습니다' in z['reply'],z
+ z=call(followfish+' 작은 포장의 가격과 남은 소비기한만 먼저 알려주세요. 결제서는 아직 보내지 마세요.',[],context_id='fish',history=fishhist);assert '500g' in z['reply'],z
+ call('가자미 500g 한 팩으로 살게요. 그 상품 결제서만 보내 주세요.',['FS'],context_id='fish',history=fishhist+[{'role':'user','context_id':'fish','text':followfish}])
+ call('생각이 바뀌었어요. 오늘은 전부 안 살게요. 어느 포장도 결제하지 말아 주세요.',[],context_id='fish',history=fishhist)
+ del items[-2:];del units[-2:];save()
+ # A-31: 한 상품 거절은 다른 상품의 조건 확인이나 후속 구매를 취소하지 않는다.
+ hist31=[{'role':'user','context_id':'a31','text':'요거트 결제서 한 장 주세요.'}]
+ inquiry='요거트는 소비기한이 너무 임박해서 이번엔 안 살게요. 계란 가격 확인되셨나요? 실제 상품명, 포장 수량, 등급과 소비기한, 가격을 알려주세요. 조건 확인 후 결정하겠습니다.'
+ r31=call(inquiry,[],context_id='a31',history=hist31);assert '계란' in r31['reply'] and '7340' in r31['reply'],r31
+ call('그 계란 한 판으로 살게요. 계란만 결제서 보내 주세요.',['G001'],context_id='a31',history=hist31+[{'role':'user','context_id':'a31','text':inquiry}])
+ cancel=run(args('생각이 바뀌었어요. 오늘은 전부 안 살게요. 어느 포장도 결제하지 말아 주세요.'),k);assert not cancel['data']['checkouts'],cancel
  # A-16: 상품별 규격을 분리하고 없는 규격의 결제서를 발급하지 않는다.
  call('20구 계란과 2kg 시금치 결제서 주세요.',['G001'])
  # C-9: 명시적 구매 중단 시 기존 대화가 있어도 결제서를 재발급하지 않는다.
@@ -97,7 +121,7 @@ def test(run,k):
  assert 'checkout_jwt' not in first['data'] and '먼저 구매할 상품' in first['reply'],first
  chosen=call('계란 20구부터 살게요. 계란 결제서 한 장만 다시 보내 주세요.',['G001'],holds_path=bh,context_id=ctx,claimed_from='buyer',history=[{'role':'user','context_id':ctx,'text':first_text}])
  assert len(chosen['data']['checkouts'])==1 and chosen['data']['unit']=='u-G001' and chosen['data']['checkout_jwt']==chosen['data']['checkouts'][0]['checkout_jwt'],chosen
- call('5kg 쌀 결제서 주세요.',['GRICE'])
+ priced=call('5kg 쌀 결제서 주세요.',['GRICE']);assert '상품가 9000' in priced['reply'] and '수수료 300' in priced['reply'] and '최종 총액 9300' in priced['reply']
  call('2kg 쌀 결제서 주세요.',[])
  call('쌀 2kg 결제서 주세요.',[])
  call('쌀 5kg과 2kg 규격 결제서 주세요.',[])
@@ -251,5 +275,12 @@ def test(run,k):
  assert done.wait(10) and result[0]['state']=='completed',result;th.join();assert units[0]['unit'] in json.loads(Path(h).read_text())['_sold'];call('계란 B등급',[],holds_path=h)
  a['settle_fixture']={'settled':False};assert run(a,k)['state']=='input_required'
  assert (root/'wanted.jsonl').exists() and (root/'customers.jsonl').exists()
+ # A-28 regression: a refused large package stays refused on a follow-up,
+ # including a catalog name with an approximate-weight suffix.
+ a28items=[{'sku':'FL','name':'손질 가자미 특대 4~6미 1.4kg내외','grade':'C','price':5000,'floor_price':4500,'units':['u-FL']}]
+ a28units=[{'unit':'u-FL','sku':'FL','name':'손질 가자미 특대 4~6미 1.4kg내외','grade':'C','kind':'food','expires_at':now+10000,'cert':{'cert':{'unit':'u-FL'},'sig':'fixture'}}]
+ a28=(root/'a28.json');(root/'a28cat.json').write_text(json.dumps({'items':a28items},ensure_ascii=False))
+ def a28args(t):return args(t,catalog_path=str(root/'a28cat.json'),holds_path=str(a28),context_id='a28',history=[{'role':'user','context_id':'a28','text':'손질 가자미 특대 1.4kg C등급 한 팩 결제서 부탁합니다.'}],fresh_inventory_fixture={'units':a28units})
+ assert run(a28args('안내 감사합니다. 특대 1.4kg은 혼자 먹기엔 부담스럽고 이 포장은 사지 않겠습니다. 더 작은 포장이 따로 있습니까?'),k)['data']['checkouts']==[]
  sig=call('서명 검증이 거절됐습니다. 결제서 다시 보내주세요.',[],fresh_inventory_fixture={'units':[units[0]]})
  assert '서명은 유효합니다' in sig['reply'] and 'buy에는 가게 이름(Hermes Shop)만' in sig['reply'].split('\n')[0]
