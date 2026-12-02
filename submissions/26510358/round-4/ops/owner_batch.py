@@ -19,7 +19,8 @@ LOG = R / "ops" / "change_log.jsonl"
 OWNER_PATHS = ["agent.json", "ops/harness_check.py", "ops/scenario_check.py", "ops/change_control.py",
                "ops/customer_scenarios.py", "ops/pack_scenarios.py", "ops/visit_outcomes.py", "ops/scenarios.md",
                "ops/hermes_loop.py", "ops/llm_shim.py", "ops/goal_patches.json", "ops/task_priority.json",
-               "ops/shelf_probe.py", "ops/owner_desk.py"]
+               "ops/shelf_probe.py", "ops/owner_desk.py", "ops/buyer_profiles.py", "ops/pack_demand.py",
+               "ops/followup_scenarios.py", "ops/checkout_trace.py", "kit/agent_kit.py"]
 
 
 def last():

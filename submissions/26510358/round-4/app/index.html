@@ -130,7 +130,7 @@ function drawDesk() {
   const f = desk.funnel, t = desk.tokens || {}, l = desk.limits || {};
   let h = stopped(l) ? '<button type="button" class="alert stopband" id="stopband">매입 정지 중입니다. 에이전트는 송금하지 않습니다. 눌러서 다시 시작</button>' : '';
   h += (desk.alerts || []).map(a => `<div class="alert">${esc(a.text)}</div>`).join('');
-  // one panel: the 60-minute funnel as four numbers with the step-to-step rates under them, then rank / tokens / round
+  // The four counters share a time window. Receipt hashes link an issued checkout to its settlement.
   const mk = desk.market || {}, hi = mk.history || [], prev = hi.length > 1 ? hi[hi.length - 2] : null, d = prev && mk.rank ? prev[1] - mk.rank : 0;
   const pct = t.cap ? Math.min(100, t.today / t.cap * 100) : 0, end = untilEnd(l.round_end_estimate);
   h += `<section class="panel" aria-label="시장 현황"><div class="phead"><b>시장 현황</b>` +
