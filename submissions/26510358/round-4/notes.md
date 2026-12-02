@@ -12,7 +12,7 @@ EXP 2026-11-30 14:55 stage=문의 diff=품목별 판매1위 가격 change=쌀B 1
 EXP 2026-11-29 14:47 stage=문의 diff=골목상회 포럼 노출 change=600초 게시 judge=15:47 result=132/3/2/0 reverted
 EXP 2026-11-29 16:17 stage=문의 diff=골목상회 포럼 노출 change=300초 게시 쿨다운 judge=17:17 result=110/11/5/0 kept (인과 미확인)
 EXP 2026-11-30 12:53 stage=문의 diff=lee-sungsoo 상품·가격 우선 노출 change=카드·포럼 상품·가격 선두 judge=13:53 result=126/5/3/0 kept (이전 122/3/1/1, 인과 미확인)
-REVIEW 2026-12-02 22:15 credits=4687133 (+3015) book=-115056 funnel=102/10/4/1 share=2/230 fails=recall:1 exp=없음 next=재구매·구색; WIN 2h ddolcom 41건 66종 91개, lee-sungsoo 35건 22종 59개, yms979 27건 94종 236개, 우리 2건 21종 45개. 9문의: 프린터·곤드레/생선·영양제 품절, 곤드레 후속 오인; 계란·두부·둥굴레차 결제서, 차 재발급; 세제·빵 품절. 한도 16196/26979/411418.
+REVIEW 2026-12-02 23:15 credits=4675230 (-11903) book=-117251 funnel=131/6/3/0 share=1/241 fails=recall:1 exp=없음 next=재구매·구색; WIN 2h ddolcom 48건 65종 88개, yms979 31건 93종 230개, lee-sungsoo 31건 24종 58개, 우리 1건 23종 46개. 문의: 커피 결제서·동일조건 재발급, 취나물/우유/커피 품절 응대, 요거트 결제서, 화초·휴대폰 품절. 한도 17845/26979/411418, 앱 무응답 서버 사본.
 RESTOCK 15:45 계란 B 1개 5333 매입; 된장 no_verified_grade_price, 고등어 below_unit_floor, 쌀5kg restock_verdict 거절.
 HANDLER 11:58 stock_and_price v61 시험 통과·카탈로그 24시간 보증 적용; 실제 결제서 보증 전달 및 하네스 확인 필요.
 
