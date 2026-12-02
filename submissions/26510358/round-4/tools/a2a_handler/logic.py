@@ -404,7 +404,7 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
   if x:
    c=constraints();grade_rule(c,text);c['sizes'],c['ban_size'],c['ban_pack']=size_constraints(text);req={x['name']:c}
  for n,c in req.items():
-  if any(product(n,{'name':name}) for name in answered):continue
+  if any(product(n,{'name':name}) or product(name,{'name':n}) for name in answered):continue
   same=[(x,u) for x,u in pool if product(n,x) and u['unit'] not in used];good=[(x,u) for x,u in same if fits(x,u,c) and (c['cap'] is None or x['price']<=c['cap'])];key=choices.get(n);good.sort(key=lambda p:(not bool(p[0].get('_replay')),not (0<stamp(p[1].get('expires_at'))-now<=43200),f"{p[0]['sku']}:{p[0]['grade']}"!=key));got=good[:c['qty']]
   if got:
    for x,u in got:used.add(u['unit']);rows.append((n,x,u));answered.add(x['name'])

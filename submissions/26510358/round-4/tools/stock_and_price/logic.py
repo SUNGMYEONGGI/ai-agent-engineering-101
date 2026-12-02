@@ -236,13 +236,13 @@ def run(args,kit):
      if old_row:out.append({**old_row,'warranty_hours':24})
      continue
    if not us:continue
-   first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);slow=age>=86400 or len(us)>2*len(our[k]);eligible=age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med)
+   first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);slow=age>=86400 or sum(len(groups.get((k[0],g),[])) for g in ('A','B','C'))>2*sum(len(our[(k[0],g)]) for g in ('A','B','C'));eligible=age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med)
    desired=math.floor(med*(.97 if slow else 1.0)) if med else (math.floor(.8*statistics.median(b)) if k[1]=='C' and b else math.floor(.85*int(first.get('list_price') or low)))
    price=max(low,desired);tprice=None
    if not only and not expiring(first) and slow and med:
     eligible=True
     candidate=math.floor(med*.97)
-    if candidate>=low or spent+max(0,int(first['cost'])-proceeds(candidate)-reserved.get(first['unit'],0))<=cap:
+    if any(candidate>=floor(u) or spent+max(0,int(u['cost'])-proceeds(candidate)-reserved.get(u['unit'],0))<=cap for u in us):
      price=candidate
      allowed.update(u['unit'] for u in us)
    if expiring(first):
@@ -257,11 +257,14 @@ def run(args,kit):
     target=targets[k]
     extra=max(0,max(0,int(first['cost'])-proceeds(target))-reserved.get(first['unit'],0))
     if slow and med and target>math.floor(med*.97):rejected.append([k[0],k[1],target,low])
-    elif target>=low and (not med or target>=med or slow):price=target;applied.append([k[0],k[1],target])
+    elif target>=low and (not med or target>=med or slow) and not (slow and med and price==math.floor(med*.97) and target!=price):price=target;applied.append([k[0],k[1],target])
     elif eligible and med and target>=math.floor(med*.97) and spent+extra<=cap:
      price=target;allowed.update(u['unit'] for u in us);applied.append([k[0],k[1],target])
     else:rejected.append([k[0],k[1],target,low])
-   elif eligible and med and first['unit'] in allowed:price=math.floor(med*.97)
+   elif eligible and med and first['unit'] in allowed:
+    candidate=math.floor(med*.97)
+    extra=max(0,max(0,int(first['cost'])-proceeds(candidate))-reserved.get(first['unit'],0))
+    if candidate>=floor(first) or spent+extra<=cap:price=candidate
    chosen=[]
    for u in us:
     uid=u['unit'];loss=max(0,int(u['cost'])-proceeds(price))

@@ -53,6 +53,7 @@ def test(run,k):
  call('포장 중량이 얼마인가요?',['G005'],context_id='regress',history=[{'role':'user','context_id':'regress','text':'취나물 B등급 주세요.'}])
  call('B등급 계란과 시금치 결제서 주세요.',['G001','G004'])
  call('계란 B등급과 한계란 난각번호 1번 계란 무항생제 유정란 20구 주세요.',['G001'])
+ duplicate=dict(units[0],unit='u-duplicate');call('계란 B등급과 한계란 난각번호 1번 계란 무항생제 유정란 20구 주세요.',['G001'],fresh_inventory_fixture={'units':[units[0],duplicate]})
  call('계란 B등급과 한계란 난각번호 1번 계란 무항생제 유정란 20구 주세요.',[],fresh_inventory_fixture={'units':[units[8]]})
  wrong={'answers':[{'choice':'G003:B','probability':.99}]}
  for text in ('보리차 있나요?','빵 있나요?'):

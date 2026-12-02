@@ -264,12 +264,44 @@ def test(run,kit):
  result=run({**paths,'now':now,'inventory':over,'ledger_fixture':ev,'limits_fixture':[0,0]},kit)
  assert result['ok'],result
  rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert rows[0]['price']>=run.__globals__['floor'](over[0]) and result['reserved_loss']==0,rows
+ # Mixed-cost overstock: a costly oldest unit must not block an affordable loss cut for another unit.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ mixed=[{'sku':'mixed','grade':'B','name':'혼합 원가','unit':'expensive','cost':6000,'supplied_at':now-90000,'expires_at':now+80000},{'sku':'mixed','grade':'B','name':'혼합 원가','unit':'cheap','cost':2900,'supplied_at':now-90000,'expires_at':now+90000}]
+ mixed_events=[{'kind':'settle','ts':now-10,'data':{'sku':'mixed','grade':'B','amount':3000,'shop':kit.name}}]
+ result=run({**paths,'now':now,'inventory':mixed,'ledger_fixture':mixed_events,'limits_fixture':[300,300]},kit)
+ assert result['ok'],result
+ mixed_row=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
+ assert mixed_row['price']==2910 and mixed_row['units']==['cheap'] and result['reserved_loss']<=300,(mixed_row,result)
  # An external target cannot overwrite a budgeted 97% overstock loss cut.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  result=run({**paths,'now':now,'inventory':over,'ledger_fixture':ev,'targets_fixture':{'items':[{'sku':'over','grade':'B','target_price':3500}]},'limits_fixture':[2000,2000]},kit)
  assert result['ok'],result
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==2910
+ # A lower external target must not deepen an already budgeted overstock cut.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ result=run({**paths,'now':now,'inventory':over,'ledger_fixture':ev,'targets_fixture':{'items':[{'sku':'over','grade':'B','target_price':2800}]},'limits_fixture':[2000,2000]},kit)
+ assert result['ok'],result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==2910
+ # A legacy loss reservation exceeding the current cap cannot remove the item from the catalog.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ day=datetime.fromtimestamp(now,timezone(timedelta(hours=9))).strftime('%Y-%m-%d')
+ Path(paths['reserve_path']).write_text(json.dumps([{'day':day,'unit':'ov0','sku':'over','loss':500,'active':True}]))
+ result=run({**paths,'now':now,'inventory':over,'ledger_fixture':ev,'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ rows=json.loads(Path(paths['catalog_path']).read_text())['items'];assert rows and rows[0]['price']>=run.__globals__['floor'](over[0]),(rows,result)
+ # SKU demand and stock aggregate across grades before the overstock loss cut.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ cross=[{'sku':'cross','grade':g,'name':'등급별 상품','unit':'cross'+g,'cost':1000,'supplied_at':now-100,'expires_at':now+90000} for g in ('B','C')]
+ cross_events=[{'kind':'settle','ts':now-10,'data':{'sku':'cross','grade':'B','amount':3000,'shop':kit.name}},{'kind':'settle','ts':now-10,'data':{'sku':'cross','grade':'C','amount':2000,'shop':'other'}}]
+ result=run({**paths,'now':now,'inventory':cross,'ledger_fixture':cross_events,'limits_fixture':[2000,2000]},kit)
+ assert result['ok'],result
+ cross_rows={x['grade']:x['price'] for x in json.loads(Path(paths['catalog_path']).read_text())['items']}
+ assert cross_rows=={'B':3000,'C':2000},cross_rows
  # A target below the median cannot undercut normal fresh stock.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
