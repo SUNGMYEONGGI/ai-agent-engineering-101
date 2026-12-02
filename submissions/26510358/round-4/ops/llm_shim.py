@@ -561,6 +561,13 @@ class Handler(BaseHTTPRequestHandler):
             out = expand_edits(out, fname, current_tool_files(fname))
             if move_action(out) == "forge_tool":
                 out = guard_forge(out, fname, current_tool_files(fname))
+            if move_action(out) == "forge_tool":      # 12-02 16:50 change control: rollback target + scenario baseline
+                try:
+                    sys.path.insert(0, str(ROOT / "ops"))
+                    import change_control
+                    change_control.snapshot(fname, current_tool_files(fname))
+                except Exception:
+                    pass
         if move_action(out) == "sleep":
             out = bend_sleep(out)
         with self._wlock:

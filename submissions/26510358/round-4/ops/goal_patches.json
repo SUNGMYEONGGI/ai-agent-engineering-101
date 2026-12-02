@@ -22,5 +22,17 @@
  {
   "old": "pay_guard: the ONLY caller of kit.pay; mode buy {sku, qty}: quote, check, pay, confirm in one call; refunds.",
   "new": "pay_guard and warranty_refund: the ONLY callers of kit.pay (owner 12-01 20:55: warranty_refund pays warranty refunds itself, permission identity [shop], wallet [pay], pay_limit 30000; facts in ops/refund_spec.md); pay_guard mode buy {sku, qty}: quote, check, pay, confirm in one call."
+ },
+ {
+  "old": "A run with nothing due: status, card_writer, FUNNEL via memory, sleep (at most 5 steps).",
+  "new": "A run with nothing due: status, card_writer, sleep (at most 4 steps)."
+ },
+ {
+  "old": "FUNNEL (every run, one line in NOW, exactly `FUNNEL <YYYY-MM-DD HH:MM> m=<n> i=<n> c=<n> s=<n> today=<our settles today>`, last 60 min; the owner's app reads it): market settles -> our inquiries -> checkouts -> settles.",
+  "new": "FUNNEL (computed by the harness every 5 min: harness_check.json funnel and ops/funnel.json, last 60 min; the owner's app reads it there; do not write it to notes.md): market settles -> our inquiries -> checkouts -> settles."
+ },
+ {
+  "old": "Keep a WANTED line in NOW (top 5 of wanted.jsonl in 24 h).",
+  "new": "WANTED (top 5 of wanted.jsonl in 24 h) is in harness_check.json funnel.wanted; do not write it to notes.md. CHANGE CONTROL (owner 12-02 16:50, enforced by the harness): (1) forge a tool only to fix a failed [S..] scenario of it or the [>] task naming it, at most 2 forges per tool per 6 h unless a sev-1 scenario of it fails; fix everything the harness lists for that tool in one forge. The harness keeps the previous files in ops/tool_snapshots/ and says when a forge broke a scenario that passed: then roll back first. (2) a listed price changes at most once an hour and by 2% or more (time sales, expiry and floor fixes excepted); a price quoted to a buyer holds 1 h. (3) MEMORY: notes.md is your working memory (every run sees its last 3,000 chars), so it holds only what changes a decision: RULES = owner rules and the exact tool calls you use; NOW = open decisions, the open EXP, current blockers; FAILED = blocker + 다음: <call that clears it>; LEARNED = what an experiment proved. Write it only when one of these changes (at most 2 writes an hour). Progress, counts and routine results stay in the logs; find them with recall. Refused or extra notes are kept in ops/memory_log.jsonl."
  }
 ]

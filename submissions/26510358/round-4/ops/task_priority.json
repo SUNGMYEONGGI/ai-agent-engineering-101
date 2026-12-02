@@ -1,5 +1,17 @@
 [
  {
+  "match": "[S1 a2a_handler]",
+  "rank": -3,
+  "label": "scenario sev1: a sale is lost now",
+  "why": "12-02 16:40 scenarios.md: loss-priced units get no checkout (reservation rows lack grade/price); every hour loses sales. Above restock, whose buys pay_guard rejected 324 times"
+ },
+ {
+  "match": "[S2 ",
+  "rank": -2,
+  "label": "scenario sev2: money/trust",
+  "why": "12-02 16:40: failed scenarios (ops/scenario_check.py) name the exact tool and fix; work them before restock"
+ },
+ {
   "match": "보증 blocker 해제",
   "rank": -2,
   "label": "owner: warranty 24h",

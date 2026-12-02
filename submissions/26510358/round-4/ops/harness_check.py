@@ -527,6 +527,11 @@ def price_targets(now, ledger, catalog_items):
                      and (e.get("data") or {}).get("shop") == SHOP_URL and now - e["ts"] <= 86400)
     hero = {r["sku"] for r in profit_pool(now, ledger)}
     out = []
+    try:     # 12-02 16:50 change control: a target moves at most once an hour and by 2% or more (buyers saw re-quotes)
+        prev = {(t["sku"], t["grade"]): t for t in json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8")).get("targets", [])
+                if isinstance(t.get("target"), int)}
+    except (OSError, ValueError):
+        prev = {}
     for x in catalog_items or []:
         if not isinstance(x.get("price"), int) or x.get("time_sale") or not x.get("units"):
             continue
@@ -545,8 +550,12 @@ def price_targets(now, ledger, catalog_items):
             if True:    # 23:07: emitted only while tgt < price, so once applied the target vanished and stock_and_price's
                         # default (.85 x list price) put 아텔라 C back from 2386 to 4207. A slow item always carries its target.
                 out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
-                            "target": tgt, "why": f"{int(min(age) // 3600)}시간 보유·24시간 판매 0: 원가 하한+5%"
-                            + (" 또는 시장 중간가-8%" if med else "") + "로 내려 크레딧으로 바꿈", "slow": True,
+                            "target": tgt, "why": (f"{int(min(age) // 3600)}시간 보유·24시간 판매 0: 원가 하한+5%"
+                            + (" 또는 시장 중간가-8%" if med else "") + "로 내려 크레딧으로 바꿈") if tgt >= fh else
+                            # 12-02 16:40 (scenario H-4): tgt=min(tgt, price) kept a price already under the floor and still
+                            # called it '원가 하한+5%'. It is a loss sale: it sells only with a loss_reservations row.
+                            f"{int(min(age) // 3600)}시간 보유·판매 0, 원가 이하 손실 판매: loss_reservations 예약(하루 한도 안)이 있어야 결제서가 나감",
+                            "slow": True,
                             "market_12h": len(sold), "median": int(med) if med else None, "floor": int(fh * 1.05)})
                 continue
         if len(sold) < 5 or not costs:
@@ -571,6 +580,18 @@ def price_targets(now, ledger, catalog_items):
         out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
                     "target": target, "why": why, "market_12h": len(sold), "median": int(statistics.median(amounts)),
                     "top_shop_median": int(statistics.median(lead)) if len(lead) >= 5 else None, "floor": floor})
+    for t in out:
+        p0 = prev.get((t["sku"], t["grade"]))
+        if not isinstance(t.get("target"), int) or t.get("slow") or not p0:
+            t["set_at"] = (p0 or {}).get("set_at", now) if p0 and p0.get("target") == t.get("target") else now
+            continue
+        age = now - float(p0.get("set_at") or 0)
+        if age < 3600 or abs(t["target"] - p0["target"]) < 0.02 * p0["target"]:
+            if t["target"] != p0["target"]:
+                t["why"] += f" (완충: 직전 목표 {p0['target']} 유지, 새 값 {t['target']})"
+            t["target"], t["set_at"] = p0["target"], p0.get("set_at") or now
+        else:
+            t["set_at"] = now
     doc = {"at": time.strftime("%F %H:%M", time.localtime(now)), "rule": price_targets.__doc__.strip().splitlines()[0], "targets": out}
     tmp = R / "ops" / "price_targets.json.tmp"
     tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -1483,7 +1504,8 @@ def run(now=None, ledger=None, catalog=None):
         out["problems"].append(f"harness_check hero 점검 오류 {type(e).__name__}: {e}"[:160])
     try:     # 11-30 21:00 owner (10위 진단): demand we turned away, stock that does not turn, high-ticket trial
         # 12-01 owner (top-3 benchmark): missed asks first, then the market's best sellers, refilled every window
-        fr = [r for r in out["restock"] if (r.get("missed") or r.get("staple")) and r["held_now"] < r["target_held"]]
+        fr = [r for r in out["restock"] if (r.get("missed") or r.get("staple")) and r["held_now"] < r["target_held"]
+              and r.get("median_b")]    # 12-02 16:40 (scenario H-6): no market price -> pay_guard no_verified_grade_price, 324 blocks
         if fr:
             out["problems"].append(f"상위 3곳처럼 손님이 찾는 물건을 늘 갖출 것(12-01 주인, 목표 NO EXPIRY/ALWAYS IN STOCK): 다음 공급창에 이 순서대로 "
                                    "pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:목표-보유(최대 3)} → "
@@ -1524,6 +1546,41 @@ def run(now=None, ledger=None, catalog=None):
                                    "'시험 매입 1개 후보'인 sku만 qty 1 허용하도록 pay_guard를 다시 forge할지 판단, 마감 48시간 전부터는 금지 그대로")
     except Exception as e:
         out["problems"].append(f"harness_check 수요·재고 점검 오류 {type(e).__name__}: {e}"[:160])
+    try:     # 12-02 ops/scenarios.md: every judgeable scenario runs here (ops/scenario_check.py, ops/scenario_check.json);
+             # failed ones go first, one problem per tool (status shows 5 x 110 chars)
+        sys.path.insert(0, str(R / "ops"))
+        import importlib
+        import scenario_check
+        importlib.reload(scenario_check)
+        import change_control
+        importlib.reload(change_control)
+        out["funnel"] = change_control.funnel(now, ledger, SHOP_URL)
+        try:     # price history for scenario P-1 (one compact row per tick, last 2 days)
+            ph = R / "ops" / "price_history.jsonl"
+            row = {"ts": now, "p": {f"{x['sku']}:{x.get('grade')}": x["price"] for x in json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items", [])
+                                    if isinstance(x.get("price"), int) and not x.get("time_sale")}}
+            keep = [l for l in (ph.read_text(encoding="utf-8").splitlines() if ph.exists() else [])
+                    if now - json.loads(l).get("ts", 0) <= 172800]
+            ph.write_text("\n".join(keep + [json.dumps(row, ensure_ascii=False)]) + "\n", encoding="utf-8")
+        except (OSError, ValueError):
+            pass
+        res = scenario_check.run_all(now, ledger, out)
+        scenario_check.write(res, now)
+        out["scenarios"] = {"summary": dict(Counter(r["status"] for r in res)),
+                            "fail": [f"{r['id']} {r['tool']} {r.get('action', '')}"[:120] for r in res if r["status"] == "fail"]}
+        h1 = {i for r in res if r["id"] == "H-1" and r["status"] == "fail" for i in r.get("items", [])}
+        if h1:   # the shelf probe's '짧은 이름으로 찾게' text pointed at the wrong cause for these
+            left = [f for f in (out.get("shelf_probe") or {}).get("fail") or [] if f["item"] not in h1]
+            if not left:
+                out["problems"] = [p for p in out["problems"] if not p.startswith("진열품 ")]
+        reg = change_control.regressions(res, now)
+        out["change_control"] = {"regressions": reg}
+        out["problems"] = [f"[S1 {g['tool']}] forge 뒤 시나리오 {', '.join(g['broke'][:4])} 깨짐: 직전 버전으로 되돌릴 것 :: "
+                           f"이 시나리오들은 마지막 forge 직전({g['snapshot']})에 통과했음. 그 폴더의 logic.py·test.py로 {g['tool']}를 다시 forge해 "
+                           "되돌리고, 고치려던 것은 깨진 시나리오를 test.py에 assert로 넣은 뒤 한 번에." for g in reg] \
+            + scenario_check.problems(res) + out["problems"]
+    except Exception as e:
+        out["problems"].append(f"harness_check 시나리오 점검 오류 {type(e).__name__}: {e}"[:160])
     out["problems"] = persistence(out["problems"], now)
     tk = out["tokens"]
     if tk["pct"] is not None and tk["pct"] >= 90:   # 60 put the shop to sleep 17:26-21:00 on 11-29 with 39M left

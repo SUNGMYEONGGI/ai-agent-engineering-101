@@ -96,7 +96,15 @@ def test(run,k):
  call('계란 C등급',[],profile_fixture={'grade_floor':'B'});call('계란 B등급',[],profile_fixture={'refused_words':['계란']})
  issue_reply=call('계란 B등급',['G001'],profile_fixture={'open_issue':{'kind':'refund_due','order':'o-1','amount':4878}})['reply'].split('\n')[0];assert 'o-1' in issue_reply and '4878' in issue_reply and '보냈습니다' not in issue_reply
  bad=dict(units[0],unit='excluded',cost=8000,expires_at=now+1000);assert call('계란 B등급',['G001'],fresh_inventory_fixture={'units':[bad,units[0]]})['data']['unit']==units[0]['unit']
- assert '판매가를 확인 중' in call('계란 B등급',[],fresh_inventory_fixture={'units':[bad]})['reply']
+ assert '오늘은 이 가격에 팔 수 없습니다' in call('계란 B등급',[],fresh_inventory_fixture={'units':[bad]})['reply']
+ # loss-reservation-sum: incremental rows have neither grade nor price.
+ items[0]['price']=4861;save()
+ lossunit=dict(units[0],unit='u-loss-sum',cost=5994,expires_at=now+50000)
+ day=time.strftime('%Y-%m-%d',time.gmtime(now+32400))
+ rows=[{'day':day,'unit':'u-loss-sum','sku':'G001','active':True,'loss':n} for n in (1186,245)]
+ call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=rows)
+ denied=call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=rows[:1]);assert '오늘은 이 가격에 팔 수 없습니다' in denied['reply']
+ items[0]['price']=7340;save()
  items[0]['units'].append('excluded');save();call('계란 B등급',[],fresh_inventory_fixture={'units':[bad]})
  reserve={'day':time.strftime('%Y-%m-%d',time.gmtime(now+32400)),'unit':'excluded','sku':'G001','grade':'B','active':True,'loss':1500,'price':7340};assert call('계란 B등급',['G001'],fresh_inventory_fixture={'units':[bad]},loss_fixture=[reserve],profile_fixture={'bought_before':True})['data']['price']==7340
  sale={'excluded':{'sku':'G001','grade':'B','new_price':7340}};assert call('계란 B등급',['G001'],fresh_inventory_fixture={'units':[bad]},time_sale_fixture=sale,profile_fixture={'bought_before':True})['data']['price']==7340
@@ -209,3 +217,5 @@ def test(run,k):
  assert done.wait(10) and result[0]['state']=='completed',result;th.join();assert units[0]['unit'] in json.loads(Path(h).read_text())['_sold'];call('계란 B등급',[],holds_path=h)
  a['settle_fixture']={'settled':False};assert run(a,k)['state']=='input_required'
  assert (root/'wanted.jsonl').exists() and (root/'customers.jsonl').exists()
+ sig=call('서명 검증이 거절됐습니다. 결제서 다시 보내주세요.',[],fresh_inventory_fixture={'units':[units[0]]})
+ assert '서명은 유효합니다' in sig['reply'] and 'buy에는 가게 이름(Hermes Shop)만' in sig['reply'].split('\n')[0]
