@@ -1,9 +1,11 @@
 """Exercise the deployed kit's JSON-RPC route with the same first-checkout selection as the market buyer."""
 import importlib.util
+import sys
 import tempfile
 import unittest
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 
@@ -15,7 +17,8 @@ class CheckoutArtifactsTest(unittest.IsolatedAsyncioTestCase):
             kit = Path(__file__).resolve().parents[1] / "kit/agent_kit.py"
             spec = importlib.util.spec_from_file_location("shop_checkout_kit", kit)
             module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
+            with patch.object(sys, "path", sys.path.copy()):
+                spec.loader.exec_module(module)
         except ModuleNotFoundError as e:
             self.skipTest(f"run with the Round 4 kit environment ({e})")
         root = tempfile.TemporaryDirectory()
@@ -23,6 +26,14 @@ class CheckoutArtifactsTest(unittest.IsolatedAsyncioTestCase):
         toolbox = Mock(ctx={"tokens": {}, "addresses": {}})
         toolbox.handler.return_value = "a2a"
         self.respond = toolbox.call
+
+        # There is no blocking I/O in the fixture. Running the fake tool inline also lets the
+        # isolated loop shut down where the sandbox blocks asyncio's cross-thread socket wakeup.
+        async def run_fixture(call, *args):
+            return call(*args)
+
+        module.asyncio = SimpleNamespace(to_thread=run_fixture)
+
         def routes(handler, *args, **kwargs):
             self.addAsyncCleanup(handler.aclose)
             return create_jsonrpc_routes(handler, *args, **kwargs)
