@@ -1,4 +1,10 @@
-"""Compare the receipts a shop emitted with the hashes the market actually settled."""
+"""Compare the receipts a shop emitted with the hashes the market actually settled.
+
+The market customer's Visit.buy(agent) selects a top-level checkout_jwt or signed ACP receipt.
+The buyer can also pass an explicit JWT from checkouts[]. On 12/02, ledger settlements #58316
+and #60995 matched exact hashes from array-only replies. The ledger does not record which
+client action selected them, so a reply requiring selection does not establish payment failure.
+"""
 import base64
 import hashlib
 import re
@@ -18,10 +24,19 @@ def trace(messages, ledger, shop_url, verify=None):
     for row in messages:
         reply = row.get("reply")
         data = (reply.get("data") if isinstance(reply, dict) else row.get("response_data")) or {}
-        emitted = data.get("checkouts") or ([data] if data.get("checkout_jwt") else [])
+        if not isinstance(data, dict):
+            data = {}
+        jwt = data.get("checkout_jwt")
+        emitted = data.get("checkouts") or ([data] if jwt else [])
+        receipt = data if data.get("sig_seller") else data.get("receipt")
+        signed_receipt = isinstance(receipt, dict) and bool(receipt.get("sig_seller"))
+        auto_selectable = (isinstance(jwt, str) and bool(jwt)) or signed_receipt
+        offered = bool(emitted) or signed_receipt
         buyer = row.get("claimed_from") or row.get("from")
-        counters["quoted_turns"] += bool(emitted)
-        counters["without_checkout"] += not emitted
+        counters["quoted_turns"] += offered
+        counters["auto_selectable_turns"] += auto_selectable
+        counters["selection_needed_turns"] += offered and not auto_selectable
+        counters["without_checkout"] += not offered
         counters["signature_reports"] += bool(SIGNATURE_REPORT.search(str(row.get("text") or "")))
         for co in emitted:
             counters["issued"] += 1
@@ -49,14 +64,16 @@ def trace(messages, ledger, shop_url, verify=None):
                 counters["field_mismatch"] += 1
             else:
                 counters["verified"] += 1
-    return {**{key: counters[key] for key in ("issued", "quoted_turns", "without_checkout", "signature_reports",
+    return {**{key: counters[key] for key in ("issued", "quoted_turns", "auto_selectable_turns", "selection_needed_turns",
+                                              "without_checkout", "signature_reports",
                                               "verified", "invalid", "unchecked", "field_mismatch")},
             "buyer_units": len(pairs), "unique_receipts": len(quotes),
             "matched_receipts": sum(key in settled for key in quotes)}
 
 
 def summary(t):
-    return (f"최근 60분 결제서를 보낸 문의 {t['quoted_turns']}건 · 발행 {t['issued']}장 · "
+    return (f"최근 60분 결제서 제안 {t['quoted_turns']}건 · JWT 발행 {t['issued']}장 · "
+            f"가게명으로 자동 선택 {t['auto_selectable_turns']}건 · 개별 선택 필요 {t['selection_needed_turns']}건 · "
             f"같은 손님·상품 유닛·결제서 해시로 확인한 정산 {t['matched_receipts']}건 · "
             f"서명 문제 제보 {t['signature_reports']}건")
 

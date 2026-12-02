@@ -11,6 +11,22 @@ def settlement(buyer, unit, token):
 
 
 class CheckoutTraceTest(unittest.TestCase):
+    def test_selecting_a_payment_from_the_current_reply(self):
+        first = {"checkout_jwt": "first", "unit": "u1"}
+        second = {"checkout_jwt": "second", "unit": "u2"}
+        replies = [
+            dict(first, checkouts=[first]),
+            {"checkouts": [first, second]},  # one buyer chose the second nested JWT explicitly
+            {"sig_seller": "acp"}, {"receipt": {"sig_seller": "acp"}},
+            {"checkouts": []}, {"receipt": {"order": "confirmation-only"}},
+        ]
+        rows = [{"claimed_from": "one", "response_data": data} for data in replies]
+        result = audit.trace(rows, [settlement("one", "u2", "second")], "shop")
+        self.assertEqual((result["quoted_turns"], result["without_checkout"], result["issued"]), (4, 2, 3))
+        self.assertEqual((result["auto_selectable_turns"], result["selection_needed_turns"]), (3, 1))
+        self.assertEqual(result["matched_receipts"], 1)
+        self.assertIn("가게명으로 자동 선택 3건 · 개별 선택 필요 1건", audit.summary(result))
+
     def test_links_only_the_exact_receipt_and_buyer_even_after_reissue(self):
         def co(token):
             return {"checkout_jwt": token, "unit": "u", "sku": "rice", "price": 100, "grade": "B", "warranty_hours": 24}
