@@ -11,6 +11,51 @@ import shelf_probe
 
 
 class SelectedBuyForgeTest(unittest.TestCase):
+    def test_raw_python_is_presented_and_a_near_match_never_edits_it(self):
+        files = {"logic.py": 'def pick():\n    return r"\\d{2}\\s?"\n', "test.py": "def test(): pass\n"}
+        wrong = r'    return r"\\d{2}\\s?"'
+        edits = {"logic.py": [{"old": "def pick():", "new": "def select():"}, {"old": wrong, "new": "broken"}]}
+        def proposal(patches):
+            move = {"action": "forge_tool", "args": {"name": "a2a_handler", "edits": patches}}
+            return json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "logs").mkdir()
+            with patch.object(llm_shim, "ROOT", root):
+                before = llm_shim.forge_source_context("a2a_handler", files)
+                self.assertIn("--- BEGIN CURRENT FILE logic.py ---\n" + files["logic.py"], before)
+                self.assertNotIn(wrong, before)
+                fail = llm_shim.expand_edits(proposal(edits), "a2a_handler", files)
+                self.assertEqual(llm_shim.move_action(fail), "sleep")
+                self.assertIn("intermediate draft", llm_shim.move_of(fail)["thought"])
+                after = llm_shim.forge_source_context("a2a_handler", files)
+                self.assertIn("logic.py #2, 0 exact matches", after)
+                self.assertIn(wrong, after)
+                self.assertIn("L2\n" + files["logic.py"].splitlines()[1], after)
+                self.assertIn("rejected intermediate draft", after)
+                self.assertNotIn("Previous candidate", llm_shim.forge_source_context("other_tool", files))
+                correct = {"logic.py": [{"old": files["logic.py"].splitlines()[1], "new": "    return 2"}]}
+                fixed = llm_shim.expand_edits(proposal(correct), "a2a_handler", files)
+                self.assertEqual(llm_shim.move_of(fixed)["args"]["logic"], "def pick():\n    return 2\n")
+
+    def test_s1_prompt_focuses_on_explicit_purchase_and_preserves_prior_reissue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ops").mkdir()
+            (root / "ops/task_list.json").write_text(json.dumps({"items": {
+                "x": {"status": "in_progress", "text": "[S1 a2a_handler] B-19 재현"}}}))
+            rows = [{"id": sid, "kind": "conversation", "status": "fail", "sev": 3} for sid in ("A-28", "B-8", "B-19")]
+            rows[2].update(sev=1, metrics={"payable_selected_units": 0})
+            (root / "ops/scenario_check.json").write_text(json.dumps({"results": rows}))
+            with patch.object(llm_shim, "ROOT", root):
+                ctx = llm_shim.customer_repair_context("a2a_handler", {"logic.py": " reissue=bool(previous)"})
+            self.assertIn("B-19 inventory", ctx)
+            self.assertIn("F-2 and A-26", ctx)
+            self.assertIn(" reissue=bool(previous)", ctx)
+            self.assertNotIn("A-28 inventory", ctx)
+            self.assertNotIn("최종 총액 9300", ctx)
+
     def test_target_requires_a_pass_only_for_a_reproduced_sale_block(self):
         blocked = ("fail", "buy has no signed egg", {"payable_selected_units": 0})
         other_failure = ("fail", "first quote omits rice")
