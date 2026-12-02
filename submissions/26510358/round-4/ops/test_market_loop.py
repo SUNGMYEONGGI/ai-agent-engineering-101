@@ -21,7 +21,7 @@ class MarketLoopTest(unittest.TestCase):
         self.assertIn(loop.task_id(cases[0]), ready)
         self.assertNotEqual(loop.task_id("[S3 card_writer] G-5 카드 가격 오류"),
                             loop.task_id("[S1 card_writer] forge 뒤 시나리오 G-5:replay 깨짐"))
-        buy = "다음 공급창 pay_guard 매입"
+        buy = "다음 공급창에 이 순서대로 pay_guard {mode:buy, sku:<SKU>}"
         rank = "[S3 card_writer] G-5 카드 가격 확인"
         ready = loop.update_tasks([buy, rank], state, 200, supply_opens_at=220)
         self.assertEqual([state[i]["text"] for i in ready], [rank])
