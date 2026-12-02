@@ -35,6 +35,28 @@ MEM_WINDOW, MEM_MAX, MEM_MAX_KEY = 3600, 2, 4
 COMPUTED = re.compile(r"^\s*(FUNNEL|WANTED)\b")
 KEY_LINE = re.compile(r"^\s*(LEARNED|EXP)\b|다음[:=]|→")
 
+# Bump only checks whose pass/fail criteria changed. Unversioned rows and snapshots use version 1.
+CRITERIA_VERSIONS = {
+    **{(sid, "conversation"): 2 for sid in
+       ("A-8", "A-9", "A-23", "A-24", "A-25", "B-8", "C-9", "D-15", "D-16", "F-2", "F-6", "F-7")},
+    ("B-8", "audit"): 2,
+    ("F-8", "audit"): 2,
+}
+
+
+def stamp_criteria(results):
+    """Record the criteria when each result is measured, before it is saved or compared."""
+    for row in results:
+        version = CRITERIA_VERSIONS.get((row["id"], row["kind"]))
+        if version is not None:
+            row["criteria_version"] = version
+
+
+def comparison_key(row):
+    key = row["id"] + ":" + row.get("kind", "")
+    version = row.get("criteria_version", 1)
+    return key if version == 1 else f"{key}@{version}"
+
 
 def _load(p, default):
     try:
@@ -100,7 +122,7 @@ def snapshot(tool, files, now=None):
     for old in keep[:-6]:                         # last 6 versions per tool
         shutil.rmtree(old, ignore_errors=True)
     (d / "scenarios_before.json").write_text(json.dumps(
-        {r["id"] + ":" + r.get("kind", ""): r["status"] for r in _scenarios() if r.get("tool") == tool},
+        {comparison_key(r): r["status"] for r in _scenarios() if r.get("tool") == tool},
         ensure_ascii=False), encoding="utf-8")
     return d
 
@@ -112,7 +134,7 @@ def regressions(results, now=None):
     base = R / "ops" / "tool_snapshots"
     if not base.exists():
         return out
-    cur = {r["id"] + ":" + r.get("kind", ""): r for r in results}
+    cur = {(r["tool"], comparison_key(r)): r["status"] for r in results}
     for tdir in base.iterdir():
         snaps = sorted(p for p in tdir.iterdir() if (p / "scenarios_before.json").exists())
         if not snaps:
@@ -121,7 +143,7 @@ def regressions(results, now=None):
         if now - last.stat().st_mtime > 6 * 3600:
             continue
         before = json.loads((last / "scenarios_before.json").read_text(encoding="utf-8"))
-        broke = [k for k, st in before.items() if st == "pass" and (cur.get(k) or {}).get("status") == "fail"]
+        broke = [k for k, st in before.items() if st == "pass" and cur.get((tdir.name, k)) == "fail"]
         if broke:
             out.append({"tool": tdir.name, "snapshot": str(last.relative_to(R)), "broke": broke})
     return out

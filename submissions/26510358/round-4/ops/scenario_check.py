@@ -898,6 +898,8 @@ def run_all(now=None, ledger=(), report=None):
                 row["action"] = re.sub(r"^\[S [^\]]*\]", "", row.get("action") or "").strip()
         out.append(row)
     out += replay_checks(now)
+    from change_control import stamp_criteria
+    stamp_criteria(out)
     out.sort(key=lambda r: (r["status"] != "fail", r["sev"], r["id"]))
     return out
 
