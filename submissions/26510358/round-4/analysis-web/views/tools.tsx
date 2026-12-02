@@ -26,7 +26,7 @@ export default function Tools() {
   const t = td && st.sel ? td.tools.find((x: any) => x.name === st.sel) : null;
   return <WithDetail detail={t ? <Detail t={t} /> : null} title={t ? act(t.name)[0] : ''} onClose={close}>
     <div className="grid gap-5">
-      <PageHead title="도구" desc={td ? `에이전트가 만든 도구 ${td.tools.length}개` : undefined} asOf={td?.ts ? `데이터 ${hhmm(td.ts)} 기준` : ''} onRefresh={T.reload} busy={T.loading} />
+      <PageHead title="도구" desc={td ? `${td.tools.length}개` : undefined} asOf={td?.ts ? `데이터 ${hhmm(td.ts)} 기준` : ''} onRefresh={T.reload} busy={T.loading} />
       <Stale entries={[T]} onRetry={T.reload} />
       {!td ? (T.error ? <ErrorLine error={T.error} onRetry={T.reload} /> : <Skeleton rows={8} />) : <Body all={td.tools} />}
     </div>
@@ -49,7 +49,7 @@ function Body({all}: {all: any[]}) {
       <Kpi label="최근 운영 오류" value={cnt('err')} sub="최근 600단계 안에 실패한 도구" onClick={() => pick('err')} on={st.f === 'err'} tone={cnt('err') ? 'neg' : undefined} />
       <Kpi label="최근 1시간 실행" value={cnt('fresh')} sub="도구 수" onClick={() => pick('fresh')} on={st.f === 'fresh'} />
     </div>
-    <Card title="도구 목록" desc="버전 · 테스트 · 최근 오류" bodyClass="grid gap-3">
+    <Card title="도구 목록" desc={undefined} bodyClass="grid gap-3">
       <Toolbar count={<Count shown={rows.length} total={all.length} unit="개" filtered={st.f !== 'all' || !!q || !!st.a} onReset={reset} />}>
         <Search value={st.q} onChange={q => go({q})} placeholder="도구 검색" />
         {Object.entries(TF).map(([k, [l]]) => <Chip key={k} on={st.f === k} onClick={() => go({f: k})}>{l}{k !== 'all' && <span className="tnum opacity-70">{cnt(k)}</span>}</Chip>)}
@@ -62,14 +62,14 @@ function Body({all}: {all: any[]}) {
           return <Row key={t.name} id={t.name} sel={st.sel} onOpen={id => go({sel: st.sel === id ? '' : id}, true)}>
             <Td className="min-w-[200px]"><span className="font-medium">{act(t.name)[0]}</span><Sub mono>{t.name}</Sub></Td>
             <Td>{bad ? <Badge tone="warn">점검 필요</Badge> : <span className="text-muted-foreground">사용 가능</span>}</Td>
-            <Td className="whitespace-nowrap">v{t.version || '-'} · {v ? (v.passed ? <span className="text-muted-foreground">통과</span> : <Badge tone="fail">테스트 실패</Badge>) : <span className="text-muted-foreground">기록 없음</span>}</Td>
+            <Td className="whitespace-nowrap">v{t.version || '-'} {v ? (v.passed ? <span className="text-muted-foreground">통과</span> : <Badge tone="fail">테스트 실패</Badge>) : <span className="text-muted-foreground">기록 없음</span>}</Td>
             <Td className={cn(N, t.errors.length && 'text-destructive')}>{t.errors.length ? `${t.errors.length}건` : <span className="text-muted-foreground">없음</span>}{t.errors.length > 0 && <Sub>{rel(t.errors.at(-1).ts)}</Sub>}</Td>
             <Td className={cn(N, 'text-muted-foreground')}>{rel(t.last)}</Td>
             <Td className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{ACCESS[t.access] || ACCESS.read}</Td>
             <Td className={cn(N, 'hidden text-muted-foreground lg:table-cell')}>{num(t.uses)}회<Sub>실패 {num(t.fails)}회</Sub></Td>
           </Row> })}
       </DataTable>
-      <Note>현재 버전 테스트는 지금 쓰는 버전을 만들 때 돌린 테스트, 최근 운영 오류는 최근 600단계 안의 실패 호출, 누적 호출은 기록된 전체 기간입니다. 셋은 따로 셉니다.</Note>
+      <Note>운영 오류는 최근 600단계, 누적 호출은 전체 기간 기준</Note>
     </Card>
   </>;
 }
@@ -77,7 +77,7 @@ function Body({all}: {all: any[]}) {
 function Detail({t}: {t: any}) {
   const v = lastTest(t), rate = t.uses ? (100 * (t.uses - t.fails) / t.uses).toFixed(1) : null;
   return <>
-    <div className="grid gap-1.5"><p className="font-mono text-xs text-muted-foreground">{t.name} · v{t.version || '-'}</p><p className="text-sm">{TOOL_DESC[t.name] || t.description || ''}</p>
+    <div className="grid gap-1.5"><p className="font-mono text-xs text-muted-foreground">{t.name} v{t.version || '-'}</p><p className="text-sm">{TOOL_DESC[t.name] || t.description || ''}</p>
       {TOOL_DESC[t.name] && <Fold label="원래 설명"><Raw>{t.description || '-'}</Raw></Fold>}</div>
     <Section title="현재 버전 테스트">
       {v ? <div className={cn('rounded-lg border px-4 py-3 text-sm', !v.passed && 'border-destructive/40 bg-destructive-soft')}>
@@ -87,7 +87,7 @@ function Detail({t}: {t: any}) {
     </Section>
     <Section title={`최근 운영 오류 (${t.errors.length})`}>{t.errors.length ? <ul className="divide-y text-sm">{t.errors.slice().reverse().map((e: any, i: number) =>
       <li key={i} className="flex gap-3 py-2"><time className="w-20 shrink-0 text-xs text-muted-foreground tnum">{md(e.ts)}</time><span className="[overflow-wrap:anywhere]">{e.error}</span></li>)}</ul>
-      : <Note>최근 600단계 안에 실패한 호출이 없습니다.</Note>}</Section>
+      : <Note>없음</Note>}</Section>
     <Section title="실행 기록"><KV rows={[['누적 호출', `${num(t.uses)}회, 실패 ${num(t.fails)}회`], ['누적 성공률', rate != null ? rate + '% (전체 기간)' : '-'], ['마지막 실행', t.last ? md(t.last) : '-']]} /></Section>
     <Section title="권한과 영향 범위"><KV rows={[['권한', `${ACCESS[t.access] || ACCESS.read}${t.pay_limit ? `, 1회 최대 ${num(t.pay_limit)} 크레딧` : ''}`],
       ['네트워크', t.network.length ? t.network.join(', ') : '없음'], ['쓰는 파일', t.write.length ? t.write.join(', ') : '없음']]} /></Section>

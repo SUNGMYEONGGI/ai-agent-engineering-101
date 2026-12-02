@@ -61,12 +61,12 @@ function Run({h, d}: {h: any; d: any}) {
         <div className={cn('mt-1 text-xl font-semibold tnum', probs.length && 'text-warning')}>{probs.length}건</div>
         <div className="mt-1 text-xs text-muted-foreground">{probs.length ? '점검 결과 보기 →' : '자동 점검에서 찾은 문제 없음'}</div></button>
       <div className="rounded-lg border bg-card px-5 py-4"><div className="text-[13px] font-medium text-muted-foreground">마지막 실행</div>
-        <div className="mt-1 truncate text-xl font-semibold">{last ? act(last.action)[0] : '-'}</div><div className="mt-1 text-xs text-muted-foreground clamp2">{last ? `${rel(last.ts)} · ${last.thought}` : '기록 없음'}</div></div>
+        <div className="mt-1 truncate text-xl font-semibold">{last ? act(last.action)[0] : '-'}</div><div className="mt-1 text-xs text-muted-foreground clamp2">{last ? `${rel(last.ts)}: ${last.thought}` : '기록 없음'}</div></div>
     </div>
     <div className="grid gap-4 xl:grid-cols-12">
       <div className="grid content-start gap-4 xl:col-span-8">
-        <Card title="최근 60분 활동" desc="5분 단위 · 막대 선택 시 활동 내역 표시"
-          action={<span className="text-xs text-muted-foreground tnum">{hhmm(h.ts)} 기준 · {total}개</span>}>
+        <Card title="최근 60분 활동" desc="5분 단위"
+          action={<span className="text-xs text-muted-foreground tnum">{hhmm(h.ts)} 기준 {total}개</span>}>
           {total ? <div className="grid gap-3">
             <div className="h-[200px]"><ResponsiveContainer>
               <BarChart data={bins} margin={{top: 4, right: 4, left: 4, bottom: 0}} onClick={(e: any) => e && e.activeTooltipIndex != null && go({w: String(e.activeTooltipIndex) === st.w ? '' : String(e.activeTooltipIndex)})}>
@@ -81,38 +81,38 @@ function Run({h, d}: {h: any; d: any}) {
             </ResponsiveContainer></div>
             <div className="flex flex-wrap gap-1.5">{used.map(k => <Chip key={k} on={c === k} onClick={() => go({c: c === k ? '' : k})}>
               <span className="h-2 w-2 rounded-[2px]" style={{background: catColor(k)}} />{CAT[k]} {bins.reduce((s, b) => s + b[k], 0)}</Chip>)}</div>
-          </div> : <Note>지난 60분 동안 기록된 행동이 없습니다.{wake ? ` ${hhmm(wake)}에 다시 깨어납니다.` : ''}</Note>}
+          </div> : <Note>활동 없음{wake ? `, ${hhmm(wake)} 재개` : ''}</Note>}
         </Card>
-        <Card title="행동 목록" desc="같은 행동이 이어지면 묶었습니다"
+        <Card title="행동 목록" desc="연속 행동은 묶음"
           action={(w >= 0 || c) ? <div className="flex gap-1.5">{w >= 0 && <FilterPill label={binLabel(bins[w])} onClear={() => go({w: ''})} />}{c && <FilterPill label={CAT[c]} onClear={() => go({c: ''})} />}</div> : undefined}>
           {groups.length ? <ul className="divide-y">{groups.slice(0, 30).map((g, i) => { const x = g[0], [lb, k] = act(x.action);
             return <li key={i} className="flex gap-3 py-2.5 text-sm">
               <time className="w-11 shrink-0 text-xs text-muted-foreground tnum pt-0.5">{hhmm(x.ts)}</time>
               <span className="mt-1.5 h-2 w-2 shrink-0 rounded-[2px]" style={{background: catColor(k)}} />
               <span className="min-w-0"><b className="font-medium">{lb}{g.length > 1 && ` ×${g.length}`}</b> <span className="font-mono text-xs text-muted-foreground">{x.action}</span>
-                <span className="mt-0.5 block text-[13px] text-muted-foreground">{x.thought}{x.why ? ' · 이유: ' + x.why : ''}</span></span>
-            </li> })}</ul> : <Note>{w >= 0 || c ? '이 조건에 맞는 행동이 최근 기록에 없습니다.' : '기록이 없습니다.'}</Note>}
+                <span className="mt-0.5 block text-[13px] text-muted-foreground">{x.thought}{x.why ? ', 이유: ' + x.why : ''}</span></span>
+            </li> })}</ul> : <Note>{w >= 0 || c ? '조건에 맞는 행동 없음' : '기록 없음'}</Note>}
         </Card>
       </div>
       <div className="grid content-start gap-4 xl:col-span-4">
         <Card title="시스템 상태"><ul className="divide-y">{h.health.filter((r: any) => r.key !== 'loop').map((r: any) =>
           <li key={r.key || r.name} className="flex gap-3 py-2.5 text-sm"><span className="min-w-0 flex-1"><span className="font-medium">{r.name}</span> {stateTag(r.state)}<Sub>{r.detail}</Sub></span><span className="tnum whitespace-nowrap">{r.value}</span></li>)}</ul></Card>
-        <Card title="모델 토큰" desc="오늘 (현지 자정부터). 토큰은 크레딧이 아닙니다">
+        <Card title="모델 토큰" desc="오늘">
           <div className="grid gap-2"><div className="flex justify-between text-sm tnum"><span>사용 <b className="font-semibold">{num(t.today)}</b></span><span className="text-muted-foreground">상한 {num(t.cap)}</span></div>
             <Meter value={t.today || 0} max={t.cap || 0} hot={t.cap && t.today / t.cap >= 0.8} />
             <KV rows={[['남음', num(Math.max(0, (t.cap || 0) - (t.today || 0)))], ['정산 1건당', t.per_settle ? `${num(t.per_settle)} (정산 ${num(t.settles_today)}건)` : '오늘 정산 없음']]} /></div>
         </Card>
-        <Card title="운영 한도" desc="에이전트가 정한 값 / 주인 상한, 크레딧">
+        <Card title="운영 한도" desc="에이전트 설정 / 주인 상한">
           {agl ? <div className="grid gap-3">{PCT.map(([k, lb]) => { const v = agl[k] || 0, cap = +lim[k] || 0;
             return <div key={k} className="grid gap-1.5"><div className="flex justify-between text-sm"><span>{lb}</span><span className="tnum">{num(v)} / {num(cap)}</span></div><Meter value={v} max={cap} /></div> })}
-            <Fold label="한도 계산 근거"><Raw>{agl.reason || '이유 없음'}</Raw><Note>{agl.set_at || ''} 설정{(agl.over_ceiling || []).length ? ' · 상한을 넘게 적어 상한으로 잘림' : ''}. 주인 상한은 대화 화면의 '나'에서 바꿉니다.</Note></Fold>
-          </div> : <Note>에이전트가 아직 한도를 정하지 않았습니다.</Note>}
+            <Fold label="한도 계산 근거"><Raw>{agl.reason || '이유 없음'}</Raw><Note>{agl.set_at || ''} 설정{(agl.over_ceiling || []).length ? ', 상한 초과분은 잘림' : ''}. 주인 상한은 대화 화면의 '나'에서 바꿉니다.</Note></Fold>
+          </div> : <Note>미설정</Note>}
         </Card>
-        <Card title="도구 사용" desc="최근 실행순, 누적" action={<a href="#tools" className="text-[13px] font-medium text-primary hover:underline">전체 도구</a>}>
+        <Card title="도구 사용" desc="최근 실행순" action={<a href="#tools" className="text-[13px] font-medium text-primary hover:underline">전체 도구</a>}>
           <ul className="divide-y">{top.map((x: any) => <li key={x.name} className="flex gap-2 py-2 text-sm">
             <span className="mt-1.5 h-2 w-2 shrink-0 rounded-[2px]" style={{background: catColor(act(x.name)[1])}} />
             <span className="min-w-0 flex-1 truncate">{act(x.name)[0]}</span>
-            <span className="tnum whitespace-nowrap text-muted-foreground">{num(x.uses)}회{x.fails ? <span className="text-destructive"> · 실패 {num(x.fails)}</span> : ''} · {rel(x.last)}</span></li>)}</ul>
+            <span className="tnum whitespace-nowrap text-muted-foreground">{num(x.uses)}회{x.fails ? <span className="text-destructive">, 실패 {num(x.fails)}</span> : ''}, {rel(x.last)}</span></li>)}</ul>
         </Card>
       </div>
     </div>
@@ -145,7 +145,7 @@ function Checks({ctx}: {ctx: any}) {
   const stat = ([['dup_checkout_24h', '같은 상품 결제서 중복'], ['reprice_up_24h', '결제서 가격을 올려 다시 발급'], ['no_alt_24h', '재고 없음만 답하고 대안 없음'], ['checkout_for_gone_unit', '팔린 단위로 결제서 발급']] as [string, string][]).filter(([k]) => rp[k] != null);
   const reset = () => go({f: 'all', q: ''});
   return <>
-    <Card title="점검 결과" desc={`실제 운영은 손님 대화와 거래에서, 테스트는 손님 문장 재생과 도구 버전 테스트에서 찾은 문제입니다. 마지막 자동 점검 ${ck.at || '-'}`} bodyClass="grid gap-3">
+    <Card title="점검 결과" desc={`자동 점검 ${ck.at || '-'}`} bodyClass="grid gap-3">
       <Toolbar count={<Count shown={rows.length} total={all.length} unit="건" filtered={st.f !== 'all' || !!q} onReset={reset} />}>
         <Search value={st.q} onChange={q => go({q})} placeholder="점검 결과 검색" />
         {([['all', '전체'], ['ops', '실제 운영'], ['test', '테스트']] as [string, string][]).map(([k, l]) =>
@@ -162,7 +162,7 @@ function Checks({ctx}: {ctx: any}) {
         </Row>)}
       </DataTable>
     </Card>
-    {(stat.length > 0 || rp.inquiries != null) && <Card title="응대 지표" desc={`자동 점검 ${ck.at || ''} 기준`}>
+    {(stat.length > 0 || rp.inquiries != null) && <Card title="응대 지표" desc={ck.at || ''}>
       <ul className="divide-y text-sm">
         {rp.inquiries != null && <li className="flex justify-between py-2"><span>최근 2시간 문의 중 결제서 없는 답</span><span className="tnum">{num(rp.no_checkout)} / {num(rp.inquiries)}건</span></li>}
         {stat.map(([k, l]) => <li key={k} className="flex justify-between py-2"><span>{l}</span><span className="tnum">{num(rp[k])}건{/_24h$/.test(k) ? ' (24시간)' : ''}</span></li>)}
@@ -223,7 +223,7 @@ function Activity({a}: {a: any}) {
   const rows = evs.filter((e: any) => (st.f === 'all' || evKind(e) === st.f) && now - e.ts <= span && (!q || (e.title + ' ' + e.text + ' ' + (e.more || '')).toLowerCase().includes(q)));
   const groups = actGroups(rows);
   const reset = () => go({f: 'all', q: '', t: 'all'});
-  return <Card title="전체 활동" desc="최근 이틀 · 연속된 문의와 도구 변경은 묶어서 표시" bodyClass="grid gap-3"
+  return <Card title="전체 활동" desc="최근 이틀" bodyClass="grid gap-3"
     action={fresh > 0 ? <Button variant="primary" size="sm" onClick={() => { shownUpTo = a.events[0].ts; setUpTo(shownUpTo) }}>새 활동 {fresh}건 보기</Button> : undefined}>
     <Toolbar count={<Count shown={rows.length} total={evs.length} unit="건" filtered={st.f !== 'all' || !!q || st.t !== 'all'} onReset={reset} />}>
       <Search value={st.q} onChange={q => go({q})} placeholder="활동 검색" />
@@ -254,9 +254,9 @@ function detail(id: string, ctx: any): {title: string; body: React.ReactNode} | 
     if (!x) return null;
     return {title: x.head, body: <>
       <KV rows={[['관련 도구', x.tool || '-'], ['구분', x.kind === 'test' ? '테스트' : '실제 운영'], ['최근 확인', x.at || '-']]} />
-      {x.parts.map((p: any, i: number) => <Section key={i} title={p.title ? `${p.title}${/재생 실패/.test(p.title) ? ' · 테스트(재생)' : ''}` : undefined}>
+      {x.parts.map((p: any, i: number) => <Section key={i} title={p.title ? `${p.title}${/재생 실패/.test(p.title) ? ' (테스트 재생)' : ''}` : undefined}>
         <KV rows={[[x.id.startsWith('tv:') ? '실제 결과' : '점검 내용', p.rule]]} />
-        {p.ex.length > 0 && <><p className="text-xs text-muted-foreground">관련 대화·실행</p><ul className="divide-y text-sm">{p.ex.map((e: string, j: number) => <li key={j} className="py-1.5">{e}</li>)}</ul></>}
+        {p.ex.length > 0 && <><p className="text-xs text-muted-foreground">관련 대화와 실행</p><ul className="divide-y text-sm">{p.ex.map((e: string, j: number) => <li key={j} className="py-1.5">{e}</li>)}</ul></>}
       </Section>)}
       {/REPLAY|scenario|test\.py/.test(x.raw) && <Section title="재현 조건"><p className="text-sm">도구를 다시 만들 때 하네스가 저장된 손님 문장(REPLAY)을 새 코드로 다시 돌립니다.</p></Section>}
       <Fold label="원문 로그"><Raw>{x.raw}</Raw></Fold>
@@ -281,7 +281,7 @@ function detail(id: string, ctx: any): {title: string; body: React.ReactNode} | 
     const w = g.kind === 'customer' ? g.items[0].title.replace(/의 문의$/, '') : '';
     return {title: `${EV[g.kind] || g.kind}${g.items.length > 1 ? ` ${g.items.length}건` : ''}`, body: <>
       {w && <a href={'#customers?sel=' + encodeURIComponent(w)} className="inline-flex h-9 w-max items-center rounded-md border px-3.5 text-sm font-medium hover:bg-muted">고객 화면에서 {pname(w)} 보기</a>}
-      {g.items.map((e: any, i: number) => <Section key={i} title={`${md(e.ts)} · ${e.title}`}><p className="whitespace-pre-wrap text-sm">{e.text}</p>{e.more && <Fold label="원문 보기"><Raw>{e.more}</Raw></Fold>}</Section>)}
+      {g.items.map((e: any, i: number) => <Section key={i} title={`${md(e.ts)} ${e.title}`}><p className="whitespace-pre-wrap text-sm">{e.text}</p>{e.more && <Fold label="원문 보기"><Raw>{e.more}</Raw></Fold>}</Section>)}
     </>};
   }
   return null;

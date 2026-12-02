@@ -6,7 +6,7 @@ import {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
 import {deskCall} from './util';
 
 export const DEF = {
-  pnl: {d: '7', day: '', q: '', s: 'rev', loss: '', m: 'op', sel: ''},
+  pnl: {d: '7', day: '', q: '', s: 'rev', loss: '', m: 'op', an: 'abc', sel: ''},
   shop: {tab: 'stock', f: 'all', q: '', s: 'rank', sel: ''},
   customers: {f: 'all', q: '', s: 'recent', n: '25', sel: ''},
   agent: {tab: 'run', f: 'all', q: '', t: 'all', w: '', c: '', sel: ''},

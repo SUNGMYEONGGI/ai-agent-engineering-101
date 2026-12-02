@@ -18,7 +18,7 @@ const VIEWS: Record<View, React.ComponentType> = {pnl: Pnl, shop: Shop, customer
 export default function Shell() {
   useCanonicalHash();
   const {view, st, go} = useRoute();
-  useEffect(() => { document.title = NAMES[view] + ' · Hermes Shop 분석' }, [view]);
+  useEffect(() => { document.title = NAMES[view] + ' | Hermes Shop 분석' }, [view]);
   // Esc closes the detail panel and puts focus back on the row that opened it
   useEffect(() => {
     const k = (e: KeyboardEvent) => {

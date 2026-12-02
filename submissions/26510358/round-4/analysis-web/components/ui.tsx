@@ -60,7 +60,7 @@ export function Toolbar({children, count}: {children: React.ReactNode; count?: R
   return <div className="flex flex-wrap items-center gap-2">{children}{count && <div className="ml-auto text-[13px] text-muted-foreground tnum">{count}</div>}</div>;
 }
 export function Count({shown, total, unit, filtered, onReset, scope}: {shown: number; total: number; unit: string; filtered: boolean; onReset: () => void; scope?: string}) {
-  return <span className="inline-flex items-center gap-2">{scope && <span>{scope} ·</span>}{num(shown)}{unit}{filtered && <>
+  return <span className="inline-flex items-center gap-2">{scope && <span>{scope}</span>}{num(shown)}{unit}{filtered && <>
     <span>/ {num(total)}{unit}</span><Button variant="link" size="sm" onClick={onReset}>초기화</Button></>}</span>;
 }
 export function Kpi({label, value, sub, tone, lead, onClick, on}: {label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: 'neg' | 'pos' | 'warn'; lead?: boolean; onClick?: () => void; on?: boolean}) {

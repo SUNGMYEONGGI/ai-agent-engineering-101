@@ -37,7 +37,7 @@ export async function deskCall(path: string, body?: any) {
 // The agent's tool names in the owner's words (same table as the chat page's common.js).
 export const ACT: Record<string, [string, string]> = {
   status: ['현황 확인', 'th'], review_slice: ['리뷰 요약', 'th'], settle_trace: ['정산 추적', 'mo'], market_call: ['시장 조회', 'mk'],
-  a2a_handler: ['손님 응대', 'sl'], reply: ['답장', 'sl'], card_writer: ['카드 게시', 'sl'], stock_and_price: ['진열·가격', 'sl'],
+  a2a_handler: ['손님 응대', 'sl'], reply: ['답장', 'sl'], card_writer: ['카드 게시', 'sl'], stock_and_price: ['진열과 가격', 'sl'],
   pay_guard: ['송금 검사', 'mo'], memory: ['메모 정리', 'th'], write_note: ['메모', 'th'], recall: ['기록 검색', 'th'],
   wholesale_card: ['도매 카드', 'sl'], read_tool: ['도구 읽기', 'th'], forge_tool: ['도구 제작', 'bd'], sleep: ['대기', 'zz'],
   app_say: ['먼저 말하기', 'ow'], app_show_card: ['카드 보내기', 'ow'], app_owner_limits: ['한도 확인', 'ow'], app_ask_owner: ['주인에게 질문', 'ow'],

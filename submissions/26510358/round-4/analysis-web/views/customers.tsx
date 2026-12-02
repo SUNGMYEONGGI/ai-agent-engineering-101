@@ -19,7 +19,7 @@ export default function Customers() {
   const close = () => { const s = st.sel; go({sel: ''}, true); refocus(s) };
   return <WithDetail detail={st.sel ? <Detail who={st.sel} row={c?.list.find((x: any) => x.who === st.sel)} /> : null} title={st.sel ? pname(st.sel) : ''} onClose={close}>
     <div className="grid gap-5">
-      <PageHead title="고객" desc={c ? `라운드 전체 기록${c.summary.profiles_at ? ` · 호감·등급은 서버 계산 ${c.summary.profiles_at} 기준` : ''}` : undefined}
+      <PageHead title="고객" desc={c?.summary.profiles_at ? `호감도와 등급 ${c.summary.profiles_at}` : undefined}
         onRefresh={C.reload} busy={C.loading} asOf={c?.ts ? `데이터 ${hhmm(c.ts)} 기준` : ''} />
       <Stale entries={[C]} onRetry={C.reload} />
       {!c ? (C.error ? <ErrorLine error={C.error} onRetry={C.reload} /> : <Skeleton rows={8} />) : <Body c={c} />}
@@ -39,26 +39,26 @@ function Body({c}: {c: any}) {
   const partial = L.length < sm.customers;
   return <>
     <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-      <Kpi label={`전체 고객 · 라운드 전체`} value={num(sm.customers) + '명'} sub={`오늘 ${num(sm.today)}명`} onClick={() => go({f: 'all', n: '25'})} on={st.f === 'all'} />
-      <Kpi label="결제서 받은 고객 · 라운드 전체" value={num(sm.bought) + '명'} sub={`전체의 ${pct(sm.bought, sm.customers, 0)}${partial ? ` · 목록에서 ${num(cnt('paid'))}명` : ''}`} onClick={() => pick('paid')} on={st.f === 'paid'} />
-      <Kpi label={`같은 답 반복${partial ? ` · 최근 ${num(L.length)}명 중` : ''}`} value={num(cnt('repeat')) + '명'} sub="같은 답장을 연달아 받은 고객" onClick={() => pick('repeat')} on={st.f === 'repeat'} tone={cnt('repeat') ? 'warn' : undefined} />
-      <Kpi label={`미해결 문제${partial ? ` · 최근 ${num(L.length)}명 중` : ''}`} value={num(cnt('open')) + '명'} sub={`서버 집계 ${num(sm.open_issues)}건`} onClick={() => pick('open')} on={st.f === 'open'} tone={cnt('open') ? 'neg' : undefined} />
+      <Kpi label="전체 고객" value={num(sm.customers) + '명'} sub={`오늘 ${num(sm.today)}명`} onClick={() => go({f: 'all', n: '25'})} on={st.f === 'all'} />
+      <Kpi label="결제서 받은 고객" value={num(sm.bought) + '명'} sub={`전체의 ${pct(sm.bought, sm.customers, 0)}${partial ? `, 목록 ${num(cnt('paid'))}명` : ''}`} onClick={() => pick('paid')} on={st.f === 'paid'} />
+      <Kpi label={`같은 답 반복${partial ? ` (최근 ${num(L.length)}명)` : ''}`} value={num(cnt('repeat')) + '명'} sub="같은 답장을 연달아 받은 고객" onClick={() => pick('repeat')} on={st.f === 'repeat'} tone={cnt('repeat') ? 'warn' : undefined} />
+      <Kpi label={`미해결 문제${partial ? ` (최근 ${num(L.length)}명)` : ''}`} value={num(cnt('open')) + '명'} sub={`서버 집계 ${num(sm.open_issues)}건`} onClick={() => pick('open')} on={st.f === 'open'} tone={cnt('open') ? 'neg' : undefined} />
     </div>
     <Card title={partial ? `최근 활동 고객 ${num(L.length)}명` : `고객 ${num(L.length)}명`}
-      desc={partial ? `목록·필터 수는 최근 활동한 ${num(L.length)}명 기준이고, 위 전체 고객은 ${num(sm.customers)}명 기준입니다.` : sm.affinity_avg != null ? `평균 호감 ${affn(sm.affinity_avg)} (−1 ~ +1, 서버 계산)` : undefined}
+      desc={partial ? `전체 ${num(sm.customers)}명 중` : sm.affinity_avg != null ? `평균 호감 ${affn(sm.affinity_avg)} (−1 ~ +1, 서버 계산)` : undefined}
       bodyClass="grid gap-3">
       <Toolbar count={<Count shown={rows.length} total={L.length} unit="명" filtered={st.f !== 'all' || !!q} onReset={reset} />}>
         <Search value={st.q} onChange={q => go({q, n: '25'})} placeholder="고객 이름이나 요청 검색" />
         <Select label="필터" value={st.f} onChange={f => go({f, n: '25'})} options={Object.entries(CF).map(([k, [l]]) => [k, k === 'all' ? '모든 고객' : `${l} ${cnt(k)}`])} />
         <Select label="정렬" value={st.s} options={CS} onChange={s => go({s})} />
       </Toolbar>
-      {st.f !== 'all' && <div className="flex flex-wrap gap-2"><Chip on onClick={() => go({f: 'all', n: '25'})}>{CF[st.f]?.[0]} · {num(rows.length)}명 ×</Chip>
-        {st.f === 'repeat' && <Note>적용 범위: 최근 활동 {num(L.length)}명 중 같은 답장을 연달아 두 번 이상 받은 고객.</Note>}</div>}
+      {st.f !== 'all' && <div className="flex flex-wrap gap-2"><Chip on onClick={() => go({f: 'all', n: '25'})}>{CF[st.f]?.[0]} {num(rows.length)}명 ×</Chip>
+        </div>}
       <DataTable head={[['고객'], ['최근 요청'], ['결제서', 'hidden md:table-cell'], ['확인할 문제'], ['최근 활동', 'text-right']]}
         empty={<>조건에 맞는 고객이 없습니다. <Button variant="link" onClick={reset}>필터 초기화</Button></>}>
         {shown.map(r => <Row key={r.who} id={r.who} sel={st.sel} onOpen={id => go({sel: st.sel === id ? '' : id}, true)}>
           <Td className="whitespace-nowrap"><span className="font-medium">{pname(r.who)}</span> <span className="font-mono text-xs text-muted-foreground">#{pid(r.who)}</span>
-            <Sub>{r.tier ? (TIER[r.tier] || r.tier) + ' · ' : ''}호감 {affn(r.affinity)} · 대화 {r.convs}번</Sub></Td>
+            <Sub>{r.tier ? (TIER[r.tier] || r.tier) + ', ' : ''}호감 {affn(r.affinity)}, 대화 {r.convs}번</Sub></Td>
           <Td className="min-w-[240px] max-w-[420px]"><span className="clamp1" title={r.last_text || ''}>{r.last_text || ''}</span></Td>
           <Td className="hidden whitespace-nowrap md:table-cell">{r.checkouts ? `${r.checkouts}장 발급` : <span className="text-muted-foreground">없음</span>}</Td>
           <Td><div className="flex flex-wrap gap-1">{r.open_issue && <Badge tone="fail">미해결</Badge>}{r.repeats > 0 && <Badge tone="warn">같은 답 {r.repeats}번</Badge>}
@@ -67,7 +67,7 @@ function Body({c}: {c: any}) {
         </Row>)}
       </DataTable>
       {rows.length > n && <div className="flex justify-center"><Button onClick={() => go({n: String(n + 25)})}>{Math.min(25, rows.length - n)}명 더 보기 ({num(rows.length - n)}명 남음)</Button></div>}
-      <Note>결제서는 발급 건수입니다. 정산 합계는 손익에서 확인하세요.</Note>
+      <Note>결제서 = 발급 건수</Note>
     </Card>
   </>;
 }
@@ -76,7 +76,7 @@ const CLAIM: Record<string, [string, any]> = {open: ['미확인', 'neutral'], un
   confirmed: ['확인', 'primary'], acknowledged: ['확인', 'primary'], ack: ['확인', 'primary'], resolved: ['해결', 'ok'], done: ['해결', 'ok'], closed: ['해결', 'ok'], expired: ['만료', 'warn']};
 const untilOk = (u: any) => { if (u == null || u === '') return true; const t = typeof u === 'number' ? u * (u < 1e12 ? 1000 : 1) : Date.parse(String(u).replace(' ', 'T')); return isNaN(t) || t > Date.now() };
 const ISSUE: Record<string, string> = {complaint: '불만', question: '문의', refund: '환불'};
-const issueText = (o: any) => typeof o === 'string' ? o : <>{o.kind && <b className="font-medium">{ISSUE[o.kind] || o.kind} · </b>}{o.text || JSON.stringify(o)}{o.since && <span className="text-muted-foreground"> ({o.since}부터)</span>}</>;
+const issueText = (o: any) => typeof o === 'string' ? o : <>{o.kind && <b className="font-medium">{ISSUE[o.kind] || o.kind}: </b>}{o.text || JSON.stringify(o)}{o.since && <span className="text-muted-foreground"> ({o.since}부터)</span>}</>;
 const CACHE: Record<string, any> = {};
 
 function Detail({who, row}: {who: string; row?: any}) {
@@ -90,7 +90,7 @@ function Detail({who, row}: {who: string; row?: any}) {
     return () => { live = false };
   }, [who]);
   const head = <KV rows={[['대화', `${r.convs ?? '-'}번, ${r.days ?? '-'}일에 걸쳐`], ['메시지', `${r.msgs ?? '-'}개`], ['결제서 발급', r.checkouts ? r.checkouts + '장' : '없음'],
-    ['처음 · 최근', `${r.first ? md(r.first) : '-'} · ${r.last ? md(r.last) : '-'}`]]} />;
+    ['처음과 최근', `${r.first ? md(r.first) : '-'} ~ ${r.last ? md(r.last) : '-'}`]]} />;
   if (cd === 'loading') return <>{head}<Skeleton rows={6} /></>;
   if (cd.error) return <>{head}<p className="text-sm text-destructive">대화를 읽지 못했습니다: {cd.error}</p></>;
   const mood = cd.mood?.word && untilOk(cd.mood.until) ? cd.mood : null, claims: any[] = cd.claims || [], ms: any[] = cd.messages || [];
@@ -110,13 +110,13 @@ function Detail({who, row}: {who: string; row?: any}) {
     </Section>}
     <Section title={`대화 전체 (${ms.length}개 메시지)`}>
       {ms.length ? <div className="grid gap-2">{ms.map((m, i) => {
-        const sep = m.task !== task ? <p key={'s' + i} className="pt-2 text-center text-xs text-muted-foreground">대화 {++k} · {md(m.ts)}</p> : null;
+        const sep = m.task !== task ? <p key={'s' + i} className="pt-2 text-center text-xs text-muted-foreground">대화 {++k}, {md(m.ts)}</p> : null;
         const same = m.task === task && m.reply && m.reply === prev; task = m.task; prev = m.reply;
         return <React.Fragment key={i}>{sep}
           <div className="max-w-[88%] whitespace-pre-wrap rounded-lg bg-muted px-3 py-2 text-[13px]">{m.text}</div>
           {m.reply && <div className={cn('ml-auto max-w-[88%] whitespace-pre-wrap rounded-lg bg-accent px-3 py-2 text-[13px]', same && 'border border-dashed border-warning')}>
-            {m.reply}<small className="mt-1 block text-[11px] text-muted-foreground">{hhmm(m.ts)}{m.checkouts ? ` · 결제서 ${m.checkouts}장` : ''}{same ? ' · 바로 앞과 같은 답' : ''}</small></div>}
-        </React.Fragment> })}</div> : <Note>기록이 없습니다.</Note>}
+            {m.reply}<small className="mt-1 block text-[11px] text-muted-foreground">{hhmm(m.ts)}{m.checkouts ? `, 결제서 ${m.checkouts}장` : ''}{same ? ', 바로 앞과 같은 답' : ''}</small></div>}
+        </React.Fragment> })}</div> : <Note>기록 없음</Note>}
     </Section>
   </>;
 }
