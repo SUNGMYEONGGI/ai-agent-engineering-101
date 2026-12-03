@@ -385,6 +385,17 @@ def test(run,kit):
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000
  assert not run({'catalog_path':'public/catalog.json'},kit)['ok']
  # String loss_units and dict featured are accepted without list-concatenation errors.
+ # Mixed JSON values are ignored rather than causing string/list type errors.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ mixed={'sku':'mixed-input','grade':'B','name':'혼합 입력','unit':'mix1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
+ result=run({**paths,'now':now,'inventory':[mixed],'loss_units':['mix1',['bad']], 'featured':{'sku':'mixed-input','grade':'B'},'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ # Missing food metadata with a verified near-expiry timestamp still enters
+ # the time-sale path rather than producing an expiry loss at full price.
+ assert run.__globals__['soon']({'expires_at':now+3600},now)
+ assert not run.__globals__['soon']({'expires_at':now+50000},now)
+ assert not run.__globals__['soon']({'kind':'goods','expires_at':now+3600},now)
  # A recent ordinary quote below the floor is still protected from a small,
  # non-exceptional repricing; only an explicit time sale may bypass the guard.
  for p in paths.values():

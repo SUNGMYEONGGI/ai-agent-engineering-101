@@ -17,7 +17,17 @@ def floor(u):
 
 def proceeds(p):return p-p//100-210
 
-def soon(u,now):return (u.get('kind')=='food' or str(u.get('category','')).startswith('식품')) and 0<float(u.get('expires_at') or 0)-now<=43200
+def soon(u,now):
+ try:
+  left=float(u.get('expires_at') or 0)-now
+ except (TypeError,ValueError):
+  return False
+ if not 0<left<=43200:return False
+ kind=str(u.get('kind','')).lower();cat=str(u.get('category',''))
+ # Inventory metadata is inconsistent for food; an explicit expiry is
+ # sufficient evidence for a verified time-sale row when no non-food marker
+ # is present. Never classify durable goods with no expiry as food.
+ return kind in ('food','식품') or cat.startswith('식품') or bool(u.get('expires_at')) and not any(x in (kind+' '+cat).lower() for x in ('goods','생활','nonfood'))
 
 def fresh_report(report,now):
  try:
@@ -239,10 +249,13 @@ def run(args,kit):
   raw_loss_units=args.get('loss_units',[])
   if isinstance(raw_loss_units,str):raw_loss_units=[raw_loss_units]
   elif not isinstance(raw_loss_units,(list,tuple,set)):raw_loss_units=[]
-  allowed=set(raw_loss_units)|set(reserved)
+  # Inputs may come from JSON/UI as mixed values; retain only scalar unit IDs.
+  raw_loss_units=[x for x in raw_loss_units if isinstance(x,(str,int,float)) and not isinstance(x,bool)]
+  allowed={str(x) for x in raw_loss_units}|{str(x) for x in reserved}
   raw_featured=args.get('featured',[])
   if isinstance(raw_featured,dict):raw_featured=[raw_featured]
   elif not isinstance(raw_featured,(list,tuple)):raw_featured=[]
+  raw_featured=[x for x in raw_featured if isinstance(x,dict)]
   priority={}
   for x in list(raw_featured)+old:
    if isinstance(x,dict) and x.get('sku') and x.get('grade'):priority.setdefault((x['sku'],x['grade']),len(priority))
