@@ -388,6 +388,13 @@ def test(run,kit):
  # Mixed JSON values are ignored rather than causing string/list type errors.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
+ # A normal slow-path repricing cannot change again within 60 minutes.
+ stable_recent={'sku':'stable-recent','grade':'B','name':'최근 변경 상품','unit':'sr1','cost':1000,'supplied_at':now-90000,'expires_at':now+90000}
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'stable-recent','grade':'B','name':'최근 변경 상품','price':3000,'units':['sr1'],'stock':1,'price_changed_at':now-100}]}))
+ recent_event=[{'kind':'settle','ts':now-10,'data':{'sku':'stable-recent','grade':'B','amount':3200,'shop':kit.name}}]
+ result=run({**paths,'now':now,'inventory':[stable_recent],'ledger_fixture':recent_event,'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000,result
  mixed={'sku':'mixed-input','grade':'B','name':'혼합 입력','unit':'mix1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
  result=run({**paths,'now':now,'inventory':[mixed],'loss_units':['mix1',['bad']], 'featured':{'sku':'mixed-input','grade':'B'},'limits_fixture':[0,0]},kit)
  assert result['ok'],result

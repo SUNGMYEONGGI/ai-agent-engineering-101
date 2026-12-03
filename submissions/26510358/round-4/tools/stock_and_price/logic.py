@@ -307,7 +307,9 @@ def run(args,kit):
     extra=max(0,max(0,int(first['cost'])-proceeds(candidate))-reserved.get(first['unit'],0))
     if candidate>=floor(first) or spent+extra<=cap:price=candidate
    prior=old_row.get('price');last=float(old_row.get('price_changed_at') or 0)
-   if isinstance(prior,(int,float)) and prior>0 and price!=prior and tprice is None and not (slow and price<prior):
+   # Normal repricing is rate-limited regardless of the slow/overstock path.
+   # Only an explicit time sale may bypass the 60-minute and 2% guards.
+   if isinstance(prior,(int,float)) and prior>0 and price!=prior and tprice is None:
     if (last and now-last<3600) or abs(price-prior)/prior<.02:
      price=int(prior);applied=[x for x in applied if (x[0],x[1])!=k]
    chosen=[]
