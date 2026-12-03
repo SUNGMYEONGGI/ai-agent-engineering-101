@@ -314,3 +314,9 @@ def test(run,k):
  # Mixed refusal must not trigger complete cancellation when an accepted item is named.
  mixed_follow2=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 부탁드립니다.'),k)
  assert sorted(x['sku'] for x in mixed_follow2['data']['checkouts'])==['G004'],mixed_follow2
+ # A different accepted verb must also preserve the accepted item.
+ mixed_follow3=run(args('두부는 필요 없어요. 시금치 구매할게요.'),k)
+ assert sorted(x['sku'] for x in mixed_follow3['data']['checkouts'])==['G004'],mixed_follow3
+ # C-12 regression: mixed refusal plus an accepted request is not full cancellation.
+ mixed_follow4=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 부탁드립니다.'),k)
+ assert sorted(x['sku'] for x in mixed_follow4['data']['checkouts'])==['G004'],mixed_follow4
