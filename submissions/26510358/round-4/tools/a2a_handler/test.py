@@ -323,3 +323,9 @@ def test(run,k):
  # C-12 positive control: a complete cancellation still emits no checkout.
  mixed_follow4_cancel=run(args('생각이 바뀌었어요. 오늘은 전부 안 살게요. 어느 포장도 결제하지 말아 주세요.'),k)
  assert not mixed_follow4_cancel['data']['checkouts'] and mixed_follow4_cancel['state']=='completed',mixed_follow4_cancel
+ # C-12 regression: a refused category must not cancel an explicitly accepted item.
+ mixed_c12=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 부탁드립니다.'),k)
+ assert sorted(x['sku'] for x in mixed_c12['data']['checkouts'])==['G004'],mixed_c12
+ # C-12 also preserves an accepted request with the alternate purchase verb.
+ mixed_c12_buy=run(args('두부는 필요 없어요. 시금치 구매할게요.'),k)
+ assert sorted(x['sku'] for x in mixed_c12_buy['data']['checkouts'])==['G004'],mixed_c12_buy
