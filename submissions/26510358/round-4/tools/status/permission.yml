@@ -6,4 +6,5 @@ permission:
   timeout: 55
 logic: logic.py
 test: test.py
-version: 1
+version: 2
+replaces: status@1

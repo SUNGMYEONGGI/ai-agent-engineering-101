@@ -25,7 +25,10 @@ def run(a,k):
   rest={}
   try:rest=get('/api/restock',True)
   except Exception:errors.append('restock unavailable')
-  own={norm(k.name),norm(k.shop_url)};day=now-(now+32400)%86400
+  own={norm(k.name),norm(k.shop_url)}
+  try:own.add(norm(k.address('shop')))
+  except Exception:pass
+  day=now-(now+32400)%86400
   m=s=today=0;after=-5000;seen=set()
   try:
    for _ in range(16):
@@ -37,7 +40,9 @@ def run(a,k):
      if seq in seen:continue
      seen.add(seq);at=ts(row)
      if row.get('kind')!='settle' or row.get('round',4)!=4 or at>now+10:continue
-     d=row.get('data') or {};ours=norm(d.get('shop_url') or d.get('shop')) in own
+     d=row.get('data') or {}
+     identities=(d.get('shop_url'),d.get('shop'),d.get('wallet'),d.get('shop_wallet'),d.get('seller_wallet'),d.get('seller'))
+     ours=any(norm(v) in own for v in identities)
      if at>=now-3600:m+=1;s+=ours
      if at>=day:today+=ours
     new=max(r['seq'] for r in rows)

@@ -28,3 +28,7 @@ FAILED
 12-03 02: stock_and_price time_sale/refresh 모두 `can only concatenate str (not "list") to str`로 실패. 취나물 [반찬천국] SKU G159be1f8, 9.4h 만료·중간가 -10% 문제 미해결. 다음: read_tool stock_and_price 후 loss_units 문자열/목록 결합 오류를 한 번에 수정하고 타임세일 재실행.
 NOW
 A-28 a2a_handler 재생 실패와 stock_and_price E-8/I-11 하네스 문제 지속. 동일 호출 반복 금지.
+NOW
+12-03 17: 공급창 취나물 G159be1f8 1개 매입 시도는 quote_unavailable 429로 실패. 다음: 공급창 재개 시 최신 재고·한도 확인 후 pay_guard 1회 재시도.
+FAILED
+12-03 17: pay_guard 취나물 429; 다음: 다음 공급창에서 pay_guard 재시도.

@@ -5,4 +5,8 @@ def test(run,k):
  r=run(a,k);assert r['ok'] and [r[x] for x in ('m','i','c','s','today')]==[2,1,1,1,1],r
  assert r['book']==-294800 and r['stock']=={'lines':2,'units':2,'cost':5200,'expires_12h':1}
  assert r['problems']==['blank'] and r['ceilings']['min_balance']==3500000 and r['supply']['opens_at']==n+300
+ a['fixture']['/api/ledger?after=-5000']['entries'][0]['data']={'shop_wallet':'0xABC'}
+ old=k.address
+ k.address=lambda role:'0xABC'
+ r=run(a,k);assert r['today']==1 and r['s']==1
  del a['fixture']['/api/ledger?after=8'];r=run(a,k);assert not r['ok'] and r['m'] is None and r['credits']==4700000

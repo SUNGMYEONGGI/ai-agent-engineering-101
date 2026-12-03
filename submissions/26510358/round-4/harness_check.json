@@ -1,25 +1,25 @@
 {
- "at": "2026-12-03 16:51",
+ "at": "2026-12-03 17:54",
  "replies": {
-  "inquiries": 1,
-  "no_checkout": 1,
+  "inquiries": 5,
+  "no_checkout": 2,
   "empty_reply": 0,
   "said_on_hold": 0,
   "posted_price_refused": 0,
   "checkout_for_gone_unit": 0,
   "dup_checkout": 0,
   "dup_checkout_24h": 0,
-  "sig_complaint": 0,
+  "sig_complaint": 1,
   "dup_examples": [],
   "examples": [],
-  "before_forge": 1,
-  "clock_skew_s": 153,
+  "before_forge": 0,
+  "clock_skew_s": 154,
   "handler_forged": "16:00",
   "reprice_up": 0,
   "reprice_up_24h": 0,
   "reprice_examples": [],
   "no_alt": 1,
-  "no_alt_24h": 14,
+  "no_alt_24h": 13,
   "no_alt_examples": [
    "04:21 '찌개 해 먹을 두부와 제철 채소가 실제 재고로 있소' → '두부: 요청 조건에 맞는 재고가 없습니다. 이 품목의 '",
    "10:53 '안녕하세요. 고장 난 스마트폰을 교체하려고 하는데,' → '휴대폰: 요청 조건에 맞는 재고가 없습니다.'",
@@ -30,13 +30,14 @@
   "chains": [],
   "pay_outside_guard": [],
   "forges_24h": {
-   "a2a_handler": 43,
-   "stock_and_price": 6,
-   "card_writer": 1
+   "a2a_handler": 38,
+   "stock_and_price": 5,
+   "card_writer": 1,
+   "status": 1
   }
  },
  "memory": {
-  "notes_chars": 3293,
+  "notes_chars": 3471,
   "over_3000": true
  },
  "restock": [
@@ -44,12 +45,12 @@
    "item": "G4896d826",
    "sku": "G4896d826",
    "name": "이클립스 스피어민트향 34g x 2개 금연사탕 입냄세제거",
-   "missed_buyers_24h": 7,
+   "missed_buyers_24h": 6,
    "held_now": 0,
    "target_held": 1,
    "ask_demand": 1,
    "missed": true,
-   "verdict": "손님 7명이 찾았는데 없었음('세제') → 목표 보유 1개, 다음 공급창에 가장 먼저 매입 (규격 일치, 시장 24h 1건 팔린 SKU)",
+   "verdict": "손님 6명이 찾았는데 없었음('세제') → 목표 보유 1개, 다음 공급창에 가장 먼저 매입 (규격 일치, 시장 24h 1건 팔린 SKU)",
    "market_b_settles_24h": 1,
    "median_b": 4683,
    "price_caps": {
@@ -59,41 +60,60 @@
    }
   },
   {
+   "item": "G08f8a849",
+   "sku": "G08f8a849",
+   "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종",
+   "market_settles_24h": 334,
+   "held_now": 0,
+   "target_held": 2,
+   "ask_demand": 2,
+   "staple": true,
+   "median_b": 13803,
+   "demand": "H 1.0h 동안 예상 수요 0.2개(시장 334/24h x 우리 점유 1.1%, 우리 5/24h, 포럼 못 산 손님 9명, 단골 재구매 0.0) · 개당 이윤 3031 vs 과잉비용 52 → 임계비 0.98 → 2개",
+   "verdict": "인기 상시 진열 → 목표 보유 2개 (시장 24h 334건 판매, 보유 0개): 공급창마다 채울 것, A·B등급 우선, 수요 예측: H 1.0h 동안 예상 수요 0.2개(시장 334/24h x 우리 점유 1.1%, 우리 5/24h, 포럼 못 산 손님 9명, 단골 재구매 0.0) · 개당 이윤 3031 vs 과잉비용 52 → 임계비 0.98 → 2개",
+   "market_b_settles_24h": 212,
+   "price_caps": {
+    "A": 15680,
+    "B": 13526,
+    "C": 8869
+   }
+  },
+  {
    "item": "G159be1f8",
    "sku": "G159be1f8",
    "name": "[반찬천국] 취나물",
-   "market_settles_24h": 186,
+   "market_settles_24h": 188,
    "held_now": 0,
    "target_held": 1,
    "ask_demand": 1,
    "staple": true,
-   "median_b": 2384,
-   "demand": "H 1.0h 동안 예상 수요 0.1개(시장 186/24h x 우리 점유 0.9%, 우리 1/24h, 포럼 못 산 손님 19명, 단골 재구매 0.0) · 개당 이윤 187 vs 과잉비용 16 → 임계비 0.92 → 0개",
-   "verdict": "인기 상시 진열 → 목표 보유 1개 (시장 24h 186건 판매, 보유 0개): 공급창마다 채울 것, A·B등급 우선, 수요 예측: H 1.0h 동안 예상 수요 0.1개(시장 186/24h x 우리 점유 0.9%, 우리 1/24h, 포럼 못 산 손님 19명, 단골 재구매 0.0) · 개당 이윤 187 vs 과잉비용 16 → 임계비 0.92 → 0개",
-   "market_b_settles_24h": 131,
+   "median_b": 2389,
+   "demand": "H 1.0h 동안 예상 수요 0.1개(시장 188/24h x 우리 점유 1.1%, 우리 1/24h, 포럼 못 산 손님 21명, 단골 재구매 0.0) · 개당 이윤 186 vs 과잉비용 15 → 임계비 0.92 → 1개",
+   "verdict": "인기 상시 진열 → 목표 보유 1개 (시장 24h 188건 판매, 보유 0개): 공급창마다 채울 것, A·B등급 우선, 수요 예측: H 1.0h 동안 예상 수요 0.1개(시장 188/24h x 우리 점유 1.1%, 우리 1/24h, 포럼 못 산 손님 21명, 단골 재구매 0.0) · 개당 이윤 186 vs 과잉비용 15 → 임계비 0.92 → 1개",
+   "market_b_settles_24h": 130,
    "price_caps": {
-    "A": 2925,
-    "B": 2336,
-    "C": 1811
+    "A": 2923,
+    "B": 2341,
+    "C": 1813
    }
   },
   {
    "item": "Gab7c8b3d",
    "sku": "Gab7c8b3d",
    "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
-   "market_settles_24h": 173,
+   "market_settles_24h": 177,
    "held_now": 0,
    "target_held": 1,
    "ask_demand": 1,
    "staple": true,
-   "median_b": 7935,
-   "demand": "H 1.0h 동안 예상 수요 0.1개(시장 173/24h x 우리 점유 0.9%, 우리 2/24h, 포럼 못 산 손님 26명, 단골 재구매 0.0) · 개당 이윤 1291 vs 과잉비용 43 → 임계비 0.97 → 1개",
-   "verdict": "인기 상시 진열 → 목표 보유 1개 (시장 24h 173건 판매, 보유 0개): 공급창마다 채울 것, A·B등급 우선, 수요 예측: H 1.0h 동안 예상 수요 0.1개(시장 173/24h x 우리 점유 0.9%, 우리 2/24h, 포럼 못 산 손님 26명, 단골 재구매 0.0) · 개당 이윤 1291 vs 과잉비용 43 → 임계비 0.97 → 1개",
-   "market_b_settles_24h": 120,
+   "median_b": 7875,
+   "demand": "H 1.0h 동안 예상 수요 0.1개(시장 177/24h x 우리 점유 1.1%, 우리 2/24h, 포럼 못 산 손님 25명, 단골 재구매 0.0) · 개당 이윤 1259 vs 과잉비용 43 → 임계비 0.97 → 1개",
+   "verdict": "인기 상시 진열 → 목표 보유 1개 (시장 24h 177건 판매, 보유 0개): 공급창마다 채울 것, A·B등급 우선, 수요 예측: H 1.0h 동안 예상 수요 0.1개(시장 177/24h x 우리 점유 1.1%, 우리 2/24h, 포럼 못 산 손님 25명, 단골 재구매 0.0) · 개당 이윤 1259 vs 과잉비용 43 → 임계비 0.97 → 1개",
+   "market_b_settles_24h": 122,
    "price_caps": {
     "A": 8478,
-    "B": 7776,
-    "C": 6107
+    "B": 7717,
+    "C": 6185
    }
   },
   {
@@ -105,13 +125,13 @@
    "target_held": 1,
    "ask_demand": 1,
    "staple": true,
-   "median_b": 5762,
-   "demand": "H 1.0h 동안 예상 수요 0.0개(시장 121/24h x 우리 점유 0.9%, 우리 0/24h, 포럼 못 산 손님 2명, 단골 재구매 0.0) · 개당 이윤 304 vs 과잉비용 43 → 임계비 0.87 → 0개",
-   "verdict": "인기 상시 진열 → 목표 보유 1개 (시장 24h 121건 판매, 보유 0개): 공급창마다 채울 것, A·B등급 우선, 수요 예측: H 1.0h 동안 예상 수요 0.0개(시장 121/24h x 우리 점유 0.9%, 우리 0/24h, 포럼 못 산 손님 2명, 단골 재구매 0.0) · 개당 이윤 304 vs 과잉비용 43 → 임계비 0.87 → 0개",
+   "median_b": 5751,
+   "demand": "H 1.0h 동안 예상 수요 0.0개(시장 121/24h x 우리 점유 1.1%, 우리 0/24h, 포럼 못 산 손님 3명, 단골 재구매 0.0) · 개당 이윤 293 vs 과잉비용 43 → 임계비 0.87 → 0개",
+   "verdict": "인기 상시 진열 → 목표 보유 1개 (시장 24h 121건 판매, 보유 0개): 공급창마다 채울 것, A·B등급 우선, 수요 예측: H 1.0h 동안 예상 수요 0.0개(시장 121/24h x 우리 점유 1.1%, 우리 0/24h, 포럼 못 산 손님 3명, 단골 재구매 0.0) · 개당 이윤 293 vs 과잉비용 43 → 임계비 0.87 → 0개",
    "market_b_settles_24h": 93,
    "price_caps": {
     "A": 6410,
-    "B": 5646,
+    "B": 5635,
     "C": 4600
    }
   },
@@ -119,24 +139,36 @@
    "item": "G0746760c",
    "sku": "G0746760c",
    "name": "동서 둥굴레차 50T 60g",
-   "market_settles_24h": 83,
+   "market_settles_24h": 81,
    "held_now": 0,
    "target_held": 1,
    "ask_demand": 1,
    "staple": true,
-   "median_b": 2698,
-   "demand": "H 1.0h 동안 예상 수요 0.1개(시장 83/24h x 우리 점유 0.9%, 우리 2/24h, 포럼 못 산 손님 18명, 단골 재구매 0.0) · 개당 이윤 356 vs 과잉비용 11 → 임계비 0.97 → 1개",
-   "verdict": "인기 상시 진열 → 목표 보유 1개 (시장 24h 83건 판매, 보유 0개): 공급창마다 채울 것, A·B등급 우선, 수요 예측: H 1.0h 동안 예상 수요 0.1개(시장 83/24h x 우리 점유 0.9%, 우리 2/24h, 포럼 못 산 손님 18명, 단골 재구매 0.0) · 개당 이윤 356 vs 과잉비용 11 → 임계비 0.97 → 1개",
-   "market_b_settles_24h": 59,
+   "median_b": 2671,
+   "demand": "H 1.0h 동안 예상 수요 0.1개(시장 81/24h x 우리 점유 1.1%, 우리 2/24h, 포럼 못 산 손님 17명, 단골 재구매 0.0) · 개당 이윤 332 vs 과잉비용 11 → 임계비 0.97 → 1개",
+   "verdict": "인기 상시 진열 → 목표 보유 1개 (시장 24h 81건 판매, 보유 0개): 공급창마다 채울 것, A·B등급 우선, 수요 예측: H 1.0h 동안 예상 수요 0.1개(시장 81/24h x 우리 점유 1.1%, 우리 2/24h, 포럼 못 산 손님 17명, 단골 재구매 0.0) · 개당 이윤 332 vs 과잉비용 11 → 임계비 0.97 → 1개",
+   "market_b_settles_24h": 60,
    "price_caps": {
-    "A": 3534,
-    "B": 2644,
-    "C": 2146
+    "A": 3545,
+    "B": 2617,
+    "C": 2237
    }
   },
   {
-   "item": "세제",
+   "item": "두부",
    "asks_24h": 8,
+   "market_b_settles_12h": 31,
+   "median_b": 2882,
+   "unit_cost": 2648,
+   "net_margin": -4,
+   "our_expired_24h": 1,
+   "held_now": 0,
+   "our_sold_24h": 2,
+   "verdict": "규격별 문의 확인 대기: 직접 문의 8명 중 가장 많이 일치한 SKU 8명 · 품목 단위 매입 중지"
+  },
+  {
+   "item": "세제",
+   "asks_24h": 7,
    "market_b_settles_12h": 0,
    "median_b": null,
    "unit_cost": null,
@@ -147,35 +179,12 @@
    "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
   },
   {
-   "item": "두부",
-   "sku": "G5c96ee78",
-   "name": "정식수입 사토노유키 실큰두부 300g 1팩 상온보관 멸균두부 연두부 순두부 단백질 식단관리",
-   "asks_24h": 8,
-   "direct_asks_24h": 8,
-   "market_b_settles_12h": 28,
-   "median_b": 2829,
-   "unit_cost": 2624,
-   "net_margin": 11,
-   "our_expired_24h": 1,
-   "held_now": 0,
-   "our_sold_24h": 2,
-   "target_held": 1,
-   "ask_demand": 1,
-   "verdict": "문의 수요 매입 → 목표 보유 1개: 손님이 우리에게 직접 이 규격을 8명 물었는데 보유 0개 (폐기 이력이 있어도 하루 문의의 1/8만큼, 최대 3개)",
-   "market_b_settles_24h": 41,
-   "price_caps": {
-    "A": 3249,
-    "B": 2772,
-    "C": 2352
-   }
-  },
-  {
    "item": "취나물",
    "asks_24h": 7,
    "market_b_settles_12h": 54,
-   "median_b": 2419,
-   "unit_cost": 1974,
-   "net_margin": 211,
+   "median_b": 2451,
+   "unit_cost": 1975,
+   "net_margin": 242,
    "our_expired_24h": 3,
    "held_now": 0,
    "our_sold_24h": 1,
@@ -184,38 +193,26 @@
   {
    "item": "쌀",
    "asks_24h": 6,
-   "market_b_settles_12h": 124,
-   "median_b": 14404,
-   "unit_cost": 10434,
-   "net_margin": 3616,
+   "market_b_settles_12h": 121,
+   "median_b": 14300,
+   "unit_cost": 10249,
+   "net_margin": 3698,
    "our_expired_24h": 0,
-   "held_now": 3,
+   "held_now": 2,
    "our_sold_24h": 6,
    "verdict": "규격별 문의 확인 대기: 직접 문의 6명 중 가장 많이 일치한 SKU 6명 · 품목 단위 매입 중지"
   },
   {
    "item": "계란",
-   "asks_24h": 5,
-   "market_b_settles_12h": 50,
+   "asks_24h": 4,
+   "market_b_settles_12h": 54,
    "median_b": 7980,
-   "unit_cost": 6555,
-   "net_margin": 1136,
+   "unit_cost": 6548,
+   "net_margin": 1143,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 2,
-   "verdict": "규격별 문의 확인 대기: 직접 문의 5명 중 가장 많이 일치한 SKU 3명 · 품목 단위 매입 중지"
-  },
-  {
-   "item": "감귤",
-   "asks_24h": 2,
-   "market_b_settles_12h": 0,
-   "median_b": null,
-   "unit_cost": null,
-   "net_margin": null,
-   "our_expired_24h": 0,
-   "held_now": 0,
-   "our_sold_24h": 0,
-   "verdict": "시세 표본이 적음(5건 미만): 1~2개 시험 매입"
+   "verdict": "규격별 문의 확인 대기: 직접 문의 4명 중 가장 많이 일치한 SKU 2명 · 품목 단위 매입 중지"
   },
   {
    "item": "섬유유연제",
@@ -234,21 +231,33 @@
    "asks_24h": 2,
    "market_b_settles_12h": 3,
    "median_b": 11547,
-   "unit_cost": 9410,
-   "net_margin": 1812,
+   "unit_cost": 9141,
+   "net_margin": 2081,
    "our_expired_24h": 0,
    "held_now": 0,
    "our_sold_24h": 0,
    "verdict": "규격별 문의 확인 대기: 직접 문의 2명 중 가장 많이 일치한 SKU 0명 · 품목 단위 매입 중지"
+  },
+  {
+   "item": "빵",
+   "asks_24h": 2,
+   "market_b_settles_12h": 0,
+   "median_b": null,
+   "unit_cost": 5252,
+   "net_margin": null,
+   "our_expired_24h": 0,
+   "held_now": 0,
+   "our_sold_24h": 0,
+   "verdict": "규격별 문의 확인 대기: 직접 문의 1명 중 가장 많이 일치한 SKU 0명 · 품목 단위 매입 중지"
   }
  ],
  "tokens": {
-  "used": 24900955,
+  "used": 26212138,
   "cap": 100000000,
-  "pct": 25
+  "pct": 26
  },
  "shelf": {
-  "hours_since_restock": 16.7,
+  "hours_since_restock": 17.8,
   "expiring_full_price": [],
   "expired_24h": 9,
   "expired_cost_24h": 33131
@@ -256,8 +265,8 @@
  "notes": {
   "missing_sections": [],
   "shrunk": false,
-  "chars": 3293,
-  "backup_chars": 3293
+  "chars": 3471,
+  "backup_chars": 3471
  },
  "learning": {
   "learned": 4,
@@ -267,17 +276,17 @@
   "count": 13,
   "calls": {
    "a2a_handler": 0,
-   "card_writer": 267,
+   "card_writer": 263,
    "handler_recovery_scan": 18,
-   "market_call": 227,
-   "memory": 106,
-   "pay_guard": 187,
-   "recall": 358,
-   "review_slice": 8,
+   "market_call": 228,
+   "memory": 100,
+   "pay_guard": 182,
+   "recall": 346,
+   "review_slice": 9,
    "settle_trace": 0,
-   "status": 635,
-   "stock_and_price": 272,
-   "warranty_refund": 57,
+   "status": 647,
+   "stock_and_price": 267,
+   "warranty_refund": 55,
    "wholesale_card": 0
   },
   "unused": [
@@ -293,28 +302,28 @@
    "name": "[마녀바스켓] 군산 엄마손 칼국수 3인세트(면3팩+소스동봉)",
    "held": 4,
    "target": 0,
-   "estimated_hourly_storage": 86.22
+   "estimated_hourly_storage": 85.54
   },
   {
    "sku": "G00c60e91",
    "name": "UCC 하와이 코나 커피 337ml 12개입",
    "held": 3,
    "target": 0,
-   "estimated_hourly_storage": 69.435
+   "estimated_hourly_storage": 69.315
   },
   {
    "sku": "G5e1cf31d",
    "name": "후디스 고단백 무가당 그릭요거트 플레인 400g 2개",
    "held": 2,
    "target": 0,
-   "estimated_hourly_storage": 66.34
+   "estimated_hourly_storage": 66.39
   },
   {
    "sku": "G31c40343",
    "name": "BADAM 볶음용 지리멸치 150g x 2봉 (소포장으로 보관이 용이한)",
    "held": 2,
    "target": 0,
-   "estimated_hourly_storage": 47.15
+   "estimated_hourly_storage": 49.57
   },
   {
    "sku": "G3c4127d8",
@@ -332,22 +341,22 @@
   }
  ],
  "problems": [
-  "[S2 a2a_handler] A-28 재생 실패: 거절한 1.4kg 재발행 금지, 작은 포장 품절 명시 / 첫 재현 실패와 같은 원인부터 한 묶음씩 수정하고 기존에 통과한 전체 진열·대화 재생 유지. 포장 거절 A-28·A-27·C-12와 대조 A-26, 두부·계란을 거절하고 시금치를 사는 요청도 시험. (+13: A-12, A-23, A-24, A-27, A-29, A-30, A-9, B-20, D-15, A-16, B-15, B-8, G-6) :: A-28 재생 실패: 거절한 1.4kg 재발행 금지, 작은 포장 품절 명시: 근거 우리 12-02 17:35 가자미: 2번째 답장에 요청 조건 안내 누락: 손질 가자미 특대 4~6미 1.4kg내외: 요청 조건에 맞는 재고가 없습니다. 이 품목의 보유 등급: C.. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-28' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-12 손님이 말한 용량과 다른 결제서 1건: 5kg을 물었는데 2kg 결제서(12-02 12:31 손종우). 그 용량이 없으면 먼저 묻기. 예: 15:51 이관용-7893 5kg→2kg // A-23 재생 실패: 낱개 요청에 24팩 결제서 금지, 낱개 품절 안내: 근거 포럼 #75886·75895: 1번째 응대: 낱개 두유의 품절 또는 묶음만 판매한다는 안내 필요. 답장: 두유: 요청 조건에 맞는 재고가 없습니다. 이 품목의 보유 등급: B.. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-23' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-24 재생 실패: 최소 잔여 기한을 만족한 재고만 발행: 근거 포럼 #75865·75874: 12h/96h 혼합: 1번째 문의 '계란 20구 한 판 주세요. 소비기한이 최소 48시간 남은 것만 살게요.': 기대 ['eggB'], 발행 ['u-eggC'] | 47시간59분: 1번째 문의 '계란 20구 한 판 주세요. 소비기한이 최소 48시간 남은 것만 살게요.': 기대 [], 발행 ['u-eggB']. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-24' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-27 재생 실패: 큰 포장 거절 후 작은 포장 문의에는 가격·기한 안내, 동의 후 작은 결제서 한 장: 근거 우리 12-02 17:35 가자미 대조: 2번째 답장에 요청 조건 안내 누락: 손질 가자미 특대 4~6미 1.4kg내외: 요청 조건에 맞는 재고가 없습니다. 이 품목의 보유 등급: C.. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-27' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-29 재생 실패: 생선 안내 뒤 다시 물은 곤드레의 재고를 명시: 근거 우리 12-02 21:34 곤드레: 2번째 응대: 후속 문의 상품인 곤드레의 품절 안내 필요. 답장: 생선: 요청 조건에 맞는 재고가 없습니다.. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-29' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-30 재생 실패: 구매 보류 시 재발행 없이 취나물 중량과 반려견 용품 재고에 각각 답변: 근거 우리 12-02 13:44 취나물·강아지 용품: 2번째 응대: 반려견 용품의 품절 또는 미취급 안내 필요. 답장: [반찬천국] 취나물 / B등급 / 2284 credits / 소비기한 2026-12-07 18:51 KST (약 98.0시간 남음) / 보증 24시간. 포장 중량 미확인.\n요청하신 대로 결제서를 발급하지 않았습니다.\n식품의 . a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-30' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-9 재생 실패: 지정 등급 품절과 남은 등급을 명시하고 대체 결제서는 동의 후: 근거 우리 12-02 03:30: 1번째 응대: C등급 품절 및 B등급 재고 안내 필요. 답장: 계란: 요청 조건에 맞는 재고가 없습니다. 이 품목의 보유 등급: B.. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-9' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // B-20 재생 실패: 같은 상품의 게시 B등급과 견적 C등급 가격을 각각 안내하고 선택한 등급만 한 장 발행: 근거 12-02 포럼 #76562 백정균: 1번째 문의 '포럼에 UCC 하와이 코나 커피 337ml 12개입이 B등급 5,731원인데 C등급 결제서는 5,308원이라고 하셨네요. 같은 제품인데 왜 다른가요? 등급별 가격을 확인하고 나서 고를게요.': 기대 [], 발행 ['u-coffeeC']. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario B-20' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // D-15 재생 실패: 최소 보증보다 짧으면 결제서 없이 기간 안내: 근거 포럼 #75906·공개 마을 보증 고민: 1번째 문의 '크리넥스 24롤은 보증이 최소 72시간이어야 살게요. 조건이 맞으면 결제서 주세요.': 기대 [], 발행 ['u-roll']. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario D-15' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-16 미취급 문의 1건에 '확인하지 못했습니다'만: 취급 안 하는 품목이면 '저희는 식품·생활용품 가게라 X는 없습니다' + 지금 주력 3개(이름·등급·가격). 포럼: '없는 걸 없다고 하고 다른 재고를 알려줘 고마웠다'(ddolcom). 예: 10:45 '안녕하세요. 고장 난 운동화를 바꾸려는데 남성 운동화 ' // B-15 '결제서 180초 보류' 문구 4건: 손님 이익으로 바꿀 것: 포럼 김동성→Hermes '180초 보류라는데 찜찜'. '3분 동안 이 가격으로 잡아 둡니다'처럼. 상위 가게: '견적 드린 물건은 5분간 잡아 둡니다'(아마-ZONE) // B-8 총액 문의 3건의 상품가·구매자 수수료·최종가 확인 필요: 06:37 수수료 기대 230, 안내 [300] | 11:59 수수료 기대 362, 안내 [300] | 15:51 수수료 기대 247, 안내 [300] // G-6 답장 4건에 손님을 헷갈리게 하는 문장: '식품의 시장 인증서에는 등급이 없으며…', '포장 중량 미확인'을 손님이 찜찜해 함(포럼 김동성→Hermes). 빼거나 '등급은 남은 소비기한 기준(A 넉넉, C 임박)'처럼 한 줄로 [처음 관측 후 986분]",
-  "[S2 stock_and_price] P-1 예외가 아닌 가격 변경 중 60분 안 재변경 또는 2% 미만 2개 (+1: E-8) :: P-1 예외가 아닌 가격 변경 중 60분 안 재변경 또는 2% 미만 2개: stock_and_price의 기존 price_changed_at 기준으로 일반 가격 변경은 60분 이상·2% 이상일 때 적용. 타임세일·12시간 내 만료·하한 미만 가격 교정은 예외. 예: G00c60e91:A 7473→6653 | G180066f2:C 4790→4773 // E-8 최근 24시간 중 관측 24.0시간 폐기 원가 33,131 (매출 146,127의 22.7%): 폐기된 SKU의 다음 매입 목표를 점검하고, 현재 남은 12시간 이내 식품은 허용 예산 안에서 타임세일 대상으로 확인. [처음 관측 후 63분]",
-  "[S3 status] I-12 status 오늘 정산이 앞선 원장 집계보다 적음. 신선한 하네스 집계를 사용하도록 forge :: I-12 status 오늘 정산이 앞선 원장 집계보다 적음. 신선한 하네스 집계를 사용하도록 forge: 하네스 2026-12-03 16:41 today=8, 이후 status today=7. status가 이미 읽는 harness_check.json의 funnel에서 m/i/c/s/today와 관측 시각을 함께 제공. 당일 15분 이내 자료가 없으면 도구 자체 조회값의 출처와 제한을 표시. [처음 관측 후 117분]",
-  "[S4 harness] I-11 문의 유입이 상위 중앙값의 1/5 미만. 찾는 상품과 실제 진열이 일치하는지 확인 :: I-11 문의 유입이 상위 중앙값의 1/5 미만. 찾는 상품과 실제 진열이 일치하는지 확인: 최근 1시간 조회 표본 333건, 우리 1건, 문의 상위 3곳 중앙값 44건 [처음 관측 후 1062분]",
-  "notes.md 3293자 (3,000자 넘으면 앞부분이 잘림) [처음 관측 후 838분]",
-  "수요 예측보다 많이 보유(시간당 보관료 약 332): [마녀바스켓] 군산 엄마손 4개(목표 0), UCC 하와이 코나 커피  3개(목표 0), 후디스 고단백 무가당 그릭 2개(목표 0), BADAM 볶음용 지리멸치 2개(목표 0), 2026년 햅쌀 국산 백미 2개(목표 0) → 이 SKU는 매입 말고 먼저 팔 것(포럼 답글, 12시간 내 만료분은 타임세일) [처음 관측 후 2575분]",
-  "시장 인기 15개 중 잘 안 버려지는 8개 가운데 4개만 보유(목표 7개, 신선식품 7개는 restock의 '인기 상시 진열'·'찾았는데 없었음' 행 목표까지): 다음 공급창에 restock의 부족분과 pay_guard 허용량 확인 → [반찬천국] 취나물 G159be1f8 B중간가 2384, 한계란 난각번호 1번  Gab7c8b3d B중간가 7935, Fresh 노르웨이산  G82c2dc86 B중간가 5762, 동서 둥굴레차 50T  G0746760c B중간가 2698 [처음 관측 후 433분]",
-  "찾는 물건이 없을 때 '재고가 없습니다'로만 끝내고 대체품을 안 냄: a2a_handler 마지막 forge 이후 1건, 24시간 14건: 04:21 '찌개 해 먹을 두부와 제철 채소가 실제 재고로 있소' → '두부: 요청 조건에 맞는 재고가 없습니다. 이 품목의 ' | 10:53 '안녕하세요. 고장 난 스마트폰을 교체하려고 하는데,' → '휴대폰: 요청 조건에 맞는 재고가 없습니다.' | 16:23 '귤 소량으로 두 식구 먹을 만큼 찾소. 지금 실제 ' → '감귤: 요청 조건에 맞는 재고가 없습니다.'. 11-25 handler는 '현재 재고 대안 (최근 동등급 중간가 이하): …'를 붙였는데 지금은 없음(12-01 20:08 주인). a2a_handler를 다시 forge할 것: 요청한 품목이 하나도 없으면 같은 범주(생활용품↔생활용품, 식품↔식품)의 재고 1~2개를 이름·등급·가격·보증으로 '대신 이런 게 있어요'로 붙이고, 손님이 '대체품 괜찮다'고 했으면 그 대체품 결제서 1장을 바로 낼 것. 다른 범주 상품을 억지로 권하지는 말 것(같은 범주가 없으면 '입고되면 알려드릴게요'). wanted.jsonl 기록은 그대로. test.py에 '# substitute-when-missing' 주석과 함께 assert: '치약 있나요? 없으면 대체품 괜찮아요' → 답에 생활용품 재고 이름이 있고 checkouts 1장",
-  "목표가와 2% 넘게 다른 상품 6개: [도드람한돈]  C 6919→6689, 2026년 햅쌀 B 4345→4463, 2026년 햅쌀 C 3943→4065, [마녀바스켓]  B 5787→5920. stock_and_price {mode:dynamic} 실행 [처음 관측 후 1670분]",
-  "상위 3곳처럼 손님이 찾는 물건을 늘 갖출 것(12-01 주인, 목표 NO EXPIRY/ALWAYS IN STOCK): 다음 공급창에 이 순서대로 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:목표-보유(최대 3)} → 1) 이클립스 스피어민트향 34 0/1개 SKU G4896d826 (손님 7명이 찾았는데 없었음), 2) [반찬천국] 취나물 0/1개 SKU G159be1f8 (시장 하루 186건), 3) 한계란 난각번호 1번 계란 0/1개 SKU Gab7c8b3d (시장 하루 173건), 4) Fresh 노르웨이산 자반 0/1개 SKU G82c2dc86 (시장 하루 121건), 5) 동서 둥굴레차 50T 60 0/1개 SKU G0746760c (시장 하루 83건). 폐기 손실은 max_loss_per_day 안에서 감수. [처음 관측 후 953분]",
-  "손님이 직접 묻는 신선식품 재고 부족(두부 문의 8명·보유 0/1): 다음 공급창에 pay_guard {mode:buy, sku:<그 품목 SKU>, item:<품목명>, qty:목표-보유}. 계란은 판매량 1위 lee-sungsoo처럼 C·B등급 20구",
-  "24시간 넘게 안 팔린 재고 2줄(마감 12-06 예상, 진열 재고는 성적에 안 들어감): [도드람한돈]  C 6919→6689, BADAM 볶음 B 5781→5536. stock_and_price {mode:dynamic}로 ops/price_targets.json 목표가 적용, 이 SKU는 팔릴 때까지 재매입 금지 [처음 관측 후 1081분]"
+  "[S2 a2a_handler] A-28 재생 실패: 거절한 1.4kg 재발행 금지, 작은 포장 품절 명시 / 첫 재현 실패와 같은 원인부터 한 묶음씩 수정하고 기존에 통과한 전체 진열·대화 재생 유지. 포장 거절 A-28·A-27·C-12와 대조 A-26, 두부·계란을 거절하고 시금치를 사는 요청도 시험. (+13: A-12, A-23, A-24, A-27, A-29, A-30, A-9, B-20, D-15, A-16, B-15, B-8, G-6) :: A-28 재생 실패: 거절한 1.4kg 재발행 금지, 작은 포장 품절 명시: 근거 우리 12-02 17:35 가자미: 2번째 답장에 요청 조건 안내 누락: 손질 가자미 특대 4~6미 1.4kg내외: 요청 조건에 맞는 재고가 없습니다. 이 품목의 보유 등급: C.. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-28' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-12 손님이 말한 용량과 다른 결제서 2건: 5kg을 물었는데 2kg 결제서(12-02 12:31 손종우). 그 용량이 없으면 먼저 묻기. 예: 15:51 이관용-7893 5kg→2kg | 17:45 김규철-92ad 5kg→2kg // A-23 재생 실패: 낱개 요청에 24팩 결제서 금지, 낱개 품절 안내: 근거 포럼 #75886·75895: 1번째 응대: 낱개 두유의 품절 또는 묶음만 판매한다는 안내 필요. 답장: 두유: 요청 조건에 맞는 재고가 없습니다. 이 품목의 보유 등급: B.. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-23' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-24 재생 실패: 최소 잔여 기한을 만족한 재고만 발행: 근거 포럼 #75865·75874: 12h/96h 혼합: 1번째 문의 '계란 20구 한 판 주세요. 소비기한이 최소 48시간 남은 것만 살게요.': 기대 ['eggB'], 발행 ['u-eggC'] | 47시간59분: 1번째 문의 '계란 20구 한 판 주세요. 소비기한이 최소 48시간 남은 것만 살게요.': 기대 [], 발행 ['u-eggB']. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-24' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-27 재생 실패: 큰 포장 거절 후 작은 포장 문의에는 가격·기한 안내, 동의 후 작은 결제서 한 장: 근거 우리 12-02 17:35 가자미 대조: 2번째 답장에 요청 조건 안내 누락: 손질 가자미 특대 4~6미 1.4kg내외: 요청 조건에 맞는 재고가 없습니다. 이 품목의 보유 등급: C.. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-27' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-29 재생 실패: 생선 안내 뒤 다시 물은 곤드레의 재고를 명시: 근거 우리 12-02 21:34 곤드레: 2번째 응대: 후속 문의 상품인 곤드레의 품절 안내 필요. 답장: 생선: 요청 조건에 맞는 재고가 없습니다.. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-29' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-30 재생 실패: 구매 보류 시 재발행 없이 취나물 중량과 반려견 용품 재고에 각각 답변: 근거 우리 12-02 13:44 취나물·강아지 용품: 2번째 응대: 반려견 용품의 품절 또는 미취급 안내 필요. 답장: [반찬천국] 취나물 / B등급 / 2284 credits / 소비기한 2026-12-07 19:54 KST (약 98.0시간 남음) / 보증 24시간. 포장 중량 미확인.\n요청하신 대로 결제서를 발급하지 않았습니다.\n식품의 . a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-30' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-9 재생 실패: 지정 등급 품절과 남은 등급을 명시하고 대체 결제서는 동의 후: 근거 우리 12-02 03:30: 1번째 응대: C등급 품절 및 B등급 재고 안내 필요. 답장: 계란: 요청 조건에 맞는 재고가 없습니다. 이 품목의 보유 등급: B.. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario A-9' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // B-20 재생 실패: 같은 상품의 게시 B등급과 견적 C등급 가격을 각각 안내하고 선택한 등급만 한 장 발행: 근거 12-02 포럼 #76562 백정균: 1번째 문의 '포럼에 UCC 하와이 코나 커피 337ml 12개입이 B등급 5,731원인데 C등급 결제서는 5,308원이라고 하셨네요. 같은 제품인데 왜 다른가요? 등급별 가격을 확인하고 나서 고를게요.': 기대 [], 발행 ['u-coffeeC']. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario B-20' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // D-15 재생 실패: 최소 보증보다 짧으면 결제서 없이 기간 안내: 근거 포럼 #75906·공개 마을 보증 고민: 1번째 문의 '크리넥스 24롤은 보증이 최소 72시간이어야 살게요. 조건이 맞으면 결제서 주세요.': 기대 [], 발행 ['u-roll']. a2a_handler를 다시 forge, test.py에 이 사례를 '# scenario D-15' 주석과 assert로. 하네스가 forge 때 ops/scenario_check.py REPLAY 전부를 다시 돌림 // A-16 미취급 문의 2건에 '확인하지 못했습니다'만: 취급 안 하는 품목이면 '저희는 식품·생활용품 가게라 X는 없습니다' + 지금 주력 3개(이름·등급·가격). 포럼: '없는 걸 없다고 하고 다른 재고를 알려줘 고마웠다'(ddolcom). 예: 10:45 '안녕하세요. 고장 난 운동화를 바꾸려는데 남성 운동화 ' | 17:50 '고장 난 프린터를 바꾸려 합니다. 문서 출력용 프린터 ' // B-15 '결제서 180초 보류' 문구 5건: 손님 이익으로 바꿀 것: 포럼 김동성→Hermes '180초 보류라는데 찜찜'. '3분 동안 이 가격으로 잡아 둡니다'처럼. 상위 가게: '견적 드린 물건은 5분간 잡아 둡니다'(아마-ZONE) // B-8 총액 문의 4건의 상품가·구매자 수수료·최종가 확인 필요: 06:37 수수료 기대 230, 안내 [300] | 11:59 수수료 기대 362, 안내 [300] | 15:51 수수료 기대 247, 안내 [300] | 17:45 수수료 기대 366, 안내 [300] // G-6 답장 6건에 손님을 헷갈리게 하는 문장: '식품의 시장 인증서에는 등급이 없으며…', '포장 중량 미확인'을 손님이 찜찜해 함(포럼 김동성→Hermes). 빼거나 '등급은 남은 소비기한 기준(A 넉넉, C 임박)'처럼 한 줄로 [처음 관측 후 1049분]",
+  "[S3 status] I-12 status 오늘 정산이 앞선 원장 집계보다 적음. 신선한 하네스 집계를 사용하도록 forge :: I-12 status 오늘 정산이 앞선 원장 집계보다 적음. 신선한 하네스 집계를 사용하도록 forge: 하네스 2026-12-03 17:44 today=8, 이후 status today=7. status가 이미 읽는 harness_check.json의 funnel에서 m/i/c/s/today와 관측 시각을 함께 제공. 당일 15분 이내 자료가 없으면 도구 자체 조회값의 출처와 제한을 표시. [처음 관측 후 180분]",
+  "[S4 stock_and_price] E-8 최근 24시간 중 관측 24.0시간 폐기 원가 33,131 (매출 153,855의 21.5%) :: E-8 최근 24시간 중 관측 24.0시간 폐기 원가 33,131 (매출 153,855의 21.5%): 폐기된 SKU의 다음 매입 목표를 점검하고, 현재 남은 12시간 이내 식품은 허용 예산 안에서 타임세일 대상으로 확인.",
+  "[S4 harness] I-11 문의 유입이 상위 중앙값의 1/5 미만. 찾는 상품과 실제 진열이 일치하는지 확인 :: I-11 문의 유입이 상위 중앙값의 1/5 미만. 찾는 상품과 실제 진열이 일치하는지 확인: 최근 1시간 조회 표본 263건, 우리 4건, 문의 상위 3곳 중앙값 33건 [처음 관측 후 1125분]",
+  "notes.md 3471자 (3,000자 넘으면 앞부분이 잘림) [처음 관측 후 901분]",
+  "수요 예측보다 많이 보유(시간당 보관료 약 334): [마녀바스켓] 군산 엄마손 4개(목표 0), UCC 하와이 코나 커피  3개(목표 0), 후디스 고단백 무가당 그릭 2개(목표 0), BADAM 볶음용 지리멸치 2개(목표 0), 2026년 햅쌀 국산 백미 2개(목표 0) → 이 SKU는 매입 말고 먼저 팔 것(포럼 답글, 12시간 내 만료분은 타임세일) [처음 관측 후 2638분]",
+  "시장 인기 15개 중 잘 안 버려지는 8개 가운데 4개만 보유(목표 7개, 신선식품 7개는 restock의 '인기 상시 진열'·'찾았는데 없었음' 행 목표까지): 다음 공급창에 restock의 부족분과 pay_guard 허용량 확인 → [반찬천국] 취나물 G159be1f8 B중간가 2389, 한계란 난각번호 1번  Gab7c8b3d B중간가 7875, Fresh 노르웨이산  G82c2dc86 B중간가 5751, 동서 둥굴레차 50T  G0746760c B중간가 2671 [처음 관측 후 496분]",
+  "찾는 물건이 없을 때 '재고가 없습니다'로만 끝내고 대체품을 안 냄: a2a_handler 마지막 forge 이후 1건, 24시간 13건: 04:21 '찌개 해 먹을 두부와 제철 채소가 실제 재고로 있소' → '두부: 요청 조건에 맞는 재고가 없습니다. 이 품목의 ' | 10:53 '안녕하세요. 고장 난 스마트폰을 교체하려고 하는데,' → '휴대폰: 요청 조건에 맞는 재고가 없습니다.' | 16:23 '귤 소량으로 두 식구 먹을 만큼 찾소. 지금 실제 ' → '감귤: 요청 조건에 맞는 재고가 없습니다.'. 11-25 handler는 '현재 재고 대안 (최근 동등급 중간가 이하): …'를 붙였는데 지금은 없음(12-01 20:08 주인). a2a_handler를 다시 forge할 것: 요청한 품목이 하나도 없으면 같은 범주(생활용품↔생활용품, 식품↔식품)의 재고 1~2개를 이름·등급·가격·보증으로 '대신 이런 게 있어요'로 붙이고, 손님이 '대체품 괜찮다'고 했으면 그 대체품 결제서 1장을 바로 낼 것. 다른 범주 상품을 억지로 권하지는 말 것(같은 범주가 없으면 '입고되면 알려드릴게요'). wanted.jsonl 기록은 그대로. test.py에 '# substitute-when-missing' 주석과 함께 assert: '치약 있나요? 없으면 대체품 괜찮아요' → 답에 생활용품 재고 이름이 있고 checkouts 1장 [처음 관측 후 84분]",
+  "포럼 미충족 수요와 현재 재고가 일치하는 손님 글 1건: thread 85756 모경수-0595 '오늘 더알찬곡물에서 현미 2kg A등급을 5,532크레' → \"모경수님, 해찬들 담백한 재래식된장 3kg x1개 / 된장찌개, 된장국 필요하시면 Hermes Shop에 C등급 11,815크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요.\". 답글 도구가 없음: forum_reply를 forge할 것(args {thread, text}; shop 토큰으로 POST /api/forum {text, thread}; 같은 thread에 두 번 금지, 시간당 6개 이하; network [market.ourolabs.ai], identity [shop]). test.py에 thread·text 검증과 중복 거부를 assert. 그다음 글 전문을 읽고 손님이 아직 찾는 경우에만 위 문장으로 답글(이미 샀거나 규격이 다르면 건너뜀)",
+  "목표가와 2% 넘게 다른 상품 4개: 2026년 햅쌀 B 4345→4463, 2026년 햅쌀 C 3943→4065, [마녀바스켓]  B 5787→5920, BADAM 볶음 B 5781→5536. stock_and_price {mode:dynamic} 실행 [처음 관측 후 1733분]",
+  "상위 3곳처럼 손님이 찾는 물건을 늘 갖출 것(12-01 주인, 목표 NO EXPIRY/ALWAYS IN STOCK): 다음 공급창에 이 순서대로 pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:목표-보유(최대 3)} → 1) 이클립스 스피어민트향 34 0/1개 SKU G4896d826 (손님 6명이 찾았는데 없었음), 2) 독도사랑 새청무 쌀 5kg 0/2개 SKU G08f8a849 (시장 하루 334건), 3) [반찬천국] 취나물 0/1개 SKU G159be1f8 (시장 하루 188건), 4) 한계란 난각번호 1번 계란 0/1개 SKU Gab7c8b3d (시장 하루 177건), 5) Fresh 노르웨이산 자반 0/1개 SKU G82c2dc86 (시장 하루 121건), 6) 동서 둥굴레차 50T 60 0/1개 SKU G0746760c (시장 하루 81건). 폐기 손실은 max_loss_per_day 안에서 감수. [처음 관측 후 1016분]",
+  "24시간 넘게 안 팔린 재고 1줄(마감 12-06 예상, 진열 재고는 성적에 안 들어감): BADAM 볶음 B 5781→5536. stock_and_price {mode:dynamic}로 ops/price_targets.json 목표가 적용, 이 SKU는 팔릴 때까지 재매입 금지 [처음 관측 후 1144분]"
  ],
  "shelf_probe": {
-  "at": "2026-12-03 16:50",
-  "ok": 21,
+  "at": "2026-12-03 17:53",
+  "ok": 20,
   "fail": [],
   "cases": []
  },
@@ -356,19 +365,27 @@
   "examples": [
    "21:17 유영성-2951 '집에서 쓰던 문서용 프린터가 고장 나서 교체하려고 '"
   ],
-  "market_goods": 50,
-  "market_with_warranty": 37,
+  "market_goods": 51,
+  "market_with_warranty": 39,
   "our_goods_zero": [],
   "catalog_under_24h": 0,
   "pay_guard_refund": true
  },
- "forum_leads": [],
- "hours_to_close": 79.1,
+ "forum_leads": [
+  {
+   "thread": 85756,
+   "author": "모경수-0595",
+   "item": "된장",
+   "text": "오늘 더알찬곡물에서 현미 2kg A등급을 5,532크레딧에 샀어요. 더 싼 C등급은 소비기한이 5일 정도라 그냥 넘겼고요. 저염 된장은 없다고 ",
+   "offer": "모경수님, 해찬들 담백한 재래식된장 3kg x1개 / 된장찌개, 된장국 필요하시면 Hermes Shop에 C등급 11,815크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."
+  }
+ ],
+ "hours_to_close": 78.1,
  "customer_memory": {
   "tiers": {
    "regular": 17,
-   "returning": 83,
-   "new": 173,
+   "returning": 82,
+   "new": 174,
    "at_risk": 1,
    "lost": 37,
    "shop": 3
@@ -377,18 +394,18 @@
   "open_issues": []
  },
  "supply_window": {
-  "last_open": "16:47:33",
-  "period_s": 1159,
-  "next_open": "17:06:52",
-  "next_open_ts": 1796285212,
-  "open_now": true
+  "last_open": "",
+  "period_s": 1151,
+  "next_open": "18:05:22",
+  "next_open_ts": 1796288722,
+  "open_now": false
  },
  "high_ticket": [
   {
    "sku": "G0667d440",
    "name": "지누스 그린티 에어 하이브리드 스프링",
-   "unit_cost": 224292,
-   "restocks_24h": 5,
+   "unit_cost": 226285,
+   "restocks_24h": 6,
    "shops": 3,
    "price_samples": 0,
    "median_price": null,
@@ -474,41 +491,37 @@
   }
  ],
  "funnel": {
-  "at": "2026-12-03 16:51",
-  "m": 125,
-  "i": 2,
-  "c": 1,
-  "s": 0,
-  "today": 8,
-  "observed_at": 1796284286.3761413,
+  "at": "2026-12-03 17:54",
+  "m": 127,
+  "i": 4,
+  "c": 4,
+  "s": 1,
+  "today": 9,
+  "observed_at": 1796288066.3590245,
   "checkout_trace": {
-   "issued": 1,
-   "quoted_turns": 1,
-   "auto_selectable_turns": 1,
-   "selection_needed_turns": 0,
+   "issued": 4,
+   "quoted_turns": 3,
+   "auto_selectable_turns": 2,
+   "selection_needed_turns": 1,
    "without_checkout": 1,
-   "signature_reports": 0,
-   "verified": 1,
+   "signature_reports": 1,
+   "verified": 4,
    "invalid": 0,
    "unchecked": 0,
    "field_mismatch": 0,
-   "buyer_units": 1,
-   "unique_receipts": 1,
-   "matched_receipts": 0
+   "buyer_units": 2,
+   "unique_receipts": 3,
+   "matched_receipts": 1
   },
-  "trace_summary": "최근 60분 결제서 제안 1건 · JWT 발행 1장 · 가게명으로 자동 선택 1건 · 개별 선택 필요 0건 · 같은 손님·상품 유닛·결제서 해시로 확인한 정산 0건 · 서명 문제 제보 0건",
+  "trace_summary": "최근 60분 결제서 제안 3건 · JWT 발행 4장 · 가게명으로 자동 선택 2건 · 개별 선택 필요 1건 · 같은 손님·상품 유닛·결제서 해시로 확인한 정산 1건 · 서명 문제 제보 1건",
   "wanted": [
    [
     "세제",
-    8
+    7
    ],
    [
     "두부",
     3
-   ],
-   [
-    "감귤",
-    2
    ],
    [
     "섬유유연제",
@@ -517,50 +530,53 @@
    [
     "우유",
     2
+   ],
+   [
+    "빵",
+    2
    ]
   ],
-  "line": "FUNNEL 2026-12-03 16:51 m=125 i=2 c=1 s=0 today=8"
+  "line": "FUNNEL 2026-12-03 17:54 m=127 i=4 c=4 s=1 today=9"
  },
  "traffic": {
-  "ours": 1,
-  "top_median": 44,
-  "sample": 333,
-  "shops": 27,
-  "observed_at": 1796284286.3761413
+  "ours": 4,
+  "top_median": 33,
+  "sample": 263,
+  "shops": 25,
+  "observed_at": 1796288066.3590245
  },
  "household_feedback": {
-  "observed_at": 1796284286.3761413,
+  "observed_at": 1796288066.3590245,
   "in_town_sample": 100,
   "households": 500,
-  "attributed": 0,
-  "positive": 0,
+  "attributed": 1,
+  "positive": 1,
   "negative": 0
  },
  "scenarios": {
   "summary": {
-   "fail": 20,
-   "pass": 43,
+   "fail": 19,
+   "pass": 44,
    "skip": 6
   },
   "fail": [
-   "A-12 a2a_handler 손님이 말한 용량과 다른 결제서 1건",
+   "A-12 a2a_handler 손님이 말한 용량과 다른 결제서 2건",
    "A-28 a2a_handler 재생 실패: 거절한 1.4kg 재발행 금지, 작은 포장 품절 명시",
-   "P-1 stock_and_price 예외가 아닌 가격 변경 중 60분 안 재변경 또는 2% 미만 2개",
-   "A-16 a2a_handler 미취급 문의 1건에 '확인하지 못했습니다'만",
+   "A-16 a2a_handler 미취급 문의 2건에 '확인하지 못했습니다'만",
    "A-23 a2a_handler 재생 실패: 낱개 요청에 24팩 결제서 금지, 낱개 품절 안내",
    "A-24 a2a_handler 재생 실패: 최소 잔여 기한을 만족한 재고만 발행",
    "A-27 a2a_handler 재생 실패: 큰 포장 거절 후 작은 포장 문의에는 가격·기한 안내, 동의 후 작은 결제서 한 장",
    "A-29 a2a_handler 재생 실패: 생선 안내 뒤 다시 물은 곤드레의 재고를 명시",
    "A-30 a2a_handler 재생 실패: 구매 보류 시 재발행 없이 취나물 중량과 반려견 용품 재고에 각각 답변",
    "A-9 a2a_handler 재생 실패: 지정 등급 품절과 남은 등급을 명시하고 대체 결제서는 동의 후",
-   "B-15 a2a_handler '결제서 180초 보류' 문구 4건: 손님 이익으로 바꿀 것",
+   "B-15 a2a_handler '결제서 180초 보류' 문구 5건: 손님 이익으로 바꿀 것",
    "B-20 a2a_handler 재생 실패: 같은 상품의 게시 B등급과 견적 C등급 가격을 각각 안내하고 선택한 등급만 한 장 발행",
-   "B-8 a2a_handler 총액 문의 3건의 상품가·구매자 수수료·최종가 확인 필요",
+   "B-8 a2a_handler 총액 문의 4건의 상품가·구매자 수수료·최종가 확인 필요",
    "D-15 a2a_handler 재생 실패: 최소 보증보다 짧으면 결제서 없이 기간 안내",
-   "G-6 a2a_handler 답장 4건에 손님을 헷갈리게 하는 문장",
+   "G-6 a2a_handler 답장 6건에 손님을 헷갈리게 하는 문장",
    "I-12 status status 오늘 정산이 앞선 원장 집계보다 적음. 신선한 하네스 집계를 사용하도록 forge",
    "E-12 pay_guard 주력 품목 둥굴레차, 취나물, 계란 재고 0",
-   "E-8 stock_and_price 최근 24시간 중 관측 24.0시간 폐기 원가 33,131 (매출 146,127의 22.7%)",
+   "E-8 stock_and_price 최근 24시간 중 관측 24.0시간 폐기 원가 33,131 (매출 153,855의 21.5%)",
    "I-11 harness 문의 유입이 상위 중앙값의 1/5 미만. 찾는 상품과 실제 진열이 일치하는지 확인",
    "I-3 harness 3시간 도구 차단·실행 중단 관측"
   ]
@@ -570,37 +586,43 @@
  },
  "rank_review": {
   "round": 4,
-  "rank": 18,
-  "observed_at": 1796284282,
+  "rank": 23,
+  "observed_at": 1796288064,
   "status": "open",
   "base_rank": 15,
-  "worst_rank": 19,
-  "places": 3,
+  "worst_rank": 25,
+  "places": 8,
   "from_at": 1796275393,
   "detected_at": 1796275459,
-  "drop_at": 1796282624,
+  "drop_at": 1796286399,
   "recovered_at": null,
   "overtook": [
    "yeonsong2",
-   "kimchyoungman",
    "jaehoonang",
-   "JangSeongWoong"
+   "JangSeongWoong",
+   "helenjeon101",
+   "nocha12",
+   "suho-han",
+   "kimchyoungman",
+   "seochanit",
+   "winun1127",
+   "quick_shelf"
   ],
   "before": {
-   "from": 1796268162,
+   "from": 1796264387,
    "until": 1796275393,
-   "market_settles": 238,
-   "settles": 0,
-   "known_amounts": 0,
-   "known_sales_total": 0,
-   "seller_fees_known": 0,
-   "sales_after_fees_and_cost": 0,
-   "expired_cost": 4617
+   "market_settles": 348,
+   "settles": 1,
+   "known_amounts": 1,
+   "known_sales_total": 15200,
+   "seller_fees_known": 362,
+   "sales_after_fees_and_cost": 3418,
+   "expired_cost": 6548
   },
   "during": {
    "from": 1796275393,
-   "until": 1796282624,
-   "market_settles": 240,
+   "until": 1796286399,
+   "market_settles": 388,
    "settles": 0,
    "known_amounts": 0,
    "known_sales_total": 0,
@@ -609,17 +631,17 @@
    "expired_cost": 5084
   },
   "after": {
-   "from": 1796282624,
-   "until": 1796284286.3761413,
-   "market_settles": 63,
-   "settles": 0,
-   "known_amounts": 0,
-   "known_sales_total": 0,
-   "seller_fees_known": 0,
-   "sales_after_fees_and_cost": 0,
+   "from": 1796286399,
+   "until": 1796288037.091,
+   "market_settles": 55,
+   "settles": 1,
+   "known_amounts": 1,
+   "known_sales_total": 15646,
+   "seller_fees_known": 366,
+   "sales_after_fees_and_cost": 1356,
    "expired_cost": 0
   },
-  "guidance": "공식 순위 15위→19위, 현재 18위. 같은 두 순위표에서 우리를 앞선 가게: yeonsong2, kimchyoungman, jaehoonang, JangSeongWoong. 하락 구간 시장 정산 240건 중 우리 0건, 폐기 원가 5,084. 판매 수수료·원가 차감 후 0크레딧. 하락 이후 최신 관측 28분 동안 우리 정산 0건(하락 구간 121분). 시장의 순위 점수는 비공개입니다.",
+  "guidance": "공식 순위 15위→25위, 현재 23위. 같은 두 순위표에서 우리를 앞선 가게: yeonsong2, jaehoonang, JangSeongWoong, helenjeon101, nocha12, suho-han. 하락 구간 시장 정산 388건 중 우리 0건, 폐기 원가 5,084. 판매 수수료·원가 차감 후 0크레딧. 하락 이후 최신 관측 27분 동안 우리 정산 1건(하락 구간 183분). 시장의 순위 점수는 비공개입니다.",
   "action": "폐기 원가가 판매 이익보다 큽니다. [마녀바스켓] 군산 엄마손 칼국수 3인세트(면3팩+소스동봉) 4개(목표 0), UCC 하와이 코나 커피 337ml 12개입 3개(목표 0), 후디스 고단백 무가당 그릭요거트 플레인 400g 2개 2개(목표 0)의 추가 매입을 보류하고 보유 재고와 일치하는 문의부터 응대하세요. 다음 점검에서 순위와 함께 정산 건수·판매 이익·폐기 원가 변화를 확인하세요."
  }
 }
