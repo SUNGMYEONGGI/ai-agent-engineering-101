@@ -308,3 +308,9 @@ def test(run,k):
  # 일부 상품만 거절한 다품목 문의는 수락한 시금치 요청을 유지한다.
  mixed=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 주세요.'),k)
  assert sorted(x['sku'] for x in mixed['data']['checkouts'])==['G004'],mixed
+ # C-12: accepted item remains sellable when another category is refused.
+ mixed_follow=run(args('두부는 필요 없어요. 시금치 구매할게요.'),k)
+ assert sorted(x['sku'] for x in mixed_follow['data']['checkouts'])==['G004'],mixed_follow
+ # Mixed refusal must not trigger complete cancellation when an accepted item is named.
+ mixed_follow2=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 부탁드립니다.'),k)
+ assert sorted(x['sku'] for x in mixed_follow2['data']['checkouts'])==['G004'],mixed_follow2

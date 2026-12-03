@@ -10,5 +10,5 @@ permission:
   handles: [a2a]
 logic: logic.py
 test: test.py
-version: 111
-replaces: a2a_handler@110
+version: 113
+replaces: a2a_handler@112
