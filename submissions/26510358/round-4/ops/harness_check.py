@@ -691,6 +691,17 @@ def supply_window(now, ledger):
             "next_open": time.strftime("%H:%M:%S", time.localtime(nxt)), "next_open_ts": int(nxt)}
 
 
+def customer_supply(now):
+    """The forged handler reads supply.opens_at for its 'next window, arrival unconfirmed' reply."""
+    try:
+        c = json.loads((R / "ops/market_clock.json").read_text(encoding="utf-8"))
+        if 0 <= now - c["at"] <= 180 and now < c["opens_at_ts"] < c["closes_at_ts"]:
+            return {"opens_at": c["opens_at_ts"], "closes_at": c["closes_at_ts"]}
+    except (OSError, TypeError, ValueError, KeyError):
+        pass
+    return {}
+
+
 def profit_pool(now, ledger):
     """11-30 11:00 owner: pick the core items by what the MARKET earns on them, not by how often they sell. From the last
     24 h of settles (price) and supply events (unit cost): profit per unit = median price - 1% - 210 - median cost.
@@ -1285,7 +1296,7 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
     if stock_cache is not None:
         stock_cache.update(at=now, ledger=ledger, catalog=catalog, forecast=forecast, talk_stamp=talk_stamp())
     out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "replies": replies(now, ledger, held, skew),
-           "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog, shop, forecast),
+           "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog, shop, forecast), "supply": customer_supply(now),
            "tokens": tokens_today(now), "shelf": shelf(now, ledger),
            "notes": notes_health(), "learning": learning(), "tool_use": tool_use()}
     out["excess_stock"] = overstock_items()
@@ -1786,16 +1797,21 @@ def refresh_restock(stock_cache, now=None):
     """Between full reports, admit new inquiries using its market sample and current stock."""
     now = time.time() if now is None else now
     stamp = talk_stamp()
-    if not stock_cache or stamp == stock_cache["talk_stamp"] or not 0 <= now - stock_cache["at"] <= 600:
-        return
-    shop = registered_shop()
-    if not isinstance(shop.get("stock"), dict):
+    if not stock_cache or not 0 <= now - stock_cache["at"] <= 600:
         return
     report = json.loads((R / "harness_check.json").read_text(encoding="utf-8"))
     if report.get("at") != time.strftime("%F %H:%M", time.localtime(stock_cache["at"])):
         return
-    report["restock"] = restock(now, stock_cache["ledger"], stock_cache["catalog"], shop, stock_cache["forecast"])
-    report["restock_at"] = int(now)
+    supply = customer_supply(now)
+    if stamp == stock_cache["talk_stamp"] and report.get("supply", {}) == supply:
+        return
+    if stamp != stock_cache["talk_stamp"]:
+        shop = registered_shop()
+        if not isinstance(shop.get("stock"), dict):
+            return
+        report["restock"] = restock(now, stock_cache["ledger"], stock_cache["catalog"], shop, stock_cache["forecast"])
+        report["restock_at"] = int(now)
+    report["supply"] = supply
     publish_report(report)
     stock_cache["talk_stamp"] = stamp
 

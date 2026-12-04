@@ -7,6 +7,7 @@ from unittest.mock import patch
 import hermes_loop as loop
 import llm_shim as shim
 import market_clock
+import harness_check
 import rank_review
 import scenario_check
 
@@ -45,6 +46,9 @@ class MarketLoopTest(unittest.TestCase):
             schedule = {"now": 1000, "opens_at": 1020, "closes_at": 1200}
             with patch.object(market_clock, "OUT", out), patch.object(market_clock, "_get", return_value=schedule):
                 clock = market_clock.pulse(now=1153)
+            with patch.object(harness_check, "R", root):
+                self.assertEqual(harness_check.customer_supply(1155), {"opens_at": 1173, "closes_at": 1353})
+                self.assertEqual(harness_check.customer_supply(1174), {})
             self.assertEqual(market_clock.bend(300, now=1153, clock=clock)[0], 20)
             self.assertEqual(loop.supply_start(clock, 1173), 1173)
             self.assertIsNone(loop.supply_start(clock, 1353))
