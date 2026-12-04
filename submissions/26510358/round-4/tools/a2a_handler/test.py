@@ -145,6 +145,9 @@ def test(run,k):
  denied=call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=rows[:1]);assert '오늘은 이 가격에 팔 수 없습니다' in denied['reply']
  # H-1: 오늘의 활성 손실 예약을 합산한다.
  cross=[dict(rows[0],unit='u-other',sku='G002'),rows[1]]
+ # H-1 regression: decimal loss reservations are included in the same-day sum.
+ decimal_rows=[dict(rows[0],loss=1186.5),dict(rows[1],loss=245.5)]
+ call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=decimal_rows)
  call('계란 B등급 결제서 주세요.',['G001'],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=cross)
  call('계란 B등급 결제서 주세요.',[],fresh_inventory_fixture={'units':[lossunit]},loss_fixture=[dict(cross[0],active=False),cross[1]])
  nested={'reservations':{day:[{'loss':1186},{'loss':245}]}}

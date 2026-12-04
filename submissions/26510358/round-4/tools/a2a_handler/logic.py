@@ -451,13 +451,13 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
     elif isinstance(v,dict):
      current=v.get('day',v.get('date',inherited_day))
      if v.get('active') is False:return
-     if type(v.get('loss')) is int:
+     if isinstance(v.get('loss'),(int,float)) and not isinstance(v.get('loss'),bool):
       yield current,v['loss']
      else:
       for key,child in v.items():
        yield from loss_rows(child,key if re.fullmatch(r'\d{4}-\d{2}-\d{2}',str(key)) else current)
    for reserved_day,amount in loss_rows(res):
-    if reserved_day==day:reserved_loss+=max(0,amount)
+    if reserved_day==day:reserved_loss+=max(0,float(amount))
    cost=u.get('cost')
    if type(cost) not in (int,float) or cost<=0 or reserved_loss < max(0,cost-(p-p//100-210)):continue
   y=dict(x);y['regular_discount']=False
