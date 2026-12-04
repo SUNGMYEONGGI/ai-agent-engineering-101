@@ -279,11 +279,17 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None, stock_by_tur
         args = dict(text=resolve_previous_pack(sentence, history), claimed_from="테스트-0000", context_id=sid, history=history, profile_fixture=profile,
                     catalog_path=str(cat), holds_path=str(root / "holds.json"), customers_path=str(root / "log.jsonl"),
                     wanted_path=str(root / "wanted.jsonl"), inventory_fixture={"units": inventory})
+        small_quote = sid in ("A-27", "A-28") and n == 2
+        if small_quote:
+            holds_before = json.loads((root / "holds.json").read_text())
+            signed_before = set(kit.signed)
         def call(request):
             kit.checkout_terms = request.pop("_checkout_terms", None)
             return {"ok": True, "result": handler.run(request, kit)}
 
         result = handle(call, args, [i for key, i in zip(keys, items) if key in available], items)["result"]
+        if small_quote and (set(kit.signed) != signed_before or json.loads((root / "holds.json").read_text()) != holds_before):
+            return "fail", "작은 포장 문의에서 선택 전 새 보류·서명 또는 기존 보류 갱신"
         if result.get("ok") is False:
             return "fail", f"{n}번째 응대 오류 {result.get('error')}"
         reply = result["reply"]
@@ -321,7 +327,7 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None, stock_by_tur
         if error:
             return "fail", f"{n}번째 응대: {error}. 답장: {reply[:125]}"
         history.extend([{"role": "user", "text": sentence},
-                        {"role": "assistant", "text": reply, "substitute": result.get("substitute")}])
+                        {"role": "assistant", "text": reply, "data": data, "substitute": result.get("substitute")}])
     return "pass", f"재고 {'변경' if stock_by_turn else '고정'} 후 실제 응대 {len(steps)}단계 확인"
 
 

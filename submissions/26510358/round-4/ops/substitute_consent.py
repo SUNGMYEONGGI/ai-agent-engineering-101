@@ -17,6 +17,11 @@ SINGLE_ACCEPT = re.compile(r"\s*(?:네|예|좋아요|좋습니다)[\s,.!]*(?:주
 GENERIC = {"상등급", "상품", "포장", "묶음", "단품", "소포장", "대용량", "등급", "국산", "단일품종", "kg", "ml"}
 
 
+def pack_request(text):
+    # "쌀 한 개 결제서" is purchase quantity; "한 팩만", "낱개" still specify a package.
+    return re.sub(r"\s+한\s*(?:개|팩)(?:으로|을)?(?=\s|[.!?]|$)", "", text)
+
+
 def varieties(word, phrase, family):
     tokens = {t for name in family for t in re.findall(r"[가-힣A-Za-z]{2,}", name.lower())}
     labels = {t for t in tokens - GENERIC - {word} if t in phrase.lower() and
@@ -48,6 +53,41 @@ def permitted(terms, sku, grade, price, expiry=None, warranty=None):
     return False
 
 
+def smaller_pack(text, last, shelf):
+    if not re.search(r"(?:더\s*)?작은\s*(?:포장|규격|팩)|더\s*적은\s*(?:양|용량)", text):
+        return None
+    rows = (last.get("data") or {}).get("checkouts") or []
+    if len(rows) != 1:
+        return None
+    old = rows[0].get("name") or ""
+    words = item_phrases(old, MISS_WORDS)
+    if len(words) != 1 or set(item_phrases(text, MISS_WORDS)) - words.keys():
+        return None
+    word = next(iter(words))
+
+    def amount(name):
+        # Compare a single labelled measure. Multi-packs and mixed units need a separate explicit selection.
+        sizes = list(SIZE.finditer(name))
+        if len(sizes) != 1 or re.search(r"[x×*]\s*\d", name, re.I):
+            return None
+        value, unit = sizes[0].groups()
+        if not value[0].isdigit():
+            return None
+        factor, unit = {"kg": (1000, "g"), "l": (1000, "ml")}.get(unit.lower(), (1, unit.lower()))
+        return float(value) * factor, unit
+
+    before = amount(old)
+    if not before:
+        return None
+    matches = []
+    for row in shelf:
+        name = row.get("name") or ""
+        size = amount(name)
+        if word in name and size and size[1] == before[1] and size[0] < before[0]:
+            matches.append(row)
+    return word, matches
+
+
 def inquiry(text, names, shelf):
     words = item_phrases(text, MISS_WORDS)
     if len(words) != 1 or (not NO_ALTERNATIVE.search(text) and re.search(r"대체품.{0,15}(?:괜찮|좋|주세요|가능)", text)):
@@ -63,8 +103,7 @@ def inquiry(text, names, shelf):
         grade = m[1].upper()
         grades.update("ABC"[:"ABC".index(grade)+1] if text[m.end():].lstrip().startswith("이상") else
                       "ABC"["ABC".index(grade):] if text[m.end():].lstrip().startswith("이하") else [grade])
-    # "쌀 한 개 결제서" is purchase quantity; "한 팩만", "낱개" still specify a package.
-    phrase = re.sub(r"\s+한\s*(?:개|팩)(?:으로|을)?(?=\s|[.!?]|$)", "", phrase)
+    phrase = pack_request(phrase)
     sizes = list(SIZE.finditer(phrase))
     if not (labels or grades or sizes):
         return None
@@ -97,11 +136,43 @@ def handle(call, args, shelf, forecast):
             result["substitute"] = offer
         return {"ok": True, "result": result}
 
+    def quoted_offer(reply, word, intro, allowed):
+        for match in QUOTE.finditer(reply):
+            name, grade, price = match["name"], match["grade"], int(match["price"])
+            sku = by_name.get((name, grade))
+            if not sku or word not in name or not allowed(sku, grade, price):
+                continue
+            expiry_minute = None
+            if match["expiry"] != "표시 없음":
+                expiry = datetime.strptime(match["expiry"], "%Y-%m-%d %H:%M KST").replace(tzinfo=timezone(timedelta(hours=9)))
+                expiry_minute = int(expiry.timestamp()) // 60
+            offer = dict(word=word, name=name, sku=sku, grade=grade, price=price,
+                         expiry_minute=expiry_minute, warranty=int(match["warranty"]))
+            return message(f"{intro}보유 등급: {grade}. 대체 상품: {match[0]}\n"
+                           "이 상품을 원하시면 선택해 주세요. 선택 전에는 예약하지 않습니다.", offer)
+        return None
+
+    smaller = smaller_pack(text, history[-1], shelf) if history else None
+    if smaller:
+        word, candidates = smaller
+        if candidates:
+            choices = {(row["sku"], row["grade"]) for row in candidates}
+            products = ". ".join(dict.fromkeys(row["name"] for row in candidates))
+            out = invoke(f"{products}. 실제 가격과 소비기한을 알려 주세요." + QUOTE_ONLY, [])
+            if not out.get("ok") or (out.get("result") or {}).get("ok") is False:
+                return message(f"{word}의 더 작은 포장은 실재고를 확인하지 못했습니다. 다시 문의해 주세요.")
+            offer = quoted_offer((out.get("result") or {}).get("reply", ""), word, "더 작은 포장이 있습니다. ",
+                                 lambda sku, grade, price: (sku, grade) in choices)
+            if offer:
+                return offer
+        return message(f"{word}의 더 작은 포장은 현재 없습니다.")
+
     if prior and not re.search(r"지난번|원래|처음에|다시\s*들어", text):
         item_words = item_phrases(text, MISS_WORDS)
         accepts_single = SINGLE_ACCEPT.fullmatch(text)
         references = REFERENCE.search(text) or prior["name"] in text or accepts_single
-        same_pack = SIZE.search(text) and pack_fits(text, prior["name"])
+        fits_offer = pack_fits(pack_request(text), prior["name"])
+        same_pack = SIZE.search(text) and fits_offer
         grades = {m[1].upper() for m in GRADE.finditer(text)}
         amounts = [int(v.replace(",", "")) for v in re.findall(r"(\d[\d,]*)\s*(?:credits?|크레딧|원)", text, re.I)]
         named = varieties(prior["word"], text, [n for n in names.values() if prior["word"] in n])
@@ -110,7 +181,7 @@ def handle(call, args, shelf, forecast):
             if not item_words or set(item_words) == {prior["word"]} and references:
                 return message("알겠습니다. 제안한 대체 상품은 예약하지 않았습니다.")
         elif same_variety and (not item_words or set(item_words) == {prior["word"]}) and (references or same_pack):
-            if ((ACCEPT.search(text) or accepts_single) and pack_fits(text, prior["name"]) and (not grades or grades == {prior["grade"]})
+            if ((ACCEPT.search(text) or accepts_single) and fits_offer and (not grades or grades == {prior["grade"]})
                     and (not amounts or min(amounts) >= prior["price"])
                     and not re.search(r"먼저|보내지|하지\s*마|생각|고민|다시\s*들어|지난번", text)):
                 terms = [(prior["sku"], prior["grade"], prior["price"], prior["expiry_minute"], prior["warranty"])]
@@ -148,18 +219,10 @@ def handle(call, args, shelf, forecast):
         if terms and not has_checkout and result.get("ok") is not False:
             return direct
         return message(f"{wanted}: 요청하신 조건으로 판매할 수 있는 재고가 없습니다.")
-    for match in QUOTE.finditer((direct.get("result") or {}).get("reply", "")):
-        name, grade, price = match["name"], match["grade"], int(match["price"])
-        sku = by_name.get((name, grade))
-        if sku and word in name and not permitted(terms, sku, grade, price):
-            expiry_minute = None
-            if match["expiry"] != "표시 없음":
-                expiry = datetime.strptime(match["expiry"], "%Y-%m-%d %H:%M KST").replace(tzinfo=timezone(timedelta(hours=9)))
-                expiry_minute = int(expiry.timestamp()) // 60
-            offer = dict(word=word, name=name, sku=sku, grade=grade, price=price,
-                         expiry_minute=expiry_minute, warranty=int(match["warranty"]))
-            return message(f"{wanted}: 요청 조건에 맞는 재고가 없습니다.\n보유 등급: {grade}. 대체 상품: {match[0]}\n"
-                           "이 상품을 원하시면 선택해 주세요. 선택 전에는 예약하지 않습니다.", offer)
+    offer = quoted_offer(result.get("reply", ""), word, f"{wanted}: 요청 조건에 맞는 재고가 없습니다.\n",
+                         lambda sku, grade, price: not permitted(terms, sku, grade, price))
+    if offer:
+        return offer
     return message(f"{wanted}: 요청하신 조건으로 판매할 수 있는 재고가 없습니다.")
 
 

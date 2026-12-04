@@ -48,3 +48,9 @@ class SubstituteConsentTest(unittest.TestCase):
             with self.subTest(text=followup):
                 holds = self.replay(["rice2", "namedRice", "eggB"], [first, (followup, expected, [])], [["rice2", "eggB"]]*2)
                 self.assertEqual(holds, {"u-" + key for key in expected})
+
+    def test_smaller_pack_inquiry_preserves_existing_hold_until_selection(self):
+        for sid in ("A-27", "A-28"):
+            with self.subTest(sid=sid), tempfile.TemporaryDirectory() as d, chdir(d):
+                status, detail = scenarios.run_case(self.handler, sid)
+                self.assertEqual(status, "pass", detail)
