@@ -640,7 +640,7 @@ def price_targets(now, ledger, catalog_items):
         floor = int(_handler_floor(max(costs)) * 1.03)
         med12 = statistics.median(amounts)
         if x["sku"] in upl:      # leaders sell at 1.00-1.10x median; never above 1.08x
-            target, why = max(target, int(med12 * UPLIFT_SELL)), "저폐기 인기상품: 매입 상한 1.03 → 판매 중간가×1.05"
+            target, why = max(target, int(med12 * UPLIFT_SELL)), f"저폐기 인기상품: 매입 상한 1.03 → 판매 중간가×{UPLIFT_SELL:.2f}"
         if target < floor:
             if floor > med12 * (1.08 if x["sku"] in upl else 1):      # bought dearer than the market sells it: raising will not sell
                 out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
@@ -1037,7 +1037,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
 
 
 UPLIFT = 1.03        # 12-04 owner: buy cap for low-waste best sellers (was 0.98); kill switch: set to 0.98
-UPLIFT_SELL = 1.05   # their sell target, so a unit bought at the 1.03 cap still clears the handler floor
+UPLIFT_SELL = 1.00   # 12-04 16:40 owner: sell at market median (1.05 put rice 9% over the top shop); was 1.05
 FRESH = ('계란', '달걀', '채소', '야채', '생선', '과일', '김치', '두부', '우유', '버섯', '나물', '부추', '감귤', '사과',
          '배추', '상추', '오이', '토마토', '고등어', '갈치', '취나물', '고기', '육', '회')
 
