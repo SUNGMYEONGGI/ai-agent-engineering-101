@@ -100,10 +100,23 @@ def market_clock(fresh=30):
         return None, {}
 
 
+def restock_row(rows, sku):
+    """The harness restock row pay_guard reads first for this SKU (by sku, else by item == sku)."""
+    hits = [r for r in rows if r.get("sku") == sku or r.get("item") == sku]
+    return hits[0] if len(hits) == 1 else None
+
+
+def buy_args(row, sku):
+    """The exact pay_guard arguments the harness row allows: qty = target - held (max 3), no price_caps (pay_guard
+    then uses the row's verified caps). 12-04: 48 of 89 buys in 24 h asked qty 2 for a target of 1 (restock_verdict)
+    and 10 more passed partial caps the agent made up (no_verified_grade_price / lot_margin)."""
+    return {"mode": "buy", "sku": sku, "item": sku, "qty": max(0, min(3, row["target_held"] - row["held_now"]))}
+
+
 def window_candidates(root, clock, now):
     """Suggest only shortages with grade-price evidence, excluding lots already tried in this window."""
     start = hermes_loop.supply_start(clock, now)
-    if not start or not 0 <= now - start <= 240:
+    if not start or not 0 <= now - start <= WINDOW_LATE:
         return []
     try:
         rows = json.loads((root / "harness_check.json").read_text())["restock"]
@@ -118,7 +131,7 @@ def window_candidates(root, clock, now):
             continue
         if "중지" in str(row.get("verdict")) or not (row.get("median_b") or row.get("price_caps")):
             continue
-        picks.append(f"{sku} {row.get('name') or ''} (보유 {held}, 목표 {target})")
+        picks.append(f"{str(row.get('name') or '')[:16]} → pay_guard {json.dumps(buy_args(row, sku), ensure_ascii=False)}")
         tried.add(sku)
     return picks[:3]
 
@@ -129,12 +142,48 @@ def clock_note(body):
     messages = body.get("messages") or []
     if not c.get("open_now") or not messages or messages[0].get("role") != "system":
         return body
-    picks = window_candidates(ROOT, c, time.time())
-    note = ("이번 공급창 매입 검토 후보 " + " / ".join(picks) +
-            ". 최신 재고와 pay_guard 한도·마진을 확인. 거절한 후보는 건너뛰고 429만 창 안에서 재시도."
+    now = time.time()
+    picks = window_candidates(ROOT, c, now)
+    start = hermes_loop.supply_start(c, now) or now
+    note = (f"공급창 열린 지 {int(now - start)}초, 약 {max(0, WINDOW_LATE - int(now - start))}초 뒤 닫힘. 지금 바로 이 순서로 "
+            "인자 그대로(price_caps 넣지 말 것) " + " / ".join(picks) +
+            ". status·재고 확인 없이 먼저 호출. 거절한 후보는 건너뛰고 429만 창 안에서 재시도."
             if picks else "이번 공급창에 새로 검토할 검증된 부족분이 없습니다. 매입 호출을 반복하지 말고 다음 고객·진열 작업을 진행하세요.")
     first = dict(messages[0], content=messages[0]["content"] + "\n\nMARKET CLOCK: " + note)
     return dict(body, messages=[first, *messages[1:]])
+
+
+WINDOW_LATE = 170       # 12-04: the window stays open ~180 s; all 22 of our 429s in 24 h came 182-257 s after it opened
+
+
+def clamp_buy(out):
+    """12-04 10:40 owner: a pay_guard buy goes out with the quantity the harness row allows and without agent-made
+    price caps. Only narrows the call (qty down, caps removed); the tool's own checks still decide."""
+    mv = move_of(out)
+    args = (mv or {}).get("args") or {}
+    if not mv or mv.get("action") != "pay_guard" or args.get("mode") != "buy" or not isinstance(args.get("sku"), str):
+        return out
+    try:
+        rows = json.loads((ROOT / "harness_check.json").read_text(encoding="utf-8"))["restock"]
+    except (KeyError, OSError, ValueError):
+        return out
+    row = restock_row(rows, args["sku"])
+    if not row or type(row.get("target_held")) is not int or type(row.get("held_now")) is not int:
+        return out
+    allowed = buy_args(row, args["sku"])["qty"]
+    new = dict(args)
+    if allowed >= 1 and type(args.get("qty")) is int and args["qty"] > allowed:
+        new["qty"] = allowed
+    if "price_caps" in new and row.get("price_caps"):
+        new.pop("price_caps")
+        new.pop("price", None)
+    if new == args:
+        return out
+    hermes_loop.log(ROOT, {"kind": "buy_clamp", "sku": args["sku"], "from": {k: args.get(k) for k in ("qty", "price_caps")},
+                           "to": {k: new.get(k) for k in ("qty", "price_caps")}})
+    body = json.loads(out)
+    body["choices"][0]["message"]["content"] = json.dumps(dict(mv, args=new), ensure_ascii=False)
+    return json.dumps(body).encode()
 
 
 def bend_sleep(out):
@@ -741,6 +790,11 @@ class Handler(BaseHTTPRequestHandler):
                     pass
         if move_action(out) == "sleep":
             out = bend_sleep(out)
+        if move_action(out) == "pay_guard":
+            try:
+                out = clamp_buy(out)
+            except Exception as e:
+                print(f"[shim] clamp_buy: {type(e).__name__}: {e}", flush=True)
         with self._wlock:
             beat.set()
             self.wfile.write(out)                              # status 200 was already sent; an error body makes the kit retry

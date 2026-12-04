@@ -319,7 +319,7 @@ FRESH = ("계란", "두부", "취나물", "시금치", "김치", "우유", "콩�
 
 MISS_WORDS = KEYS + ["세제", "휴지", "라면", "원두", "귤", "감귤", "부추", "쌈채소", "가자미", "요거트", "된장", "현미", "치약", "샴푸"]
 NONE_SAID = ("없습니다", "재고 없음", "재고가 없", "조건에 맞는 재고", "준비되지", "없어요")
-STAPLE_N = 6
+STAPLE_N = 10     # 12-04 10:30: 6 -> 10, leaders hold 13 of the top 15
 
 
 def shim_off(now):
@@ -829,8 +829,12 @@ def restock(now, ledger, catalog):
                       "held_now": h, "target_held": goal, "ask_demand": min(goal, 3), "missed": True,
                       "verdict": f"손님 {nb}명이 찾았는데 없었음('{k}') → 목표 보유 {goal}개, 다음 공급창에 가장 먼저 매입 "
                                  f"(규격 일치, 시장 24h {sales}건 팔린 SKU)"})
+    gone24 = Counter(s for e in ledger if e.get("kind") == "expire" and now - e["ts"] <= 86400
+                     for s in (e.get("data") or {}).get("skus") or [])
     for sku, nm, n in staples(now, ledger):
-        if sku in fskus or sku not in ours:     # 12-01 14:40: only best sellers WE have sold in 48 h
+        # 12-01 14:40: only best sellers WE have sold in 48 h. 12-04 10:30 owner (copy the leaders: ddolcom holds 13 of
+        # the top 15, we 4): a best seller the market rarely lets expire (<= 10% of its settles) is kept at 1 unit too.
+        if sku in fskus or (sku not in ours and not (n >= 100 and gone24[sku] <= 0.1 * n)):
             continue
         h = mine.get(sku, 0)
         goal = 5 if n >= 200 else 4 if n >= 100 else 3
@@ -839,6 +843,8 @@ def restock(now, ledger, catalog):
             goal = max(1, d["target"]) if d["net_margin"] > 0 else 0
         if hours_left is not None and hours_left <= 36:      # close taper: inventory left at the close scores 0
             goal = 0 if hours_left <= 12 else min(goal, 2)
+        if sku not in ours:      # 12-04: a best seller we have not sold yet starts at one unit
+            goal = min(goal, 1)
         fskus.add(sku)
         if h >= goal:
             continue
@@ -866,6 +872,26 @@ def restock(now, ledger, catalog):
                       "ask_demand": min(goal, 3), "median_b": d["median_b"], "our_sold_24h": d["ours_24h"],
                       "forum_unmet_6h": d["forum_unmet_6h"], "demand": d["why"],
                       "verdict": f"수요 예측 매입 → 목표 보유 {goal}개 (보유 {h}개){' · 새 품목 1개 시험' if new else ''}: {d['why']}"})
+    # 12-04 10:30 owner (copy the leaders' repeat buying: ddolcom 50 %, lee-sungsoo 41 %, us 0): what our returning
+    # buyers bought before stays on the shelf, 1 unit each, so a regular who comes back finds it. Price evidence and
+    # margin stay pay_guard's checks (attach_grade_prices marks a SKU without settlements '매입 중지').
+    try:
+        prof = json.loads((R / "buyer_profiles.json").read_text(encoding="utf-8")).get("buyers") or {}
+    except (OSError, ValueError):
+        prof = {}
+    regular = Counter(sku for b in prof.values() if isinstance(b, dict) and b.get("tier") in ("regular", "returning", "at_risk")
+                      for sku in set(b.get("skus") or []))
+    for sku, nb in regular.most_common(6):
+        if nb < 2 or sku in fskus or gone24[sku] or (dem.get(sku) or {}).get("net_margin", 1) <= 0:
+            continue
+        goal = 1 if hours_left is None or hours_left > 12 else 0
+        h = mine.get(sku, 0)
+        fskus.add(sku)
+        if h >= goal:
+            continue
+        front.append({"item": sku, "sku": sku, "name": product_names.get(sku, "")[:60], "held_now": h, "target_held": goal,
+                      "ask_demand": goal, "regulars": nb,
+                      "verdict": f"단골 재구매 진열 → 목표 보유 {goal}개: 다시 온 손님 {nb}명이 산 상품 (보유 {h}개)"})
     rows += front
     for k, n in asks.most_common(8):
         p = int(statistics.median(price[k])) if price.get(k) else None
@@ -885,6 +911,11 @@ def restock(now, ledger, catalog):
                          "held_now": sku_held, "our_sold_24h": ours_sold[k], "target_held": demand, "ask_demand": demand,
                          "verdict": f"문의 수요 매입 → 목표 보유 {demand}개: 손님이 우리에게 직접 이 규격을 {matched}명 물었는데 보유 {sku_held}개 "
                                     f"(폐기 이력이 있어도 하루 문의의 1/8만큼, 최대 3개)"})
+            continue
+        # 12-04 10:30 owner: a SKU row (staple / missed / demand) that already targets this product wins. pay_guard
+        # matches a sku-less row by name ('쌀' in '독도사랑 새청무 쌀 5kg') and refused on its '중지': 48 restock_verdict
+        # refusals in 24 h, rice and 취나물 at 0 while three problems said "buy them".
+        if ksku in fskus or any(k in str(r.get("name", "")) for r in front):
             continue
         if not ksku or any(specifies_pack(phrase) for phrase in requests.values()):
             verdict = f"규격별 문의 확인 대기: 직접 문의 {len(requests)}명 중 가장 많이 일치한 SKU {matched}명 · 품목 단위 매입 중지"
