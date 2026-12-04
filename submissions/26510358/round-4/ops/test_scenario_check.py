@@ -18,11 +18,11 @@ class ScenarioEvidenceTest(unittest.TestCase):
             (root / "logs").mkdir()
             (root / "tools/pay_guard").mkdir(parents=True)
             (root / "tools/pay_guard/forge.json").write_text(json.dumps({"forged_at": now - 60}))
-            def step(age, sku, code, **fields):
+            def step(age, sku, code, qty=1, **fields):
                 result = {"ok": False, "error": code, **fields}
-                return json.dumps({"ts": now - age, "action": "pay_guard", "args": {"mode": "buy", "sku": sku},
+                return json.dumps({"ts": now - age, "action": "pay_guard", "args": {"mode": "buy", "sku": sku, "qty": qty},
                                    "observation": json.dumps({"ok": True, "result": result})})
-            data = dict(expected_net=1200, goods_cost=1100, storage=80, network_fee=50, shortfall=30)
+            data = dict(expected_net=1200, goods_cost=1100, storage=80, network_fee=50, shortfall=30, grades=["C"])
             log = root / "logs/react.jsonl"
             log.write_text("\n".join([step(61, "old", "lot_margin"), step(6, "rice", "lot_margin", margin=data),
                                       step(2, "milk", "below_unit_floor"), step(1, "egg", "restock_verdict")]))
@@ -30,10 +30,19 @@ class ScenarioEvidenceTest(unittest.TestCase):
             self.assertEqual(result["n"], 1)
             self.assertEqual(result["metrics"]["refusals_by_sku"], {"rice": 1, "milk": 1})
             self.assertEqual(result["metrics"]["last_verified_quote"]["rice"]["shortfall"], 30)
+            self.assertEqual(result["metrics"]["last_verified_quote"]["rice"]["grades"], ["C"])
             log.write_text(step(6, "rice", "lot_margin", margin=data))
             self.assertEqual(sc.refused_quote_costs({"now": now})["status"], "pass")
             log.write_text(step(6, "rice", "lot_margin", margin=dict(data, shortfall=3)))
             self.assertEqual(sc.refused_quote_costs({"now": now})["n"], 1)
+            for grades, qty in (([], 1), (["C", "A"], 1), (["B"], 2), (["unknown"], 1)):
+                with self.subTest(grades=grades, qty=qty):
+                    log.write_text(step(6, "rice", "lot_margin", qty, margin=dict(data, grades=grades)))
+                    self.assertEqual(sc.refused_quote_costs({"now": now})["n"], 1)
+            log.write_text(step(6, "rice", "lot_margin", 2, margin=dict(data, grades=["A", "C"])))
+            self.assertEqual(sc.refused_quote_costs({"now": now})["status"], "pass")
+            log.write_text(step(6, "rice", "below_unit_floor", 2, margin=dict(data, goods_cost=1201, shortfall=1)))
+            self.assertEqual(sc.refused_quote_costs({"now": now})["status"], "pass")
 
     def test_posted_price_overage_compares_the_cited_grade(self):
         def result(grade):
