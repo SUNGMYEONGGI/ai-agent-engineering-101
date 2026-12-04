@@ -23,6 +23,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 R = Path(__file__).resolve().parent.parent
+DRY = "--dry" in sys.argv     # 12-04: dry run writes no side files (price_uplift.json)
 MARKET = "https://market.ourolabs.ai"
 SHOP_URL = "https://shop.hermes-market.shop"
 SHOP_NAME = "Hermes Shop"
@@ -581,6 +582,10 @@ def price_targets(now, ledger, catalog_items):
             slow_after = 43200
     except (OSError, ValueError, KeyError):
         pass
+    try:     # 12-04 owner: SKUs bought under the 1.03 cap (attach_grade_prices) sell at median x1.05
+        upl = json.loads((R / "ops" / "price_uplift.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        upl = {}
     out = []
     try:     # 12-02 16:50 change control: a target moves at most once an hour and by 2% or more (buyers saw re-quotes)
         prev = {(t["sku"], t["grade"]): t for t in json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8")).get("targets", [])
@@ -623,8 +628,11 @@ def price_targets(now, ledger, catalog_items):
         if ours6.get(x["sku"], 0) >= 2 and len(x["units"]) <= 1:
             target, why = int(target * 1.03), "6시간 2개+ 판매·재고 1개 이하 +3%"
         floor = int(_handler_floor(max(costs)) * 1.03)
+        med12 = statistics.median(amounts)
+        if x["sku"] in upl:      # leaders sell at 1.00-1.10x median; never above 1.08x
+            target, why = max(target, int(med12 * UPLIFT_SELL)), "저폐기 인기상품: 매입 상한 1.03 → 판매 중간가×1.05"
         if target < floor:
-            if floor > statistics.median(amounts):      # bought dearer than the market sells it: raising will not sell
+            if floor > med12 * (1.08 if x["sku"] in upl else 1):      # bought dearer than the market sells it: raising will not sell
                 out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
                             "target": None, "why": "원가가 시장 중간가보다 높음: 가격 유지, 이 등급 재매입 금지",
                             "market_12h": len(sold), "median": int(statistics.median(amounts)), "floor": floor})
@@ -995,8 +1003,25 @@ def restock(now, ledger, catalog):
     return sorted(rows, key=lambda r: r.get("price_pending", False))
 
 
+UPLIFT = 1.03        # 12-04 owner: buy cap for low-waste best sellers (was 0.98); kill switch: set to 0.98
+UPLIFT_SELL = 1.05   # their sell target, so a unit bought at the 1.03 cap still clears the handler floor
+FRESH = ('계란', '달걀', '채소', '야채', '생선', '과일', '김치', '두부', '우유', '버섯', '나물', '부추', '감귤', '사과',
+         '배추', '상추', '오이', '토마토', '고등어', '갈치', '취나물', '고기', '육', '회')
+
+
+def uplift_ok(r):
+    """Staple or regulars' row whose name carries no fresh-food word (shelf-stable tofu allowed)."""
+    if not (r.get("staple") or r.get("regulars")) or UPLIFT <= 0.98:
+        return False
+    nm = str(r.get("name", ""))
+    if "두부" in nm and ("상온" in nm or "멸균" in nm):
+        return True
+    return not any(w in nm for w in FRESH)
+
+
 def attach_grade_prices(rows, ledger, now):
     """Price each identified SKU from its own observed settlements before suggesting a buy."""
+    uplift = {}
     by = defaultdict(list)
     for e in ledger:
         d = e.get("data") or {}
@@ -1014,11 +1039,29 @@ def attach_grade_prices(rows, ledger, now):
         if b_prices:    # the existing pay_guard fallback is valid only with an observed B price
             for g, f in (("A", 0.98), ("B", 0.98), ("C", 0.8)):
                 caps.setdefault(g, int(r["median_b"] * f))
+        if b_prices and uplift_ok(r):
+            # 12-04 owner: low-waste best sellers / regulars' items get cap median x1.03 (leaders sell at 1.00-1.10x).
+            # pay_guard clamps a B unit to row median_b x0.98, so the observed median moves to median_b_obs here.
+            caps["B"] = int(r["median_b"] * UPLIFT)
+            caps["A"] = max(caps.get("A", 0), int(statistics.median(by[(sku, "A")]) * UPLIFT) if len(by[(sku, "A")]) >= 3
+                            else int(r["median_b"] * UPLIFT))
+            r["median_b_obs"] = r.pop("median_b")
+            r["uplift"] = UPLIFT
+            uplift[sku] = {"median_b": r["median_b_obs"], "cap_b": caps["B"], "at": int(now)}
         if caps:
             r["price_caps"] = caps
         else:
             r["price_pending"] = True
             r["verdict"] = "시세 대기: 이 SKU의 등급별 정산 가격 근거 부족. 매입 중지"
+    if not DRY:
+        try:     # price_targets reads this, also for units bought earlier under the uplift (kept 48 h)
+            path = R / "ops" / "price_uplift.json"
+            old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            keep = {k: v for k, v in old.items() if now - v.get("at", 0) <= 172800}
+            keep.update(uplift)
+            path.write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding="utf-8")
+        except (OSError, ValueError):
+            pass
 
 
 def demand_shortages(rows):
