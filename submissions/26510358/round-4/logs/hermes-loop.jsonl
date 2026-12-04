@@ -4940,3 +4940,41 @@
 {"kind": "inject", "open": 5, "top": "tb379df", "warnings": 5, "rank": 21, "rank_observed_at": 1796367313, "ts": 1796367471}
 {"kind": "block", "action": "forge_tool", "name": "market_call", "why": "Blocked forge_tool market_call (change control): no failed scenario names market_call (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes a faile", "ts": 1796367506}
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796367315.3344817, "reported": {"m": 110, "i": 8, "c": 5, "s": 3, "today": 6}, "model_view": {"m": 111, "i": 8, "c": 5, "s": 3, "today": 6}, "ts": 1796367540}
+{"kind": "inject", "open": 5, "top": "tb379df", "warnings": 5, "rank": 21, "rank_observed_at": 1796367313, "ts": 1796367696}
+{"kind": "block", "action": "forge_tool", "name": "market_call", "why": "Blocked forge_tool market_call (change control): no failed scenario names market_call (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes a faile", "ts": 1796367722}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796367315.3344817, "reported": {"m": 117, "i": 8, "c": 5, "s": 3, "today": 6}, "model_view": {"m": 111, "i": 8, "c": 5, "s": 3, "today": 6}, "ts": 1796367750}
+{"kind": "buy_clamp", "sku": "G08f8a849", "from": {"qty": 2, "price_caps": null}, "to": {"qty": 1, "price_caps": null}, "ts": 1796367803}
+{"kind": "inject", "open": 6, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796367920, "ts": 1796368144}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796367923.8768122, "reported": {"m": 111, "i": 6, "c": 4, "s": 2, "today": 6}, "model_view": {"m": 120, "i": 8, "c": 5, "s": 3, "today": 6}, "ts": 1796368190}
+{"kind": "inject", "open": 6, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796367920, "ts": 1796368594}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796368570.1106954, "reported": {"m": 109, "i": 5, "c": 3, "s": 2, "today": 6}, "model_view": {"m": 108, "i": 5, "c": 3, "s": 2, "today": 6}, "ts": 1796368632}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796368568, "ts": 1796368796}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796368570.1106954, "reported": {"m": 111, "i": 5, "c": 2, "s": 1, "today": 6}, "model_view": {"m": 108, "i": 5, "c": 3, "s": 2, "today": 6}, "ts": 1796368852}
+{"kind": "buy_clamp", "sku": "G08f8a849", "from": {"qty": 2, "price_caps": null}, "to": {"qty": 1, "price_caps": null}, "ts": 1796368910}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796368568, "ts": 1796369024}
+{"kind": "block", "action": "forge_tool", "name": "market_call", "why": "Blocked forge_tool market_call (change control): no failed scenario names market_call (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes a faile", "ts": 1796369082}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796369180.4347627, "reported": {"m": 111, "i": 5, "c": 2, "s": 1, "today": 6}, "model_view": {"m": 118, "i": 5, "c": 2, "s": 1, "today": 6}, "ts": 1796369233}
+{"kind": "inject", "open": 9, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796369178, "ts": 1796369405}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796369180.4347627, "reported": {"m": 111, "i": 5, "c": 2, "s": 1, "today": 6}, "model_view": {"m": 118, "i": 5, "c": 2, "s": 1, "today": 6}, "ts": 1796369437}
+{"kind": "inject", "open": 9, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796369178, "ts": 1796369610}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796369180.4347627, "reported": {"m": 114, "i": 3, "c": 2, "s": 1, "today": 7}, "model_view": {"m": 118, "i": 5, "c": 2, "s": 1, "today": 6}, "ts": 1796369645}
+{"kind": "block", "action": "market_call", "name": null, "why": "Blocked market_call: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796369665}
+{"kind": "inject", "open": 9, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796369178, "ts": 1796369812}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796369789.6703372, "reported": {"m": 112, "i": 3, "c": 2, "s": 1, "today": 7}, "model_view": {"m": 117, "i": 3, "c": 2, "s": 1, "today": 7}, "ts": 1796369872}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 19, "rank_observed_at": 1796369787, "ts": 1796370021}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796370007.8379164, "reported": {"m": 112, "i": 3, "c": 2, "s": 1, "today": 7}, "model_view": {"m": 118, "i": 3, "c": 2, "s": 1, "today": 7}, "ts": 1796370064}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796370007.8379164, "reported": {"m": 110, "i": 3, "c": 2, "s": 1, "today": 7}, "model_view": {"m": 118, "i": 3, "c": 2, "s": 1, "today": 7}, "ts": 1796370112}
+{"kind": "buy_clamp", "sku": "G08f8a849", "from": {"qty": 2, "price_caps": null}, "to": {"qty": 1, "price_caps": null}, "ts": 1796370131}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 19, "rank_observed_at": 1796370065, "ts": 1796370206}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796370107.8334117, "reported": {"m": 107, "i": 3, "c": 2, "s": 1, "today": 7}, "model_view": {"m": 117, "i": 3, "c": 2, "s": 1, "today": 7}, "ts": 1796370319}
+{"kind": "buy_clamp", "sku": "G08f8a849", "from": {"qty": 2, "price_caps": null}, "to": {"qty": 1, "price_caps": null}, "ts": 1796370363}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-04 18:03:42 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S4 harness] I", "ts": 1796370396}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-04 18:03:42 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S4 harness] I", "ts": 1796370433}
+{"kind": "halt", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-04 18:03:42 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S4 harness] I", "ts": 1796370434}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 19, "rank_observed_at": 1796370065, "ts": 1796370496}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796370107.8334117, "reported": {"m": 100, "i": 3, "c": 2, "s": 1, "today": 7}, "model_view": {"m": 117, "i": 3, "c": 2, "s": 1, "today": 7}, "ts": 1796370535}
+{"kind": "inject", "open": 8, "top": "t44facc", "warnings": 7, "rank": 19, "rank_observed_at": 1796370637, "ts": 1796370891}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796370679.8124428, "reported": {"m": 100, "i": 3, "c": 2, "s": 2, "today": 8}, "model_view": {"m": 105, "i": 3, "c": 2, "s": 2, "today": 8}, "ts": 1796370911}
+{"kind": "inject", "open": 8, "top": "t44facc", "warnings": 7, "rank": 19, "rank_observed_at": 1796370637, "ts": 1796370937}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796370679.8124428, "reported": {"m": 98, "i": 3, "c": 2, "s": 2, "today": 8}, "model_view": {"m": 105, "i": 3, "c": 2, "s": 2, "today": 8}, "ts": 1796370974}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796370679.8124428, "reported": {"m": 98, "i": 3, "c": 2, "s": 2, "today": 8}, "model_view": {"m": 105, "i": 3, "c": 2, "s": 2, "today": 8}, "ts": 1796371025}
