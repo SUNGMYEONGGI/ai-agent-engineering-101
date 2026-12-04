@@ -17,7 +17,7 @@ Signals (all public or ours):
 
 Model (newsvendor): demand over H is Poisson(lam), lam = H x our rate + regulars due in H, where
   our rate = 0.5 x our own 24 h rate + 0.5 x our share x market rate   (+ our share x unmet forum rate)
-  underage u = net margin per unit (median price - 1 % - 210 - unit cost)
+  underage u = estimated margin per unit at a verified grade cap, after retail fees, goods and the order's fees
   overage  o = unit cost x (0.005 x H + market daily expiry rate x H / 24)   (one extra unit carried one horizon)
   target   = smallest k with P(D <= k) >= u / (u + o), capped at CAP
 Forum extraction runs in a background thread (`claude -p`, Haiku) so the desk tick never waits on it; a rule
@@ -229,10 +229,61 @@ def talk_share(get):
     return sum(x.get("to") == SHOP_NAME for x in t) / len(t) if t else 0.0
 
 
-def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.0):
+def grade_caps(by_grade, uplift=None):
+    """Identical caps for forecasting and the buy row read by pay_guard."""
+    caps = {g: int(statistics.median(values) * 0.98) for g, values in by_grade.items()
+            if g in ("A", "B", "C") and len(values) >= 3}
+    if by_grade.get("B"):
+        b = int(statistics.median(by_grade["B"]))
+        for g, factor in (("A", 0.98), ("B", 0.98), ("C", 0.8)):
+            caps.setdefault(g, int(b * factor))
+        caps["B"] = int(b * (uplift or 0.98))  # includes pay_guard's B clamp when median_b is set
+        if uplift:
+            a = statistics.median(by_grade["A"]) if len(by_grade.get("A", [])) >= 3 else b
+            caps["A"] = max(caps["A"], int(a * uplift))
+    return caps
+
+
+def lot_margin(row, qty, cap):
+    receipt = cap - cap * row["market_fee_bps"] // 10000 - 210  # pay_guard sale proceeds
+    return qty * (receipt - row["unit_cost"]) - row["order_cost"]
+
+
+def expected_price(row, buy_cap, sell_factor=1.0):
+    target = int(row["market_price"] * sell_factor)
+    return min(buy_cap, target, row.get("listed_target") or target)
+
+
+def listed_targets(path, now):
+    try:
+        snapshot = json.loads(path.read_text(encoding="utf-8"))
+        stamp = time.mktime(time.strptime(snapshot["at"], "%Y-%m-%d %H:%M"))
+        if 0 <= now - stamp <= 3600:
+            return {(t["sku"], t["grade"]): t["target"] for t in snapshot["targets"]
+                    if type(t.get("target")) is int and t["target"] > 0}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return {}
+
+
+def stock_plan(row, cap):
+    """Use a shared fee only when forecast demand independently supports that many units."""
+    for qty in (3, 2, 1):  # maximum pay_guard order is three units
+        margin = lot_margin(row, qty, cap) / qty
+        ratio = margin / (margin + row["overage_cost"]) if margin > 0 else 0
+        target = poisson_quantile(row["lam"], ratio) if ratio else 0
+        if target >= qty or qty == 1:
+            return {"target": target, "net_margin": round(margin, 2), "critical_ratio": round(ratio, 2),
+                    "single_unit_margin": lot_margin(row, 1, cap), "expected_sale_price": cap, "order_qty": qty}
+
+
+def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.0, market_fee_bps=100, network_fee=420,
+            sale_targets=None):
     names = {x["sku"]: str(x.get("name", "")) for x in (catalog or []) if x.get("sku")}
     mkt24, mkt6, ours24, ours6 = Counter(), Counter(), Counter(), Counter()
-    price, price_b, cost = defaultdict(list), defaultdict(list), defaultdict(list)
+    prices = defaultdict(lambda: defaultdict(list))
+    recent_prices = defaultdict(list)  # price_targets takes the SKU/grade median in 12 h with at least five sales
+    cost, own_storage = defaultdict(list), []
     supplied, expired = Counter(), Counter()
     buys = defaultdict(list)          # (buyer, sku) -> settle times, any shop: the market's repeat gap
     for e in ledger:
@@ -242,19 +293,24 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
             names.setdefault(sku, str(d.get("name") or ""))
             if d.get("buyer"):
                 buys[(d["buyer"], sku)].append(e["ts"])
-            if age > 86400:
+            if not 0 <= age <= 86400 or d["amount"] <= 0:
                 continue
             mkt24[sku] += 1
             mkt6[sku] += age <= 21600
-            price[sku].append(d["amount"])
-            if d.get("grade") == "B":
-                price_b[sku].append(d["amount"])
+            if d.get("grade") in ("A", "B", "C"):
+                prices[sku][d["grade"]].append(d["amount"])
+                if age <= 43200:
+                    recent_prices[(sku, d["grade"])].append(d["amount"])
             if d.get("shop") == SHOP_URL:
                 ours24[sku] += 1
                 ours6[sku] += age <= 21600
-        elif e.get("kind") == "supply" and d.get("sku") and d.get("qty") and age <= 86400:
+        elif (e.get("kind") == "supply" and d.get("sku") and 0 <= age <= 86400
+              and type(d.get("qty")) is int and d["qty"] > 0 and type(d.get("total")) is int and d["total"] > 0):
             supplied[d["sku"]] += d["qty"]
-            cost[d["sku"]].append((d["total"] - (d.get("storage") or 0)) / d["qty"])
+            # The public receipt's total is goods alone. Storage is the buying shop's separate charge for this order.
+            cost[d["sku"]].append(d["total"] / d["qty"])
+            if d.get("shop") in (SHOP_URL, SHOP_NAME) and type(d.get("storage")) is int and d["storage"] >= 0:
+                own_storage.append(d["storage"])
         elif e.get("kind") == "expire" and age <= 86400:
             for s in d.get("skus") or []:
                 expired[s] += 1
@@ -263,6 +319,7 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
     sale_share = sum(ours24.values()) / max(1, sum(mkt24.values()))
     share = max(sale_share, visit_share)
     H = horizon(now, ledger)
+    storage = math.ceil(statistics.median(own_storage)) if own_storage else 0
 
     # Reattach the per-item outcome to its original pack terms before attributing it to a SKU.
     from pack_demand import item_phrases, pack_fits
@@ -316,27 +373,32 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
         bought_f = len(forum[sku]["bought"])
         rate = 0.5 * orate + 0.5 * share * mrate + share * unmet / FORUM_H
         lam = rate * H + due[sku]
-        p_list = price_b[sku] or price[sku]
-        if not p_list or not cost.get(sku):
+        by_grade = prices[sku]
+        caps = grade_caps(by_grade)
+        if not caps or not cost.get(sku):
             continue
-        p, c = statistics.median(p_list), statistics.median(cost[sku])
-        u = p - p // 100 - 210 - c
+        grade = "B" if by_grade.get("B") else min(caps, key=caps.get)
+        p, c = statistics.median(by_grade[grade]), math.ceil(statistics.median(cost[sku]))
+        recent = recent_prices[(sku, grade)]
+        market_price = int(statistics.median(recent) if len(recent) >= 5 else p)
         exp_rate = min(1.0, expired[sku] / supplied[sku]) if supplied[sku] else 0.0
         o = c * (STORAGE_H * H + exp_rate * H / 24)     # carrying one extra unit one horizon; expiry rate is per day
-        q = u / (u + o) if u > 0 else 0.0
-        target = poisson_quantile(lam, q) if u > 0 else 0
-        rows.append({"sku": sku, "name": names.get(sku, "")[:60], "target": target, "lam": round(lam, 2),
-                     "rate_h": round(rate, 3), "market_24h": n_m, "ours_24h": n_o, "forum_unmet_6h": unmet,
-                     "forum_bought_6h": bought_f, "regulars_due": round(due[sku], 2), "median_price": int(p),
-                     "median_b": int(statistics.median(price_b[sku])) if price_b[sku] else None,
-                     "unit_cost": int(c), "net_margin": int(u), "expiry_rate": round(exp_rate, 2),
-                     "critical_ratio": round(q, 2),
-                     "why": f"H {H:.1f}h 동안 예상 수요 {lam:.1f}개(시장 {n_m}/24h x 우리 점유 {share:.1%}, 우리 {n_o}/24h, "
-                            f"포럼 못 산 손님 {unmet}명, 단골 재구매 {due[sku]:.1f}) · 개당 이윤 {int(u)} vs 과잉비용 {int(o)} "
-                            f"→ 임계비 {q:.2f} → {target}개"})
+        row = {"sku": sku, "name": names.get(sku, "")[:60], "lam": round(lam, 2),
+               "rate_h": round(rate, 3), "market_24h": n_m, "ours_24h": n_o, "forum_unmet_6h": unmet,
+               "forum_bought_6h": bought_f, "regulars_due": round(due[sku], 2), "median_price": int(p),
+               "median_b": int(p) if grade == "B" else None, "forecast_grade": grade, "unit_cost": c,
+               "market_price": market_price, "listed_target": (sale_targets or {}).get((sku, grade)),
+               "sale_cap": caps[grade], "expiry_rate": round(exp_rate, 2), "overage_cost": o,
+               "market_fee_bps": market_fee_bps, "order_cost": network_fee + storage}
+        row.update(stock_plan(row, expected_price(row, caps[grade])))
+        row["why"] = (f"H {H:.1f}h 동안 예상 수요 {lam:.1f}개(시장 {n_m}/24h x 우리 점유 {share:.1%}, 우리 {n_o}/24h, "
+                      f"포럼 못 산 손님 {unmet}명, 단골 재구매 {due[sku]:.1f}) · {grade}등급 {row['order_qty']}개 주문 시 "
+                      f"개당 예상 이윤 {row['net_margin']} vs 과잉비용 {int(o)} → 목표 {row['target']}개")
+        rows.append(row)
     rows.sort(key=lambda r: -r["lam"] * max(0, r["net_margin"]))
     src = Counter(r.get("src") for r in cache.values() if now - float(r.get("ts") or 0) <= FORUM_H * 3600)
     return {"at": time.strftime("%F %H:%M", time.localtime(now)), "horizon_h": round(H, 2), "our_share": round(share, 4), "sale_share": round(sale_share, 4), "visit_share": round(visit_share, 4),
+            "network_fee": network_fee, "estimated_storage_per_order": storage, "own_storage_samples": len(own_storage),
             "forum_posts_6h": dict(src), "rows": rows}
 
 
@@ -351,7 +413,10 @@ def write(now=None, ledger=None, catalog=None, get=None):
         profiles = json.loads((R / "buyer_profiles.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         profiles = {}
-    out = compute(now, ledger, catalog, profiles, visit_share=talk_share(get))
+    chain = get("/api/chain")
+    out = compute(now, ledger, catalog, profiles, visit_share=talk_share(get),
+                  market_fee_bps=int(chain["market_fee_bps"]), network_fee=int(chain["network_fee_credits"]),
+                  sale_targets=listed_targets(R / "ops" / "price_targets.json", now))
     tmp = OUT.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(OUT)

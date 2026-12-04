@@ -1,5 +1,7 @@
 """python ops/test_demand_signal.py — no network, no model."""
+import json
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -38,6 +40,47 @@ def test_no_margin_no_stock():
     ledger = [settle("A", "other", h / 10, amount=3000) for h in range(100)] + [supply("A", 1, total=3000)]
     out = ds.compute(NOW, ledger, cache={}, visit_share=0.5)
     assert out["rows"][0]["target"] == 0
+
+
+def test_receipt_goods_grade_cap_and_own_order_charges():
+    ledger = [settle("A", "other", 1, amount=2901) for _ in range(100)]
+    other = supply("A", 1, total=5126, qty=2)
+    other["data"]["storage"] = 1250
+    own = supply("X", 2, shop=ds.SHOP_NAME)
+    own["data"]["storage"] = 35
+    row = ds.compute(NOW, ledger + [other, own], cache={}, visit_share=0.5)["rows"][0]
+    cap = int(2901 * 0.98)
+    assert row["unit_cost"] == 2563, row
+    assert row["single_unit_margin"] == cap - cap // 100 - 210 - 2563 - 420 - 35, row
+    assert row["target"] == 0, row
+
+
+def test_a_viable_bundle_pays_one_network_fee_and_uses_the_chain_rate():
+    # Marginal value is 160 per unit; fee 420 makes the three-unit lot viable.
+    ledger = [settle("A", OURS, 1, amount=2000) for _ in range(100)] + [supply("A", 1, total=1551)]
+    row = ds.compute(NOW, ledger, cache={}, market_fee_bps=200, network_fee=420)["rows"][0]
+    assert row["single_unit_margin"] == -260, row
+    assert row["net_margin"] == 20 and row["target"] >= 3, row
+
+
+def test_grade_evidence_does_not_pool_an_unverified_a_or_ignore_a_priced_c():
+    ledger = [settle("A", "other", 1, grade="A", amount=30000)] * 2
+    ledger += [settle("A", "other", 1, grade="C", amount=1200)] * 3
+    ledger += [supply("A", 1, total=1000)]
+    row = ds.compute(NOW, ledger, cache={})["rows"][0]
+    assert row["single_unit_margin"] == 1176 - 11 - 210 - 1000 - 420, row
+
+
+def test_recent_listed_target_limits_the_estimate_for_its_own_grade_only():
+    ledger = [settle("A", OURS, 1) for _ in range(20)] + [supply("A", 1)]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "targets.json"
+        path.write_text(json.dumps({"at": time.strftime("%F %H:%M", time.localtime(NOW)), "targets": [
+            {"sku": "A", "grade": "B", "target": 3200}, {"sku": "A", "grade": "A", "target": 7000}]}))
+        targets = ds.listed_targets(path, NOW)
+        assert not ds.listed_targets(path, NOW + 3700)
+    row = ds.compute(NOW, ledger, cache={}, sale_targets=targets)["rows"][0]
+    assert row["expected_sale_price"] == 3200 and row["target"] == 0, row
 
 
 def test_visit_share_uncensors_sales():
