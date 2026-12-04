@@ -320,6 +320,8 @@ FIXTURES = {
     "B-18": ("12-02 최근 24시간 복수 결제서·공식 household buy", "두 상품 결제서를 요청하면 먼저 살 품목을 선택하는 방법 안내"),
     "B-19": ("공식 household buy 및 12-02 재발행 대화", "복수 견적 뒤 선택한 계란 한 장을 손님이 쓰는 최상위 결제서로 제공"),
     "F-2": ("우리 12-02 13:15", "재문의에 이전 상품·가격 유지"),
+    "F-9": ("12-04 품절 손님 재문의", "5kg 품절 때 2kg 결제서 금지, 5kg 입고 후 같은 대화 재문의에 해당 결제서 한 장 발행"),
+    "F-10": ("12-04 재방문·다른 규격 오발행 재현", "같은 대화에서 '쌀 다시, 지난번 규격'이면 이전 요청 5kg를 이어받아 2kg 대신 5kg 한 장 발행"),
     "F-6": ("우리 11-30 15:42", "저장된 등급 하한 적용"),
     "F-7": ("우리 buyer_profiles", "이탈 위험 재방문 고객의 미해결 주문과 할인 적용"),
     "A-23": ("포럼 #75886·75895", "낱개 요청에 24팩 결제서 금지, 낱개 품절 안내"),
@@ -405,7 +407,7 @@ def replay_checks(now):
     out = []
     for c in REPLAY + [{"id": sid, "src": src, "why": why} for sid, (src, why) in FIXTURES.items()]:
         st, why, *evidence = rp.get(c["id"], ("skip", ""))
-        severity = 2 if c["id"] in {"A-28", "A-31"} else 3  # an explicitly refused package or item
+        severity = 2 if c["id"] in {"A-28", "A-31", "F-10"} else 3  # wrong package or item
         blocked_sale = (c["id"] == "B-19" and st == "fail" and evidence
                         and evidence[0].get("payable_selected_units") == 0)
         if blocked_sale:

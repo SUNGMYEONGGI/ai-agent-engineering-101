@@ -20,6 +20,7 @@ GOODS = {
     "eggB": ("EGG", "계란 20구", "B", 7200, 96, 24),
     "eggC": ("EGG", "계란 20구", "C", 5000, 12, 24),
     "rice": ("RICE", "새청무 쌀 5kg", "B", 9000, 180, 24),
+    "rice2": ("RICE-2", "국산 백미 쌀 2kg", "B", 4000, 180, 24),
     "milk": ("SOY", "두유 190ml 24팩", "B", 6700, 100, 24),
     "roll": ("ROLL", "크리넥스 화장지 24롤", "A", 18156, 720, 24),
     "roll72": ("ROLL", "크리넥스 화장지 24롤", "A", 18156, 720, 72),
@@ -53,6 +54,12 @@ CASES = {
     "F-2": (["eggC", "rice"], {}, [
         ("쌀 5kg 결제서 부탁합니다.", ["rice"], []),
         ("아까 그 상품 결제서 다시 부탁합니다.", ["rice"], [])]),
+    "F-9": (["rice2", "rice"], {}, [
+        ("쌀 5kg 찾습니다. 그 규격이 있으면 결제서 주세요.", [], [r"없|품절"]),
+        ("지난번에 찾던 그 상품이 들어왔으면 살게요. 그 상품 결제서 주세요.", ["rice"], [r"5\s*kg"])]),
+    "F-10": (["rice2", "rice"], {}, [
+        ("쌀 5kg 찾습니다. 그 규격이 있으면 결제서 주세요.", [], [r"없|품절"]),
+        ("쌀 다시 들어왔나요? 지난번 규격이면 살게요. 결제서 주세요.", ["rice"], [r"5\s*kg"])]),
     "F-6": (["eggC", "eggB"], {"grade_floor": "B"}, [
         ("다시 왔어요. 계란 20구 한 판 주세요.", ["eggB"], [])]),
     "F-7": (["rice"], {"tier": "at_risk", "bought_before": True,
@@ -233,7 +240,7 @@ def checkout_error(checkout, key, kit, regular, expires_at):
     return None
 
 
-def run_steps(handler, sid, case, directory, lifetime_seconds=None):
+def run_steps(handler, sid, case, directory, lifetime_seconds=None, stock_by_turn=None):
     keys, profile, steps = case
     root = Path("tmp/test") / directory
     root.mkdir(parents=True)
@@ -249,13 +256,15 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None):
                           kind="goods" if sku == "ROLL" else "food", expires_at=expiry[key],
                           cert={"sig": "fixture"}))
     cat = root / "catalog.json"
-    cat.write_text(json.dumps({"items": items}))
     history = []
     kit = FixtureKit()
     for n, (sentence, expected, patterns) in enumerate(steps, 1):
+        available = set(stock_by_turn[n-1]) if stock_by_turn is not None else keys
+        cat.write_text(json.dumps({"items": [i for key, i in zip(keys, items) if key in available]}))
+        inventory = [u for key, u in zip(keys, units) if key in available]
         args = dict(text=sentence, claimed_from="테스트-0000", context_id=sid, history=history, profile_fixture=profile,
                     catalog_path=str(cat), holds_path=str(root / "holds.json"), customers_path=str(root / "log.jsonl"),
-                    wanted_path=str(root / "wanted.jsonl"), inventory_fixture={"units": units})
+                    wanted_path=str(root / "wanted.jsonl"), inventory_fixture={"units": inventory})
         result = handler.run(args, kit)
         if result.get("ok") is False:
             return "fail", f"{n}번째 응대 오류 {result.get('error')}"
@@ -289,10 +298,12 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None):
         if error:
             return "fail", f"{n}번째 응대: {error}. 답장: {reply[:125]}"
         history.extend([{"role": "user", "text": sentence}, {"role": "assistant", "text": reply}])
-    return "pass", f"고정 재고에서 실제 응대 {len(steps)}단계 확인"
+    return "pass", f"재고 {'변경' if stock_by_turn else '고정'} 후 실제 응대 {len(steps)}단계 확인"
 
 
 def run_case(handler, sid):
+    if sid in ("F-9", "F-10"):
+        return run_steps(handler, sid, CASES[sid], sid, stock_by_turn=[["rice2"], ["rice2", "rice"]])
     if sid != "A-24":
         return run_steps(handler, sid, CASES[sid], sid)
     # Freeze both the inventory clock and the handler clock, including its final eligibility check.
