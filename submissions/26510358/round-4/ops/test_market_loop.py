@@ -32,6 +32,8 @@ class MarketLoopTest(unittest.TestCase):
             def order():
                 return [json.loads(s.split("pay_guard ")[1])["sku"] for s in shim.window_candidates(root, clock, 1505)]
             self.assertEqual(order(), ["egg", "tea", "rice"])
+            future = {"opens_at_ts": 2700, "closes_at_ts": 2880, "at": 2700}
+            self.assertIn("rice", shim.window_candidates(root, future, 2705)[0])
             log.write_text("\n".join(map(json.dumps, [loss, busy])))
             self.assertEqual(order(), ["tea", "rice", "egg"])
             log.write_text("\n".join(map(json.dumps, [loss, busy, dict(loss, ts=1502)])))

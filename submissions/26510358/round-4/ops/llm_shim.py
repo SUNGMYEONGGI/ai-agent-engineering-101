@@ -151,7 +151,10 @@ def window_candidates(root, clock, now):
         if "중지" in str(row.get("verdict")) or not (row.get("median_b") or row.get("price_caps")):
             continue
         demand = row.get("missed_buyers_24h", 0)
-        priority = (throttles.get(sku, 0), last_loss.get(sku, 0), -demand)
+        loss = last_loss.get(sku)
+        # Give alternatives one opening, then let an outstanding buyer request lead again.
+        recent_loss = loss is not None and start - loss <= clock.get("period_s", 1200) + 180
+        priority = (throttles.get(sku, 0), recent_loss, -demand, loss if recent_loss else 0)
         suggestion = f"{str(row.get('name') or '')[:16]} → pay_guard {json.dumps(buy_args(row, sku), ensure_ascii=False)}"
         picks.append((priority, suggestion))
         tried.add(sku)
