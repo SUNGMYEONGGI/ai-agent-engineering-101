@@ -296,6 +296,10 @@ def test(run,k):
  # Mixed refusal plus an accepted item must never enter complete-cancellation mode.
  mixed3=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 부탁드립니다.'),k)
  assert sorted(x['sku'] for x in mixed3['data']['checkouts'])==['G004'],mixed3
+ # C-12: a mixed refusal with an explicitly accepted alternate item must not
+ # enter the complete-cancellation branch.
+ mixed_extra=run(args('두부와 계란은 필요 없어요. 시금치 구매할게요.'),k)
+ assert sorted(x['sku'] for x in mixed_extra['data']['checkouts'])==['G004'],mixed_extra
  # Partial cancellation must not cancel an explicitly accepted item.
  partial=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 주세요.'),k)
  assert sorted(x['sku'] for x in partial['data']['checkouts'])==['G004'],partial
@@ -326,6 +330,9 @@ def test(run,k):
  # C-12 regression: a refused category must not cancel an explicitly accepted item.
  mixed_c12=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 부탁드립니다.'),k)
  assert sorted(x['sku'] for x in mixed_c12['data']['checkouts'])==['G004'],mixed_c12
+ # C-12 regression with the alternate accepted verb: preserve spinach after refusal.
+ mixed_c12_buy=run(args('두부와 계란은 필요 없어요. 시금치 구매할게요.'),k)
+ assert sorted(x['sku'] for x in mixed_c12_buy['data']['checkouts'])==['G004'],mixed_c12_buy
  # C-12 also preserves an accepted request with the alternate purchase verb.
  mixed_c12_buy=run(args('두부는 필요 없어요. 시금치 구매할게요.'),k)
  assert sorted(x['sku'] for x in mixed_c12_buy['data']['checkouts'])==['G004'],mixed_c12_buy

@@ -27530,3 +27530,136 @@
 {"ts": 1796353154, "model": "market desk", "status": 200, "seconds": 11.1, "usage": {"completion_tokens": 106, "total_tokens": 9610, "prompt_tokens": 9504, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 52}}}
 {"ts": 1796353167, "model": "market desk", "status": 200, "seconds": 10.7, "usage": {"completion_tokens": 113, "total_tokens": 10022, "prompt_tokens": 9909, "prompt_tokens_details": {"cached_tokens": 9344, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 42}}}
 {"ts": 1796353178, "model": "market desk", "status": 200, "seconds": 10.3, "usage": {"completion_tokens": 105, "total_tokens": 10111, "prompt_tokens": 10006, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 60}}}
+{"ts": 1796353218, "model": "market desk", "status": 200, "seconds": 37.9, "usage": {"completion_tokens": 80, "total_tokens": 10368, "prompt_tokens": 10288, "prompt_tokens_details": {"cached_tokens": 10112, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 34}}}
+{"ts": 1796353237, "model": "market desk", "status": 200, "seconds": 16.2, "usage": {"completion_tokens": 70, "total_tokens": 10448, "prompt_tokens": 10378, "prompt_tokens_details": {"cached_tokens": 10112, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 24}}}
+{"ts": 1796353255, "model": "market desk", "status": 200, "seconds": 14.5, "usage": {"completion_tokens": 154, "total_tokens": 11140, "prompt_tokens": 10986, "prompt_tokens_details": {"cached_tokens": 9728, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 80}}}
+{"ts": 1796353271, "model": "market desk", "status": 200, "seconds": 11.2, "usage": {"completion_tokens": 111, "total_tokens": 11816, "prompt_tokens": 11705, "prompt_tokens_details": {"cached_tokens": 10752, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 24}}}
+{"ts": 1796353284, "model": "market desk", "status": 200, "seconds": 11.0, "usage": {"completion_tokens": 95, "total_tokens": 11932, "prompt_tokens": 11837, "prompt_tokens_details": {"cached_tokens": 11520, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 26}}}
+{"ts": 1796353345, "model": "market desk", "status": 200, "seconds": 14.1, "usage": {"completion_tokens": 115, "total_tokens": 10715, "prompt_tokens": 10600, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 53}}}
+{"ts": 1796353415, "model": "gpt-6.1-terra (forge)", "status": 200, "seconds": 69.4, "usage": {"completion_tokens": 1572, "total_tokens": 41602, "prompt_tokens": 40030, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 852}}}
+{"ts": 1796353438, "model": "market desk", "status": 200, "seconds": 17.0, "usage": {"completion_tokens": 98, "total_tokens": 39419, "prompt_tokens": 39321, "prompt_tokens_details": {"cached_tokens": 39168, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 22}}}
+{"ts": 1796353465, "model": "market desk", "status": 200, "seconds": 16.9, "usage": {"completion_tokens": 233, "total_tokens": 40320, "prompt_tokens": 40087, "prompt_tokens_details": {"cached_tokens": 39168, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 90}}}
+{"ts": 1796353495, "model": "market desk", "status": 200, "seconds": 29.7, "usage": {"completion_tokens": 136, "total_tokens": 9880, "prompt_tokens": 9744, "prompt_tokens_details": {"cached_tokens": 9600, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 70}}}
+{"ts": 1796353571, "model": "gpt-6.1-terra (forge)", "status": 200, "seconds": 75.9, "usage": {"completion_tokens": 1334, "total_tokens": 40878, "prompt_tokens": 39544, "prompt_tokens_details": {"cached_tokens": 39424, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 193}}}
+{"ts": 1796353618, "model": "market desk", "status": 200, "seconds": 13.6, "usage": {"completion_tokens": 130, "total_tokens": 10965, "prompt_tokens": 10835, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 50}}}
+{"ts": 1796353631, "model": "market desk", "status": 200, "seconds": 10.6, "usage": {"completion_tokens": 87, "total_tokens": 9190, "prompt_tokens": 9103, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 14}}}
+{"ts": 1796353655, "model": "market desk", "status": 200, "seconds": 17.2, "usage": {"completion_tokens": 100, "total_tokens": 9415, "prompt_tokens": 9315, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 43}}}
+{"ts": 1796353660, "model": "market desk", "status": 503, "seconds": 1.6, "usage": null}
+{"ts": 1796353668, "model": "market desk", "status": 503, "seconds": 0.8, "usage": null}
+{"ts": 1796353691, "model": "market desk", "status": 200, "seconds": 15.7, "usage": {"completion_tokens": 51, "total_tokens": 9286, "prompt_tokens": 9235, "prompt_tokens_details": {"cached_tokens": 9088, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}}}
+{"ts": 1796353695, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796353717, "model": "market desk", "status": 200, "seconds": 14.7, "usage": {"completion_tokens": 42, "total_tokens": 9756, "prompt_tokens": 9714, "prompt_tokens_details": {"cached_tokens": 9472, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}}}
+{"ts": 1796353729, "model": "market desk", "status": 503, "seconds": 0.8, "usage": null}
+{"ts": 1796353754, "model": "market desk", "status": 200, "seconds": 19.7, "usage": {"completion_tokens": 119, "total_tokens": 10527, "prompt_tokens": 10408, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 45}}}
+{"ts": 1796353755, "model": "gpt-6.1-terra (forge failed, first answer kept)", "status": 503, "seconds": 1.6, "usage": null}
+{"ts": 1796353756, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796353800, "model": "market desk", "status": 200, "seconds": 37.0, "usage": {"completion_tokens": 703, "total_tokens": 13965, "prompt_tokens": 13262, "prompt_tokens_details": {"cached_tokens": 10240, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 62}}}
+{"ts": 1796353815, "model": "gpt-6.1-terra (forge failed, first answer kept)", "status": 503, "seconds": 14.8, "usage": null}
+{"ts": 1796353880, "model": "market desk", "status": 200, "seconds": 34.0, "usage": {"completion_tokens": 143, "total_tokens": 10689, "prompt_tokens": 10546, "prompt_tokens_details": {"cached_tokens": 10368, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 95}}}
+{"ts": 1796353901, "model": "market desk", "status": 200, "seconds": 10.2, "usage": {"completion_tokens": 88, "total_tokens": 9609, "prompt_tokens": 9521, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 24}}}
+{"ts": 1796353935, "model": "market desk", "status": 503, "seconds": 32.3, "usage": null}
+{"ts": 1796353956, "model": "market desk", "status": 200, "seconds": 12.7, "usage": {"completion_tokens": 134, "total_tokens": 10037, "prompt_tokens": 9903, "prompt_tokens_details": {"cached_tokens": 9728, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 56}}}
+{"ts": 1796353972, "model": "market desk", "status": 200, "seconds": 12.2, "usage": {"completion_tokens": 118, "total_tokens": 10547, "prompt_tokens": 10429, "prompt_tokens_details": {"cached_tokens": 9728, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 53}}}
+{"ts": 1796353993, "model": "market desk", "status": 200, "seconds": 10.6, "usage": {"completion_tokens": 105, "total_tokens": 10772, "prompt_tokens": 10667, "prompt_tokens_details": {"cached_tokens": 9728, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 31}}}
+{"ts": 1796354296, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354312, "model": "market desk", "status": 503, "seconds": 12.1, "usage": null}
+{"ts": 1796354318, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354324, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354330, "model": "market desk", "status": 503, "seconds": 1.2, "usage": null}
+{"ts": 1796354335, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354342, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354349, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796354355, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354364, "model": "market desk", "status": 503, "seconds": 0.9, "usage": null}
+{"ts": 1796354370, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354379, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354385, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796354390, "model": "market desk", "status": 503, "seconds": 0.8, "usage": null}
+{"ts": 1796354397, "model": "market desk", "status": 503, "seconds": 0.8, "usage": null}
+{"ts": 1796354526, "model": "market desk", "status": 503, "seconds": 1.2, "usage": null}
+{"ts": 1796354533, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354543, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354550, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354555, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796354576, "model": "market desk", "status": 200, "seconds": 15.1, "usage": {"completion_tokens": 109, "total_tokens": 10651, "prompt_tokens": 10542, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 51}}}
+{"ts": 1796354596, "model": "market desk", "status": 503, "seconds": 10.9, "usage": null}
+{"ts": 1796354601, "model": "market desk", "status": 503, "seconds": 0.8, "usage": null}
+{"ts": 1796354607, "model": "market desk", "status": 503, "seconds": 0.8, "usage": null}
+{"ts": 1796354615, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796354620, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796354649, "model": "market desk", "status": 200, "seconds": 20.4, "usage": {"completion_tokens": 151, "total_tokens": 9689, "prompt_tokens": 9538, "prompt_tokens_details": {"cached_tokens": 9344, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 53}}}
+{"ts": 1796354704, "model": "gpt-6.1-terra (forge)", "status": 200, "seconds": 55.5, "usage": {"completion_tokens": 1517, "total_tokens": 41002, "prompt_tokens": 39485, "prompt_tokens_details": {"cached_tokens": 9344, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 404}}}
+{"ts": 1796354737, "model": "market desk", "status": 503, "seconds": 0.9, "usage": null}
+{"ts": 1796354743, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354751, "model": "market desk", "status": 503, "seconds": 0.9, "usage": null}
+{"ts": 1796354772, "model": "market desk", "status": 200, "seconds": 16.1, "usage": {"completion_tokens": 88, "total_tokens": 10812, "prompt_tokens": 10724, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 19}}}
+{"ts": 1796354790, "model": "market desk", "status": 200, "seconds": 16.1, "usage": {"completion_tokens": 116, "total_tokens": 9204, "prompt_tokens": 9088, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 46}}}
+{"ts": 1796354793, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354803, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354811, "model": "market desk", "status": 503, "seconds": 0.8, "usage": null}
+{"ts": 1796354818, "model": "market desk", "status": 503, "seconds": 0.8, "usage": null}
+{"ts": 1796354824, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796354832, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796354852, "model": "market desk", "status": 503, "seconds": 11.9, "usage": null}
+{"ts": 1796354860, "model": "market desk", "status": 503, "seconds": 1.2, "usage": null}
+{"ts": 1796354869, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796354873, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796354998, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796355007, "model": "market desk", "status": 503, "seconds": 0.9, "usage": null}
+{"ts": 1796355028, "model": "market desk", "status": 200, "seconds": 17.8, "usage": {"completion_tokens": 39, "total_tokens": 10530, "prompt_tokens": 10491, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 9}}}
+{"ts": 1796355040, "model": "market desk", "status": 503, "seconds": 0.9, "usage": null}
+{"ts": 1796355047, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796355055, "model": "market desk", "status": 503, "seconds": 0.8, "usage": null}
+{"ts": 1796355062, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796355069, "model": "market desk", "status": 503, "seconds": 0.8, "usage": null}
+{"ts": 1796355077, "model": "market desk", "status": 503, "seconds": 0.8, "usage": null}
+{"ts": 1796355085, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796355092, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796355097, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796355102, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796355109, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796355133, "model": "market desk", "status": 200, "seconds": 21.0, "usage": {"completion_tokens": 154, "total_tokens": 9682, "prompt_tokens": 9528, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 60}}}
+{"ts": 1796355258, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796355267, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796355273, "model": "market desk", "status": 503, "seconds": 1.2, "usage": null}
+{"ts": 1796355281, "model": "market desk", "status": 503, "seconds": 1.1, "usage": null}
+{"ts": 1796355319, "model": "market desk", "status": 200, "seconds": 31.0, "usage": {"completion_tokens": 126, "total_tokens": 10617, "prompt_tokens": 10491, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 65}}}
+{"ts": 1796355359, "model": "market desk", "status": 200, "seconds": 29.8, "usage": {"completion_tokens": 143, "total_tokens": 9678, "prompt_tokens": 9535, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 76}}}
+{"ts": 1796355399, "model": "gpt-6.1-terra (forge)", "status": 200, "seconds": 39.1, "usage": {"completion_tokens": 1032, "total_tokens": 40796, "prompt_tokens": 39764, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 265}}}
+{"ts": 1796355465, "model": "market desk", "status": 200, "seconds": 35.1, "usage": {"completion_tokens": 768, "total_tokens": 11259, "prompt_tokens": 10491, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 81}}}
+{"ts": 1796355478, "model": "market desk (hermes guard retry)", "status": 200, "seconds": 12.3, "usage": {"completion_tokens": 122, "total_tokens": 11487, "prompt_tokens": 11365, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 21}}}
+{"ts": 1796355522, "model": "gpt-6.1-terra (forge)", "status": 200, "seconds": 44.2, "usage": {"completion_tokens": 1236, "total_tokens": 42494, "prompt_tokens": 41258, "prompt_tokens_details": {"cached_tokens": 11136, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 236}}}
+{"ts": 1796355549, "model": "market desk", "status": 200, "seconds": 20.8, "usage": {"completion_tokens": 68, "total_tokens": 39480, "prompt_tokens": 39412, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 20}}}
+{"ts": 1796355608, "model": "market desk", "status": 200, "seconds": 48.0, "usage": {"completion_tokens": 126, "total_tokens": 40275, "prompt_tokens": 40149, "prompt_tokens_details": {"cached_tokens": 39936, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 42}}}
+{"ts": 1796355643, "model": "market desk", "status": 200, "seconds": 35.2, "usage": {"completion_tokens": 790, "total_tokens": 13200, "prompt_tokens": 12410, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 34}}}
+{"ts": 1796355659, "model": "market desk (hermes guard retry)", "status": 200, "seconds": 15.2, "usage": {"completion_tokens": 92, "total_tokens": 13329, "prompt_tokens": 13237, "prompt_tokens_details": {"cached_tokens": 12288, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 37}}}
+{"ts": 1796355675, "model": "market desk", "status": 200, "seconds": 14.1, "usage": {"completion_tokens": 143, "total_tokens": 13009, "prompt_tokens": 12866, "prompt_tokens_details": {"cached_tokens": 12288, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 59}}}
+{"ts": 1796355759, "model": "market desk", "status": 200, "seconds": 83.1, "usage": {"completion_tokens": 93, "total_tokens": 13069, "prompt_tokens": 12976, "prompt_tokens_details": {"cached_tokens": 12800, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 38}}}
+{"ts": 1796355795, "model": "market desk", "status": 200, "seconds": 32.2, "usage": {"completion_tokens": 144, "total_tokens": 13412, "prompt_tokens": 13268, "prompt_tokens_details": {"cached_tokens": 12800, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 57}}}
+{"ts": 1796355819, "model": "market desk", "status": 200, "seconds": 17.7, "usage": {"completion_tokens": 160, "total_tokens": 13963, "prompt_tokens": 13803, "prompt_tokens_details": {"cached_tokens": 13056, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 70}}}
+{"ts": 1796355884, "model": "market desk", "status": 200, "seconds": 18.5, "usage": {"completion_tokens": 76, "total_tokens": 10432, "prompt_tokens": 10356, "prompt_tokens_details": {"cached_tokens": 10240, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 35}}}
+{"ts": 1796355931, "model": "market desk", "status": 200, "seconds": 35.7, "usage": {"completion_tokens": 145, "total_tokens": 9659, "prompt_tokens": 9514, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 34}}}
+{"ts": 1796355965, "model": "market desk", "status": 200, "seconds": 33.5, "usage": {"completion_tokens": 101, "total_tokens": 9752, "prompt_tokens": 9651, "prompt_tokens_details": {"cached_tokens": 9344, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 26}}}
+{"ts": 1796355980, "model": "market desk", "status": 200, "seconds": 13.1, "usage": {"completion_tokens": 90, "total_tokens": 9842, "prompt_tokens": 9752, "prompt_tokens_details": {"cached_tokens": 9472, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 36}}}
+{"ts": 1796356031, "model": "market desk", "status": 200, "seconds": 48.8, "usage": {"completion_tokens": 113, "total_tokens": 10156, "prompt_tokens": 10043, "prompt_tokens_details": {"cached_tokens": 9856, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 50}}}
+{"ts": 1796356056, "model": "market desk", "status": 200, "seconds": 22.3, "usage": {"completion_tokens": 107, "total_tokens": 10469, "prompt_tokens": 10362, "prompt_tokens_details": {"cached_tokens": 10240, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 41}}}
+{"ts": 1796356059, "model": "market desk", "status": 503, "seconds": 1.2, "usage": null}
+{"ts": 1796356089, "model": "market desk", "status": 200, "seconds": 25.2, "usage": {"completion_tokens": 75, "total_tokens": 10526, "prompt_tokens": 10451, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}}}
+{"ts": 1796356119, "model": "market desk", "status": 200, "seconds": 23.1, "usage": {"completion_tokens": 86, "total_tokens": 10761, "prompt_tokens": 10675, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 10}}}
+{"ts": 1796356123, "model": "market desk", "status": 503, "seconds": 1.9, "usage": null}
+{"ts": 1796356147, "model": "market desk", "status": 200, "seconds": 15.1, "usage": {"completion_tokens": 67, "total_tokens": 10790, "prompt_tokens": 10723, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}}}
+{"ts": 1796356163, "model": "market desk", "status": 200, "seconds": 13.2, "usage": {"completion_tokens": 63, "total_tokens": 10833, "prompt_tokens": 10770, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}}}
+{"ts": 1796356221, "model": "market desk", "status": 200, "seconds": 54.5, "usage": {"completion_tokens": 148, "total_tokens": 11072, "prompt_tokens": 10924, "prompt_tokens_details": {"cached_tokens": 10752, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 65}}}
+{"ts": 1796356240, "model": "market desk", "status": 200, "seconds": 16.6, "usage": {"completion_tokens": 179, "total_tokens": 11556, "prompt_tokens": 11377, "prompt_tokens_details": {"cached_tokens": 10752, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 34}}}
+{"ts": 1796356244, "model": "market desk", "status": 503, "seconds": 2.3, "usage": null}
+{"ts": 1796356375, "model": "market desk", "status": 503, "seconds": 0.9, "usage": null}
+{"ts": 1796356398, "model": "market desk", "status": 200, "seconds": 15.8, "usage": {"completion_tokens": 62, "total_tokens": 10507, "prompt_tokens": 10445, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 13}}}
+{"ts": 1796356427, "model": "market desk", "status": 503, "seconds": 16.6, "usage": null}
+{"ts": 1796356434, "model": "market desk", "status": 503, "seconds": 1.7, "usage": null}
+{"ts": 1796356439, "model": "market desk", "status": 503, "seconds": 1.7, "usage": null}
+{"ts": 1796356460, "model": "market desk", "status": 200, "seconds": 14.9, "usage": {"completion_tokens": 112, "total_tokens": 9630, "prompt_tokens": 9518, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 41}}}
+{"ts": 1796356488, "model": "market desk", "status": 503, "seconds": 25.0, "usage": null}
+{"ts": 1796356496, "model": "market desk", "status": 503, "seconds": 1.0, "usage": null}
+{"ts": 1796356503, "model": "market desk", "status": 503, "seconds": 1.2, "usage": null}
+{"ts": 1796356522, "model": "market desk", "status": 200, "seconds": 15.2, "usage": {"completion_tokens": 116, "total_tokens": 10025, "prompt_tokens": 9909, "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 20}}}
+{"ts": 1796356544, "model": "market desk", "status": 200, "seconds": 17.5, "usage": {"completion_tokens": 134, "total_tokens": 10587, "prompt_tokens": 10453, "prompt_tokens_details": {"cached_tokens": 9344, "cache_write_tokens": 0, "cached_creation_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 44}}}
