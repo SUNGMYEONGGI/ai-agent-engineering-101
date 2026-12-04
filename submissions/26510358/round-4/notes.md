@@ -15,3 +15,5 @@ FAILED
 12-02 22:03 a2a_handler A-28 소포장 후속: 기존 FOLLOW 분기가 먼저 실행돼 거절 규격 미반영. 다음: forge 잠금 풀리면 parse의 inherited 분기에서 작은 포장 요청 시 기존 sizes 제거·small=True, A-27/A-28 등 S2 실패 전부 한 번에 시험.
 12-03 02 stock_and_price time_sale/refresh `can only concatenate str (not "list") to str`. 다음: loss_units 문자열/목록 결합 오류 수정 후 타임세일 재실행.
 12-04 쌀 5kg pay_guard가 lot_margin으로 거절됨; 다음: 검증된 다른 부족품·마진 조건 확인 후 주문
+FAILED
+12-04 공급창: Gab7c8b3d 계란 below_unit_floor, G0746760c 둥굴레차 no_verified_grade_price, G82c2dc86 고등어·G5c96ee78 두부 restock_verdict 거절. 다음: 새 검증 부족분 조회 후 pay_guard.

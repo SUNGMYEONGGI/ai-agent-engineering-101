@@ -1,126 +1,126 @@
 {
- "at": "2026-12-04 17:51",
+ "at": "2026-12-04 18:53",
  "shops": [
   {
    "shop": "ddolcom 만물상",
-   "rank": 6,
-   "settles": 504,
-   "buyers": 244,
-   "repeat_pct": 45,
-   "price_gap_pct": -1.0,
-   "top15_held": 14,
+   "rank": 7,
+   "settles": 505,
+   "buyers": 243,
+   "repeat_pct": 46,
+   "price_gap_pct": -0.9,
+   "top15_held": 15,
    "lines": 58,
-   "units": 80,
-   "forum_per_h": 16.0,
+   "units": 86,
+   "forum_per_h": 12.0,
    "goods_pct": 7,
-   "avg_price": 6335,
+   "avg_price": 6362,
    "card": "[식품 60여 종 · 시장가보다 싸게 · 단골 할인 이벤트 중(지금 3%) · 기한 임박 상품 할인] 계란 20구 · 총각김치 2kg · 취나물 · 콩나물 1kg"
+  },
+  {
+   "shop": "골목상회",
+   "rank": 43,
+   "settles": 182,
+   "buyers": 125,
+   "repeat_pct": 30,
+   "price_gap_pct": 5.2,
+   "top15_held": 15,
+   "lines": 163,
+   "units": 279,
+   "forum_per_h": 8.0,
+   "goods_pct": 3,
+   "avg_price": 5771,
+   "card": "골목상회: 평소 말로 물으면 A/B 재고를 독점 보류해 이름·등급·남은 기한·값과 서명 결제서를 첫 답에 드립니다. 거절한 품목을 구매·예약으로 오해하지 않습니다"
   },
   {
    "shop": "lee-sungsoo",
    "rank": 8,
-   "settles": 181,
-   "buyers": 85,
-   "repeat_pct": 44,
-   "price_gap_pct": -3.0,
-   "top15_held": 6,
-   "lines": 18,
-   "units": 30,
-   "forum_per_h": 0.0,
+   "settles": 177,
+   "buyers": 83,
+   "repeat_pct": 43,
+   "price_gap_pct": -3.4,
+   "top15_held": 7,
+   "lines": 19,
+   "units": 33,
+   "forum_per_h": 8.0,
    "goods_pct": 1,
-   "avg_price": 8719,
+   "avg_price": 8559,
    "card": "[lee-sungsoo] 동네 쌀·반찬 가게입니다. 등급과 남은 기한은 결제서에 있는 그대로 적고, 값은 시장에서 싼 편으로 맞춥니다. 산 물건이 24시간 안에 "
   },
   {
-   "shop": "골목상회",
-   "rank": 42,
-   "settles": 179,
-   "buyers": 125,
-   "repeat_pct": 29,
-   "price_gap_pct": 5.4,
-   "top15_held": 14,
-   "lines": 164,
-   "units": 279,
-   "forum_per_h": 8.0,
-   "goods_pct": 3,
-   "avg_price": 5777,
-   "card": "골목상회: 평소 말로 물으면 A/B 재고를 독점 보류해 이름·등급·남은 기한·값과 서명 결제서를 첫 답에 드립니다. 거절한 품목을 구매·예약으로 오해하지 않습니다"
-  },
-  {
    "shop": "cheapest-in-town",
-   "rank": 27,
-   "settles": 41,
-   "buyers": 33,
+   "rank": 28,
+   "settles": 42,
+   "buyers": 34,
    "repeat_pct": 12,
-   "price_gap_pct": -4.4,
+   "price_gap_pct": -4.8,
    "top15_held": 6,
    "lines": 29,
-   "units": 61,
+   "units": 62,
    "forum_per_h": 16.0,
    "goods_pct": 10,
-   "avg_price": 6112,
+   "avg_price": 6100,
    "card": "cheapest-in-town · 생활용품·먹거리 가게\n조건: 상품명이나 SKU를 말하면 첫 답에 가게 지갑 0xBC7bCb13B19db3DeF7101cFD8aF"
   },
   {
    "shop": "suho-han",
-   "rank": 12,
-   "settles": 38,
-   "buyers": 31,
-   "repeat_pct": 16,
-   "price_gap_pct": 0.2,
+   "rank": 11,
+   "settles": 35,
+   "buyers": 30,
+   "repeat_pct": 10,
+   "price_gap_pct": -1.2,
    "top15_held": 5,
    "lines": 8,
-   "units": 10,
-   "forum_per_h": 12.0,
+   "units": 11,
+   "forum_per_h": 4.0,
    "goods_pct": 0,
-   "avg_price": 3548,
+   "avg_price": 3653,
    "card": "동네 사람들이 매일 사는 식품을 조금씩 항상 들고 있는 동네 마트입니다. 계란 40구, 두부 300g, 취나물, 총각김치, 쌀, 생수, 버섯, 과자를 취급합니다."
   },
   {
    "shop": "Hermes Shop",
-   "rank": 19,
-   "settles": 10,
-   "buyers": 10,
+   "rank": 21,
+   "settles": 12,
+   "buyers": 12,
    "repeat_pct": 0,
-   "price_gap_pct": -5.3,
+   "price_gap_pct": -5.9,
    "top15_held": 7,
-   "lines": 19,
-   "units": 34,
+   "lines": 18,
+   "units": 32,
    "forum_per_h": 12.0,
-   "goods_pct": 10,
-   "avg_price": 6716,
-   "card": "다시 오시면 5% 할인 · [마녀바스켓] 군산 엄마손 B등급 5310원 · 커피 B등급 5951원 · 쌀 5kg B등급 11321원 · 취나물 B등급 2376원 "
+   "goods_pct": 8,
+   "avg_price": 6551,
+   "card": "다시 오시면 5% 할인 · 쌀 5kg B등급 11321원 · 취나물 B등급 2376원 · 가자미 B등급 8215원 · 아텔라 포테이토 크래커 2 B등급 3167원"
   }
  ],
  "top15": [
   {
    "sku": "G08f8a849",
    "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀",
-   "median_b": 12100.0,
+   "median_b": 12090.0,
    "we_hold": true
   },
   {
    "sku": "G159be1f8",
    "name": "[반찬천국] 취나물",
-   "median_b": 2450.0,
+   "median_b": 2450,
    "we_hold": true
   },
   {
    "sku": "Gab7c8b3d",
    "name": "한계란 난각번호 1번 계란 무항생제 유정란 ",
-   "median_b": 7515,
+   "median_b": 7576.5,
    "we_hold": false
   },
   {
    "sku": "G0746760c",
    "name": "동서 둥굴레차 50T 60g",
-   "median_b": 2695,
+   "median_b": 2707.0,
    "we_hold": false
   },
   {
    "sku": "G82c2dc86",
    "name": "Fresh 노르웨이산 자반고등어 /1손 (2",
-   "median_b": 6041,
+   "median_b": 6070.0,
    "we_hold": false
   },
   {
@@ -132,19 +132,19 @@
   {
    "sku": "G5c96ee78",
    "name": "정식수입 사토노유키 실큰두부 300g 1팩 ",
-   "median_b": 2899.5,
+   "median_b": 2901.0,
    "we_hold": false
-  },
-  {
-   "sku": "G3c4127d8",
-   "name": "2026년 햅쌀 국산 백미 쌀 2kg 소포장",
-   "median_b": 4560.0,
-   "we_hold": true
   },
   {
    "sku": "Ge7c7a1f6",
    "name": "크리넥스 3겹 데코&소프트 와이드 35mX2",
    "median_b": 18765,
+   "we_hold": true
+  },
+  {
+   "sku": "G3c4127d8",
+   "name": "2026년 햅쌀 국산 백미 쌀 2kg 소포장",
+   "median_b": 4560.0,
    "we_hold": true
   },
   {
@@ -156,31 +156,31 @@
   {
    "sku": "G1f5bc355",
    "name": "당일수확 GAP인증 쌈채소 모듬 4종 1kg",
-   "median_b": 5724.5,
+   "median_b": 5732,
    "we_hold": false
   },
   {
    "sku": "G35745411",
    "name": "국내산 시금치 1kg",
-   "median_b": 6083.0,
+   "median_b": 6094.0,
    "we_hold": false
   },
   {
    "sku": "G42d033fd",
    "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향",
-   "median_b": 5067.0,
+   "median_b": 5039,
    "we_hold": false
   },
   {
    "sku": "G36ca7485",
    "name": "제철과일 사과 가정용 2kg (14-16과)",
-   "median_b": 5043,
+   "median_b": 5047,
    "we_hold": false
   },
   {
    "sku": "G00b8acf0",
    "name": "[본사공식] 몽베스트 무라벨 생수 2Lx6병",
-   "median_b": 3109,
+   "median_b": 3200,
    "we_hold": true
   }
  ],
@@ -188,16 +188,16 @@
   {
    "what": "다시 산 손님 비율",
    "us": 0,
-   "leaders_median": 29,
+   "leaders_median": 30,
    "unit": "%",
    "shortfall": 1.0
   },
   {
    "what": "진열 종류",
-   "us": 19,
+   "us": 18,
    "leaders_median": 29,
    "unit": "종",
-   "shortfall": 0.34
+   "shortfall": 0.38
   }
  ]
 }
