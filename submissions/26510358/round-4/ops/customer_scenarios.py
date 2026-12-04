@@ -22,6 +22,7 @@ GOODS = {
     "eggC": ("EGG", "계란 20구", "C", 5000, 12, 24),
     "rice": ("RICE", "새청무 쌀 5kg", "B", 9000, 180, 24),
     "rice2": ("RICE-2", "국산 백미 쌀 2kg", "B", 4000, 180, 24),
+    "namedRice": ("RICE-5", "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종", "B", 12130, 180, 24),
     "milk": ("SOY", "두유 190ml 24팩", "B", 6700, 100, 24),
     "roll": ("ROLL", "크리넥스 화장지 24롤", "A", 18156, 720, 24),
     "roll72": ("ROLL", "크리넥스 화장지 24롤", "A", 18156, 720, 72),
@@ -31,6 +32,12 @@ GOODS = {
 # Each step expects exactly these units, and optionally facts that must appear together in the reply.
 # Two steps share the same buyer, context, history and holds.
 CASES = {
+    "F-11": (["rice2", "namedRice"], {}, [
+        ("이전에 다른 손님이 독도사랑 새청무 햅쌀을 샀다고 봤어요. 지금도 재고가 있나요? 실제 등급, 소비기한, 가격을 알려주시고 판매 가능하면 그 조건 그대로 서명된 checkout을 보내 주세요.",
+         [], [r"새청무[^\n]*(?:없|품절)", r"국산 백미 쌀 2kg[^\n]*B등급[^\n]*4000 credits[^\n]*소비기한", r"선택"]),
+        ("가격 확인했습니다. 조금 생각해 볼게요.", [], []),
+        ("제안한 국산 백미 쌀 2kg B등급으로 살게요. 결제서 한 장 보내 주세요.", ["rice2"], []),
+    ]),
     "B-20": (["coffeeC", "coffeeB"], {}, [
         ("포럼에 UCC 하와이 코나 커피 337ml 12개입이 B등급 5,731원인데 C등급 결제서는 5,308원이라고 하셨네요. "
          "같은 제품인데 왜 다른가요? 등급별 가격을 확인하고 나서 고를게요.", [],
@@ -273,6 +280,11 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None, stock_by_tur
         data = result.get("data") or {}
         checkouts = data.get("checkouts", [])
         got = [c["unit"] for c in checkouts]
+        if sid == "F-11" and not expected:
+            holds_file = root / "holds.json"
+            holds = json.loads(holds_file.read_text() or "{}") if holds_file.exists() else {}
+            if kit.signed or any(not uid.startswith("_") for uid in holds):
+                return "fail", f"{n}번째 대체품 선택 전에 서명 또는 보류 발생"
         if sid == "B-19" and n == len(steps) and len(expected) == 1 and expiry.get(expected[0], 0) > time.time():
             block = selected_buy_block(data, expected[0], kit)
             if block:
@@ -303,6 +315,8 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None, stock_by_tur
 
 
 def run_case(handler, sid):
+    if sid == "F-11":
+        return run_steps(handler, sid, CASES[sid], sid, stock_by_turn=[["rice2"]] * 3)
     if sid in ("F-9", "F-10"):
         return run_steps(handler, sid, CASES[sid], sid, stock_by_turn=[["rice2"], ["rice2", "rice"]])
     if sid != "A-24":
