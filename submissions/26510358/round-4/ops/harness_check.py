@@ -470,18 +470,25 @@ def buyer_requests(now):
     return direct, missed
 
 
-def restock_candidate(word, requests, names, market_sales):
-    """Select by number of matching distinct buyers, then market sales."""
-    from pack_demand import pack_fits
+def restock_candidate(word, requests, names, market_sales, *, stock=None, costly=(), eligible=None):
+    """Compare named variants and pack requirements before choosing one SKU for a buyer group."""
+    from pack_demand import REJECT, pack_fits
+    products = {sku: names[sku] for sku in market_sales if word in names.get(sku, "")
+                and not (ACCESSORY.search(names[sku]) and not ACCESSORY.search(word))}
+    # A named variety/brand printed on competing SKUs is evidence about which product the buyer wants.
+    labels = {t for name in products.values() for t in re.findall(r"[가-힣A-Za-z]{2,}", name.lower())
+              if t != word and t not in ("kg", "ml", "상등급", "상품", "포장", "묶음", "단품", "소포장", "대용량", "등급")}
+    terms = {buyer: [(t, not REJECT.match(phrase.lower().partition(t)[2])) for t in labels if t in phrase.lower()]
+             for buyer, phrase in requests.items()}
     candidates = []
-    for sku, sales in market_sales.items():
-        name = names.get(sku, "")
-        if word not in name or (ACCESSORY.search(name) and not ACCESSORY.search(word)):
-            continue
-        buyers = sum(pack_fits(phrase, name) for phrase in requests.values())
-        if buyers:
-            candidates.append((buyers, sales, sku))
-    return max(candidates, default=(0, 0, None))
+    for sku, name in products.items():
+        buyers = [b for b, p in requests.items() if pack_fits(p, name) and all((t in name.lower()) == want for t, want in terms[b])]
+        if buyers and (eligible is None or eligible(sku, buyers)):
+            candidates.append((len(buyers), bool((stock or {}).get(sku)), sku not in costly, market_sales[sku], sku, buyers))
+    if not candidates:
+        return [], 0, None
+    _, _, _, sales, sku, buyers = max(candidates)
+    return buyers, sales, sku
 
 
 def high_ticket(now, ledger, catalog):
@@ -782,7 +789,7 @@ def overstock(over=None):
 
 
 def restock(now, ledger, catalog, shop=None, forecast=None):
-    from pack_demand import pack_fits, requests_pack, specifies_pack
+    from pack_demand import requests_pack, specifies_pack
     asks = Counter()
     for r in lines(R / "wanted.jsonl"):
         if now - float(r.get("ts") or r.get("at") or 0) <= 86400:     # v40 writes "at", v12-v34 wrote "ts"
@@ -839,20 +846,31 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     product_names = {**ledger_name, **{sku: name for sku, name in names.items() if name}}
     gone24 = Counter(s for e in ledger if e.get("kind") == "expire" and now - e["ts"] <= 86400
                      for s in (e.get("data") or {}).get("skus") or [])
+    from hermes_loop import classify, tail_jsonl
+    costly = {r["args"].get("sku") for r in tail_jsonl(R / "logs/react.jsonl", now - 1380)
+              if r.get("action") == "pay_guard" and (r.get("args") or {}).get("mode") == "buy"
+              and classify(r.get("observation"))[1] in ("lot_margin", "below_unit_floor")}
+    grade_counts = Counter((d.get("sku"), d.get("grade")) for e in ledger if e.get("kind") == "settle"
+                           and 0 <= now - e["ts"] <= 86400 for d in [e.get("data") or {}]
+                           if type(d.get("amount")) is int and d["amount"] > 0)
+    priced = {sku for (sku, grade), count in grade_counts.items() if grade == "B" or (grade in ("A", "C") and count >= 3)}
     for k, requests in sorted(missed.items(), key=lambda pair: -len(pair[1])):
         pending = requests.copy()
+        def eligible(sku, buyers):
+            if mine.get(sku, 0):
+                return True
+            specific = any(requests_pack(pending[b]) for b in buyers)
+            return (sku in priced and (dem.get(sku) or {}).get("net_margin", 1) > 0 and
+                    (len(buyers) >= 4 or sku in ours or (specific and by_sku[sku] >= 3 and gone24[sku] <= by_sku[sku] * 0.1)))
         while pending and len(front) < 5 and (hours_left is None or hours_left > 12):
-            nb, sales, sku = restock_candidate(k, pending, product_names, by_sku)
+            matched, sales, sku = restock_candidate(k, pending, product_names, by_sku, stock=mine, costly=costly, eligible=eligible)
             if not sku:
                 break
             name = product_names[sku]
-            matched = [b for b, phrase in pending.items() if pack_fits(phrase, name)]
-            specific = any(requests_pack(pending[b]) for b in matched)
             for buyer in matched:
                 del pending[buyer]
-            if nb < 4 and not (sku in ours or (specific and sales >= 3 and gone24[sku] <= sales * 0.1)):
-                continue
-            if mine.get(sku, 0) or sku in fskus or (dem.get(sku) or {}).get("net_margin", 1) <= 0:
+            nb = len(matched)
+            if mine.get(sku, 0) or sku in fskus:
                 continue
             fskus.add(sku)
             front.append({"item": sku, "sku": sku, "name": name[:60], "missed_buyers_24h": nb,
@@ -931,7 +949,8 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         c = int(statistics.median(cost[k])) if cost.get(k) else None
         net = p - p // 100 - 210 - c if p and c else None
         requests = direct.get(k, {})
-        matched, _, ksku = restock_candidate(k, requests, product_names, by_sku)
+        buyers, _, ksku = restock_candidate(k, requests, product_names, by_sku)
+        matched = len(buyers)
         demand = min(3, -(-matched // 8)) if matched >= 5 else 0
         sku_held = mine.get(ksku, 0)
         if k in FRESH and demand and sku_held < demand and (net is None or net > 0):

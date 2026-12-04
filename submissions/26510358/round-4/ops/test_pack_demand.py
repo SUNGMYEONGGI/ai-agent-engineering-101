@@ -38,6 +38,15 @@ class PackDemandTest(unittest.TestCase):
         self.assertEqual(resolve_previous_pack(ref, [{"them": "쌀 5kg 말고요."}]), ref)
         self.assertEqual(resolve_previous_pack(ref, [{"them": "쌀 2kg 또는 5kg"}, {"you": "쌀 10kg 있어요"}]), ref)
 
+    def test_a_loss_may_switch_a_generic_pack_without_switching_an_explicit_variety(self):
+        names = {"first": "새청무 쌀 5kg", "alt": "국산 백미 쌀 5kg", "small": "국산 백미 쌀 2kg"}
+        sales = {"first": 100, "alt": 18, "small": 200}
+        def pick(phrase):
+            return harness.restock_candidate("쌀", {"customer": phrase}, names, sales, costly={"first"})[2]
+        self.assertEqual(pick("쌀 5kg 찾아요."), "alt")
+        self.assertEqual(pick("새청무 쌀 5kg만 주세요."), "first")
+        self.assertEqual(pick("백미 말고 새청무 쌀 5kg 주세요."), "first")
+
     def restock(self, inquiries, names, reply="우유: 요청 조건에 맞는 재고가 없습니다."):
         with tempfile.TemporaryDirectory() as path:
             root = Path(path)
