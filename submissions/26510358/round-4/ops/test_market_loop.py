@@ -6,11 +6,44 @@ from unittest.mock import patch
 
 import hermes_loop as loop
 import llm_shim as shim
+import market_clock
 import rank_review
 import scenario_check
 
 
 class MarketLoopTest(unittest.TestCase):
+    def test_announced_window_drives_wake_and_checks_before_and_after_model_latency(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ops").mkdir()
+            out = root / "ops/market_clock.json"
+            schedule = {"now": 1000, "opens_at": 1020, "closes_at": 1200}
+            with patch.object(market_clock, "OUT", out), patch.object(market_clock, "_get", return_value=schedule):
+                clock = market_clock.pulse(now=1153)
+            self.assertEqual(market_clock.bend(300, now=1153, clock=clock)[0], 20)
+            self.assertEqual(loop.supply_start(clock, 1173), 1173)
+            self.assertIsNone(loop.supply_start(clock, 1353))
+            row = {"sku": "rice", "target_held": 1, "held_now": 0, "price_caps": {"B": 12000}}
+            (root / "harness_check.json").write_text(json.dumps({"restock": [row]}))
+            buy = {"action": "pay_guard", "args": {"mode": "buy", "sku": "rice", "qty": 1}}
+            scan = {"action": "market_call", "args": {"mode": "scan"}}
+            incoming = {"messages": [{"role": "user", "content": "Messages waiting for you (answer with reply):"}]}
+            self.assertIn("rice", shim.restock_guard({}, scan, root, 1174))
+            self.assertIsNone(shim.restock_guard(incoming, scan, root, 1174))
+            self.assertIsNone(shim.restock_guard({}, buy, root, 1174))
+            self.assertIsNotNone(shim.restock_guard({}, buy, root, 1160))
+            clock.update(at=1340, open_now=True)
+            out.write_text(json.dumps(clock))
+            self.assertIsNotNone(shim.restock_guard({}, buy, root, 1354))
+            (root / "logs").mkdir()
+            failed = dict(buy, ts=1200, observation='{"ok":false,"error":"lot_margin"}')
+            (root / "logs/react.jsonl").write_text(json.dumps(failed))
+            clock["at"] = 1200
+            out.write_text(json.dumps(clock))
+            self.assertIsNotNone(shim.restock_guard({}, buy, root, 1201))
+            self.assertIsNone(shim.restock_guard({}, scan, root, 1201))
+            self.assertIsNone(shim.restock_guard({}, {"action": "pay_guard", "args": {"mode": "confirm"}}, root, 1354))
+
     def test_held_forge_reopens_without_hiding_other_work(self):
         cases = ["[S2 a2a_handler] A-28 재생 실패", "[S2 stock_and_price] P-1 가격 점검"]
         state = {}

@@ -93,8 +93,14 @@ def market_clock(fresh=30):
         sys.path.insert(0, str(ROOT / "ops"))
         import market_clock as mc
         c = mc._load()
-        if time.time() - c.get("at", 0) > fresh:
-            c = mc.pulse() or c
+        now = time.time()
+        if "opens_at_ts" not in c or now >= c["closes_at_ts"] or now - c.get("at", 0) > fresh:
+            try:
+                c = mc.pulse()
+            except (OSError, ValueError, KeyError, TypeError):
+                if "opens_at_ts" not in c or now >= c["closes_at_ts"]:
+                    return mc, {}
+        c = dict(c, open_now=c["opens_at_ts"] <= time.time() < c["closes_at_ts"])
         return mc, c
     except Exception:
         return None, {}
@@ -116,7 +122,8 @@ def buy_args(row, sku):
 def window_candidates(root, clock, now):
     """Suggest only shortages with grade-price evidence, excluding lots already tried in this window."""
     start = hermes_loop.supply_start(clock, now)
-    if not start or not 0 <= now - start <= WINDOW_LATE:
+    deadline = clock.get("closes_at_ts", (start or 0) + WINDOW_LATE)
+    if not start or now >= deadline - 5 or now < start:
         return []
     try:
         rows = json.loads((root / "harness_check.json").read_text())["restock"]
@@ -136,6 +143,38 @@ def window_candidates(root, clock, now):
     return picks[:3]
 
 
+def restock_guard(body, move, root, now):
+    """Give routine scan/sleep turns back to the model with the next eligible order."""
+    if not move:
+        return None
+    action, args = move.get("action"), move.get("args") or {}
+    buying = action == "pay_guard" and args.get("mode") == "buy"
+    routine = action in ("sleep", "status") or (action == "market_call" and args.get("mode") in ("scan", "top15", "inventory"))
+    if not buying and not routine:
+        return None
+    clock = hermes_loop.load_clock(root)
+    if "closes_at_ts" not in clock or not 0 <= now - clock.get("at", 0) <= 180:
+        return None
+    start, close = clock["opens_at_ts"], clock["closes_at_ts"]
+    if not start <= now < close - 5:
+        if buying:
+            return "도매 주문 시간이 아닙니다. 다음 공식 공급창까지 고객 응대나 진열 작업을 진행하세요."
+        return None
+    if buying:
+        tried, _ = hermes_loop.tried_in_window(hermes_loop.tail_jsonl(root / "logs/react.jsonl", start), start)
+        if args.get("sku") in tried:
+            return "이번 창에서 이미 처리한 상품입니다. 다음 부족 상품을 선택하세요."
+        return None
+    if any("messages waiting for you (answer with reply):" in str(m.get("content", "")).lower()
+           or "This run is almost over:" in str(m.get("content", ""))
+           for m in body.get("messages", []) if m.get("role") == "user"):
+        return None
+    candidates = window_candidates(root, clock, now)
+    if candidates:
+        return f"도매 마감까지 {int(close - now)}초입니다. 다음 검증된 부족분을 먼저 주문하세요: {candidates[0]}"
+    return None
+
+
 def clock_note(body):
     """Keep the kit's two-message run opening and tool observations intact during a supply window."""
     mc, c = market_clock()
@@ -145,7 +184,7 @@ def clock_note(body):
     now = time.time()
     picks = window_candidates(ROOT, c, now)
     start = hermes_loop.supply_start(c, now) or now
-    note = (f"공급창 열린 지 {int(now - start)}초, 약 {max(0, WINDOW_LATE - int(now - start))}초 뒤 닫힘. 지금 바로 이 순서로 "
+    note = (f"공급창 열린 지 {int(now - start)}초, 약 {max(0, int(c.get('closes_at_ts', start + WINDOW_LATE) - now))}초 뒤 닫힘. 지금 바로 이 순서로 "
             "인자 그대로(price_caps 넣지 말 것) " + " / ".join(picks) +
             ". status·재고 확인 없이 먼저 호출. 거절한 후보는 건너뛰고 429만 창 안에서 재시도."
             if picks else "이번 공급창에 새로 검토할 검증된 부족분이 없습니다. 매입 호출을 반복하지 말고 다음 고객·진열 작업을 진행하세요.")
@@ -724,6 +763,13 @@ class Handler(BaseHTTPRequestHandler):
         if got:
             status, out, usage = got
             self.log_usage(os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"), status, t, usage)
+            out = clamp_buy(out)
+            reason = restock_guard(body, move_of(out), ROOT, time.time())
+            if reason:
+                reply = json.loads(out)
+                reply["choices"][0]["message"]["content"] = json.dumps(
+                    {"action": "sleep", "args": {"seconds": 30, "why": reason}}, ensure_ascii=False)
+                out = json.dumps(reply).encode()
             return self.answer(status, out)
         fell_back = os.environ.get("SHIM_BACKEND") == "claude" and not getattr(DESK, "auth", None)
         beat = self.keepalive()
@@ -790,11 +836,6 @@ class Handler(BaseHTTPRequestHandler):
                     pass
         if move_action(out) == "sleep":
             out = bend_sleep(out)
-        if move_action(out) == "pay_guard":
-            try:
-                out = clamp_buy(out)
-            except Exception as e:
-                print(f"[shim] clamp_buy: {type(e).__name__}: {e}", flush=True)
         with self._wlock:
             beat.set()
             self.wfile.write(out)                              # status 200 was already sent; an error body makes the kit retry
@@ -803,7 +844,9 @@ class Handler(BaseHTTPRequestHandler):
         """A move the guard blocks does not run: the model sees a synthetic 'Observation: {error, executed: false}' and
         answers again; if that is blocked too (or time is short) the run ends with a sleep (Hermes: halt the turn)."""
         try:
-            msg = hermes_loop.guard(body, move_of(out), ROOT)
+            out = clamp_buy(out)
+            move = move_of(out)
+            msg = restock_guard(body, move, ROOT, time.time()) or hermes_loop.guard(body, move, ROOT)
             if not msg:
                 return status, out, body
             text = json.loads(out)["choices"][0]["message"].get("content") or ""
@@ -813,8 +856,12 @@ class Handler(BaseHTTPRequestHandler):
                 s2, o2 = upstream_post("/chat/completions", b2, 60)
                 self.log_usage("market desk (hermes guard retry)" if getattr(DESK, "auth", None) else b2.get("model"), s2, t2,
                                usage_of(s2, o2))
-                if s2 == 200 and move_action(o2) and not hermes_loop.guard(b2, move_of(o2), ROOT):
-                    return s2, o2, b2
+                if s2 == 200:
+                    o2 = clamp_buy(o2)
+                    retry = move_of(o2)
+                    if (retry and not restock_guard(b2, retry, ROOT, time.time())
+                            and not hermes_loop.guard(b2, retry, ROOT)):
+                        return s2, o2, b2
             halt = {"thought": "hermes loop guard: " + msg, "action": "sleep", "args": {"seconds": 60, "why": msg[:240]}}
             j = json.loads(out)
             j["choices"][0]["message"]["content"] = json.dumps(halt, ensure_ascii=False)

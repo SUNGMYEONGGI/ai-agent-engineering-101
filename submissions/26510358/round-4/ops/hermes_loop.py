@@ -126,6 +126,10 @@ LOT_REFUSALS = {"lot_margin", "below_unit_floor", "quote_unavailable"}
 
 
 def supply_start(clock, t):
+    if "opens_at_ts" in clock:
+        if clock["opens_at_ts"] <= t < clock["closes_at_ts"]:
+            return clock["opens_at_ts"]
+        return None
     starts = clock.get("starts_market") or []
     if not starts or not 0 <= t - clock.get("at", 0) <= 180:
         return None
