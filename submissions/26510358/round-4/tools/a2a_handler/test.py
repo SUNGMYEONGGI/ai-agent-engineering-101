@@ -345,3 +345,6 @@ def test(run,k):
  assert 'buy에는 가게 이름(Hermes Shop)만 넣으면' in b10['reply'],b10
  b10b=call('계란 B등급 결제서와 서명 확인 부탁해요.',['G001'])
  assert 'buy에는 가게 이름(Hermes Shop)만 넣으면' in b10b['reply'],b10b
+ # B-10 regression: plain signature confirmation must also include buy guidance.
+ b10c=call('계란 B등급 결제서와 서명 확인 부탁드립니다.',['G001'])
+ assert 'buy에는 가게 이름(Hermes Shop)만 넣으면' in b10c['reply'],b10c

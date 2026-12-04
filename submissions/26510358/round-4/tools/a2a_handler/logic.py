@@ -629,7 +629,7 @@ def run(a,k):
    for n,_,want in missing:
     if want:log(wp,{'at':now,'item':n,'text':text})
    r=reply(out,lines,rows,missing,ref,no)
-   if re.search(r'서명.{0,60}(?:거절|실패|오류|검증|문의|확인|부탁)',text,re.I):
+   if re.search(r'(?:서명|결제서).{0,80}(?:거절|실패|오류|검증|문의|확인|부탁|알려|정상)',text,re.I) or re.search(r'(?:서명|결제서).{0,80}(?:와|과|및)\s*(?:서명|결제서)?\s*(?:확인|문의|부탁)',text,re.I):
     r['reply']='결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면 받은 결제서로 결제됩니다. 서명은 유효합니다.\n'+r['reply']
    issue_info=profile.get('open_issue')
    if isinstance(issue_info,dict) and issue_info.get('kind')=='refund_due':
