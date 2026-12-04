@@ -42,5 +42,33 @@
  {
   "old": "Work on the first stage that is 0 while the one before is not: inquiries 0 = TOP 15, forum, card; checkouts 0 = handler/stock mismatch (replay those messages in the a2a_handler test); settles 0 = read those chats (contradictions, grade below the ask, price above median).",
   "new": "Read the last 60-minute counts as observations. For zero checkouts, replay the newest request and distinguish a deliberate refusal, no matching stock, and a missed accepted sale. For zero settlements, inspect funnel.checkout_trace, the buyer's words, the selected checkout the household actually receives, and the market receipt hash. Distinguish buyer-reported signature issues from verification failures. Prioritize a reproducible failure for an accepted purchase."
+ },
+ {
+  "old": "2-3 units each, bought at every supply window ahead of anything else.",
+  "new": "Use each SKU's current restock target. During an open supply window, serve waiting customers first, then call pay_guard for a verified shortage before routine scans."
+ },
+ {
+  "old": "refill each up to its target_held (3-5)",
+  "new": "refill each up to its current target_held"
+ },
+ {
+  "old": "top-15 SKUs are rows too: pay_guard {mode:buy, sku, item: the same SKU, qty:2}",
+  "new": "for a verified short SKU use pay_guard with mode buy, item equal to sku, and qty equal to min(3, target_held minus held_now). Skip a zero shortage and use the verified grade prices in the row"
+ },
+ {
+  "old": "keep 2-3 units of each top-15 item the market sells 50-200 a day",
+  "new": "use the individual stock targets for the top-15 items the market sells 50-200 a day"
+ },
+ {
+  "old": "- status: first call of every run",
+  "new": "- status: first routine call outside a verified restock window or a pending customer reply"
+ },
+ {
+  "old": "A new item needs 4+ buyers asking us for it, and then 1 unit.",
+  "new": "For a new SKU, trial one unit after four distinct matching inquiries. One missed exact-pack or previously sold SKU with observed market demand may also trigger a one-unit trial. Respect verified prices, expiry, margin and wallet limits."
+ },
+ {
+  "old": "restock only items WE sold in the last 48 h; no trial buys of items we have never sold",
+  "new": "prioritize verified shortages on items we sold in the last 48 h and the limited demand-backed trials below"
  }
 ]
