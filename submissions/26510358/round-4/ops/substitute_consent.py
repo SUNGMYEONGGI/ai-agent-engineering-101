@@ -13,6 +13,7 @@ NO_ALTERNATIVE = re.compile(r"말고|사[지진]\s*않|안\s*(?:살|사겠|삽)|
 ACCEPT = re.compile(r"살게|사겠|구매(?:하겠|할게|하겠습니다)|(?:결제서|checkout).{0,18}(?:주세요|부탁|보내)|"
                     r"(?:그걸|그것|그거|그\s*(?:조건|상품|제품))로\s*(?:주세요|부탁|진행)|(?:선택|주문)(?:합니다|할게|하겠)", re.I)
 REFERENCE = re.compile(r"제안|대체|대안|그걸|그것|그거|(?:안내한|말씀하신|그)\s*(?:상품|제품|조건)")
+SINGLE_ACCEPT = re.compile(r"\s*(?:네|예|좋아요|좋습니다)[\s,.!]*(?:주세요|구매할게요|구매하겠습니다|살게요|주문할게요)[\s.!]*")
 GENERIC = {"상등급", "상품", "포장", "묶음", "단품", "소포장", "대용량", "등급", "국산", "단일품종", "kg", "ml"}
 
 
@@ -98,7 +99,8 @@ def handle(call, args, shelf, forecast):
 
     if prior and not re.search(r"지난번|원래|처음에|다시\s*들어", text):
         item_words = item_phrases(text, MISS_WORDS)
-        references = REFERENCE.search(text) or prior["name"] in text
+        accepts_single = SINGLE_ACCEPT.fullmatch(text)
+        references = REFERENCE.search(text) or prior["name"] in text or accepts_single
         same_pack = SIZE.search(text) and pack_fits(text, prior["name"])
         grades = {m[1].upper() for m in GRADE.finditer(text)}
         amounts = [int(v.replace(",", "")) for v in re.findall(r"(\d[\d,]*)\s*(?:credits?|크레딧|원)", text, re.I)]
@@ -108,7 +110,7 @@ def handle(call, args, shelf, forecast):
             if not item_words or set(item_words) == {prior["word"]} and references:
                 return message("알겠습니다. 제안한 대체 상품은 예약하지 않았습니다.")
         elif same_variety and (not item_words or set(item_words) == {prior["word"]}) and (references or same_pack):
-            if (ACCEPT.search(text) and pack_fits(text, prior["name"]) and (not grades or grades == {prior["grade"]})
+            if ((ACCEPT.search(text) or accepts_single) and pack_fits(text, prior["name"]) and (not grades or grades == {prior["grade"]})
                     and (not amounts or min(amounts) >= prior["price"])
                     and not re.search(r"먼저|보내지|하지\s*마|생각|고민|다시\s*들어|지난번", text)):
                 terms = [(prior["sku"], prior["grade"], prior["price"], prior["expiry_minute"], prior["warranty"])]

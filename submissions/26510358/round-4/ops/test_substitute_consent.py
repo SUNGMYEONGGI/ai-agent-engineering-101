@@ -41,6 +41,9 @@ class SubstituteConsentTest(unittest.TestCase):
             ("제안한 쌀 2kg 살게요. 예산은 5000원까지예요.", ["rice2"]),
             ("대체품은 말고 계란 20구 결제서 주세요.", ["eggB"]),
             ("네, 그걸로 주세요.", ["rice2"]),
+            ("네, 주세요.", ["rice2"]),
+            ("네, 구매할게요.", ["rice2"]),
+            ("네, 가격만 알려 주세요.", []),
         ]:
             with self.subTest(text=followup):
                 holds = self.replay(["rice2", "namedRice", "eggB"], [first, (followup, expected, [])], [["rice2", "eggB"]]*2)
