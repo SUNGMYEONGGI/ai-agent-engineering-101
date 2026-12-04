@@ -63,6 +63,12 @@ class MarketLoopTest(unittest.TestCase):
             self.assertIsNone(shim.restock_guard(incoming, scan, root, 1174))
             self.assertIsNone(shim.restock_guard({}, buy, root, 1174))
             self.assertIsNotNone(shim.restock_guard({}, buy, root, 1160))
+            with patch.object(shim.time, "time", return_value=1170), patch.object(shim.time, "sleep") as pause:
+                shim.await_imminent_opening(incoming, buy, root)
+                shim.await_imminent_opening({}, scan, root)
+                pause.assert_not_called()
+                shim.await_imminent_opening({}, buy, root)
+                pause.assert_called_once_with(3.05)
             clock.update(at=1340, open_now=True)
             out.write_text(json.dumps(clock))
             self.assertIsNotNone(shim.restock_guard({}, buy, root, 1354))

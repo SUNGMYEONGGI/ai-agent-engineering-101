@@ -203,6 +203,20 @@ def restock_guard(body, move, root, now):
     return None
 
 
+def await_imminent_opening(body, move, root):
+    """An already proposed buy can reach the official opening without another inference."""
+    if not move or move.get("action") != "pay_guard" or (move.get("args") or {}).get("mode") != "buy":
+        return
+    if any("messages waiting for you (answer with reply):" in str(m.get("content", "")).lower()
+           for m in body.get("messages", []) if m.get("role") == "user"):
+        return
+    clock = hermes_loop.load_clock(root)
+    now = time.time()
+    delay = clock.get("opens_at_ts", 0) - now
+    if 0 < delay <= 12 and now - 180 <= clock.get("at", 0) <= now and clock.get("closes_at_ts", 0) > now + delay + 5:
+        time.sleep(delay + 0.05)
+
+
 def clock_note(body):
     """Keep the kit's two-message run opening and tool observations intact during a supply window."""
     mc, c = market_clock()
@@ -839,6 +853,7 @@ class Handler(BaseHTTPRequestHandler):
             if move_action(out) == "forge_tool" and (move_of(out).get("args") or {}).get("name") == "pay_guard":
                 files = current_tool_files("pay_guard")
                 out = guard_forge(expand_edits(out, "pay_guard", files), "pay_guard", files)
+            await_imminent_opening(body, move_of(out), ROOT)
             reason = restock_guard(body, move_of(out), ROOT, time.time())
             if reason:
                 reply = json.loads(out)
@@ -921,6 +936,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             out = clamp_buy(out)
             move = move_of(out)
+            await_imminent_opening(body, move, ROOT)
             msg = restock_guard(body, move, ROOT, time.time()) or hermes_loop.guard(body, move, ROOT)
             if not msg:
                 return status, out, body
@@ -934,6 +950,7 @@ class Handler(BaseHTTPRequestHandler):
                 if s2 == 200:
                     o2 = clamp_buy(o2)
                     retry = move_of(o2)
+                    await_imminent_opening(b2, retry, ROOT)
                     if (retry and not restock_guard(b2, retry, ROOT, time.time())
                             and not hermes_loop.guard(b2, retry, ROOT)):
                         return s2, o2, b2
