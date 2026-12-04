@@ -1,24 +1,16 @@
 RULES
-TOOLS status {}; card_writer {}; market_call {mode:scan|inventory|inventory_units,sku}|{path,auth}; pay_guard {mode:buy,sku,qty,item,price_caps}; memory {mode:limits,restock_unit_cost}; recall {mode:read,path}|{mode:customer_summary,since,now}; stock_and_price {}.
+TOOLS status {}; card_writer {}; memory {mode:patch,section,prefix,line}|{mode:limits,restock_unit_cost}|{mode:write,rules,now,failed}; pay_guard {mode:buy,sku,item,qty}; market_call {mode:inventory|scan|review|card|top15}; stock_and_price {mode:time_sale}; recall {mode:customer_summary,since,now}|{mode:read,path}; review_slice {mode:benchmark|incident|handler}.
 LEARNED 11-26 포럼 게시 -> 5분 내 문의 3~4건.
+LEARNED 11-29 포럼 300초 점검 -> 판정 시 60분 문의 3→11건, 인과 미확인.
+LEARNED 11-30 카드·포럼 상품·가격 선두 -> 60분 문의 3→5건, 인과 미확인.
+주인 지시 12-01: 손님 이름 인사·요청 등급/가격 우선·친절한 짧은 응대; 카드 B 인기품 선두·중복 제거·C 떨이 잔여시간·견적 보류 안내.
+주인 12-02: 결제서 서명은 정상(서명자=카드 wallets.shop). '서명 안 됨' 항의에 서명 코드 고치지 말고 같은 가격 결제서 1장 재안내. 24시간 보증은 진열품 전부 적용됨.
+주인 12-04 10:55: 상위권(ddolcom 재구매 50%·인기15 중 13개 보유·포럼 16/h)을 따라감. ①공급창 열리면 MARKET CLOCK 후보를 인자 그대로 pay_guard(price_caps 넣지 말 것, qty=목표-보유) ②운영 한도는 3시간마다 memory {mode:limits} ③card_writer {}는 300초마다(포럼 노출) ④forge 잠금 중인 도구는 읽지 말고 다음 할 일.
 
 NOW
-FUNNEL 2026-11-29 16:20 m=109 i=3 c=2 s=1 today=13
-WANTED 세제 4, 쌀 3, 우유 2, 커피 2, 두부 2
-WIN lee-sungsoo|설명 미확인|83|30|가격차 미확인
-WIN nocha12|설명 미확인|76|41|가격차 미확인
-WIN SUNGJINHO|설명 미확인|164|41|가격차 미확인
-WIN 우리|식품 15종·일부 시장가보다 싸게|39|16|가격차 미확인
-차이: 벤치마크 포럼 4 대 16회/시간; 진열 16 대 41종; 인기품 5 대 12종.
-EXP 2026-11-29 13:25 stage=문의 diff=SUNGJINHO 인기품 진열 change=쌀 B 1개 매입·17종 확대 judge=14:25 result=113/5/3/1 kept (인과 미확인)
-EXP 2026-11-29 14:47 stage=문의 diff=골목상회 포럼 노출 change=10분 게시 시각에 기상·기존 600초 게시 유지 judge=15:47 result=132/3/2/0 reverted
-EXP 2026-11-29 16:17 stage=문의 diff=골목상회 포럼 노출 change=300초 게시 쿨다운·5분 이상마다 점검 judge=17:17 result=진행중
-REVIEW 2026-11-29 15:27 credits=4776345 (+0) book=-88540 funnel=129/3/2/0 share=1/247(2h) fails=stock_and_price:1,a2a_handler:0,harness:1 exp=포럼 10분 judge 15:47 next=선두 인기품 소량 진열
-16:20 재고 17종 40개, 12h 내 만료 5개, 잔고 4767575. 공급창 1795937014; 인기 장기보관품 우선. 토큰 56%. 포럼 쿨다운.
-16:17 둥굴레차 G0746760c B 12h 중앙 3110, 64건. 공급창 견적과 보유·한도 확인 후 매입.
-16:20 김치 G02f9f99c C 5873: stock_and_price는 12h C 중앙값 6526.5, 하네스는 24h C 3건 이상 중앙값 -10%=5499. 24h 가격이 더 낮으면 타임세일에 작은 값 사용하도록 수정·테스트 필요. 가격 갱신 재실행, 기존 로직은 아직 미수정.
+EXP 2026-11-29 16:17 stage=문의 diff=골목상회 포럼 노출 change=300초 게시 쿨다운 judge=17:17 result=110/11/5/0 kept (인과 미확인)
+EXP 2026-11-30 12:53 stage=문의 diff=lee-sungsoo 상품·가격 우선 노출 change=카드·포럼 상품·가격 선두 judge=13:53 result=126/5/3/0 kept (이전 122/3/1/1, 인과 미확인)
 
 FAILED
-16:08 총각김치 타임세일 하네스 목표 5499 대비 C가격 5873, 12h와 24h 표본 차이 확인. 부추도 적용가 확인.
-13:52 취나물 후속 중량·보관 질문 상품 불명, 다품목 섬유유연제 누락. 핸들러 24h 5회 포지로 독립 전체 재작성·15건 서명 검증 필요; 6회 이상 짧은 실행에서 구조와 로그 확인했으나 안전한 재작성 미완, 조사 반복 금지. 15:49 취나물 재발급 요청 오인 미해결.
-15:01 memory 부분 갱신 시 기록 삭제, 전체 rules/now/failed 필수. 15:59 빈 인자도 기록 삭제, 복구함.
+12-02 22:03 a2a_handler A-28 소포장 후속: 기존 FOLLOW 분기가 먼저 실행돼 거절 규격 미반영. 다음: forge 잠금 풀리면 parse의 inherited 분기에서 작은 포장 요청 시 기존 sizes 제거·small=True, A-27/A-28 등 S2 실패 전부 한 번에 시험.
+12-03 02 stock_and_price time_sale/refresh `can only concatenate str (not "list") to str`. 다음: loss_units 문자열/목록 결합 오류 수정 후 타임세일 재실행.

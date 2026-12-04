@@ -1,5 +1,11 @@
 [
  {
+  "match": "운영 한도 먼저 갱신",
+  "rank": -2,
+  "label": "owner: limits before buys",
+  "why": "12-04 10:55: agent_limits.json set_at 07:27 > 3 h, so pay_guard refused every buy (stale_operating_limits); refresh limits before the next supply window"
+ },
+ {
   "match": "[S1 a2a_handler]",
   "rank": -3,
   "label": "scenario sev1: a sale is lost now",

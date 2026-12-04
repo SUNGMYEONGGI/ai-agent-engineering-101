@@ -1159,7 +1159,9 @@ def agent_limits_check(now):
     try:
         age = now - time.mktime(time.strptime(str(a.get("set_at"))[:16], "%Y-%m-%d %H:%M"))
         if age > 3 * 3600:
-            out.append(f"에이전트 운영 한도를 {int(age // 3600)}시간째 갱신하지 않음")
+            # 12-04: pay_guard refuses every buy (stale_operating_limits) once set_at is 3 h old; action first (110-char cut)
+            out.append(f"운영 한도 먼저 갱신: memory {{mode:limits}} 실행. 안 하면 pay_guard 매입 전부 stale_operating_limits 거절 "
+                       f"(agent_limits.json {int(age // 3600)}시간째 미갱신)")
     except ValueError:
         out.append("agent_limits.json set_at 형식 오류")
     for k in ("max_loss_per_day", "max_pay_per_call", "max_pay_per_day"):
@@ -1702,6 +1704,12 @@ def locked_last(problems, now):
             later.append(f"{m[1]}(forge 잠금 ~{time.strftime('%H:%M', time.localtime(locked[m[3]]))}, 그 전엔 읽지 말고 다른 할 일) {m[4]}")
         else:
             now_.append(p)
+    try:     # same order as the Hermes task list (ops/task_priority.json overrides, then tool rank); stable
+        import hermes_loop
+        over = hermes_loop.load_overrides(R)
+        now_.sort(key=lambda p: hermes_loop.rank(p, over)[0])
+    except Exception:
+        pass
     return now_ + later
 
 
