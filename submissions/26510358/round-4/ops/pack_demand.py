@@ -56,6 +56,13 @@ def specifies_pack(phrase):
     return bool(SIZE.search(phrase) or MULTIPLIER.search(phrase) or SMALL.search(phrase) or BULK.search(phrase))
 
 
+def requests_pack(phrase):
+    """A positive size or pack request can justify a single trial."""
+    ends = [end for _, end in _sizes(phrase)]
+    ends.extend(m.end() for pattern in (SMALL, BULK) for m in pattern.finditer(phrase))
+    return any(not REJECT.match(phrase[end:]) for end in ends)
+
+
 def pack_fits(phrase, name):
     sizes = {size for size, _ in _sizes(name)}
     counts = {n for n, unit in sizes if unit == 'count'}

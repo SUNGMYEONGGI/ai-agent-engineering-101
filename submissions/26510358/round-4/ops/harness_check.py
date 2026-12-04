@@ -440,7 +440,7 @@ ACCESSORY = re.compile(r"꽂이|거치대|걸이|홀더|케이스|정리대|보�
 
 def buyer_requests(now):
     """Retain each buyer's product-specific pack terms until matching them to a SKU."""
-    from pack_demand import item_phrases, specifies_pack
+    from pack_demand import item_phrases, pack_fits, specifies_pack
     direct, missed = defaultdict(dict), defaultdict(dict)
     for r in lines(R / "logs" / "talk.jsonl"):
         buyer = r.get("from")
@@ -449,21 +449,24 @@ def buyer_requests(now):
         text = str(r.get("text") or "").replace("달걀", "계란")
         reply = str(r.get("reply") or "")
         for word, phrase in item_phrases(text, MISS_WORDS).items():
+            if re.search(re.escape(word) + r"\s*(?:은|는|이|가|을|를|도)?\s*(?:이미\s*(?:샀|구매했)|필요\s*없|안\s*(?:살게|삽니다))", phrase):
+                direct[word].pop(buyer, None)
+                missed[word].pop(buyer, None)
+                continue
             prior = direct[word].get(buyer)
             if prior and specifies_pack(prior) and not specifies_pack(phrase) and not re.search(
                     r"(?:규격|포장|크기).{0,6}(?:상관\s*없|관계\s*없)|아무\s*(?:규격|포장)", phrase):
                 phrase = prior
             direct[word][buyer] = phrase
-            item_lines = [line for line in reply.splitlines() if word in line]
-            if item_lines:
-                unavailable = any(marker in line for marker in NONE_SAID for line in item_lines) and not any(
-                    "credits" in line for line in item_lines)
-            else:
-                unavailable = any(marker in reply for marker in NONE_SAID) and "credits" not in reply
-            if unavailable:
-                missed[word][buyer] = phrase
-            else:
+            item_lines = [line for line in reply.replace("달걀", "계란").splitlines() if word in line]
+            price_pattern = r"\d\s*(?:credits?\b|원|크레딧)"
+            offers = [line.split(" / ")[0] for line in item_lines
+                      if re.search(price_pattern, line, re.I) and not any(m in line for m in NONE_SAID)]
+            availability = " ".join(item_lines) if item_lines else ("" if re.search(price_pattern, reply, re.I) else reply)
+            if any(pack_fits(phrase, name) for name in offers):
                 missed[word].pop(buyer, None)
+            elif offers or buyer in missed[word] or any(marker in availability for marker in NONE_SAID):
+                missed[word][buyer] = phrase
     return direct, missed
 
 
@@ -768,7 +771,7 @@ def overstock(over=None):
 
 
 def restock(now, ledger, catalog):
-    from pack_demand import specifies_pack
+    from pack_demand import pack_fits, requests_pack, specifies_pack
     asks = Counter()
     for r in lines(R / "wanted.jsonl"):
         if now - float(r.get("ts") or r.get("at") or 0) <= 86400:     # v40 writes "at", v12-v34 wrote "ts"
@@ -781,6 +784,7 @@ def restock(now, ledger, catalog):
             asks[k] = max(asks[k], len(requests))
     names ={x["sku"]: x.get("name", "") for x in catalog}
     price, cost, ours_exp, ours_sold, held = defaultdict(list), defaultdict(list), Counter(), Counter(), Counter()
+    me = {}
     try:
         me = next(x for x in get("/api/shops")["shops"] if x.get("name") == SHOP_NAME)
         for sku, q in (me.get("stock") or {}).items():
@@ -822,34 +826,36 @@ def restock(now, ledger, catalog):
         d = e.get("data") or {}
         if d.get("sku") and d.get("name"):
             ledger_name.setdefault(d["sku"], str(d["name"]))
-    try:
-        mine = {k: int(v or 0) for k, v in (next(x for x in get("/api/shops")["shops"] if x.get("name") == SHOP_NAME).get("stock") or {}).items()}
-    except (StopIteration, KeyError, OSError, ValueError):
-        mine = {}
+    mine = me.get("stock") or {}
     ours = sold_recent(now, ledger)
     dem = demand_targets(now, ledger, catalog)
     product_names = {**ledger_name, **{sku: name for sku, name in names.items() if name}}
-    for k, requests in sorted(missed.items(), key=lambda pair: -len(pair[1])):
-        nb, sales, sku = restock_candidate(k, requests, product_names, by_sku)
-        if nb < 4 or len(front) >= 5:
-            continue
-        h = mine.get(sku, 0)
-        goal = 1
-        if hours_left is not None and hours_left <= 36:
-            goal = 0 if hours_left <= 12 else 1
-        if h >= goal or sku in fskus:
-            continue
-        fskus.add(sku)
-        front.append({"item": sku, "sku": sku, "name": product_names[sku][:60], "missed_buyers_24h": nb,
-                      "held_now": h, "target_held": goal, "ask_demand": min(goal, 3), "missed": True,
-                      "verdict": f"손님 {nb}명이 찾았는데 없었음('{k}') → 목표 보유 {goal}개, 다음 공급창에 가장 먼저 매입 "
-                                 f"(규격 일치, 시장 24h {sales}건 팔린 SKU)"})
     gone24 = Counter(s for e in ledger if e.get("kind") == "expire" and now - e["ts"] <= 86400
                      for s in (e.get("data") or {}).get("skus") or [])
+    for k, requests in sorted(missed.items(), key=lambda pair: -len(pair[1])):
+        pending = requests.copy()
+        while pending and len(front) < 5 and (hours_left is None or hours_left > 12):
+            nb, sales, sku = restock_candidate(k, pending, product_names, by_sku)
+            if not sku:
+                break
+            name = product_names[sku]
+            matched = [b for b, phrase in pending.items() if pack_fits(phrase, name)]
+            specific = any(requests_pack(pending[b]) for b in matched)
+            for buyer in matched:
+                del pending[buyer]
+            if nb < 4 and not (sku in ours or (specific and sales >= 3 and gone24[sku] <= sales * 0.1)):
+                continue
+            if mine.get(sku, 0) or sku in fskus or (dem.get(sku) or {}).get("net_margin", 1) <= 0:
+                continue
+            fskus.add(sku)
+            front.append({"item": sku, "sku": sku, "name": name[:60], "missed_buyers_24h": nb,
+                          "held_now": 0, "target_held": 1, "ask_demand": 1, "missed": True,
+                          "verdict": f"손님 {nb}명이 찾았는데 없었음('{k}') → 목표 보유 1개 "
+                                     f"(규격 일치, 시장 24h {sales}건 판매)"})
     for sku, nm, n in staples(now, ledger):
         # 12-01 14:40: only best sellers WE have sold in 48 h. 12-04 10:30 owner (copy the leaders: ddolcom holds 13 of
         # the top 15, we 4): a best seller the market rarely lets expire (<= 10% of its settles) is kept at 1 unit too.
-        if sku in fskus or (sku not in ours and not (n >= 100 and gone24[sku] <= 0.1 * n)):
+        if sku not in ours and not (n >= 100 and gone24[sku] <= 0.1 * n):
             continue
         h = mine.get(sku, 0)
         goal = 5 if n >= 200 else 4 if n >= 100 else 3
@@ -860,6 +866,11 @@ def restock(now, ledger, catalog):
             goal = 0 if hours_left <= 12 else min(goal, 2)
         if sku not in ours:      # 12-04: a best seller we have not sold yet starts at one unit
             goal = min(goal, 1)
+        if sku in fskus:
+            missed_row = next(r for r in front if r["sku"] == sku)
+            missed_row.update(staple=True, market_settles_24h=n, target_held=goal, ask_demand=min(goal, 3))
+            missed_row["verdict"] = f"품절 문의 {missed_row['missed_buyers_24h']}명 · 시장 24h {n}건 판매 → 목표 보유 {goal}개"
+            continue
         fskus.add(sku)
         if h >= goal:
             continue
@@ -955,11 +966,7 @@ def restock(now, ledger, catalog):
         top = json.loads((R / "benchmark.json").read_text(encoding="utf-8")).get("top15") or []
     except (OSError, ValueError):
         top = []
-    stock = {}
-    try:
-        stock = (me.get("stock") or {})
-    except NameError:
-        pass
+    stock = mine
     sold_sku, exp_sku = Counter(), Counter()
     for e in ledger:
         d = e.get("data") or {}

@@ -33,7 +33,8 @@ class PackDemandTest(unittest.TestCase):
             root = Path(path)
             (root / "ops").mkdir()
             (root / "logs").mkdir()
-            talks = [{"ts": NOW - 120, "text": text, "from": buyer, "reply": reply} for buyer, text in inquiries]
+            talks = [{"ts": NOW - 120 + i, "text": row[1], "from": row[0], "reply": row[2] if len(row) > 2 else reply}
+                     for i, row in enumerate(inquiries)]
             (root / "logs/talk.jsonl").write_text("\n".join(map(json.dumps, talks)))
             catalog = [{"sku": sku, "name": name} for sku, name in names.items()]
             with patch.object(harness, "R", root), patch.object(harness, "get", return_value={"shops": []}), \
@@ -65,6 +66,21 @@ class PackDemandTest(unittest.TestCase):
         self.assertFalse(pack_fits("소포장 우유", "흰우유 낱개 포장 24팩"))
         self.assertTrue(pack_fits("가자미 0.5kg만", "가자미 500g"))
         self.assertFalse(pack_fits("가자미 0.5kg만", "가자미 1.4kg"))
+
+    def test_returning_buyer_creates_one_trial_until_matching_offer_or_withdrawal(self):
+        names = {"G5": "새청무 쌀 5kg", "G2": "백미 쌀 2kg"}
+        wrong = "백미 쌀 2kg / B등급 / 4000 credits"
+        correct = "새청무 쌀 5kg / B등급 / 9000 credits"
+        talks = [("buyer", "쌀 5kg 구합니다.", wrong), ("buyer", "쌀 다시 들어왔나요?", "확인 중입니다.")]
+        def demand(rows):
+            return [(r["sku"], r["target_held"], r["missed_buyers_24h"]) for r in self.restock(rows, names) if r.get("missed")]
+        self.assertEqual(demand(talks), [("G5", 1, 1)])
+        self.assertEqual(demand(talks + [("buyer", "쌀 아직 있어요?", correct)]), [])
+        self.assertEqual(demand(talks + [("buyer", "쌀은 이미 샀습니다.", wrong)]), [])
+        self.assertEqual(demand([("buyer", "쌀 있나요?", "재고가 없습니다.")]), [])
+        self.assertEqual(demand([("buyer", "쌀 2kg 말고요.", "재고가 없습니다.")]), [])
+        other = ("other", "쌀 2kg 찾습니다.", "재고가 없습니다.")
+        self.assertCountEqual(demand(talks + [other]), [("G2", 1, 1), ("G5", 1, 1)])
 
     def test_forum_preserves_pack_terms_and_conservative_legacy_data(self):
         names = {"Gbulk": BULK, "Gsingle": SINGLE}
