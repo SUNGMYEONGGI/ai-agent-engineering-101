@@ -242,6 +242,8 @@ def test(run,kit):
  written=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
  assert written['units']==['e1'] and written['price']==4102 and written['warranty_hours']==24,written
  # A full refresh must not raise an existing time-sale price for the same unit.
+ # The exception is only active while the unit is currently verified expiring;
+ # a normal refresh must never manufacture a time-sale price from stale state.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  sale={'sku':'sale','grade':'B','name':'식품','price':3500,'units':['s1'],'stock':1,'time_sale':True,'expires_at':now+1000}

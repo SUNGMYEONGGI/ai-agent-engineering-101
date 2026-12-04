@@ -293,7 +293,17 @@ def run(args,kit):
     if old_row.get('time_sale') and first['unit'] in old_row.get('units',[]) and isinstance(old_row.get('price'),(int,float)) and old_row['price']>0:opts.append(int(old_row['price']))
     if opts:tprice=min(opts)
     else:norefs.append(k[0])
-   if tprice is not None:price=min(tprice,int(old_row['price'])) if old_row.get('time_sale') and old_row.get('price') else (min(tprice,int(old_row['price'])) if only and old_row.get('price') else tprice)
+   # A time-sale price is an explicit expiry exception only.  A stale
+   # catalog time_sale marker must not leak into a normal refresh: retain
+   # the normal median/floor path unless this pass actually established
+   # tprice from currently verified expiry evidence.
+   if tprice is not None:
+    if old_row.get('time_sale') and old_row.get('price'):
+     price=min(tprice,int(old_row['price']))
+    elif only and old_row.get('price'):
+     price=min(tprice,int(old_row['price']))
+    else:
+     price=tprice
    elif not only and not expiring(first) and k in targets:
     target=targets[k]
     extra=max(0,max(0,int(first['cost'])-proceeds(target))-reserved.get(first['unit'],0))

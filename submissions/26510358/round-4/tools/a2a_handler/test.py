@@ -342,6 +342,9 @@ def test(run,k):
  # B-10 regression: every signature inquiry, including a plain confirmation request,
  # must include the buy instruction in the first reply.
  b10=call('계란 B등급 결제서와 서명 확인 부탁드립니다.',['G001'])
+ # B-10 variant: checkout-first wording must also explain buy immediately.
+ b10_checkout_first=call('계란 B등급 결제서를 보내고 서명 확인 부탁드립니다.',['G001'])
+ assert 'buy에는 가게 이름(Hermes Shop)만 넣으면' in b10_checkout_first['reply'],b10_checkout_first
  assert 'buy에는 가게 이름(Hermes Shop)만 넣으면' in b10['reply'],b10
  b10b=call('계란 B등급 결제서와 서명 확인 부탁해요.',['G001'])
  assert 'buy에는 가게 이름(Hermes Shop)만 넣으면' in b10b['reply'],b10b
