@@ -991,7 +991,14 @@ def i11_traffic(ctx):
         return skip("최근 시장 문의 비교 표본 부족 또는 만료")
     detail = f"최근 1시간 조회 표본 {t['sample']}건, 우리 {t['ours']}건, 문의 상위 3곳 중앙값 {t['top_median']:g}건"
     if t["ours"] * 5 < t["top_median"]:
-        return _fail(1, "문의 유입이 상위 중앙값의 1/5 미만. 찾는 상품과 실제 진열이 일치하는지 확인", detail)
+        # 12-04 owner: action first (status shows 110 chars). Leaders post 16/h on the forum, we 4/h; card_writer posts
+        # at most once per 300 s, so the cadence is set by how often the agent calls it.
+        bench = _load("benchmark.json", {})
+        ours_f = next((s.get("forum_per_h") for s in bench.get("shops") or [] if s.get("shop") == "Hermes Shop"), None)
+        lead_f = [s.get("forum_per_h") for s in (bench.get("shops") or [])[:3] if isinstance(s.get("forum_per_h"), (int, float))]
+        gap = next((g for g in bench.get("gaps") or [] if g.get("what") == "포럼 글"), {})
+        forum = f"포럼 우리 {gap.get('us', ours_f)}/h vs 상위 {gap.get('leaders_median', max(lead_f) if lead_f else '?')}/h"
+        return _fail(1, f"card_writer {{}} 300초마다 실행(포럼·카드 노출), 공급창 사이 sleep 전에 1회. {forum}", detail)
     return {"status": "pass", "problem": False, "detail": detail}
 
 

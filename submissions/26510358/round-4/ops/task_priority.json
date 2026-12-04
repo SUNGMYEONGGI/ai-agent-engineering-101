@@ -34,5 +34,11 @@
   "rank": -1,
   "label": "owner: restock",
   "why": "staples sell 165-226 a day on the market, we hold 3 of a 4-5 target; pay_guard refused every refill with restock_verdict since 12:11"
+ },
+ {
+  "match": "I-11 card_writer",
+  "rank": 0,
+  "label": "owner: inflow (forum)",
+  "why": "12-04 11:00: 0 of 332 market inquiries in 1 h came to us; leaders post 16/h on the forum, we 4/h. Between supply windows, card_writer every 300 s"
  }
 ]
