@@ -574,6 +574,13 @@ def price_targets(now, ledger, catalog_items):
     ours24 = Counter((e.get("data") or {}).get("sku") for e in ledger if e.get("kind") == "settle"
                      and (e.get("data") or {}).get("shop") == SHOP_URL and now - e["ts"] <= 86400)
     hero = {r["sku"] for r in profit_pool(now, ledger)}
+    slow_after = 86400
+    try:     # 12-04 owner: stock left at the close scores 0, so in the last 48 h a slow item is marked down after 12 h
+        end = json.loads((R / "owner_limits.json").read_text(encoding="utf-8"))["round_end_estimate"]
+        if time.mktime(time.strptime(end, "%Y-%m-%d %H:%M")) - now <= 48 * 3600:
+            slow_after = 43200
+    except (OSError, ValueError, KeyError):
+        pass
     out = []
     try:     # 12-02 16:50 change control: a target moves at most once an hour and by 2% or more (buyers saw re-quotes)
         prev = {(t["sku"], t["grade"]): t for t in json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8")).get("targets", [])
@@ -590,7 +597,7 @@ def price_targets(now, ledger, catalog_items):
         # unit held 24 h+ with no sale of its SKU in 24 h goes to max(handler floor + 5%, market median - 8%): still a
         # profit on our cost, no compounding (the target does not depend on our current price).
         age = [now - float(units[u].get("supplied_at") or now) for u in x["units"] if u in units]
-        if costs and age and min(age) >= 86400 and x["sku"] not in hero and not ours24.get(x["sku"]):
+        if costs and age and min(age) >= slow_after and x["sku"] not in hero and not ours24.get(x["sku"]):
             fh = _handler_floor(max(costs))
             med = statistics.median(d["amount"] for d in sold) if len(sold) >= 3 else None
             tgt = max(int(fh * 1.05), int(med * 0.92)) if med else int(fh * 1.05)
