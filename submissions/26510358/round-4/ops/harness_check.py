@@ -17,6 +17,7 @@ import json
 import re
 import statistics
 import sys
+import tempfile
 import time
 import urllib.request
 from collections import Counter, defaultdict
@@ -769,7 +770,7 @@ def overstock(over=None):
             + " → 이 SKU는 매입 말고 먼저 팔 것(포럼 답글, 12시간 내 만료분은 타임세일)"]
 
 
-def restock(now, ledger, catalog):
+def restock(now, ledger, catalog, shop=None, forecast=None):
     from pack_demand import pack_fits, requests_pack, specifies_pack
     asks = Counter()
     for r in lines(R / "wanted.jsonl"):
@@ -783,15 +784,11 @@ def restock(now, ledger, catalog):
             asks[k] = max(asks[k], len(requests))
     names ={x["sku"]: x.get("name", "") for x in catalog}
     price, cost, ours_exp, ours_sold, held = defaultdict(list), defaultdict(list), Counter(), Counter(), Counter()
-    me = {}
-    try:
-        me = next(x for x in get("/api/shops")["shops"] if x.get("name") == SHOP_NAME)
-        for sku, q in (me.get("stock") or {}).items():
-            k = next((k for k in KEYS if k in names.get(sku, "")), None)
-            if k:
-                held[k] += q
-    except (StopIteration, KeyError, OSError, ValueError):
-        pass
+    me = registered_shop() if shop is None else shop
+    for sku, q in (me.get("stock") or {}).items():
+        k = next((k for k in KEYS if k in names.get(sku, "")), None)
+        if k:
+            held[k] += q
     for e in ledger:
         d = e.get("data") or {}
         n = d.get("name") or names.get(d.get("sku"), "")
@@ -827,7 +824,7 @@ def restock(now, ledger, catalog):
             ledger_name.setdefault(d["sku"], str(d["name"]))
     mine = me.get("stock") or {}
     ours = sold_recent(now, ledger)
-    dem = demand_targets(now, ledger, catalog)
+    dem = demand_targets(now, ledger, catalog) if forecast is None else forecast
     product_names = {**ledger_name, **{sku: name for sku, name in names.items() if name}}
     gone24 = Counter(s for e in ledger if e.get("kind") == "expire" and now - e["ts"] <= 86400
                      for s in (e.get("data") or {}).get("skus") or [])
@@ -1277,15 +1274,18 @@ def time_sale_blocked(now):
     return out
 
 
-def run(now=None, ledger=None, catalog=None):
+def run(now=None, ledger=None, catalog=None, stock_cache=None):
     now = now or time.time()
     skew = clock_skew()
     ledger = ledger if ledger is not None else ledger_since(86400, now - skew)
     catalog = catalog if catalog is not None else get("/api/catalog")
     shop = registered_shop()
     held = stocked_names(catalog, shop) if catalog else []
+    forecast = demand_targets(now, ledger, catalog)
+    if stock_cache is not None:
+        stock_cache.update(at=now, ledger=ledger, catalog=catalog, forecast=forecast, talk_stamp=talk_stamp())
     out = {"at": time.strftime("%F %H:%M", time.localtime(now)), "replies": replies(now, ledger, held, skew),
-           "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog),
+           "tools": tools(now), "memory": memory(), "restock": restock(now, ledger, catalog, shop, forecast),
            "tokens": tokens_today(now), "shelf": shelf(now, ledger),
            "notes": notes_health(), "learning": learning(), "tool_use": tool_use()}
     out["excess_stock"] = overstock_items()
@@ -1769,11 +1769,43 @@ def locked_last(problems, now):
     return now_ + later
 
 
-def write(now=None):
-    out = run(now)
-    tmp = R / "harness_check.json.tmp"
-    tmp.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(R / "harness_check.json")
+def publish_report(out):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=R, delete=False) as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+    Path(f.name).replace(R / "harness_check.json")
+
+
+def talk_stamp():
+    try:
+        return (R / "logs/talk.jsonl").stat().st_mtime_ns
+    except FileNotFoundError:
+        return 0
+
+
+def refresh_restock(stock_cache, now=None):
+    """Between full reports, admit new inquiries using its market sample and current stock."""
+    now = time.time() if now is None else now
+    stamp = talk_stamp()
+    if not stock_cache or stamp == stock_cache["talk_stamp"] or not 0 <= now - stock_cache["at"] <= 600:
+        return
+    shop = registered_shop()
+    if not isinstance(shop.get("stock"), dict):
+        return
+    report = json.loads((R / "harness_check.json").read_text(encoding="utf-8"))
+    if report.get("at") != time.strftime("%F %H:%M", time.localtime(stock_cache["at"])):
+        return
+    report["restock"] = restock(now, stock_cache["ledger"], stock_cache["catalog"], shop, stock_cache["forecast"])
+    report["restock_at"] = int(now)
+    publish_report(report)
+    stock_cache["talk_stamp"] = stamp
+
+
+def write(now=None, stock_cache=None):
+    fresh = {} if stock_cache is not None else None
+    out = run(now, stock_cache=fresh)
+    publish_report(out)
+    if fresh is not None:
+        stock_cache.update(fresh)
     return out
 
 

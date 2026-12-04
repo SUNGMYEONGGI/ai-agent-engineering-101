@@ -1,6 +1,7 @@
 """Direct restock and forum regressions for the five milk inquiries on 12-02."""
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -105,6 +106,35 @@ class PackDemandTest(unittest.TestCase):
             page = [{"id": 8, "role": "buyer", "text": "우유 24팩 찾습니다."}]
             self.assertEqual(demand_signal.extract(page)[0]["text"], page[0]["text"])
             self.assertEqual(demand_signal.extract(page), [])
+
+    def test_new_inquiry_refreshes_before_full_report_and_rechecks_live_stock(self):
+        with tempfile.TemporaryDirectory() as path, patch.object(harness, "R", Path(path)):
+            root = Path(path)
+            (root / "ops").mkdir()
+            (root / "logs").mkdir()
+            log = root / "logs/talk.jsonl"
+            report = root / "harness_check.json"
+            at = time.strftime("%F %H:%M", time.localtime(NOW))
+            report.write_text(json.dumps({"at": at, "restock": [], "rank": 19}))
+            name = "새청무 쌀 5kg"
+            cache = {"at": NOW, "ledger": market({"G5": name}), "catalog": [{"sku": "G5", "name": name}],
+                     "forecast": {}, "talk_stamp": 0}
+            msg = {"ts": NOW + 1, "from": "customer", "text": "쌀 5kg 찾아요", "reply": "재고가 없습니다."}
+            log.write_text(json.dumps(msg))
+            with patch.object(harness, "registered_shop", return_value={}):
+                harness.refresh_restock(cache, NOW + 5)
+            self.assertEqual(cache["talk_stamp"], 0)
+            with patch.object(harness, "registered_shop", return_value={"stock": {}}) as get_stock:
+                harness.refresh_restock(cache, NOW + 5)
+                harness.refresh_restock(cache, NOW + 6)
+                self.assertEqual(get_stock.call_count, 1)
+            updated = json.loads(report.read_text())
+            self.assertEqual((updated["rank"], updated["restock_at"]), (19, NOW + 5))
+            self.assertEqual([r["sku"] for r in updated["restock"] if r.get("missed")], ["G5"])
+            log.write_text(json.dumps(dict(msg, ts=NOW+7)))
+            with patch.object(harness, "registered_shop", return_value={"stock": {"G5": 1}}):
+                harness.refresh_restock(cache, NOW + 8)
+            self.assertFalse(any(r.get("missed") for r in json.loads(report.read_text())["restock"]))
 
 
 if __name__ == "__main__":

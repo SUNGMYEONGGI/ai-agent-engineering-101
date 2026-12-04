@@ -1089,6 +1089,7 @@ def checks():
 
 def tick():
     """Keep the stuck clock honest while nobody has the app open."""
+    stock_cache = {}
     while True:
         if time.time() - _mkt["at"] >= 60:                 # rank for the app, once a minute
             refresh_market()
@@ -1117,9 +1118,14 @@ def tick():
             try:
                 sys.path.insert(0, str(Path(__file__).resolve().parent))
                 import harness_check
-                harness_check.write()
+                harness_check.write(stock_cache=stock_cache)
             except Exception as e:
                 print(f"[desk] harness_check: {type(e).__name__}: {e}", flush=True)
+        elif stock_cache:
+            try:
+                harness_check.refresh_restock(stock_cache)
+            except (OSError, TypeError, ValueError, KeyError) as e:
+                print(f"[desk] restock: {type(e).__name__}: {e}", flush=True)
         try:                                              # time-sale units a2a_handler would refuse (11-29 22:20)
             sys.path.insert(0, str(Path(__file__).resolve().parent))
             import time_sale_bridge
