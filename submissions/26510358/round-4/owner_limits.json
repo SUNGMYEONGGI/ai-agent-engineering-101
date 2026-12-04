@@ -13,5 +13,5 @@
   "max_pay_per_call": 10.0,
   "max_loss_per_day": 0.6
  },
- "auto_from_credits": 4652294
+ "auto_from_credits": null
 }
