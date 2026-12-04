@@ -693,7 +693,7 @@ def refused_quote_costs(ctx):
     from quote_scenarios import check_file
     now = ctx["now"]
     since = max(now - 6 * 3600, _load("tools/pay_guard/forge.json", {}).get("forged_at", 0))
-    counts, latest, missing = {}, {}, 0
+    reasons, latest, missing = {}, {}, 0
     for step in tail_jsonl(R / "logs/react.jsonl", since):
         args = step.get("args") or {}
         if step["ts"] > now or step.get("action") != "pay_guard" or args.get("mode") != "buy":
@@ -706,7 +706,8 @@ def refused_quote_costs(ctx):
         if not isinstance(res, dict) or res.get("error") not in ("lot_margin", "below_unit_floor"):
             continue
         sku, code = args.get("sku", ""), res["error"]
-        counts[sku] = counts.get(sku, 0) + 1
+        by_code = reasons.setdefault(sku, {})
+        by_code[code] = by_code.get(code, 0) + 1
         m = res.get("margin")
         fields = ("expected_net", "goods_cost", "storage", "network_fee", "shortfall")
         if not isinstance(m, dict) or not all(type(m.get(k)) is int for k in fields):
@@ -723,7 +724,8 @@ def refused_quote_costs(ctx):
             missing += 1
             continue
         latest[sku] = {"at": step["ts"], "error": code, "qty": qty, "grades": grades, **{k: m[k] for k in fields}}
-    metrics = {"refusals_by_sku": counts, "missing_breakdown": missing, "last_verified_quote": latest}
+    metrics = {"refusals_by_sku": {sku: sum(by_code.values()) for sku, by_code in reasons.items()},
+               "reasons_by_sku": reasons, "missing_breakdown": missing, "last_verified_quote": latest}
     logic = R / "tools/pay_guard/logic.py"
     if logic.is_file():
         metrics["fixture_pass"] = check_file(logic)
@@ -735,7 +737,7 @@ def refused_quote_costs(ctx):
                         "기존 test.py limits/now 사용. qty=1, held=0, target=1, B cap=1500, median_b 없음, "
                         "100bps, fee=100, storage=30. 402 quote의 units=[B 1개], total=goods+30, wei=total*credit_wei. "
                         "goods=1280이면 unit 부족 5, 1250이면 lot 부족 105 (expected_net=1275). 기존 테스트·거절 판정 유지."), "metrics": metrics}
-    if not counts and not metrics.get("fixture_pass"):
+    if not reasons and not metrics.get("fixture_pass"):
         return skip("검증할 도구 또는 최근 마진 거절 없음")
     return {"status": "pass", "problem": False, "metrics": metrics}
 

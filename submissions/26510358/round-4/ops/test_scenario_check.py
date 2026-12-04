@@ -29,6 +29,8 @@ class ScenarioEvidenceTest(unittest.TestCase):
             result = sc.refused_quote_costs({"now": now})
             self.assertEqual(result["n"], 1)
             self.assertEqual(result["metrics"]["refusals_by_sku"], {"rice": 1, "milk": 1})
+            self.assertEqual(result["metrics"]["reasons_by_sku"],
+                             {"rice": {"lot_margin": 1}, "milk": {"below_unit_floor": 1}})
             self.assertEqual(result["metrics"]["last_verified_quote"]["rice"]["shortfall"], 30)
             self.assertEqual(result["metrics"]["last_verified_quote"]["rice"]["grades"], ["C"])
             log.write_text(step(6, "rice", "lot_margin", margin=data))
