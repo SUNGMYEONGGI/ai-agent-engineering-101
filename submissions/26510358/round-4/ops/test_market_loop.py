@@ -12,6 +12,31 @@ import scenario_check
 
 
 class MarketLoopTest(unittest.TestCase):
+    def test_margin_refusal_and_throttling_give_another_shortage_a_turn(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "logs").mkdir()
+            (root / "ops").mkdir()
+            clock = {"opens_at_ts": 1500, "closes_at_ts": 1680, "at": 1500}
+            (root / "ops/market_clock.json").write_text(json.dumps(clock))
+            rows = [{"sku": sku, "target_held": 1, "held_now": int(sku == "full"), "missed_buyers_24h": demand,
+                     "price_caps": {"B": 1000}} for sku, demand in (("rice", 8), ("tea", 2), ("egg", 4), ("full", 9))]
+            (root / "harness_check.json").write_text(json.dumps({"restock": rows}))
+            def buy(sku):
+                return {"action": "pay_guard", "args": {"mode": "buy", "sku": sku}}
+            loss = dict(buy("rice"), ts=400, observation='{"ok":true,"result":{"ok":false,"error":"lot_margin"}}')
+            busy = dict(buy("egg"), ts=1501, observation='{"ok":false,"status":429}')
+            log = root / "logs/react.jsonl"
+            log.write_text(json.dumps(loss))
+            def order():
+                return [json.loads(s.split("pay_guard ")[1])["sku"] for s in shim.window_candidates(root, clock, 1505)]
+            self.assertEqual(order(), ["egg", "tea", "rice"])
+            log.write_text("\n".join(map(json.dumps, [loss, busy])))
+            self.assertEqual(order(), ["tea", "rice", "egg"])
+            log.write_text("\n".join(map(json.dumps, [loss, busy, dict(loss, ts=1502)])))
+            self.assertIn("tea", shim.restock_guard({}, buy("rice"), root, 1505))
+            self.assertIsNotNone(shim.restock_guard({}, buy("full"), root, 1505))
+
     def test_announced_window_drives_wake_and_checks_before_and_after_model_latency(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

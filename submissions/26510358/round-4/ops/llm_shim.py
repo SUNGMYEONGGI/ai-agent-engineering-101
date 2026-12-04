@@ -129,7 +129,19 @@ def window_candidates(root, clock, now):
         rows = json.loads((root / "harness_check.json").read_text())["restock"]
     except (KeyError, OSError, ValueError):
         return []
-    tried, _ = hermes_loop.tried_in_window(hermes_loop.tail_jsonl(root / "logs/react.jsonl", start), start)
+    recent = hermes_loop.tail_jsonl(root / "logs/react.jsonl", start - 3600)
+    tried, throttles = hermes_loop.tried_in_window(recent, start)
+    last_loss = {}
+    for step in recent:
+        args = step.get("args") or {}
+        if step["ts"] >= start or step.get("action") != "pay_guard" or args.get("mode") != "buy":
+            continue
+        sku = args.get("sku")
+        obs = step.get("observation")
+        if hermes_loop.classify(obs)[1] in ("lot_margin", "below_unit_floor"):
+            last_loss[sku] = step["ts"]
+        elif '"tx_hash"' in str(obs):
+            last_loss.pop(sku, None)
     picks = []
     for row in rows:
         sku = row.get("sku") or (row.get("item") if str(row.get("item", "")).startswith("G") else None)
@@ -138,9 +150,13 @@ def window_candidates(root, clock, now):
             continue
         if "중지" in str(row.get("verdict")) or not (row.get("median_b") or row.get("price_caps")):
             continue
-        picks.append(f"{str(row.get('name') or '')[:16]} → pay_guard {json.dumps(buy_args(row, sku), ensure_ascii=False)}")
+        demand = row.get("missed_buyers_24h", 0)
+        priority = (throttles.get(sku, 0), last_loss.get(sku, 0), -demand)
+        suggestion = f"{str(row.get('name') or '')[:16]} → pay_guard {json.dumps(buy_args(row, sku), ensure_ascii=False)}"
+        picks.append((priority, suggestion))
         tried.add(sku)
-    return picks[:3]
+    picks.sort(key=lambda entry: entry[0])  # keep the harness order when priorities match
+    return [suggestion for _, suggestion in picks[:3]]
 
 
 def restock_guard(body, move, root, now):
@@ -163,7 +179,16 @@ def restock_guard(body, move, root, now):
     if buying:
         tried, _ = hermes_loop.tried_in_window(hermes_loop.tail_jsonl(root / "logs/react.jsonl", start), start)
         if args.get("sku") in tried:
-            return "이번 창에서 이미 처리한 상품입니다. 다음 부족 상품을 선택하세요."
+            alternatives = window_candidates(root, clock, now)
+            return ("이번 창에서 이미 처리한 상품입니다. 다음 부족분을 주문하세요. " + alternatives[0] if alternatives
+                    else "이번 창에서 이미 처리한 상품입니다. 다음 고객·진열 작업을 진행하세요.")
+        try:
+            rows = json.loads((root / "harness_check.json").read_text())["restock"]
+        except (OSError, KeyError, ValueError):
+            return None
+        row = restock_row(rows, args.get("sku"))
+        if row and type(row.get("target_held")) is int and type(row.get("held_now")) is int and row["target_held"] <= row["held_now"]:
+            return "이미 목표 재고를 채웠습니다. 다른 부족 상품을 확인하세요."
         return None
     if any("messages waiting for you (answer with reply):" in str(m.get("content", "")).lower()
            or "This run is almost over:" in str(m.get("content", ""))
