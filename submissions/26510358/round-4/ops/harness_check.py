@@ -311,14 +311,13 @@ def tools(now):
     return out
 
 
-KEYS = ["계란", "두부", "취나물", "시금치", "김치", "우유", "콩나물", "쌀", "돼지고기", "삼겹살", "고등어", "커피", "생수", "과일", "빵"]
+from pack_demand import KEYS, MISS_WORDS
 
 
 HERO_N, HERO_HOLD = 5, 4     # 11-30 owner: copy the leaders' never-out-of-stock top 5
 FRESH = ("계란", "두부", "취나물", "시금치", "김치", "우유", "콩나물", "돼지고기", "삼겹살", "고등어", "과일", "빵")
 
 
-MISS_WORDS = KEYS + ["세제", "휴지", "라면", "원두", "귤", "감귤", "부추", "쌈채소", "가자미", "요거트", "된장", "현미", "치약", "샴푸"]
 NONE_SAID = ("없습니다", "재고 없음", "재고가 없", "조건에 맞는 재고", "준비되지", "없어요")
 STAPLE_N = 10     # 12-04 10:30: 6 -> 10, leaders hold 13 of the top 15
 

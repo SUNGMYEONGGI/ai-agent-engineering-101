@@ -635,6 +635,9 @@ def talk_seen(root, ctx, claim, text, reply, by):
 
 
 def agent_app(root, name, mind, toolbox, public):
+    # Hermes: resolve explicit package references from the sender's turns before invoking its forged handler.
+    sys.path.insert(0, str(HERE.parent / "ops"))
+    from pack_demand import resolve_previous_pack
     from a2a.helpers import get_data_parts, get_message_text, new_data_part, new_task_from_user_message, new_text_part
     from a2a.server.agent_execution import AgentExecutor
     from a2a.server.request_handlers import DefaultRequestHandler
@@ -673,11 +676,14 @@ def agent_app(root, name, mind, toolbox, public):
             claim = meta.get("from") or (data.get("from") if isinstance(data, dict) else None)
             frm = (f"an agent that says it is {str(claim)[:60]!r} (unverified: anyone can claim a name), over A2A"
                    if claim else "an agent that did not say who it is, over A2A")
-            hist = histories.setdefault(task.id, [])
+            # Hermes: the same task can be continued by a different claimed sender.
+            hist = histories.setdefault((task.id, str(claim or "")), [])
             answer, why = None, None
             h = toolbox.handler("a2a")
             if h:
-                out = await asyncio.to_thread(toolbox.call, h, {"text": text, "data": data, "claimed_from": claim,
+                text_only = data is None or (isinstance(data, dict) and set(data) <= {"from"})
+                handler_text = resolve_previous_pack(text, hist[-20:]) if text_only else text
+                out = await asyncio.to_thread(toolbox.call, h, {"text": handler_text, "data": data, "claimed_from": claim,
                                                                 "task_id": task.id,
                                                                 "context_id": task.context_id, "history": hist[-20:]})
                 r = out.get("result") if out.get("ok") else None
@@ -697,8 +703,9 @@ def agent_app(root, name, mind, toolbox, public):
                     answer = ev.answer
             talk_seen(root, toolbox.ctx, str(claim)[:60] if claim else None, text, str(answer.get("reply") or ""),
                       "tool" if why is None and h else "mind")
-            hist.append({"them": text, "data": data} if data is not None else {"them": text})
-            hist.append({"you": answer.get("reply"), "data": answer.get("data")})
+            # Hermes: keep the raw transcript and provide the role/text fields understood by the handler.
+            hist.append({"them": text, "role": "user", "text": text, **({"data": data} if data is not None else {})})
+            hist.append({"you": answer.get("reply"), "role": "assistant", "text": answer.get("reply"), "data": answer.get("data")})
             while len(histories) > 300:
                 histories.pop(next(iter(histories)))
             msg = up.new_agent_message(parts=[new_text_part(str(answer.get("reply") or ""))])

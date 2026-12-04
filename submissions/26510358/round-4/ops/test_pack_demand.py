@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import demand_signal
 import harness_check as harness
-from pack_demand import pack_fits
+from pack_demand import pack_fits, resolve_previous_pack
 
 
 NOW = 1_800_000_000
@@ -28,6 +28,15 @@ def market(names):
 
 
 class PackDemandTest(unittest.TestCase):
+    def test_previous_pack_is_opt_in_and_does_not_replace_a_new_request(self):
+        hist = [{"them": "쌀 5kg 찾습니다."}]
+        ref = "쌀 지난번 규격으로요."
+        self.assertIn("쌀 5kg", resolve_previous_pack(ref, hist + [{"them": ref}]))
+        for text in ("쌀 있나요?", "쌀 2kg이요, 지난번 규격은 말고요.", "쌀이랑 우유 지난번 규격으로요."):
+            self.assertEqual(resolve_previous_pack(text, hist), text)
+        self.assertEqual(resolve_previous_pack(ref, [{"them": "쌀 5kg 말고요."}]), ref)
+        self.assertEqual(resolve_previous_pack(ref, [{"them": "쌀 2kg 또는 5kg"}, {"you": "쌀 10kg 있어요"}]), ref)
+
     def restock(self, inquiries, names, reply="우유: 요청 조건에 맞는 재고가 없습니다."):
         with tempfile.TemporaryDirectory() as path:
             root = Path(path)

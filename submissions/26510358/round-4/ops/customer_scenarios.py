@@ -12,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import followup_scenarios
 import pack_scenarios
+from pack_demand import resolve_previous_pack
 
 # sku, title, grade, price, shelf life (h), warranty (h)
 GOODS = {
@@ -262,7 +263,7 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None, stock_by_tur
         available = set(stock_by_turn[n-1]) if stock_by_turn is not None else keys
         cat.write_text(json.dumps({"items": [i for key, i in zip(keys, items) if key in available]}))
         inventory = [u for key, u in zip(keys, units) if key in available]
-        args = dict(text=sentence, claimed_from="테스트-0000", context_id=sid, history=history, profile_fixture=profile,
+        args = dict(text=resolve_previous_pack(sentence, history), claimed_from="테스트-0000", context_id=sid, history=history, profile_fixture=profile,
                     catalog_path=str(cat), holds_path=str(root / "holds.json"), customers_path=str(root / "log.jsonl"),
                     wanted_path=str(root / "wanted.jsonl"), inventory_fixture={"units": inventory})
         result = handler.run(args, kit)

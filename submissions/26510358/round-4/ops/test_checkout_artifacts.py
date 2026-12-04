@@ -53,10 +53,12 @@ class CheckoutArtifactsTest(unittest.IsolatedAsyncioTestCase):
         result = body["result"]
         return result.get("task", result)
 
-    async def send(self, reply, data=None, task_id=None):
+    async def send(self, reply, data=None, task_id=None, text=None, buyer=None):
         self.turn += 1
         self.respond.return_value = {"ok": True, "result": {"reply": reply, "data": data}}
-        msg = {"messageId": uuid.uuid4().hex, "role": "ROLE_USER", "parts": [{"text": f"문의 {self.turn}"}]}
+        msg = {"messageId": uuid.uuid4().hex, "role": "ROLE_USER", "parts": [{"text": text or f"문의 {self.turn}"}]}
+        if buyer:
+            msg["metadata"] = {"from": buyer}
         if task_id:
             msg["taskId"] = task_id
         return await self.rpc("SendMessage", {"message": msg})
@@ -70,6 +72,17 @@ class CheckoutArtifactsTest(unittest.IsolatedAsyncioTestCase):
         data = self.parts(task)
         self.assertTrue(data, "a text-only answer must also overwrite the buyer's last_data")
         return next((x["checkout_jwt"] for x in data if x.get("checkout_jwt")), None)
+
+    async def test_return_request_uses_only_the_same_buyers_pack(self):
+        first = await self.send("현재 품절입니다.", text="쌀 5kg 있나요?", buyer="손님1")
+        ask = "쌀 다시 들어왔나요? 지난번 규격이면 살게요."
+        await self.send("응대", task_id=first["id"], text=ask, buyer="손님1")
+        turn = self.respond.call_args.args[1]
+        self.assertIn("쌀 5kg", turn["text"])
+        self.assertEqual(turn["history"][0]["text"], "쌀 5kg 있나요?")
+        await self.send("응대", task_id=first["id"], text=ask, buyer="손님2")
+        self.assertEqual(self.respond.call_args.args[1]["text"], ask)
+        self.assertEqual(self.respond.call_args.args[1]["history"], [])
 
     async def test_reissue_selection_and_empty_turns_through_sdk(self):
         first = await self.send("첫 제안", {"checkout_jwt": "first", "checkouts": [{"checkout_jwt": "first"}]})
