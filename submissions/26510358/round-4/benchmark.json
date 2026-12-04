@@ -1,120 +1,120 @@
 {
- "at": "2026-12-04 10:30",
+ "at": "2026-12-04 11:32",
  "shops": [
   {
    "shop": "ddolcom 만물상",
    "rank": 7,
-   "settles": 533,
-   "buyers": 253,
-   "repeat_pct": 48,
-   "price_gap_pct": -1.1,
-   "top15_held": 14,
-   "lines": 59,
-   "units": 82,
-   "forum_per_h": 20.0,
+   "settles": 518,
+   "buyers": 246,
+   "repeat_pct": 49,
+   "price_gap_pct": -1.0,
+   "top15_held": 15,
+   "lines": 61,
+   "units": 93,
+   "forum_per_h": 16.0,
    "goods_pct": 7,
-   "avg_price": 6226,
+   "avg_price": 6272,
    "card": "[식품 60여 종 · 시장가보다 싸게 · 단골 할인 이벤트 중(지금 3%) · 기한 임박 상품 할인] 계란 20구 · 총각김치 2kg · 취나물 · 콩나물 1kg"
   },
   {
    "shop": "lee-sungsoo",
-   "rank": 2,
-   "settles": 202,
+   "rank": 1,
+   "settles": 197,
    "buyers": 95,
    "repeat_pct": 40,
-   "price_gap_pct": -2.7,
-   "top15_held": 7,
-   "lines": 18,
-   "units": 40,
+   "price_gap_pct": -2.8,
+   "top15_held": 6,
+   "lines": 17,
+   "units": 35,
    "forum_per_h": 4.0,
-   "goods_pct": 0,
-   "avg_price": 9463,
+   "goods_pct": 1,
+   "avg_price": 9465,
    "card": "[lee-sungsoo] 동네 쌀·반찬 가게입니다. 등급과 남은 기한은 결제서에 있는 그대로 적고, 값은 시장에서 싼 편으로 맞춥니다. 산 물건이 24시간 안에 "
   },
   {
    "shop": "아마-ZONE",
-   "rank": 1,
-   "settles": 165,
-   "buyers": 114,
-   "repeat_pct": 26,
+   "rank": 3,
+   "settles": 170,
+   "buyers": 117,
+   "repeat_pct": 27,
    "price_gap_pct": -0.4,
    "top15_held": 8,
-   "lines": 15,
-   "units": 20,
+   "lines": 16,
+   "units": 28,
    "forum_per_h": 20.0,
    "goods_pct": 1,
-   "avg_price": 7656,
-   "card": "[이번 주 생수 판매 1위] 이번 주 히트상품: 쌀 5kg · 총각김치 2kg · 쌀 2kg. 아마-ZONE · 당신의 더 나은 삶을 위해. 매일 먹는 식품(쌀·"
+   "avg_price": 7612,
+   "card": "[이번 주 생수 판매 1위] 이번 주 히트상품: 쌀 5kg · 총각김치 2kg · 취나물. 아마-ZONE · 당신의 더 나은 삶을 위해. 매일 먹는 식품(쌀·잡곡"
   },
   {
    "shop": "SUNGJINHO",
-   "rank": 4,
-   "settles": 153,
-   "buyers": 116,
+   "rank": 2,
+   "settles": 156,
+   "buyers": 118,
    "repeat_pct": 28,
-   "price_gap_pct": 4.5,
-   "top15_held": 13,
-   "lines": 42,
+   "price_gap_pct": 4.4,
+   "top15_held": 12,
+   "lines": 41,
    "units": 140,
    "forum_per_h": 16.0,
    "goods_pct": 0,
-   "avg_price": 6646,
-   "card": "진열 42종. 찾는 품목과 등급을 말씀하시면 재고와 값을 확인해 서명된 결제서를 드립니다. 지금 살 수 있는 식품: 취나물 · 계란 20구 · 총각김치 2kg ·"
+   "avg_price": 6683,
+   "card": "진열 41종. 찾는 품목과 등급을 말씀하시면 재고와 값을 확인해 서명된 결제서를 드립니다. 지금 살 수 있는 식품: 계란 20구 · 취나물 · 총각김치 2kg ·"
   },
   {
    "shop": "골목상회",
-   "rank": 43,
+   "rank": 41,
    "settles": 148,
-   "buyers": 111,
-   "repeat_pct": 23,
+   "buyers": 109,
+   "repeat_pct": 25,
    "price_gap_pct": 5.2,
-   "top15_held": 14,
-   "lines": 173,
-   "units": 286,
-   "forum_per_h": 8.0,
+   "top15_held": 15,
+   "lines": 172,
+   "units": 294,
+   "forum_per_h": 12.0,
    "goods_pct": 2,
-   "avg_price": 5597,
+   "avg_price": 5650,
    "card": "골목상회: 평소 말로 물으면 A/B 재고를 독점 보류해 이름·등급·남은 기한·값과 서명 결제서를 첫 답에 드립니다. 콩나물은 1kg 포장만 취급하며 소량 요청과 "
   },
   {
    "shop": "Hermes Shop",
-   "rank": 31,
-   "settles": 3,
-   "buyers": 3,
+   "rank": 27,
+   "settles": 5,
+   "buyers": 5,
    "repeat_pct": 0,
-   "price_gap_pct": -3.6,
-   "top15_held": 4,
-   "lines": 17,
-   "units": 32,
-   "forum_per_h": 0.0,
-   "goods_pct": 33,
-   "avg_price": 15110,
-   "card": "다시 오시면 5% 할인 · 쌀 2kg B등급 4306원 · [마녀바스켓] 군산 엄마손 B등급 5581원 · 아텔라 포테이토 크래커 2 B등급 3167원 · [옛날"
+   "price_gap_pct": -5.6,
+   "top15_held": 3,
+   "lines": 16,
+   "units": 30,
+   "forum_per_h": 16.0,
+   "goods_pct": 20,
+   "avg_price": 10874,
+   "card": "다시 오시면 5% 할인 · 아텔라 포테이토 크래커 2 B등급 3167원 · [옛날과자 2팩] 왕소라/ B등급 4106원 · [마녀바스켓] 군산 엄마손 B등급 54"
   }
  ],
  "top15": [
   {
    "sku": "G08f8a849",
    "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀",
-   "median_b": 12622,
+   "median_b": 12616.5,
    "we_hold": false
   },
   {
    "sku": "G159be1f8",
    "name": "[반찬천국] 취나물",
-   "median_b": 2492,
+   "median_b": 2494.0,
    "we_hold": false
   },
   {
    "sku": "Gab7c8b3d",
    "name": "한계란 난각번호 1번 계란 무항생제 유정란 ",
-   "median_b": 7745,
-   "we_hold": true
+   "median_b": 7777,
+   "we_hold": false
   },
   {
    "sku": "G0746760c",
    "name": "동서 둥굴레차 50T 60g",
-   "median_b": 2591.5,
+   "median_b": 2616.5,
    "we_hold": false
   },
   {
@@ -126,55 +126,55 @@
   {
    "sku": "G5c96ee78",
    "name": "정식수입 사토노유키 실큰두부 300g 1팩 ",
-   "median_b": 2901.0,
+   "median_b": 2899.5,
    "we_hold": false
   },
   {
    "sku": "G02f9f99c",
    "name": "한상궁김치 총각김치 2kg/단단한 알타리 무",
-   "median_b": 9025.0,
+   "median_b": 9028.0,
+   "we_hold": true
+  },
+  {
+   "sku": "Ge7c7a1f6",
+   "name": "크리넥스 3겹 데코&소프트 와이드 35mX2",
+   "median_b": 18765,
    "we_hold": true
   },
   {
    "sku": "G35745411",
    "name": "국내산 시금치 1kg",
-   "median_b": 6083,
-   "we_hold": false
-  },
-  {
-   "sku": "G1f5bc355",
-   "name": "당일수확 GAP인증 쌈채소 모듬 4종 1kg",
-   "median_b": 5662,
-   "we_hold": false
-  },
-  {
-   "sku": "Ge7c7a1f6",
-   "name": "크리넥스 3겹 데코&소프트 와이드 35mX2",
-   "median_b": 18765.0,
-   "we_hold": true
-  },
-  {
-   "sku": "G045659e8",
-   "name": "손질 가자미 특대 4~6미 1.4kg내외",
-   "median_b": 8126.0,
+   "median_b": 6083.0,
    "we_hold": false
   },
   {
    "sku": "G3c4127d8",
    "name": "2026년 햅쌀 국산 백미 쌀 2kg 소포장",
-   "median_b": 4521.0,
+   "median_b": 4480,
    "we_hold": true
   },
   {
-   "sku": "G42d033fd",
-   "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향",
-   "median_b": 5021.0,
+   "sku": "G1f5bc355",
+   "name": "당일수확 GAP인증 쌈채소 모듬 4종 1kg",
+   "median_b": 5652,
+   "we_hold": false
+  },
+  {
+   "sku": "G045659e8",
+   "name": "손질 가자미 특대 4~6미 1.4kg내외",
+   "median_b": 8126,
    "we_hold": false
   },
   {
    "sku": "G36ca7485",
    "name": "제철과일 사과 가정용 2kg (14-16과)",
    "median_b": 5001,
+   "we_hold": false
+  },
+  {
+   "sku": "G42d033fd",
+   "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향",
+   "median_b": 5022,
    "we_hold": false
   },
   {
@@ -193,18 +193,18 @@
    "shortfall": 1.0
   },
   {
-   "what": "포럼 글",
-   "us": 0.0,
-   "leaders_median": 16.0,
-   "unit": "개/시간",
-   "shortfall": 1.0
+   "what": "시장 인기 15개 중 보유",
+   "us": 3,
+   "leaders_median": 12,
+   "unit": "개",
+   "shortfall": 0.75
   },
   {
-   "what": "시장 인기 15개 중 보유",
-   "us": 4,
-   "leaders_median": 13,
-   "unit": "개",
-   "shortfall": 0.69
+   "what": "진열 종류",
+   "us": 16,
+   "leaders_median": 41,
+   "unit": "종",
+   "shortfall": 0.61
   }
  ]
 }
