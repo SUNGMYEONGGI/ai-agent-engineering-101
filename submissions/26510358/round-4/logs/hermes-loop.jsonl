@@ -5065,3 +5065,34 @@
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796377489.031224, "reported": {"m": 100, "i": 5, "c": 4, "s": 1, "today": 11}, "model_view": {"m": 108, "i": 6, "c": 5, "s": 2, "today": 11}, "ts": 1796377984}
 {"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796377486, "ts": 1796378070}
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796377489.031224, "reported": {"m": 95, "i": 5, "c": 4, "s": 1, "today": 11}, "model_view": {"m": 108, "i": 6, "c": 5, "s": 2, "today": 11}, "ts": 1796378131}
+{"kind": "inject", "open": 6, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796378132, "ts": 1796378475}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796378134.3952553, "reported": {"m": 102, "i": 4, "c": 3, "s": 1, "today": 11}, "model_view": {"m": 101, "i": 5, "c": 4, "s": 1, "today": 11}, "ts": 1796378513}
+{"kind": "buy_clamp", "sku": "Gab7c8b3d", "from": {"qty": 2, "price_caps": null}, "to": {"qty": 1, "price_caps": null}, "ts": 1796378552}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796378134.3952553, "reported": {"m": 106, "i": 4, "c": 3, "s": 1, "today": 11}, "model_view": {"m": 101, "i": 5, "c": 4, "s": 1, "today": 11}, "ts": 1796378576}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796378134.3952553, "reported": {"m": 111, "i": 4, "c": 3, "s": 1, "today": 11}, "model_view": {"m": 101, "i": 5, "c": 4, "s": 1, "today": 11}, "ts": 1796378697}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796378134.3952553, "reported": {"m": 111, "i": 4, "c": 3, "s": 1, "today": 11}, "model_view": {"m": 101, "i": 5, "c": 4, "s": 1, "today": 11}, "ts": 1796378749}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796378739, "ts": 1796378822}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796378741.4697528, "reported": {"m": 109, "i": 4, "c": 3, "s": 1, "today": 11}, "model_view": {"m": 117, "i": 4, "c": 3, "s": 1, "today": 11}, "ts": 1796378871}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796378739, "ts": 1796379244}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796378741.4697528, "reported": {"m": 119, "i": 5, "c": 4, "s": 2, "today": 12}, "model_view": {"m": 117, "i": 4, "c": 3, "s": 1, "today": 11}, "ts": 1796379276}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796379345, "ts": 1796379623}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796379349.7905161, "reported": {"m": 120, "i": 4, "c": 4, "s": 2, "today": 12}, "model_view": {"m": 121, "i": 5, "c": 4, "s": 2, "today": 12}, "ts": 1796379661}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796379345, "ts": 1796379814}
+{"kind": "block", "action": "forge_tool", "name": "market_call", "why": "Blocked forge_tool market_call (change control): no failed scenario names market_call (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes a faile", "ts": 1796379929}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796379349.7905161, "reported": {"m": 119, "i": 5, "c": 4, "s": 2, "today": 12}, "model_view": {"m": 121, "i": 5, "c": 4, "s": 2, "today": 12}, "ts": 1796379986}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796379992, "ts": 1796380232}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796379994.5484421, "reported": {"m": 115, "i": 5, "c": 4, "s": 1, "today": 12}, "model_view": {"m": 126, "i": 5, "c": 4, "s": 2, "today": 12}, "ts": 1796380283}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796379992, "ts": 1796380471}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796379994.5484421, "reported": {"m": 117, "i": 6, "c": 5, "s": 2, "today": 13}, "model_view": {"m": 126, "i": 5, "c": 4, "s": 2, "today": 12}, "ts": 1796380498}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796380602, "ts": 1796380857}
+{"kind": "buy_clamp", "sku": "Gab7c8b3d", "from": {"qty": 2, "price_caps": null}, "to": {"qty": 1, "price_caps": null}, "ts": 1796380996}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796380604.0643063, "reported": {"m": 128, "i": 6, "c": 5, "s": 2, "today": 13}, "model_view": {"m": 125, "i": 6, "c": 5, "s": 2, "today": 13}, "ts": 1796381031}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796380604.0643063, "reported": {"m": 128, "i": 4, "c": 3, "s": 2, "today": 13}, "model_view": {"m": 125, "i": 6, "c": 5, "s": 2, "today": 13}, "ts": 1796381127}
+{"kind": "inject", "open": 8, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796381209, "ts": 1796381307}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796381211.5533082, "reported": {"m": 131, "i": 4, "c": 3, "s": 2, "today": 13}, "model_view": {"m": 130, "i": 4, "c": 3, "s": 2, "today": 13}, "ts": 1796381341}
+{"kind": "inject", "open": 8, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796381209, "ts": 1796381432}
+{"kind": "block", "action": "forge_tool", "name": "market_call", "why": "Blocked forge_tool market_call (change control): no failed scenario names market_call (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes a faile", "ts": 1796381473}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796381211.5533082, "reported": {"m": 135, "i": 5, "c": 3, "s": 2, "today": 13}, "model_view": {"m": 130, "i": 4, "c": 3, "s": 2, "today": 13}, "ts": 1796381503}
+{"kind": "block", "action": "market_call", "name": null, "why": "Blocked market_call: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796381520}
+{"kind": "inject", "open": 8, "top": "t44facc", "warnings": 7, "rank": 21, "rank_observed_at": 1796381209, "ts": 1796381614}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796381211.5533082, "reported": {"m": 139, "i": 5, "c": 3, "s": 2, "today": 13}, "model_view": {"m": 130, "i": 4, "c": 3, "s": 2, "today": 13}, "ts": 1796381668}
