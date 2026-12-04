@@ -14,16 +14,28 @@ class SelectedBuyForgeTest(unittest.TestCase):
     def test_margin_diagnostics_preserve_existing_payment_checks(self):
         original = ("def decide():\n if repeated: return fail('duplicate_transfer')\n"
                     " if receive < cost: return fail('below_unit_floor')\n if net < n + fee: return fail('lot_margin')\n")
-        data = ", margin={'expected_net': net, 'goods_cost': goods, 'storage': storage, 'network_fee': fee, 'shortfall': n+fee-net}"
-        candidate = original.replace("'below_unit_floor')", "'below_unit_floor'" + data + ")").replace("'lot_margin')", "'lot_margin'" + data + ")")
-        def guarded(source):
-            move = {"action": "forge_tool", "args": {"name": "pay_guard", "logic": source}}
+        data = ", margin={'expected_net': net, 'goods_cost': goods, 'storage': storage, 'network_fee': fee, 'shortfall': n+fee-net, 'grades': GRADES}"
+        candidate = original.replace("'below_unit_floor')", "'below_unit_floor'" + data.replace("GRADES", "[u['grade']]") + ")")
+        candidate = candidate.replace("'lot_margin')", "'lot_margin'" + data.replace("GRADES", "[unit['grade'] for unit in us]") + ")")
+        baseline_test = "def test(run,k):\n assert run('duplicate')['error'] == 'duplicate_transfer'"
+        files = {"logic.py": original, "test.py": baseline_test, "permission.yml": "permission:\n  wallet: [pay]\n"}
+        def guarded(source, **changes):
+            move = {"action": "forge_tool", "args": {"name": "pay_guard", "logic": source,
+                    "test": baseline_test + "\n assert check_evidence()", "permission": {"wallet": ["pay"]}, **changes}}
             out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
             with patch.object(llm_shim, "margin_repair_pending", return_value=True):
-                return llm_shim.move_action(llm_shim.guard_forge(out, "pay_guard", {"logic.py": original}))
-        self.assertEqual(guarded(candidate), "forge_tool")
-        self.assertEqual(guarded(candidate.replace("if repeated", "if False")), "sleep")
-        self.assertEqual(guarded(original), "sleep")
+                return llm_shim.move_action(llm_shim.guard_forge(out, "pay_guard", files))
+        with patch("quote_scenarios.check_file", return_value={"below_unit_floor": True, "lot_margin": True}) as replay:
+            self.assertEqual(guarded(candidate), "forge_tool")
+            self.assertEqual(replay.call_count, 1)
+            self.assertEqual(guarded(candidate.replace("if repeated", "if False")), "sleep")
+            self.assertEqual(guarded(candidate.replace("for unit in us]", "for unit in us if change_quote()]")), "sleep")
+            self.assertEqual(guarded(candidate, test="def test(run,k): pass"), "sleep")
+            self.assertEqual(guarded(candidate, permission={"wallet": ["sign", "pay"]}), "sleep")
+            self.assertEqual(guarded(original), "sleep")
+            self.assertEqual(replay.call_count, 1)
+        with patch("quote_scenarios.check_file", return_value={"mixed_lot_margin": False}):
+            self.assertEqual(guarded(candidate), "sleep")
 
     def test_raw_python_is_presented_and_a_near_match_never_edits_it(self):
         files = {"logic.py": 'def pick():\n    return r"\\d{2}\\s?"\n', "test.py": "def test(): pass\n"}

@@ -615,13 +615,31 @@ def quote_only_change(source):
         if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "fail"
                 and call.args and isinstance(call.args[0], ast.Constant) and call.args[0].value in ("lot_margin", "below_unit_floor")):
             continue
+        code = call.args[0].value
         for kw in list(call.keywords):
-            if (kw.arg == "margin" and isinstance(kw.value, ast.Dict)
-                    and {k.value for k in kw.value.keys if isinstance(k, ast.Constant)} == fields
-                    and all(isinstance(n, (ast.Dict, ast.Name, ast.Load, ast.Constant, ast.Subscript,
-                                           ast.BinOp, ast.Add, ast.Sub)) for n in ast.walk(kw.value))):
-                covered.add(call.args[0].value)
-                call.keywords.remove(kw)
+            if kw.arg != "margin" or not isinstance(kw.value, ast.Dict):
+                continue
+            keys = kw.value.keys
+            if not all(isinstance(k, ast.Constant) and isinstance(k.value, str) for k in keys):
+                continue
+            values = {k.value: v for k, v in zip(keys, kw.value.values)}
+            if len(values) != len(keys) or set(values) not in (fields, fields | {"grades"}):
+                continue
+            if not all(isinstance(n, (ast.Name, ast.Load, ast.Constant, ast.Subscript, ast.BinOp, ast.Add, ast.Sub))
+                       for key in fields for n in ast.walk(values[key])):
+                continue
+            grade = values.get("grades")
+            if grade is not None:
+                expected = "[u['grade']]"
+                if code == "lot_margin":
+                    if not isinstance(grade, ast.ListComp) or len(grade.generators) != 1 or not isinstance(grade.generators[0].target, ast.Name):
+                        continue
+                    name = grade.generators[0].target.id
+                    expected = f"[{name}['grade'] for {name} in us]"
+                if ast.dump(grade) != ast.dump(ast.parse(expected, mode="eval").body):
+                    continue
+                covered.add(code)
+            call.keywords.remove(kw)
     return ast.dump(tree), covered
 
 
@@ -629,8 +647,9 @@ def forge_source_context(name, files):
     blocks = [f"--- BEGIN CURRENT FILE {f} ---\n{source}\n--- END CURRENT FILE {f} ---" for f, source in files.items()]
     if name == "pay_guard" and margin_repair_pending():
         blocks.append("E-13 is an evidence-only repair. Use args.edits on the two existing fail(...) returns. "
-                      "Add only margin={expected_net, goods_cost, storage, network_fee, shortfall} as an inline dict "
-                      "of integers using existing variables. Keep the rest of logic.py identical. Append assertions "
+                      "Add only an inline margin dict with expected_net, goods_cost, storage, network_fee, shortfall "
+                      "as integers and grades as a list. For the unit floor use [u['grade']]; for a lot use "
+                      "[unit['grade'] for unit in us]. Keep the rest of logic.py identical. Append assertions "
                       "to existing test.py. For below_unit_floor use the failing unit's receive and cost; for lot_margin "
                       "use lot net and goods. Both include quoted lot storage and network fee. Test qty=1 held=0 "
                       "target=1 B cap=1500 (no median_b), 100bps, fee=100, storage=30. Goods=1280 => unit shortfall 5; "
@@ -720,12 +739,30 @@ def guard_forge(out, name, files):
                f"{len(files.get('logic.py', ''))}; the forge model did not return the full file. Retry forge_tool next run.")
     elif name == "pay_guard" and margin_repair_pending():
         try:
+            if str(KIT_DIR) not in sys.path:
+                sys.path.insert(0, str(KIT_DIR))
+            import forge_runner
+            existing_perm = forge_runner.parse_permission(files["permission.yml"]).get("permission") or {}
+            args = mv["args"]
             before, _ = quote_only_change(files["logic.py"])
             after, diagnostics = quote_only_change(logic)
             if before != after or len(diagnostics) != 2:
                 why = "E-13: preserve every existing payment decision and add only the two inline margin dictionaries. Use exact edits on the current source."
+            elif args.get("permission") != existing_perm or not (str(args.get("test") or "").rstrip() + "\n").startswith(files["test.py"].rstrip() + "\n"):
+                why = "E-13: keep the installed permissions and each existing test; append any new assertions."
+            else:
+                import quote_scenarios
+                with tempfile.TemporaryDirectory() as work:
+                    candidate = Path(work) / "logic.py"
+                    candidate.write_text(logic, encoding="utf-8")
+                    outcomes = quote_scenarios.check_file(candidate)
+                failed = [case for case, passed in outcomes.items() if passed is not True]
+                if failed:
+                    why = "E-13: incorrect grade or cost in refused quote replay: " + ", ".join(failed)
         except (KeyError, SyntaxError, ValueError):
             why = "E-13: the candidate could not be compared with the installed payment tool."
+        except (OSError, subprocess.SubprocessError):
+            why = "E-13: could not replay the candidate's refused quotes."
     elif name == "a2a_handler":      # 11-30: the shop must never lose a sellable item to a re-forge
         target = None
         try:
