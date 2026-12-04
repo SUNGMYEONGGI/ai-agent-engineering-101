@@ -29,6 +29,29 @@ def market(names):
 
 
 class PackDemandTest(unittest.TestCase):
+    def test_staple_and_hero_check_cost_at_the_actual_shortage(self):
+        names = {"Gtofu": "멸균 상온 두부", "Grice": "쌀 5kg", "Gtea": "홍차", "Gspice": "후추", "Goil": "올리브유"}
+        costs = {"Gtofu": 2563, "Grice": 2500, "Gtea": 2450, "Gspice": 2450, "Goil": 2600}
+        ledger = [{"kind": "settle", "ts": NOW - 60, "data": {"sku": sku, "shop": harness.SHOP_URL,
+                   "name": name, "grade": "B", "amount": 2901}} for sku, name in names.items() for _ in range(100)]
+        ledger += [{"kind": "supply", "ts": NOW - 60, "data": {"sku": sku, "total": cost, "qty": 1}}
+                   for sku, cost in costs.items()]
+        forecast = {r["sku"]: r for r in demand_signal.compute(NOW, ledger, cache={})["rows"]}
+        catalog = [{"sku": sku, "name": name} for sku, name in names.items()]
+        # All four sell well. Tofu still loses on a one-unit purchase even with the staple uplift.
+        # At 3 units rice covers its fee. Tea can cover its fee in bulk, but needs just one today.
+        with tempfile.TemporaryDirectory() as path, patch.object(harness, "R", Path(path)), patch.object(harness, "DRY", True), \
+                patch.object(harness, "staples", return_value=[(s, names[s], 100) for s in ("Gtofu", "Grice", "Goil")]):
+            (Path(path) / "benchmark.json").write_text(json.dumps({"top15": [{"sku": s, "name": n} for s, n in names.items()]}))
+            shop = {"stock": {"Gtofu": 5, "Gtea": 7}}
+            rows = harness.restock(NOW, ledger, catalog, shop=shop, forecast=forecast)
+        buys = {r.get("sku", r["item"]): r for r in rows if r.get("target_held", 0) > r.get("held_now", 0)}
+        self.assertNotIn("Gtofu", buys)
+        self.assertNotIn("Gtea", buys)
+        self.assertNotIn("Goil", buys)  # only the 1.03 buy cap, above the intended retail price, covers its costs
+        self.assertIn("Grice", buys)
+        self.assertIn("Gspice", buys)
+
     def test_previous_pack_is_opt_in_and_does_not_replace_a_new_request(self):
         hist = [{"them": "쌀 5kg 찾습니다."}]
         ref = "쌀 지난번 규격으로요."

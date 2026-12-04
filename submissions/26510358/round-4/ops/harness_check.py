@@ -470,7 +470,7 @@ def buyer_requests(now):
     return direct, missed
 
 
-def restock_candidate(word, requests, names, market_sales, *, stock=None, costly=(), eligible=None):
+def restock_candidate(word, requests, names, market_sales, *, stock=None, costly=(), preferences=None, eligible=None):
     """Compare named variants and pack requirements before choosing one SKU for a buyer group."""
     from pack_demand import REJECT, pack_fits
     products = {sku: names[sku] for sku in market_sales if word in names.get(sku, "")
@@ -484,10 +484,11 @@ def restock_candidate(word, requests, names, market_sales, *, stock=None, costly
     for sku, name in products.items():
         buyers = [b for b, p in requests.items() if pack_fits(p, name) and all((t in name.lower()) == want for t, want in terms[b])]
         if buyers and (eligible is None or eligible(sku, buyers)):
-            candidates.append((len(buyers), bool((stock or {}).get(sku)), sku not in costly, market_sales[sku], sku, buyers))
+            defer, received = (preferences or {}).get(sku, (int(sku in costly), False))
+            candidates.append((len(buyers), bool((stock or {}).get(sku)), -defer, received, market_sales[sku], sku, buyers))
     if not candidates:
         return [], 0, None
-    _, _, _, sales, sku, buyers = max(candidates)
+    *_, sales, sku, buyers = max(candidates)
     return buyers, sales, sku
 
 
@@ -789,6 +790,7 @@ def overstock(over=None):
 
 
 def restock(now, ledger, catalog, shop=None, forecast=None):
+    from demand_signal import expected_price, lot_margin, stock_plan
     from pack_demand import requests_pack, specifies_pack
     asks = Counter()
     for r in lines(R / "wanted.jsonl"):
@@ -846,10 +848,24 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     product_names = {**ledger_name, **{sku: name for sku, name in names.items() if name}}
     gone24 = Counter(s for e in ledger if e.get("kind") == "expire" and now - e["ts"] <= 86400
                      for s in (e.get("data") or {}).get("skus") or [])
-    from hermes_loop import classify, tail_jsonl
-    costly = {r["args"].get("sku") for r in tail_jsonl(R / "logs/react.jsonl", now - 1380)
-              if r.get("action") == "pay_guard" and (r.get("args") or {}).get("mode") == "buy"
-              and classify(r.get("observation"))[1] in ("lot_margin", "below_unit_floor")}
+    popular = [(sku, nm, n) for sku, nm, n in staples(now, ledger)
+               if sku in ours or (n >= 100 and gone24[sku] <= 0.1 * n)]
+    staple_skus = {sku for sku, _, _ in popular}
+
+    def forecast_price(sku, uplift):
+        d = dem[sku]
+        if uplift and d.get("median_b"):
+            return expected_price(d, int(d["median_b"] * UPLIFT), UPLIFT_SELL)
+        return d["expected_sale_price"]
+
+    def viable(sku, qty, uplift=False):
+        d = dem.get(sku)
+        if not d or "order_cost" not in d:  # missing supply history or pre-upgrade forecast: quote decides
+            return not d or d.get("net_margin", 1) > 0
+        return lot_margin(d, qty, forecast_price(sku, uplift)) > 0
+    from hermes_loop import HISTORY_WINDOW, buy_history_preferences, load_clock, tail_jsonl
+    recent = tail_jsonl(R / "logs/react.jsonl", now - HISTORY_WINDOW)
+    preferences = buy_history_preferences(recent, now, load_clock(R).get("period_s", 1200))
     grade_counts = Counter((d.get("sku"), d.get("grade")) for e in ledger if e.get("kind") == "settle"
                            and 0 <= now - e["ts"] <= 86400 for d in [e.get("data") or {}]
                            if type(d.get("amount")) is int and d["amount"] > 0)
@@ -860,10 +876,12 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             if mine.get(sku, 0):
                 return True
             specific = any(requests_pack(pending[b]) for b in buyers)
-            return (sku in priced and (dem.get(sku) or {}).get("net_margin", 1) > 0 and
+            uplift = uplift_ok({"staple": sku in staple_skus, "name": product_names[sku]})
+            return (sku in priced and viable(sku, 1, uplift) and
                     (len(buyers) >= 4 or sku in ours or (specific and by_sku[sku] >= 3 and gone24[sku] <= by_sku[sku] * 0.1)))
         while pending and len(front) < 5 and (hours_left is None or hours_left > 12):
-            matched, sales, sku = restock_candidate(k, pending, product_names, by_sku, stock=mine, costly=costly, eligible=eligible)
+            matched, sales, sku = restock_candidate(k, pending, product_names, by_sku, stock=mine,
+                                                   preferences=preferences, eligible=eligible)
             if not sku:
                 break
             name = product_names[sku]
@@ -877,16 +895,17 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                           "held_now": 0, "target_held": 1, "ask_demand": 1, "missed": True,
                           "verdict": f"손님 {nb}명이 찾았는데 없었음('{k}') → 목표 보유 1개 "
                                      f"(규격 일치, 시장 24h {sales}건 판매)"})
-    for sku, nm, n in staples(now, ledger):
+    for sku, nm, n in popular:
         # 12-01 14:40: only best sellers WE have sold in 48 h. 12-04 10:30 owner (copy the leaders: ddolcom holds 13 of
         # the top 15, we 4): a best seller the market rarely lets expire (<= 10% of its settles) is kept at 1 unit too.
-        if sku not in ours and not (n >= 100 and gone24[sku] <= 0.1 * n):
-            continue
         h = mine.get(sku, 0)
         goal = 5 if n >= 200 else 4 if n >= 100 else 3
         d = dem.get(sku)
-        if d:       # 12-01 22:00: demand target replaces the fixed 3-5; a staple keeps 1 on the shelf (always in stock)
-            goal = max(1, d["target"]) if d["net_margin"] > 0 else 0
+        if d:
+            plan = d
+            if "order_cost" in d and d.get("median_b") and uplift_ok({"staple": True, "name": nm}):
+                plan = stock_plan(d, forecast_price(sku, True))
+            goal = max(1, plan["target"]) if plan["net_margin"] > 0 else 0
         if hours_left is not None and hours_left <= 36:      # close taper: inventory left at the close scores 0
             goal = 0 if hours_left <= 12 else min(goal, 2)
         if sku not in ours:      # 12-04: a best seller we have not sold yet starts at one unit
@@ -901,9 +920,9 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             continue
         front.append({"item": sku, "sku": sku, "name": nm[:60], "market_settles_24h": n, "held_now": h,
                       "target_held": goal, "ask_demand": min(goal, 3), "staple": True,
-                      **({"median_b": d["median_b"], "demand": d["why"]} if d else {}),
+                      **({"median_b": d["median_b"], "demand": f"예상 수요 {d['lam']}개 · 목표 {goal}개"} if d else {}),
                       "verdict": f"인기 상시 진열 → 목표 보유 {goal}개 (시장 24h {n}건 판매, 보유 {h}개): 공급창마다 채울 것, A·B등급 우선, "
-                                 + (f"수요 예측: {d['why']}" if d else "폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)")})
+                                 + (f"예측 수요 {d['lam']}개" if d else "폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)")})
     for sku, d in dem.items():
         # 12-01 22:00: SKUs the demand model wants on the shelf that no staple/missed row covers. Only SKUs we sold in
         # 48 h (14:40 owner rule), or a new SKU that 3+ forum buyers could not find in 6 h and the market sells 20+/day: 1 unit.
@@ -933,7 +952,8 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     regular = Counter(sku for b in prof.values() if isinstance(b, dict) and b.get("tier") in ("regular", "returning", "at_risk")
                       for sku in set(b.get("skus") or []))
     for sku, nb in regular.most_common(6):
-        if nb < 2 or sku in fskus or gone24[sku] or (dem.get(sku) or {}).get("net_margin", 1) <= 0:
+        uplift = uplift_ok({"regulars": nb, "name": product_names.get(sku, "")})
+        if nb < 2 or sku in fskus or gone24[sku] or not viable(sku, 1, uplift):
             continue
         goal = 1 if hours_left is None or hours_left > 12 else 0
         h = mine.get(sku, 0)
@@ -949,11 +969,15 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         c = int(statistics.median(cost[k])) if cost.get(k) else None
         net = p - p // 100 - 210 - c if p and c else None
         requests = direct.get(k, {})
-        buyers, _, ksku = restock_candidate(k, requests, product_names, by_sku)
+        buyers, _, ksku = restock_candidate(k, requests, product_names, by_sku, stock=mine, preferences=preferences)
         matched = len(buyers)
         demand = min(3, -(-matched // 8)) if matched >= 5 else 0
         sku_held = mine.get(ksku, 0)
-        if k in FRESH and demand and sku_held < demand and (net is None or net > 0):
+        if ksku in dem:
+            profitable = viable(ksku, demand - sku_held)
+        else:
+            profitable = net is None or net > 0
+        if k in FRESH and demand and sku_held < demand and profitable:
             if ksku in fskus:        # the staple / missed row already asks for this SKU
                 continue
             # 11-30 21:00: 계란 25 asks/24h, held 0, our sold 1 -> pay_guard allowed 0. Expiry history no longer blocks:
@@ -1033,6 +1057,26 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                      "median_b": t.get("median_b"), "unit_cost": None, "net_margin": None, "our_expired_24h": 0,
                      "held_now": h, "our_sold_24h": sd, "verdict": verdict, "top15": True})
     attach_grade_prices(rows, ledger, now)
+    for row in rows:
+        sku = row.get("sku") or row["item"]
+        d = dem.get(sku)
+        if not d or "order_cost" not in d or not row.get("price_caps"):
+            continue
+        held_now = row["held_now"]
+        target = row.get("target_held")
+        if target is None and row.get("top15"):
+            target = row["our_sold_24h"] if row["verdict"].startswith("매입:") else 2
+        qty = min(3, (target or 0) - held_now)
+        if qty <= 0:
+            continue
+        cap = row["price_caps"].get(d["forecast_grade"])
+        if cap is None:
+            continue
+        sale_price = expected_price(d, cap, UPLIFT_SELL if row.get("uplift") else 1.0)
+        margin = lot_margin(d, qty, sale_price)
+        row.update(estimated_lot_margin=margin, estimated_order_qty=qty, estimated_sale_price=sale_price)
+        if margin <= 0:
+            row.update(target_held=held_now, ask_demand=0, verdict=f"매입 중지: 부족분 {qty}개 주문 예상 순이익 {margin}크레딧")
     return sorted(rows, key=lambda r: r.get("price_pending", False))
 
 
@@ -1054,6 +1098,7 @@ def uplift_ok(r):
 
 def attach_grade_prices(rows, ledger, now):
     """Price each identified SKU from its own observed settlements before suggesting a buy."""
+    from demand_signal import grade_caps
     uplift = {}
     by = defaultdict(list)
     for e in ledger:
@@ -1068,16 +1113,11 @@ def attach_grade_prices(rows, ledger, now):
         b_prices = by[(sku, "B")]
         r["market_b_settles_24h"] = len(b_prices)
         r["median_b"] = int(statistics.median(b_prices)) if b_prices else None
-        caps = {g: int(statistics.median(by[(sku, g)]) * 0.98) for g in ("A", "B", "C") if len(by[(sku, g)]) >= 3}
-        if b_prices:    # the existing pay_guard fallback is valid only with an observed B price
-            for g, f in (("A", 0.98), ("B", 0.98), ("C", 0.8)):
-                caps.setdefault(g, int(r["median_b"] * f))
-        if b_prices and uplift_ok(r):
+        factor = UPLIFT if b_prices and uplift_ok(r) else None
+        caps = grade_caps({g: by[(sku, g)] for g in ("A", "B", "C")}, factor)
+        if factor:
             # 12-04 owner: low-waste best sellers / regulars' items get cap median x1.03 (leaders sell at 1.00-1.10x).
             # pay_guard clamps a B unit to row median_b x0.98, so the observed median moves to median_b_obs here.
-            caps["B"] = int(r["median_b"] * UPLIFT)
-            caps["A"] = max(caps.get("A", 0), int(statistics.median(by[(sku, "A")]) * UPLIFT) if len(by[(sku, "A")]) >= 3
-                            else int(r["median_b"] * UPLIFT))
             r["median_b_obs"] = r.pop("median_b")
             r["uplift"] = UPLIFT
             uplift[sku] = {"median_b": r["median_b_obs"], "cap_b": caps["B"], "at": int(now)}
