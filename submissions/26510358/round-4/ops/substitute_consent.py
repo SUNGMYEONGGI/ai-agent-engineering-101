@@ -1,0 +1,167 @@
+"""Bind a single-item request and a later substitute choice to the shop's existing handler."""
+import re
+from datetime import datetime, timedelta, timezone
+
+from pack_demand import MISS_WORDS, REJECT, SIZE, item_phrases, pack_fits
+
+
+GRADE = re.compile(r"(?<![a-z])([ABC])\s*등급", re.I)
+QUOTE = re.compile(r"^(?P<name>.+?) / (?P<grade>[ABC])등급 / (?P<price>\d+) credits / 소비기한 "
+                   r"(?P<expiry>\d{4}-\d\d-\d\d \d\d:\d\d KST|표시 없음)[^\n]*? / 보증 (?P<warranty>\d+)시간[^\n]*$", re.M)
+QUOTE_ONLY = " 결제서는 보내지 마세요."
+NO_ALTERNATIVE = re.compile(r"말고|사[지진]\s*않|안\s*(?:살|사겠|삽)|필요\s*없|보류|거절|없으면\s*없다고|대체품.{0,8}(?:제외|싫|사양)")
+ACCEPT = re.compile(r"살게|사겠|구매(?:하겠|할게|하겠습니다)|(?:결제서|checkout).{0,18}(?:주세요|부탁|보내)|"
+                    r"(?:그걸|그것|그거|그\s*(?:조건|상품|제품))로\s*(?:주세요|부탁|진행)|(?:선택|주문)(?:합니다|할게|하겠)", re.I)
+REFERENCE = re.compile(r"제안|대체|대안|그걸|그것|그거|(?:안내한|말씀하신|그)\s*(?:상품|제품|조건)")
+GENERIC = {"상등급", "상품", "포장", "묶음", "단품", "소포장", "대용량", "등급", "국산", "단일품종", "kg", "ml"}
+
+
+def varieties(word, phrase, family):
+    tokens = {t for name in family for t in re.findall(r"[가-힣A-Za-z]{2,}", name.lower())}
+    labels = {t for t in tokens - GENERIC - {word} if t in phrase.lower() and
+            any(t not in n.lower() for n in family) and not REJECT.match(phrase.lower().partition(t)[2])}
+    # A variety can be new to both the shelf and the forecast (e.g. "백진주 쌀").
+    # Preserve a leading, unrecognised product modifier on an explicitly restricted request.
+    prefix = re.search(r"(?:^|\s)([가-힣A-Za-z]{2,})\s+" + re.escape(word), phrase, re.I)
+    if prefix and re.search(r"만|그대로|결제서|checkout|살게|구매|사겠", phrase, re.I):
+        token = prefix[1].lower()
+        if (token not in tokens | GENERIC | {"혹시", "현재", "오늘", "이번", "지금", "일반", "다시", "지난번", "혹시나", "말고", "대신"}
+                and not token.endswith(("는", "던", "을", "한", "할", "용", "도", "에", "로", "면", "서", "요"))):
+            labels.add(token)
+    return labels
+
+
+def permitted(terms, sku, grade, price, expiry=None, warranty=None):
+    """The same constraint applies to new signatures and replayed checkout envelopes."""
+    for s, g, p, *quoted in terms:
+        if (sku, grade) != (s, g) or p is not None and price != p:
+            continue
+        if not quoted:
+            return True
+        try:
+            minute = int(float(expiry)) // 60 if expiry else None
+        except (TypeError, ValueError, OverflowError):
+            return False
+        if quoted == [minute, warranty]:
+            return True
+    return False
+
+
+def inquiry(text, names, shelf):
+    words = item_phrases(text, MISS_WORDS)
+    if len(words) != 1 or (not NO_ALTERNATIVE.search(text) and re.search(r"대체품.{0,15}(?:괜찮|좋|주세요|가능)", text)):
+        return None
+    word, phrase = next(iter(words.items()))
+    family = {sku: name for sku, name in names.items() if word in name}
+    if not family:
+        return None
+    # One variety distinguishes this SKU from other SKUs in the same product family.
+    labels = varieties(word, phrase, family.values())
+    grades = set()
+    for m in GRADE.finditer(text):
+        grade = m[1].upper()
+        grades.update("ABC"[:"ABC".index(grade)+1] if text[m.end():].lstrip().startswith("이상") else
+                      "ABC"["ABC".index(grade):] if text[m.end():].lstrip().startswith("이하") else [grade])
+    # "쌀 한 개 결제서" is purchase quantity; "한 팩만", "낱개" still specify a package.
+    phrase = re.sub(r"\s+한\s*(?:개|팩)(?:으로|을)?(?=\s|[.!?]|$)", "", phrase)
+    sizes = list(SIZE.finditer(phrase))
+    if not (labels or grades or sizes):
+        return None
+    candidates = {sku for sku, name in family.items() if all(t in name.lower() for t in labels) and pack_fits(phrase, name)}
+    terms = [(row["sku"], row["grade"], None) for row in shelf if row["sku"] in candidates and
+             (not grades or row["grade"] in grades)]
+    wanted = next(iter(family[sku] for sku in candidates)) if len(candidates) == 1 else phrase.strip()
+    if len(grades) == 1:
+        wanted += " " + next(iter(grades)) + "등급"
+    return word, wanted, terms
+
+
+def handle(call, args, shelf, forecast):
+    """call() runs the forged handler. All inventory, expiry, pricing and holds stay there."""
+    text = args["text"]
+    history = args.get("history") or []
+    prior = history[-1].get("substitute") if history else None
+    names = {r["sku"]: r["name"] for r in [*forecast, *shelf] if r.get("sku") and r.get("name")}
+    by_name = {(r["name"], r["grade"]): r["sku"] for r in shelf if r.get("name") and r.get("grade")}
+
+    def invoke(sentence, terms=None):
+        options = dict(args, text=sentence)
+        if terms is not None:
+            options["_checkout_terms"] = terms
+        return call(options)
+
+    def message(reply, offer=None):
+        result = {"reply": reply, "data": {"checkouts": []}, "state": "input_required"}
+        if offer:
+            result["substitute"] = offer
+        return {"ok": True, "result": result}
+
+    if prior and not re.search(r"지난번|원래|처음에|다시\s*들어", text):
+        item_words = item_phrases(text, MISS_WORDS)
+        references = REFERENCE.search(text) or prior["name"] in text
+        same_pack = SIZE.search(text) and pack_fits(text, prior["name"])
+        grades = {m[1].upper() for m in GRADE.finditer(text)}
+        amounts = [int(v.replace(",", "")) for v in re.findall(r"(\d[\d,]*)\s*(?:credits?|크레딧|원)", text, re.I)]
+        named = varieties(prior["word"], text, [n for n in names.values() if prior["word"] in n])
+        same_variety = all(t in prior["name"].lower() for t in named)
+        if NO_ALTERNATIVE.search(text):
+            if not item_words or set(item_words) == {prior["word"]} and references:
+                return message("알겠습니다. 제안한 대체 상품은 예약하지 않았습니다.")
+        elif same_variety and (not item_words or set(item_words) == {prior["word"]}) and (references or same_pack):
+            if (ACCEPT.search(text) and pack_fits(text, prior["name"]) and (not grades or grades == {prior["grade"]})
+                    and (not amounts or min(amounts) >= prior["price"])
+                    and not re.search(r"먼저|보내지|하지\s*마|생각|고민|다시\s*들어|지난번", text)):
+                terms = [(prior["sku"], prior["grade"], prior["price"], prior["expiry_minute"], prior["warranty"])]
+                # Keep additional buyer conditions when expanding a reference like "그걸로 살게요".
+                life = re.search(r"(?:소비기한|유통기한|기한|남은\s*기간)[^.!?,\n]{0,35}?(?:\d+(?:\.\d+)?\s*(?:시간|일)|하루|이틀)\s*이상", text)
+                selected = f"{prior['name']} {prior['grade']}등급 {prior['price']} credits"
+                out = invoke(f"{selected} {life[0] if life else ''}. {text}", terms)
+                if valid_checkout(out, terms):
+                    return out
+                return message("선택하신 대체 상품을 안내한 조건 그대로 판매할 수 없습니다. 예약하지 않았습니다.")
+            return message("제안한 조건으로 구매를 원하시면 상품을 선택해 주세요.", prior)
+        elif not item_words:
+            return message("대체 상품을 예약하지 않았습니다. 구매를 원하실 때 상품을 선택해 주세요.", prior)
+
+    request = inquiry(text, names, shelf)
+    if not request:
+        return invoke(text)
+    word, wanted, terms = request
+    no_alternative = NO_ALTERNATIVE.search(text)
+    sentence = text
+    if not terms and not no_alternative:
+        # Ask once, within the original turn, so a quote does not inflate the visit and wanted logs.
+        alt = next((r for r in shelf if word in r.get("name", "")), None)
+        if alt:
+            # The quote is an information request. The scope is empty even if the handler wants to sign.
+            sentence = GRADE.sub("등급", text) + f" 대체 후보 {alt['name']}의 실제 조건도 알려 주세요."
+    direct = invoke(sentence if terms else sentence + QUOTE_ONLY, terms)
+    if valid_checkout(direct, terms):
+        return direct
+    result = direct.get("result") or {}
+    has_checkout = (result.get("data") or {}).get("checkouts") or (result.get("data") or {}).get("checkout_jwt")
+    if terms and not has_checkout and result.get("ok") is not False and not re.search(r"없습니다|없어요|품절", result.get("reply", "")):
+        return direct
+    if no_alternative:
+        if terms and not has_checkout and result.get("ok") is not False:
+            return direct
+        return message(f"{wanted}: 요청하신 조건으로 판매할 수 있는 재고가 없습니다.")
+    for match in QUOTE.finditer((direct.get("result") or {}).get("reply", "")):
+        name, grade, price = match["name"], match["grade"], int(match["price"])
+        sku = by_name.get((name, grade))
+        if sku and word in name and not permitted(terms, sku, grade, price):
+            expiry_minute = None
+            if match["expiry"] != "표시 없음":
+                expiry = datetime.strptime(match["expiry"], "%Y-%m-%d %H:%M KST").replace(tzinfo=timezone(timedelta(hours=9)))
+                expiry_minute = int(expiry.timestamp()) // 60
+            offer = dict(word=word, name=name, sku=sku, grade=grade, price=price,
+                         expiry_minute=expiry_minute, warranty=int(match["warranty"]))
+            return message(f"{wanted}: 요청 조건에 맞는 재고가 없습니다.\n보유 등급: {grade}. 대체 상품: {match[0]}\n"
+                           "이 상품을 원하시면 선택해 주세요. 선택 전에는 예약하지 않습니다.", offer)
+    return message(f"{wanted}: 요청하신 조건으로 판매할 수 있는 재고가 없습니다.")
+
+
+def valid_checkout(out, terms):
+    rows = ((out.get("result") or {}).get("data") or {}).get("checkouts") or []
+    return bool(rows) and all(permitted(terms, r.get("sku"), r.get("grade"), r.get("price"),
+                                         r.get("expires_at"), r.get("warranty_hours")) for r in rows)

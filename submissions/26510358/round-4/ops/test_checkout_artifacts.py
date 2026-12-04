@@ -76,6 +76,67 @@ class CheckoutArtifactsTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(data, "a text-only answer must also overwrite the buyer's last_data")
         return next((x["checkout_jwt"] for x in data if x.get("checkout_jwt")), None)
 
+    async def test_substitute_choice_binds_the_real_handler_signer_hold_and_payment_artifact(self):
+        import customer_scenarios as cases
+        kit = cases.FixtureKit()
+        spec = importlib.util.spec_from_file_location("consent_handler", Path(__file__).resolve().parents[1] / "tools/a2a_handler/logic.py")
+        handler = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(handler)
+        (self.root / "public").mkdir()
+        (self.root / "ops").mkdir()
+        expiry = int(time.time()) + 7 * 86400
+        alternate = dict(sku="RICE-2", name="국산 백미 쌀 2kg", grade="B", price=4000,
+                         units=["u-rice"], floor_price=3400, warranty_hours=24)
+        catalog = self.root / "public/catalog.json"
+        catalog.write_text(json.dumps({"items": [alternate]}))
+        (self.root / "ops/demand_signal.json").write_text(json.dumps({"rows": [
+            {"sku": "RICE-5", "name": cases.GOODS["namedRice"][1]}, alternate]}))
+        unit = dict(unit="u-rice", sku="RICE-2", name=alternate["name"], grade="B", kind="food",
+                    expires_at=expiry, cert={"cert": {"expires_at": expiry}, "sig": "fixture"})
+        handler.path = lambda a, key, default, testing: self.root / default
+        signer = object.__new__(self.kit_module.Signer)
+        signer.keys, signer.caps = {"shop": object()}, {}
+
+        def call(name, args):
+            terms = args.pop("_checkout_terms", None)
+            cap = signer.grant(name, {"wallet": ["sign_jwt"], "identity": ["shop"]}, 10, terms)
+            signing = SimpleNamespace(testing=True, name=kit.name, shop_url=kit.shop_url, address=kit.address,
+                                      sign_jwt=lambda p, r: signer.do(dict(op="sign_jwt", role=r, payload=p, cap=cap)))
+            try:
+                with patch.object(self.kit_module.mk, "jwt_sign", side_effect=lambda key, p: kit.sign_jwt(p, "shop")):
+                    return {"ok": True, "result": handler.run(dict(args, inventory_fixture={"units": [unit]}), signing)}
+            finally:
+                signer.revoke(cap)
+
+        self.respond.side_effect = call
+        original = cases.CASES["F-11"][2][0][0]
+        msg = {"messageId": uuid.uuid4().hex, "role": "ROLE_USER", "parts": [
+            {"text": original}, {"data": {"from": "손님1", "locale": "ko"}}]}
+        first = await self.rpc("SendMessage", {"message": msg})
+        self.assertIsNone(self.selected(first))
+        self.assertIn("4000 credits", str(first))
+        self.assertEqual(self.respond.call_count, 1)
+        self.assertEqual(kit.signed, {})
+        holds = self.root / "holds.json"
+        def active_holds():
+            return {k: v for k, v in json.loads(holds.read_text()).items() if not k.startswith("_")}
+        self.assertEqual(active_holds(), {})
+        for buyer, text in [("손님2", "그걸로 주세요"), ("손님1", "가격만 확인했습니다."), ("손님1", "결제서 주세요")]:
+            task = await self.send("", task_id=first["id"], text=text, buyer=buyer)
+            self.assertIsNone(self.selected(task))
+            self.assertEqual(active_holds(), {})
+        # The price changed after the stock quote. A shopper's outstanding selection authorizes 4000 only.
+        catalog.write_text(json.dumps({"items": [dict(alternate, price=4300)]}))
+        stale = await self.send("", task_id=first["id"], text="네, 그걸로 주세요.", buyer="손님1")
+        self.assertIsNone(self.selected(stale))
+        self.assertEqual(kit.signed, {})
+        self.assertEqual(active_holds(), {})
+        quoted = await self.send("", text=original, buyer="손님1")
+        accepted = await self.send("", task_id=quoted["id"], text="네, 그걸로 주세요.", buyer="손님1")
+        jwt = self.selected(accepted)
+        self.assertEqual((kit.signed[jwt]["unit"], kit.signed[jwt]["price"]), ("u-rice", 4300))
+        self.assertEqual(json.loads(holds.read_text())["u-rice"]["checkout"]["checkout_jwt"], jwt)
+
     async def test_return_request_uses_only_the_same_buyers_pack(self):
         first = await self.send("현재 품절입니다.", text="쌀 5kg 있나요?", buyer="손님1")
         ask = "쌀 다시 들어왔나요? 지난번 규격이면 살게요."

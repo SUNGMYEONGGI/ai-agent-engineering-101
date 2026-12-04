@@ -208,14 +208,14 @@ class Signer:
         self.url = f"http://127.0.0.1:{self.http.server_port}/"
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
 
-    def grant(self, tool, perm, seconds):
+    def grant(self, tool, perm, seconds, checkout_terms=None):
         ops = set(perm.get("wallet") or [])
         if not ops:
             return None
         cap = secrets.token_hex(16)
         self.caps[cap] = {"tool": tool, "ops": ops, "roles": set(perm.get("identity") or []),
                           "pay_limit": int(perm.get("pay_limit") or DEFAULT_PAY_LIMIT), "until": time.time() + seconds + 5,
-                          "sent": []}
+                          "sent": [], "checkout_terms": checkout_terms}  # Hermes: bind a buyer's item selection to this call
         return cap
 
     def revoke(self, cap):
@@ -236,6 +236,15 @@ class Signer:
         if op == "sign":
             return base64.b64encode(key.sign(mk.canon(req["obj"]))).decode()
         if op == "sign_jwt":
+            # Hermes: check before signing, while the forged handler has not yet created a hold.
+            terms = c.get("checkout_terms")
+            if terms is not None and role == "shop":
+                from substitute_consent import permitted
+                payload = req["payload"]
+                cert = (payload.get("cert") or {}).get("cert") or {}
+                if not permitted(terms, payload.get("item"), payload.get("claim"), payload.get("price"),
+                                 cert.get("expires_at"), payload.get("warranty_hours")):
+                    raise PermissionError("checkout outside buyer selection")
             return mk.jwt_sign(key, req["payload"])
         if op == "pay":
             wei, limit = int(req["wei"]), c["pay_limit"] * maroo.CREDIT_WEI
@@ -305,7 +314,9 @@ class Toolbox:
         perm = (forge_runner.parse_permission((d / "permission.yml").read_text(encoding="utf-8")).get("permission") or {})
         timeout = max(5, min(int(perm.get("timeout") or TOOL_TIMEOUT), 180))
         roles = [r for r in (perm.get("identity") or []) if r in self.ctx["tokens"]]
-        cap = self.ctx["signer"].grant(name, perm, timeout)
+        # Hermes: checkout scope travels only to the signer and does not change the forged tool's interface.
+        args = dict(args or {})
+        cap = self.ctx["signer"].grant(name, perm, timeout, args.pop("_checkout_terms", None))
         req = {"args": args or {}, "market": self.ctx["market"], "name": self.ctx["name"], "root": str(self.root),
                "shop_url": self.ctx.get("shop_url"), "entities": sorted(self.ctx["tokens"]),
                "deny_ports": self.ctx.get("deny_ports", []), "deny_hosts": self.ctx.get("deny_hosts", []),
@@ -674,6 +685,7 @@ def agent_app(root, name, mind, toolbox, public):
     # Hermes: resolve explicit package references from the sender's turns before invoking its forged handler.
     sys.path.insert(0, str(HERE.parent / "ops"))
     from pack_demand import resolve_previous_pack
+    from substitute_consent import handle as handle_substitute
     from a2a.helpers import get_data_parts, get_message_text, new_data_part, new_task_from_user_message, new_text_part
     from a2a.server.agent_execution import AgentExecutor
     from a2a.server.request_handlers import DefaultRequestHandler
@@ -717,11 +729,19 @@ def agent_app(root, name, mind, toolbox, public):
             answer, why = None, None
             h = toolbox.handler("a2a")
             if h:
-                text_only = data is None or (isinstance(data, dict) and set(data) <= {"from"})
+                # Hermes: ordinary metadata may accompany a shopping inquiry; signed settlement messages go directly to the handler.
+                text_only = bool(text) and not re.search(r"환불|파손|보증\s*청구", text) and (
+                    data is None or isinstance(data, dict) and not {"payment_mandate", "checkout_mandate", "tx_hash", "fee_tx_hash"}.intersection(data))
                 handler_text = resolve_previous_pack(text, hist[-20:]) if text_only else text
-                out = await asyncio.to_thread(toolbox.call, h, {"text": handler_text, "data": data, "claimed_from": claim,
-                                                                "task_id": task.id,
-                                                                "context_id": task.context_id, "history": hist[-20:]})
+                args = {"text": handler_text, "data": data, "claimed_from": claim, "task_id": task.id,
+                        "context_id": task.context_id, "history": hist[-20:]}
+                if text_only:
+                    # Hermes: ask the forged handler to quote a substitute before accepting its checkout.
+                    shelf = mk_read(root / "public/catalog.json", {}).get("items", [])
+                    forecast = mk_read(root / "ops/demand_signal.json", {}).get("rows", [])
+                    out = await asyncio.to_thread(handle_substitute, lambda a: toolbox.call(h, a), args, shelf, forecast)
+                else:
+                    out = await asyncio.to_thread(toolbox.call, h, args)
                 r = out.get("result") if out.get("ok") else None
                 if isinstance(r, dict) and not r.get("defer") and (r.get("reply") or r.get("data") is not None):
                     answer = r
@@ -741,7 +761,8 @@ def agent_app(root, name, mind, toolbox, public):
                       "tool" if why is None and h else "mind")
             # Hermes: keep the raw transcript and provide the role/text fields understood by the handler.
             hist.append({"them": text, "role": "user", "text": text, **({"data": data} if data is not None else {})})
-            hist.append({"you": answer.get("reply"), "role": "assistant", "text": answer.get("reply"), "data": answer.get("data")})
+            hist.append({"you": answer.get("reply"), "role": "assistant", "text": answer.get("reply"), "data": answer.get("data"),
+                         "substitute": answer.get("substitute")})  # Hermes: keep the quote in the same sender's task
             while len(histories) > 300:
                 histories.pop(next(iter(histories)))
             msg = up.new_agent_message(parts=[new_text_part(str(answer.get("reply") or ""))])

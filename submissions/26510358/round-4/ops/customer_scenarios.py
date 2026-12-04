@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import followup_scenarios
 import pack_scenarios
 from pack_demand import resolve_previous_pack
+from substitute_consent import handle, permitted
 
 # sku, title, grade, price, shelf life (h), warranty (h)
 GOODS = {
@@ -101,11 +102,16 @@ class FixtureKit:
 
     def __init__(self):
         self.signed = {}
+        self.checkout_terms = None
 
     def address(self, role):
         return "fixture"
 
     def sign_jwt(self, payload, role):
+        if role == "shop" and self.checkout_terms is not None and not permitted(
+                self.checkout_terms, payload.get("item"), payload.get("claim"), payload.get("price"),
+                (payload.get("cert") or {}).get("cert", {}).get("expires_at"), payload.get("warranty_hours")):
+            raise PermissionError("checkout outside buyer selection")
         raw = json.dumps(payload).encode()
         body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
         token = "fixture." + body + ".fixture"
@@ -262,7 +268,7 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None, stock_by_tur
                           units=["u-" + key], floor_price=price - 600))
         units.append(dict(unit="u-" + key, sku=sku, name=name, grade=grade,
                           kind="goods" if sku == "ROLL" else "food", expires_at=expiry[key],
-                          cert={"sig": "fixture"}))
+                          cert={"sig": "fixture", "cert": {"expires_at": expiry[key]}}))
     cat = root / "catalog.json"
     history = []
     kit = FixtureKit()
@@ -273,7 +279,11 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None, stock_by_tur
         args = dict(text=resolve_previous_pack(sentence, history), claimed_from="테스트-0000", context_id=sid, history=history, profile_fixture=profile,
                     catalog_path=str(cat), holds_path=str(root / "holds.json"), customers_path=str(root / "log.jsonl"),
                     wanted_path=str(root / "wanted.jsonl"), inventory_fixture={"units": inventory})
-        result = handler.run(args, kit)
+        def call(request):
+            kit.checkout_terms = request.pop("_checkout_terms", None)
+            return {"ok": True, "result": handler.run(request, kit)}
+
+        result = handle(call, args, [i for key, i in zip(keys, items) if key in available], items)["result"]
         if result.get("ok") is False:
             return "fail", f"{n}번째 응대 오류 {result.get('error')}"
         reply = result["reply"]
@@ -310,7 +320,8 @@ def run_steps(handler, sid, case, directory, lifetime_seconds=None, stock_by_tur
         error = reply_error(sid, reply, checkouts, n)
         if error:
             return "fail", f"{n}번째 응대: {error}. 답장: {reply[:125]}"
-        history.extend([{"role": "user", "text": sentence}, {"role": "assistant", "text": reply}])
+        history.extend([{"role": "user", "text": sentence},
+                        {"role": "assistant", "text": reply, "substitute": result.get("substitute")}])
     return "pass", f"재고 {'변경' if stock_by_turn else '고정'} 후 실제 응대 {len(steps)}단계 확인"
 
 

@@ -1,0 +1,47 @@
+"""Real forged-handler regressions for explicitly named varieties and substitute follow-ups."""
+import importlib.util
+import json
+import tempfile
+import unittest
+from contextlib import chdir
+from pathlib import Path
+
+import customer_scenarios as scenarios
+
+
+class SubstituteConsentTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("substitute_handler", Path(__file__).resolve().parents[1] / "tools/a2a_handler/logic.py")
+        cls.handler = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.handler)
+
+    def replay(self, goods, steps, stock=None):
+        with tempfile.TemporaryDirectory() as d, chdir(d):
+            result = scenarios.run_steps(self.handler, "consent", (goods, {}, steps), "consent", stock_by_turn=stock)
+            self.assertEqual(result[0], "pass", result)
+            path = Path("tmp/test/consent/holds.json")
+            holds = json.loads(path.read_text() or "{}") if path.exists() else {}
+            return {uid for uid in holds if not uid.startswith("_")}
+
+    def test_explicit_refusal_unknown_variety_and_normal_quantity(self):
+        for text in ("독도사랑 새청무 쌀 2kg만 결제서 주세요. 대체품은 필요 없어요.",
+                     "독도사랑 새청무 쌀 2kg만 팔아주세요. 없으면 없다고 해주세요.",
+                     "백진주 쌀 2kg만 결제서 부탁해요.", "백진주 쌀만 살게요."):
+            with self.subTest(text=text):
+                self.assertFalse(self.replay(["rice2"], [(text, [], [])]))
+        self.assertEqual(self.replay(["namedRice"], [("쌀 한 개 결제서 주세요.", ["namedRice"], [])]), {"u-namedRice"})
+
+    def test_followup_conditions_new_order_and_a_specific_acceptance(self):
+        first = scenarios.CASES["F-11"][2][0]
+        for followup, expected in [
+            ("백진주 쌀 2kg면 살게요.", []),
+            ("그걸로 살게요. 소비기한이 10일 이상 남은 것만 결제서 보내주세요.", []),
+            ("그 상품으로 할게요. 3000원이면 살게요.", []),
+            ("제안한 쌀 2kg 살게요. 예산은 5000원까지예요.", ["rice2"]),
+            ("대체품은 말고 계란 20구 결제서 주세요.", ["eggB"]),
+            ("네, 그걸로 주세요.", ["rice2"]),
+        ]:
+            with self.subTest(text=followup):
+                holds = self.replay(["rice2", "namedRice", "eggB"], [first, (followup, expected, [])], [["rice2", "eggB"]]*2)
+                self.assertEqual(holds, {"u-" + key for key in expected})
