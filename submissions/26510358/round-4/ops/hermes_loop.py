@@ -153,6 +153,39 @@ def tried_in_window(steps, start):
     return refused, throttles
 
 
+def buy_history_preferences(steps, at, period_s=1200):
+    """SKU -> (active margin deferral in openings, received stock in the past six hours)."""
+    period_s = period_s if isinstance(period_s, (int, float)) and period_s > 0 else 1200
+    last_loss, streak, received = {}, {}, set()
+    for step in sorted(steps, key=lambda row: row.get("ts", 0)):
+        ts, args = step.get("ts", 0), step.get("args") or {}
+        sku = args.get("sku")
+        if not at - HISTORY_WINDOW <= ts < at or not sku or step.get("action") != "pay_guard" or args.get("mode") != "buy":
+            continue
+        obs = step.get("observation")
+        try:
+            envelope = json.loads(obs) if isinstance(obs, str) else obs
+        except ValueError:
+            continue
+        if not isinstance(envelope, dict):
+            continue
+        result = envelope.get("result", envelope)
+        if not isinstance(result, dict):
+            continue
+        if result.get("ok") is True and result.get("tx_hash") and any(
+                isinstance(unit, dict) and unit.get("sku") == sku for unit in result.get("units") or []):
+            received.add(sku)
+            streak.pop(sku, None)
+            last_loss.pop(sku, None)
+        elif result.get("error") in ("below_unit_floor", "lot_margin") and result.get("ok") is False:
+            # Calls seconds apart buy from the same lot. Separate openings are roughly one period apart.
+            if sku not in last_loss or ts - last_loss[sku] >= period_s / 2:
+                streak[sku] = min(3, streak.get(sku, 0) + 1)
+            last_loss[sku] = ts
+    return {sku: (streak[sku] if sku in last_loss and at - last_loss[sku] <= streak[sku] * period_s + 180 else 0,
+                  sku in received) for sku in received | last_loss.keys()}
+
+
 def counts(steps, forges, t=None, supply_since=None):
     """Failure counts per signature and per (tool, error) since that tool's last passing forge, and forges per tool
     in FORGE_WINDOW. A forge is the 'progress' that restarts a tool's streak (Hermes PROGRESS_RESET)."""

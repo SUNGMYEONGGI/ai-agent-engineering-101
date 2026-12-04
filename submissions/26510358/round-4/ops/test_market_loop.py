@@ -13,6 +13,54 @@ import scenario_check
 
 
 class MarketLoopTest(unittest.TestCase):
+    def test_repeated_expensive_lots_yield_the_first_quote_to_a_proven_shortage(self):
+        window = 12000
+        def buy(sku):
+            return {"action": "pay_guard", "args": {"mode": "buy", "sku": sku}}
+        def purchase(sku, ts, result):
+            return dict(buy(sku), ts=ts, observation=json.dumps({"ok": True, "result": result}))
+        loss = {"ok": False, "error": "below_unit_floor"}
+        received = {"ok": True, "tx_hash": "0xtest", "units": [{"sku": "alt"}]}
+        steps = [purchase("washed", 8450, loss), purchase("washed", 9700, loss),
+                 purchase("washed", 9740, loss), purchase("alt", 10920, received)]
+        prefs = loop.buy_history_preferences(steps, window)
+        self.assertEqual(prefs["washed"], (2, False))  # two openings, not three quotes
+        self.assertEqual(prefs["alt"], (0, True))
+        self.assertEqual(loop.buy_history_preferences(steps, window + 1200).get("washed", (0, False)), (0, False))
+        reset = steps + [purchase("washed", 11000, dict(received, units=[{"sku": "washed"}]))]
+        self.assertEqual(loop.buy_history_preferences(reset, window)["washed"], (0, True))
+        busy = {"ok": False, "error": "quote_unavailable", "status": 429}
+        self.assertEqual(loop.buy_history_preferences(steps + [purchase("washed", 11000, busy)], window), prefs)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "logs").mkdir()
+            (root / "ops").mkdir()
+            clock = {"opens_at_ts": window, "closes_at_ts": window + 180, "at": window}
+            (root / "ops/market_clock.json").write_text(json.dumps(clock))
+            log = root / "logs/react.jsonl"
+            log.write_text("\n".join(map(json.dumps, steps)))
+            rows = [{"sku": sku, "target_held": 1, "held_now": 0, "price_caps": {"B": 12000},
+                     "missed_buyers_24h": demand} for sku, demand in (("washed", 7), ("new", 2), ("alt", 2))]
+            (root / "harness_check.json").write_text(json.dumps({"restock": rows}))
+            picks = shim.window_candidates(root, clock, window + 5)
+            self.assertEqual([json.loads(p.split("pay_guard ")[1])["sku"] for p in picks], ["alt", "new", "washed"])
+            self.assertIn("alt", shim.restock_guard({}, buy("washed"), root, window + 5))
+            self.assertIsNone(shim.restock_guard({}, buy("new"), root, window + 5))
+            (root / "harness_check.json").write_text(json.dumps({"restock": rows[:1]}))
+            self.assertIsNone(shim.restock_guard({}, buy("washed"), root, window + 5))
+            (root / "harness_check.json").write_text(json.dumps({"restock": rows}))
+            log.write_text("\n".join(map(json.dumps, steps + [purchase("alt", window + 10, busy)])))
+            self.assertIsNone(shim.restock_guard({}, buy("washed"), root, window + 12))
+
+    def test_proven_alternative_respects_buyer_variety_and_pack(self):
+        names = {"washed": "씻어나온 쌀 5kg", "alt": "새청무 쌀 5kg", "bulk": "새청무 쌀 10kg"}
+        sales = {"washed": 100, "alt": 50, "bulk": 200}
+        prefs = {"washed": (2, False), "alt": (0, True), "bulk": (0, True)}
+        for phrase, sku in (("쌀 5kg 주세요", "alt"), ("씻어나온 쌀 5kg 주세요", "washed")):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(harness_check.restock_candidate("쌀", {"b": phrase}, names, sales,
+                                                                 preferences=prefs)[2], sku)
+
     def test_margin_refusal_and_throttling_give_another_shortage_a_turn(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
