@@ -684,6 +684,42 @@ def e12_staples(ctx):
         return _fail(len(miss), f"[S E-12 pay_guard] 주력 품목 {', '.join(miss)} 재고 0", "lee-sungsoo 정산 상위: 쌀·둥굴레차·취나물")
 
 
+@check("E-13", "audit", "pay_guard", 3)
+def refused_quote_costs(ctx):
+    from hermes_loop import tail_jsonl
+    now = ctx["now"]
+    since = max(now - 6 * 3600, _load("tools/pay_guard/forge.json", {}).get("forged_at", 0))
+    counts, latest, missing = {}, {}, 0
+    for step in tail_jsonl(R / "logs/react.jsonl", since):
+        args = step.get("args") or {}
+        if step["ts"] > now or step.get("action") != "pay_guard" or args.get("mode") != "buy":
+            continue
+        try:
+            obs = json.loads(step["observation"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        res = obs.get("result", obs) if isinstance(obs, dict) else {}
+        if not isinstance(res, dict) or res.get("error") not in ("lot_margin", "below_unit_floor"):
+            continue
+        sku, code = args.get("sku", ""), res["error"]
+        counts[sku] = counts.get(sku, 0) + 1
+        m = res.get("margin")
+        fields = ("expected_net", "goods_cost", "storage", "network_fee", "shortfall")
+        if not isinstance(m, dict) or not all(type(m.get(k)) is int for k in fields) or m["shortfall"] <= 0:
+            missing += 1
+            continue
+        latest[sku] = {"at": step["ts"], "error": code, **{k: m[k] for k in fields}}
+    if not counts:
+        return skip("최근 6시간 현재 도구의 마진 거절 없음")
+    metrics = {"refusals_by_sku": counts, "missing_breakdown": missing, "last_verified_quote": latest}
+    if missing:
+        return {**_fail(missing, f"마진 거절 {missing}건 원가 내역 누락. pay_guard를 다시 forge해 거절 응답에 실제 견적 근거 기록",
+                        "lot_margin은 묶음, below_unit_floor는 실패 유닛의 수수료 차감 후 예상 수입(expected_net)·원가(goods_cost)·"
+                        "부족액(shortfall)을 result.margin에 기록. storage·network_fee는 묶음 기준. 각 경로에 테스트 추가. "
+                        "가격·송금·재고 한도 및 거절 판정은 유지."), "metrics": metrics}
+    return {"status": "pass", "problem": False, "metrics": metrics}
+
+
 @check("G-3", "contract", "card_writer", 3)
 def g3_card_buy_line(ctx):
     d = str(_load("card.json", {}).get("description") or "")

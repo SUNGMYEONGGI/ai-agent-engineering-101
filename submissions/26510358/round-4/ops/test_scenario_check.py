@@ -11,6 +11,28 @@ import scenario_check as sc
 class ScenarioEvidenceTest(unittest.TestCase):
     now = 1_800_000_000
 
+    def test_only_current_refusals_supply_exact_quote_costs(self):
+        now = self.now
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
+            root = Path(tmp)
+            (root / "logs").mkdir()
+            (root / "tools/pay_guard").mkdir(parents=True)
+            (root / "tools/pay_guard/forge.json").write_text(json.dumps({"forged_at": now - 60}))
+            def step(age, sku, code, **fields):
+                result = {"ok": False, "error": code, **fields}
+                return json.dumps({"ts": now - age, "action": "pay_guard", "args": {"mode": "buy", "sku": sku},
+                                   "observation": json.dumps({"ok": True, "result": result})})
+            data = dict(expected_net=1200, goods_cost=1100, storage=80, network_fee=50, shortfall=30)
+            log = root / "logs/react.jsonl"
+            log.write_text("\n".join([step(61, "old", "lot_margin"), step(6, "rice", "lot_margin", margin=data),
+                                      step(2, "milk", "below_unit_floor"), step(1, "egg", "restock_verdict")]))
+            result = sc.refused_quote_costs({"now": now})
+            self.assertEqual(result["n"], 1)
+            self.assertEqual(result["metrics"]["refusals_by_sku"], {"rice": 1, "milk": 1})
+            self.assertEqual(result["metrics"]["last_verified_quote"]["rice"]["shortfall"], 30)
+            log.write_text(step(6, "rice", "lot_margin", margin=data))
+            self.assertEqual(sc.refused_quote_costs({"now": now})["status"], "pass")
+
     def test_posted_price_overage_compares_the_cited_grade(self):
         def result(grade):
             row = {"at": self.now, "buyer": "손님", "text": "게시판에는 UCC 커피 C등급 5,308원이라고 봤어요.",
