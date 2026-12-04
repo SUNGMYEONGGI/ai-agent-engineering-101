@@ -580,8 +580,44 @@ def closest_source(source, old):
     return f"L{i}\n" + line[max(0, pos - 100):pos + len(needle) + 100]
 
 
+def margin_repair_pending():
+    try:
+        cases = json.loads((ROOT / "ops/scenario_check.json").read_text())["results"]
+        return any(r.get("id") == "E-13" and r.get("status") == "fail" for r in cases)
+    except (OSError, KeyError, ValueError):
+        return False
+
+
+def quote_only_change(source):
+    """Compare the executed payment logic with just its two optional diagnostic dictionaries removed."""
+    import ast
+    tree = ast.parse(source)
+    fields = {"expected_net", "goods_cost", "storage", "network_fee", "shortfall"}
+    covered = set()
+    for call in ast.walk(tree):
+        if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "fail"
+                and call.args and isinstance(call.args[0], ast.Constant) and call.args[0].value in ("lot_margin", "below_unit_floor")):
+            continue
+        for kw in list(call.keywords):
+            if (kw.arg == "margin" and isinstance(kw.value, ast.Dict)
+                    and {k.value for k in kw.value.keys if isinstance(k, ast.Constant)} == fields
+                    and all(isinstance(n, (ast.Dict, ast.Name, ast.Load, ast.Constant, ast.Subscript,
+                                           ast.BinOp, ast.Add, ast.Sub)) for n in ast.walk(kw.value))):
+                covered.add(call.args[0].value)
+                call.keywords.remove(kw)
+    return ast.dump(tree), covered
+
+
 def forge_source_context(name, files):
     blocks = [f"--- BEGIN CURRENT FILE {f} ---\n{source}\n--- END CURRENT FILE {f} ---" for f, source in files.items()]
+    if name == "pay_guard" and margin_repair_pending():
+        blocks.append("E-13 is an evidence-only repair. Use args.edits on the two existing fail(...) returns. "
+                      "Add only margin={expected_net, goods_cost, storage, network_fee, shortfall} as an inline dict "
+                      "of integers using existing variables. Keep the rest of logic.py identical. Append assertions "
+                      "to existing test.py. For below_unit_floor use the failing unit's receive and cost; for lot_margin "
+                      "use lot net and goods. Both include quoted lot storage and network fee. Test qty=1 held=0 "
+                      "target=1 B cap=1500 (no median_b), 100bps, fee=100, storage=30. Goods=1280 => unit shortfall 5; "
+                      "goods=1250 => lot shortfall 105. Set quote total=goods+storage and pay.wei=total*credit_wei.")
     recent = hermes_loop.tail_jsonl(ROOT / "logs/hermes-loop.jsonl", time.time() - 6 * 3600)
     event = next((row for row in reversed(recent) if row.get("kind") == "forge_edit_rejected"
                   and row.get("name") == name and row.get("file") in files), None)
@@ -665,6 +701,14 @@ def guard_forge(out, name, files):
     if len(logic) < 0.6 * len(files.get("logic.py", "")):
         why = (f"forge of {name} blocked by the harness: new logic.py {len(logic)} chars vs current "
                f"{len(files.get('logic.py', ''))}; the forge model did not return the full file. Retry forge_tool next run.")
+    elif name == "pay_guard" and margin_repair_pending():
+        try:
+            before, _ = quote_only_change(files["logic.py"])
+            after, diagnostics = quote_only_change(logic)
+            if before != after or len(diagnostics) != 2:
+                why = "E-13: preserve every existing payment decision and add only the two inline margin dictionaries. Use exact edits on the current source."
+        except (KeyError, SyntaxError, ValueError):
+            why = "E-13: the candidate could not be compared with the installed payment tool."
     elif name == "a2a_handler":      # 11-30: the shop must never lose a sellable item to a re-forge
         target = None
         try:
@@ -789,6 +833,9 @@ class Handler(BaseHTTPRequestHandler):
             status, out, usage = got
             self.log_usage(os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"), status, t, usage)
             out = clamp_buy(out)
+            if move_action(out) == "forge_tool" and (move_of(out).get("args") or {}).get("name") == "pay_guard":
+                files = current_tool_files("pay_guard")
+                out = guard_forge(expand_edits(out, "pay_guard", files), "pay_guard", files)
             reason = restock_guard(body, move_of(out), ROOT, time.time())
             if reason:
                 reply = json.loads(out)
@@ -831,7 +878,7 @@ class Handler(BaseHTTPRequestHandler):
                            "\"test.py\": [...]}. Do NOT send whole files (they are too long to write within the time limit): "
                            "the harness applies edits in order, in memory, then submits the complete files. The file blocks "
                            "below are literal source. Encode backslashes, quotes and newlines only once to produce the JSON response. "
-                           if len(files.get("logic.py", "")) > EDIT_OVER else
+                           if fname == "pay_guard" or len(files.get("logic.py", "")) > EDIT_OVER else
                            "Answer with forge_tool for this tool whose logic and test are COMPLETE files: start from this code, ")
                         + "keep every behavior that works (signing, 180 s holds, settle forwarding, ledger checks), and change "
                         "only what your draft's thought and the harness_check problems ask for. Add a test case for each fix."

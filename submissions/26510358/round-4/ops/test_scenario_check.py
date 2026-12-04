@@ -32,6 +32,8 @@ class ScenarioEvidenceTest(unittest.TestCase):
             self.assertEqual(result["metrics"]["last_verified_quote"]["rice"]["shortfall"], 30)
             log.write_text(step(6, "rice", "lot_margin", margin=data))
             self.assertEqual(sc.refused_quote_costs({"now": now})["status"], "pass")
+            log.write_text(step(6, "rice", "lot_margin", margin=dict(data, shortfall=3)))
+            self.assertEqual(sc.refused_quote_costs({"now": now})["n"], 1)
 
     def test_posted_price_overage_compares_the_cited_grade(self):
         def result(grade):

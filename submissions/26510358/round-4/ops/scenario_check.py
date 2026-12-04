@@ -707,7 +707,12 @@ def refused_quote_costs(ctx):
         counts[sku] = counts.get(sku, 0) + 1
         m = res.get("margin")
         fields = ("expected_net", "goods_cost", "storage", "network_fee", "shortfall")
-        if not isinstance(m, dict) or not all(type(m.get(k)) is int for k in fields) or m["shortfall"] <= 0:
+        if not isinstance(m, dict) or not all(type(m.get(k)) is int for k in fields):
+            missing += 1
+            continue
+        required = m["goods_cost"] + (m["storage"] + m["network_fee"] if code == "lot_margin" else 0)
+        if (m["goods_cost"] <= 0 or min(m["storage"], m["network_fee"]) < 0 or
+                m["shortfall"] != required - m["expected_net"] or m["shortfall"] <= 0):
             missing += 1
             continue
         latest[sku] = {"at": step["ts"], "error": code, **{k: m[k] for k in fields}}
@@ -717,8 +722,10 @@ def refused_quote_costs(ctx):
     if missing:
         return {**_fail(missing, f"마진 거절 {missing}건 원가 내역 누락. pay_guard를 다시 forge해 거절 응답에 실제 견적 근거 기록",
                         "lot_margin은 묶음, below_unit_floor는 실패 유닛의 수수료 차감 후 예상 수입(expected_net)·원가(goods_cost)·"
-                        "부족액(shortfall)을 result.margin에 기록. storage·network_fee는 묶음 기준. 각 경로에 테스트 추가. "
-                        "가격·송금·재고 한도 및 거절 판정은 유지."), "metrics": metrics}
+                        "부족액(shortfall)을 도구 반환 dict의 margin에 기록. storage·network_fee는 묶음 기준. "
+                        "기존 test.py limits/now 사용. qty=1, held=0, target=1, B cap=1500, median_b 없음, "
+                        "100bps, fee=100, storage=30. 402 quote의 units=[B 1개], total=goods+30, wei=total*credit_wei. "
+                        "goods=1280이면 unit 부족 5, 1250이면 lot 부족 105 (expected_net=1275). 기존 테스트·거절 판정 유지."), "metrics": metrics}
     return {"status": "pass", "problem": False, "metrics": metrics}
 
 

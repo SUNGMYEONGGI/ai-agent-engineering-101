@@ -11,6 +11,20 @@ import shelf_probe
 
 
 class SelectedBuyForgeTest(unittest.TestCase):
+    def test_margin_diagnostics_preserve_existing_payment_checks(self):
+        original = ("def decide():\n if repeated: return fail('duplicate_transfer')\n"
+                    " if receive < cost: return fail('below_unit_floor')\n if net < n + fee: return fail('lot_margin')\n")
+        data = ", margin={'expected_net': net, 'goods_cost': goods, 'storage': storage, 'network_fee': fee, 'shortfall': n+fee-net}"
+        candidate = original.replace("'below_unit_floor')", "'below_unit_floor'" + data + ")").replace("'lot_margin')", "'lot_margin'" + data + ")")
+        def guarded(source):
+            move = {"action": "forge_tool", "args": {"name": "pay_guard", "logic": source}}
+            out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+            with patch.object(llm_shim, "margin_repair_pending", return_value=True):
+                return llm_shim.move_action(llm_shim.guard_forge(out, "pay_guard", {"logic.py": original}))
+        self.assertEqual(guarded(candidate), "forge_tool")
+        self.assertEqual(guarded(candidate.replace("if repeated", "if False")), "sleep")
+        self.assertEqual(guarded(original), "sleep")
+
     def test_raw_python_is_presented_and_a_near_match_never_edits_it(self):
         files = {"logic.py": 'def pick():\n    return r"\\d{2}\\s?"\n', "test.py": "def test(): pass\n"}
         wrong = r'    return r"\\d{2}\\s?"'
