@@ -1,9 +1,11 @@
 """Exercise the deployed kit's JSON-RPC route with the same first-checkout selection as the market buyer."""
 import importlib.util
+import json
 import sys
 import tempfile
 import unittest
 import uuid
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -26,6 +28,7 @@ class CheckoutArtifactsTest(unittest.IsolatedAsyncioTestCase):
         toolbox = Mock(ctx={"tokens": {}, "addresses": {}})
         toolbox.handler.return_value = "a2a"
         self.respond = toolbox.call
+        self.kit_module, self.root = module, Path(root.name)
 
         # There is no blocking I/O in the fixture. Running the fake tool inline also lets the
         # isolated loop shut down where the sandbox blocks asyncio's cross-thread socket wakeup.
@@ -83,6 +86,35 @@ class CheckoutArtifactsTest(unittest.IsolatedAsyncioTestCase):
         await self.send("응대", task_id=first["id"], text=ask, buyer="손님2")
         self.assertEqual(self.respond.call_args.args[1]["text"], ask)
         self.assertEqual(self.respond.call_args.args[1]["history"], [])
+
+    async def test_confirmed_units_reach_the_shelf_and_pricing_failures_retry(self):
+        toolbox = Mock(tools={"stock_and_price": {}})
+        mind = self.kit_module.Mind(self.root, {}, None, toolbox, {}, ["shop"])
+        (self.root / "public").mkdir()
+        (self.root / "logs").mkdir(exist_ok=True)
+        now = time.time()
+        orders = [{"ts": now, "state": state, "units": [{"unit": uid}]} for state, uid in
+                  (("confirmed", "rice"), ("pending", "egg"), ("sent", "tea"))]
+        path = self.root / "pay_log.json"
+        path.write_text(json.dumps(orders))
+        def price(name, args):
+            self.assertEqual((name, args), ("stock_and_price", {"mode": "dynamic"}))
+            if toolbox.call.call_count == 1:
+                return {"ok": True, "result": {"ok": False}}
+            units = ["milk"] if toolbox.call.call_count == 2 else ["rice", "milk"]
+            (self.root / "public/catalog.json").write_text(json.dumps({"items": [{"units": units, "price": 100}]}))
+            return {"ok": True, "result": {"ok": True}}
+        toolbox.call.side_effect = price
+        mind.list_received_stock()
+        mind.list_received_stock()
+        path.write_text(json.dumps(orders + [{"ts": now, "state": "confirmed", "units": [{"unit": "milk"}]}]))
+        mind.list_received_stock()
+        with patch.object(self.kit_module.time, "time", return_value=now+50):
+            mind.list_received_stock()
+            mind.list_received_stock()
+        self.assertEqual(toolbox.call.call_count, 3)
+        log = [json.loads(s) for s in (self.root / "logs/react.jsonl").read_text().splitlines()]
+        self.assertEqual([r["listed_units"] for r in log], [0, 1, 1])
 
     async def test_reissue_selection_and_empty_turns_through_sdk(self):
         first = await self.send("첫 제안", {"checkout_jwt": "first", "checkouts": [{"checkout_jwt": "first"}]})

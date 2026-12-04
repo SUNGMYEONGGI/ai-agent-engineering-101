@@ -444,6 +444,8 @@ class Mind:
         self.root, self.agent, self.model, self.toolbox, self.ctx, self.roles = root, agent, model, toolbox, ctx, roles
         self.inbox, self.pending = queue.Queue(), {}
         self.wake_at, self.directory = 0.0, None
+        # Hermes: a confirmed wholesale unit needs a priced catalog entry before a buyer can order it.
+        self.shelf_retry_after = {}
         self.app_tools = {}                             # name -> (description, fn(args)): tools the mini app gives
 
     def deliver(self, ev):
@@ -498,6 +500,38 @@ class Mind:
         with open(self.root / "logs" / "react.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(dict(entry, ts=int(time.time())), ensure_ascii=False) + "\n")
 
+    def list_received_stock(self):
+        """Run the shop's forged pricing tool once for newly confirmed, unpublished units."""
+        now = time.time()
+        if ("shop" not in self.roles or "stock_and_price" not in self.toolbox.tools
+                or any(not event.done.is_set() for event in self.pending.values())):
+            return
+        receipts = {u["unit"] for row in mk_read(self.root / "pay_log.json", [])
+                    if isinstance(row, dict) and row.get("state") == "confirmed"
+                    and isinstance(row.get("ts"), (int, float)) and 0 <= now - row["ts"] <= 1800
+                    for u in row.get("units") or [] if isinstance(u, dict) and isinstance(u.get("unit"), str)}
+        self.shelf_retry_after = {uid: when for uid, when in self.shelf_retry_after.items() if uid in receipts}
+        unprocessed = {uid for uid in receipts if self.shelf_retry_after.get(uid, 0) <= now}
+        if not unprocessed:
+            return
+        def listed():
+            return {uid for r in mk_read(self.root / "public/catalog.json", {}).get("items", [])
+                    if isinstance(r, dict) and type(r.get("price")) is int and r["price"] > 0
+                    for uid in r.get("units") or [] if isinstance(uid, str)}
+        missing = unprocessed - listed()
+        self.shelf_retry_after.update(dict.fromkeys(unprocessed - missing, float("inf")))
+        if not missing:
+            return
+        args = {"mode": "dynamic"}
+        out = self.toolbox.call("stock_and_price", args)
+        published = missing & listed()
+        succeeded = out.get("ok") and isinstance(out.get("result"), dict) and out["result"].get("ok")
+        self.shelf_retry_after.update(dict.fromkeys(missing - published, now + (300 if succeeded else 45)))
+        self.shelf_retry_after.update(dict.fromkeys(published, float("inf")))
+        self.step_log({"thought": "확정 입고 상품 진열", "action": "stock_and_price", "args": args,
+                       "received_units": len(missing), "listed_units": len(published),
+                       "observation": json.dumps(out, ensure_ascii=False)[:2000]})
+
     def reply(self, args):
         ev = self.pending.get(str(args.get("to")))
         if ev is None:
@@ -520,6 +554,8 @@ class Mind:
         for n in range(steps):
             if time.time() > deadline:
                 break
+            # Hermes: recover recent receipts after a restart as well as the previous move's purchases.
+            self.list_received_stock()
             if not nudged and (n >= steps - 3 or deadline - time.time() < 60):
                 nudged = True
                 messages.append({"role": "user", "content": "This run is almost over: reply to what is waiting, note "
