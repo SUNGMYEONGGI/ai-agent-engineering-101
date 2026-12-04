@@ -182,7 +182,7 @@ def counts(steps, forges, t=None, supply_since=None):
 # ---------------------------------------------------------------- task list (Hermes TodoStore)
 
 def task_id(text):
-    scenario = re.match(r"^\[S\d+ (\w+)\] (forge 뒤 시나리오 )?([A-I]|P)-(\d+)\b", text)
+    scenario = re.match(r"^\[S\d+ (\w+)\] (?:\(forge 잠금[^)]*\) )?(forge 뒤 시나리오 )?([A-I]|P)-(\d+)\b", text)
     key = "|".join(part or "" for part in scenario.groups()) if scenario else re.sub(r"[\d.,:~/%()+-]+", "", text[:48])
     return "t" + hashlib.sha1(key.encode()).hexdigest()[:6]
 
@@ -646,6 +646,9 @@ def guard(body, move, root, t=None):
     if (not msg and start and clock.get("open_now") and move["action"] == "pay_guard" and args.get("mode") == "buy"
             and tried_in_window(steps, start)[1].get(args.get("sku"), 0) >= 4):
         msg = f"이번 공급창에서 {args['sku']}에 첫 요청과 재시도 3회가 모두 429였습니다. 다른 부족분 또는 고객 작업을 진행하세요."
+    if msg and move["action"] in ("read_tool", "forge_tool") and top and str(args.get("name")) not in top[:60]:
+        # 12-04: 82 halts in 3 h came from re-asking the same blocked read; name the executable [>] task instead
+        msg += f" 지금 [>] 할 일: {re.sub(r'\s+', ' ', top)[:160]}"
     if msg:
         log(root, {"kind": "block", "action": move.get("action"), "name": (move.get("args") or {}).get("name")
                    if isinstance(move.get("args"), dict) else None, "why": msg[:200]})

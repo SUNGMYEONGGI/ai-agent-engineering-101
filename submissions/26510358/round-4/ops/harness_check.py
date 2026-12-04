@@ -1673,6 +1673,7 @@ def run(now=None, ledger=None, catalog=None):
     except Exception as e:
         out["problems"].append(f"harness_check 시나리오 점검 오류 {type(e).__name__}: {e}"[:160])
     out["problems"] = persistence(out["problems"], now)
+    out["problems"] = locked_last(out["problems"], now)
     import rank_review
     out["rank_review"] = rank_review.review(R, now, ledger, out["replies"].get("clock_skew_s"))
     out["rank_review"]["action"] = rank_review.action(out["rank_review"], out)
@@ -1680,6 +1681,28 @@ def run(now=None, ledger=None, catalog=None):
     if tk["pct"] is not None and tk["pct"] >= 90:   # 60 put the shop to sleep 17:26-21:00 on 11-29 with 39M left
         out["problems"].append(f"오늘 모델 토큰 {tk['used']:,} / 상한 {tk['cap']:,} ({tk['pct']}%): 작업 모드를 끝내고 1200 s 이상 잠들 것")
     return out
+
+
+def locked_last(problems, now):
+    """12-04 10:50 owner: the status tool shows the agent problems[:5]. A scenario repair whose forge change control
+    has locked for hours sat at [0] (a2a_handler until 11:41) while every buy problem sat past [5]: the agent read
+    a2a_handler 79 times in 3 h, was blocked each time and halted 82 runs. A locked (non-S1) repair keeps its tag,
+    says when it unlocks, and moves behind the problems the agent can act on now."""
+    try:
+        sys.path.insert(0, str(R / "ops"))
+        import change_control
+        locked = change_control.forge_retry_times(
+            change_control._rows("logs/forge.jsonl", now - change_control.FORGE_WINDOW), change_control._scenarios(), now)
+    except Exception:
+        return problems
+    now_, later = [], []
+    for p in problems:
+        m = re.match(r"^(\[S([2-9]) (\w+)\] )(.*)$", p, re.S)
+        if m and m[3] in locked:
+            later.append(f"{m[1]}(forge 잠금 ~{time.strftime('%H:%M', time.localtime(locked[m[3]]))}, 그 전엔 읽지 말고 다른 할 일) {m[4]}")
+        else:
+            now_.append(p)
+    return now_ + later
 
 
 def write(now=None):
