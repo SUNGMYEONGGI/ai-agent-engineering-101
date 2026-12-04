@@ -716,16 +716,24 @@ def refused_quote_costs(ctx):
             missing += 1
             continue
         latest[sku] = {"at": step["ts"], "error": code, **{k: m[k] for k in fields}}
-    if not counts:
-        return skip("최근 6시간 현재 도구의 마진 거절 없음")
     metrics = {"refusals_by_sku": counts, "missing_breakdown": missing, "last_verified_quote": latest}
-    if missing:
-        return {**_fail(missing, f"마진 거절 {missing}건 원가 내역 누락. pay_guard를 다시 forge해 거절 응답에 실제 견적 근거 기록",
+    logic = R / "tools/pay_guard/logic.py"
+    if logic.is_file():
+        runner = Path(__file__).with_name("quote_scenarios.py")
+        with tempfile.TemporaryDirectory() as work:
+            proc = subprocess.run([sys.executable, "-IB", str(runner.resolve()), str(logic.resolve())], cwd=work,
+                                  env={"PATH": os.defpath}, capture_output=True, text=True, timeout=10, check=True)
+        metrics["fixture_pass"] = json.loads(proc.stdout)
+    failed = [code for code, passed in metrics.get("fixture_pass", {}).items() if not passed]
+    if missing or failed:
+        return {**_fail(missing or len(failed), f"마진 거절 운영 근거 누락 {missing}건·모의 견적 실패 {len(failed)}건. pay_guard를 다시 forge해 실제 비용 기록",
                         "lot_margin은 묶음, below_unit_floor는 실패 유닛의 수수료 차감 후 예상 수입(expected_net)·원가(goods_cost)·"
                         "부족액(shortfall)을 도구 반환 dict의 margin에 기록. storage·network_fee는 묶음 기준. "
                         "기존 test.py limits/now 사용. qty=1, held=0, target=1, B cap=1500, median_b 없음, "
                         "100bps, fee=100, storage=30. 402 quote의 units=[B 1개], total=goods+30, wei=total*credit_wei. "
                         "goods=1280이면 unit 부족 5, 1250이면 lot 부족 105 (expected_net=1275). 기존 테스트·거절 판정 유지."), "metrics": metrics}
+    if not counts and not metrics.get("fixture_pass"):
+        return skip("검증할 도구 또는 최근 마진 거절 없음")
     return {"status": "pass", "problem": False, "metrics": metrics}
 
 
