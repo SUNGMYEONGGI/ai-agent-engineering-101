@@ -5967,3 +5967,4 @@
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796436217.2657907, "reported": {"m": 128, "i": 4, "c": 2, "s": 0, "today": 7}, "model_view": {"m": 136, "i": 4, "c": 2, "s": 0, "today": 8}, "ts": 1796436472}
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796436217.2657907, "reported": {"m": 130, "i": 4, "c": 2, "s": 0, "today": 7}, "model_view": {"m": 136, "i": 4, "c": 2, "s": 0, "today": 8}, "ts": 1796436549}
 {"kind": "block", "action": "read_tool", "name": "a2a_handler", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S4 harness] I-", "ts": 1796436563}
+{"kind": "inject", "open": 12, "top": "t44facc", "warnings": 0, "ts": 1796461159}
