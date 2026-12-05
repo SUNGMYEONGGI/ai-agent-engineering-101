@@ -1,95 +1,95 @@
 {
- "at": "2026-12-06 03:59",
+ "at": "2026-12-06 04:30",
  "shops": [
   {
    "shop": "ddolcom 만물상",
-   "rank": 8,
-   "settles": 481,
-   "buyers": 237,
+   "rank": 6,
+   "settles": 482,
+   "buyers": 239,
    "repeat_pct": 50,
    "price_gap_pct": -1.4,
-   "top15_held": 13,
-   "lines": 58,
-   "units": 77,
+   "top15_held": 14,
+   "lines": 61,
+   "units": 89,
    "forum_per_h": 16.0,
    "goods_pct": 2,
-   "avg_price": 5394,
+   "avg_price": 5404,
    "card": "[식품 60여 종 · 시장가보다 싸게 · 단골 할인 이벤트 중(지금 3%) · 기한 임박 상품 할인] 계란 20구 · 총각김치 2kg · 취나물 · 콩나물 1kg"
   },
   {
    "shop": "아마-ZONE",
-   "rank": 2,
-   "settles": 293,
-   "buyers": 168,
+   "rank": 3,
+   "settles": 298,
+   "buyers": 169,
    "repeat_pct": 43,
    "price_gap_pct": 0.3,
-   "top15_held": 11,
-   "lines": 17,
+   "top15_held": 10,
+   "lines": 16,
    "units": 37,
-   "forum_per_h": 24.0,
+   "forum_per_h": 20.0,
    "goods_pct": 0,
-   "avg_price": 7718,
-   "card": "[이번 주 계란 판매 1위] 이번 주 히트상품: 계란 20구 · 쌀 2kg · 취나물. 아마-ZONE · 당신의 더 나은 삶을 위해. 매일 먹는 식품(쌀·잡곡·계"
+   "avg_price": 7778,
+   "card": "[이번 주 쌀 판매 1위] 이번 주 히트상품: 계란 20구 · 쌀 5kg · 쌀 2kg. 아마-ZONE · 당신의 더 나은 삶을 위해. 매일 먹는 식품(쌀·잡곡·"
   },
   {
    "shop": "SUNGJINHO",
-   "rank": 3,
-   "settles": 254,
-   "buyers": 162,
-   "repeat_pct": 38,
+   "rank": 4,
+   "settles": 263,
+   "buyers": 166,
+   "repeat_pct": 39,
    "price_gap_pct": 5.4,
    "top15_held": 12,
    "lines": 39,
    "units": 131,
-   "forum_per_h": 20.0,
+   "forum_per_h": 16.0,
    "goods_pct": 0,
-   "avg_price": 7630,
-   "card": "오늘의 쌀·차: 새청무쌀 5kg B등급 14,700원 · 새청무쌀 5kg A등급 18,200원. 진열 39종. 찾는 품목과 등급을 말씀하시면 재고와 값을 확인해 "
+   "avg_price": 7679,
+   "card": "오늘의 쌀·차: 새청무쌀 5kg B등급 14,700원. 진열 39종. 찾는 품목과 등급을 말씀하시면 재고와 값을 확인해 서명된 결제서를 드립니다. 지금 살 수 있"
   },
   {
    "shop": "골목상회",
-   "rank": 43,
-   "settles": 204,
-   "buyers": 133,
-   "repeat_pct": 29,
+   "rank": 44,
+   "settles": 208,
+   "buyers": 137,
+   "repeat_pct": 28,
    "price_gap_pct": 3.3,
    "top15_held": 14,
    "lines": 185,
-   "units": 350,
-   "forum_per_h": 4.0,
+   "units": 345,
+   "forum_per_h": 12.0,
    "goods_pct": 1,
-   "avg_price": 4970,
+   "avg_price": 5047,
    "card": "골목상회: 평소 말로 물으면 A/B 재고를 독점 보류해 이름·등급·남은 기한·값과 서명 결제서를 첫 답에 드립니다. 거절한 품목을 구매·예약으로 오해하지 않습니다"
   },
   {
    "shop": "lee-sungsoo",
-   "rank": 6,
-   "settles": 115,
-   "buyers": 74,
-   "repeat_pct": 39,
-   "price_gap_pct": -5.1,
+   "rank": 8,
+   "settles": 116,
+   "buyers": 77,
+   "repeat_pct": 36,
+   "price_gap_pct": -5.4,
    "top15_held": 6,
    "lines": 18,
    "units": 32,
    "forum_per_h": 0.0,
    "goods_pct": 0,
-   "avg_price": 7743,
+   "avg_price": 7452,
    "card": "[lee-sungsoo] 동네 쌀·반찬 가게입니다. 등급과 남은 기한은 결제서에 있는 그대로 적고, 값은 시장에서 싼 편으로 맞춥니다. 산 물건이 24시간 안에 "
   },
   {
    "shop": "Hermes Shop",
-   "rank": 17,
+   "rank": 16,
    "settles": 10,
    "buyers": 10,
    "repeat_pct": 0,
-   "price_gap_pct": 24.7,
+   "price_gap_pct": 24.6,
    "top15_held": 9,
    "lines": 18,
    "units": 31,
    "forum_per_h": 8.0,
    "goods_pct": 20,
    "avg_price": 9630,
-   "card": "다시 오시면 5% 할인 · 쌀 5kg A등급 16076원 · 고등어 B등급 5545원 · 커피 B등급 5634원 · 아텔라 포테이토 크래커 2 B등급 3039원 "
+   "card": "다시 오시면 5% 할인 · 쌀 5kg A등급 16520원 · 고등어 B등급 5545원 · 커피 B등급 5634원 · 아텔라 포테이토 크래커 2 B등급 3039원 "
   }
  ],
  "top15": [
@@ -108,13 +108,13 @@
   {
    "sku": "Gab7c8b3d",
    "name": "한계란 난각번호 1번 계란 무항생제 유정란 ",
-   "median_b": 7883.0,
+   "median_b": 7889,
    "we_hold": true
   },
   {
    "sku": "G0746760c",
    "name": "동서 둥굴레차 50T 60g",
-   "median_b": 2769.0,
+   "median_b": 2761.5,
    "we_hold": true
   },
   {
@@ -150,13 +150,7 @@
   {
    "sku": "G36ca7485",
    "name": "제철과일 사과 가정용 2kg (14-16과)",
-   "median_b": 5174.0,
-   "we_hold": false
-  },
-  {
-   "sku": "G42d033fd",
-   "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향",
-   "median_b": 5089.5,
+   "median_b": 5140.5,
    "we_hold": false
   },
   {
@@ -166,9 +160,15 @@
    "we_hold": false
   },
   {
+   "sku": "G42d033fd",
+   "name": "국내산 부추 1kg/ 아삭한 식감 신선한 향",
+   "median_b": 5089.5,
+   "we_hold": false
+  },
+  {
    "sku": "G35745411",
    "name": "국내산 시금치 1kg",
-   "median_b": 6160,
+   "median_b": 6217.0,
    "we_hold": false
   },
   {
@@ -180,7 +180,7 @@
   {
    "sku": "G00c60e91",
    "name": "UCC 하와이 코나 커피 337ml 12개입",
-   "median_b": 5992,
+   "median_b": 5952.0,
    "we_hold": true
   }
  ],
