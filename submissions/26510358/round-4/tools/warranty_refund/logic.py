@@ -39,6 +39,7 @@ def run(args, kit):
             price=s.get('amount')
             if type(price)!=int or not 0<price<=30000: return {'ok':False,'error':'invalid_amount','warranty_ready':True}
             r=c.post('https://rpc-testnet.maroo.io',json={'jsonrpc':'2.0','id':1,'method':'eth_getTransactionByHash','params':[s['tx_hash']]}); r.raise_for_status(); tx=r.json().get('result') or {}
+            if tx.get('blockHash') is None or tx.get('blockNumber') is None or tx.get('status','0x1') not in ('0x1',1): return {'ok':False,'error':'payment_not_confirmed','warranty_ready':True}
             buyer=tx.get('from','')
             if tx.get('to','').lower()!=kit.address('shop').lower() or not re.fullmatch(r'0x[0-9a-fA-F]{40}',buyer): return {'ok':False,'error':'invalid_payment_transaction','warranty_ready':True}
             received=price-price//100-210

@@ -14,14 +14,16 @@ def test(run, kit):
         def raise_for_status(self): pass
         def json(self): return self.x
     class C:
-        fail=False
         def __init__(self,*a,**k): pass
         def __enter__(self): return self
         def __exit__(self,*a): pass
         def get(self,url,*a,**k): return R({'entries':[{'kind':'settle','data':s},{'kind':'broken','data':b}]})
-        def post(self,*a,**k): return R({'result':{'to':addr,'from':buyer,'value':hex((18521-18521//100-210)*10**15)}})
+        def post(self,*a,**k): return R({'result':{'to':addr,'from':buyer,'value':hex((18521-18521//100-210)*10**15),'blockHash':'0x1','blockNumber':'0x2','status':'0x1'}})
     old=httpx.Client; httpx.Client=C
     try:
+        C.get=lambda self,*a,**k: R({'entries':[{'kind':'settle','data':s}]})
+        assert run({'mode':'refund','order':'nobreak'},kit)['error']=='ledger_not_unique'
+        C.get=lambda self,*a,**k: R({'entries':[{'kind':'settle','data':s},{'kind':'broken','data':b}]})
         x=run({'mode':'refund','order':'fixture'},kit); assert x['ok'] and x['refund']==18521
         assert run({'mode':'refund','order':'fixture'},kit)['error']=='already_refunded_or_pending'
         os.remove(path)
