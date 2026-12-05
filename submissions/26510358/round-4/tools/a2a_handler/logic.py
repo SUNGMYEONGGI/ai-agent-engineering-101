@@ -575,6 +575,8 @@ def run(a,k):
  # Preserve explicitly accepted items in mixed refusal messages.  Only remove
  # the refusal clause itself; never consume a later accepted request in the
  # same sentence (C-12: 두부랑 계란은 ... 안 살게요. 시금치 주세요.).
+ # A-16 audit safeguard: this preprocessing must never turn a mixed request
+ # containing an explicit accepted purchase into a full cancellation.
  if (re.search(r'(?:찾는\\s*게|찾는\\s*것이|필요)\\s*아니|(?:필요\\s*없|원하지\\s*않|안\\s*살|찾지\\s*않)',text) and re.search(r'(?:시금치|계란|두부|요거트|생수|취나물|상품|품목).{0,40}(?:주세요|부탁|구매|살게요|찾습니다|찾아요)',text)):
   mixed=re.search(r'([^.!?\\n]*?)(?:찾는\\s*게|찾는\\s*것이|필요\\s*없|원하지\\s*않|안\\s*살|찾지\\s*않)(?:[^.!?\\n]*?(?:안\\s*살게요|안\\s*살|필요\\s*없어요|필요\\s*없습니다|아니라서))',text)
   if mixed:
