@@ -13,6 +13,7 @@ got, not at whether code raised.
   restock      what customers asked for and we lacked (wanted.jsonl, 24 h) against the market: settles and median
                price (12 h ledger), wholesale unit cost paid by shops, our net margin after fees, our expiries
 """
+import math
 import json
 import re
 import statistics
@@ -625,6 +626,12 @@ def price_targets(now, ledger, catalog_items):
                       and isinstance(y.get("price"), int) and y.get("units")]
                 if bp:
                     tgt = min(tgt, int(min(bp) * 0.92))
+            # stock_and_price rejects a non-slow target under its own 12 h same-grade median x0.97,
+            # so never go below that line or the target is dropped (rice C / 가자미 B stuck 12-05 23:50).
+            m12 = [e["data"]["amount"] for e in settles if now - e["ts"] <= 43200 and e["data"].get("sku") == x["sku"]
+                   and e["data"].get("grade") == x.get("grade") and isinstance(e["data"].get("amount"), (int, float))]
+            if m12:
+                tgt = max(tgt, math.ceil(statistics.median(m12) * 0.97) + 1)
             tgt = max(fh, min(tgt, x["price"]))
             out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
                         "target": tgt, "slow": True, "endgame": True,
