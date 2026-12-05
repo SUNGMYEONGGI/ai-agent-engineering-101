@@ -354,6 +354,9 @@ def test(run,k):
  # B-10 regression: plain signature confirmation must also include buy guidance.
  b10c=call('계란 B등급 결제서와 서명 확인 부탁드립니다.',['G001'])
  assert 'buy에는 가게 이름(Hermes Shop)만 넣으면' in b10c['reply'],b10c
+ # B-10 regression: 결제서가 먼저 나오고 뒤에서 서명 확인을 요청해도 buy 안내를 포함한다.
+ b10_order_first=call('계란 B등급 결제서를 보내고 서명 확인 부탁드립니다.',['G001'])
+ assert 'buy에는 가게 이름(Hermes Shop)만 넣으면' in b10_order_first['reply'],b10_order_first
  # A-16 audit regression: refusal of one item must preserve the accepted item.
  audit=call('요거트는 필요 없어요. 계란 B등급은 구매할게요.',['G001'])
  assert audit['data']['checkouts'][0]['sku']=='G001',audit
