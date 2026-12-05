@@ -50,10 +50,15 @@ def run(args, kit):
             try: log=json.loads(content) if content else []
             except Exception: return {'ok':False,'error':'invalid_pay_log','warranty_ready':True}
             if not isinstance(log,list): return {'ok':False,'error':'invalid_pay_log','warranty_ready':True}
-            if any(isinstance(x,dict) and x.get('order')==order and x.get('kind') in ('refund','refund_pending') for x in log): return {'ok':False,'error':'already_refunded_or_pending','warranty_ready':True}
+            if any(isinstance(x,dict) and x.get('order')==order and x.get('kind')=='refund' for x in log): return {'ok':False,'error':'already_refunded_or_pending','warranty_ready':True}
+            log=[x for x in log if not (isinstance(x,dict) and x.get('order')==order and x.get('kind')=='refund_pending')]
             record={'kind':'refund_pending','order':order,'amount':price,'to':buyer}; log.append(record)
             f.seek(0); f.truncate(); json.dump(log,f,ensure_ascii=False); f.flush(); os.fsync(f.fileno())
-            txhash=kit.pay(buyer,price*10**15,role='shop'); record.update(kind='refund',tx=txhash)
+            try: txhash=kit.pay(buyer,price*10**15,role='shop')
+            except Exception as exc:
+                f.seek(0); f.truncate(); json.dump(log,f,ensure_ascii=False); f.flush(); os.fsync(f.fileno())
+                return {'ok':False,'error':'refund_payment_failed','detail':str(exc),'order':order,'warranty_ready':True}
+            record.update(kind='refund',tx=txhash)
             f.seek(0); f.truncate(); json.dump(log,f,ensure_ascii=False); f.flush(); os.fsync(f.fileno())
         return {'ok':True,'order':order,'buyer':s['buyer'],'price':price,'received':received,'refund':price,'tx':txhash,'message':f'주문 {order}의 결제 가격은 {price}원, 매장 수령액은 {received}원이며 {price}원을 전액 환불했습니다. 거래 해시: {txhash}. 추가로 드릴 금액은 없습니다.','warranty_ready':True}
     except Exception as exc: return {'ok':False,'error':str(exc),'warranty_ready':False}
