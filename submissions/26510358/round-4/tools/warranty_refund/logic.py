@@ -28,7 +28,7 @@ def run(args, kit):
         order=args.get('order')
         if not isinstance(order,str) or not order.strip(): return {'ok':False,'error':'invalid_order','warranty_ready':True}
         with httpx.Client(timeout=10,follow_redirects=False) as c:
-            r=c.get(kit.market.rstrip('/')+'/api/ledger?after=-3000'); r.raise_for_status(); raw=r.json()
+            r=c.get(kit.market.rstrip('/')+'/api/ledger?after=-12000&limit=500'); r.raise_for_status(); raw=r.json()
             entries=raw if isinstance(raw,list) else raw.get('entries',raw.get('ledger',[]))
             own=kit.shop_url.rstrip('/')
             settles=_dedupe([e for e in entries if e.get('kind')=='settle' and e.get('data',{}).get('order')==order and str(e.get('data',{}).get('shop','')).rstrip('/')==own])

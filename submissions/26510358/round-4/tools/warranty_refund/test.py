@@ -9,6 +9,7 @@ def test(run, kit):
     shop=kit.shop_url.rstrip('/'); addr=kit.address('shop'); buyer='0x'+'1'*40
     s={'order':'fixture','shop':shop,'unit':'u1','buyer':'손님','amount':18521,'warranty_hours':24,'tx_hash':'0x'+'2'*64}
     b={'order':'fixture','shop':shop,'unit':'u1','buyer':'손님','hours_after_sale':2,'warranty_hours':24,'refunded':0}
+    seen=[]
     class R:
         def __init__(self,x): self.x=x
         def raise_for_status(self): pass
@@ -17,14 +18,16 @@ def test(run, kit):
         def __init__(self,*a,**k): pass
         def __enter__(self): return self
         def __exit__(self,*a): pass
-        def get(self,*a,**k): return R({'entries':[{'kind':'settle','data':s},{'kind':'settle','data':s},{'kind':'broken','data':b},{'kind':'broken','data':b}]})
+        def get(self,url,*a,**k):
+            seen.append(url)
+            return R({'entries':[{'kind':'settle','data':s},{'kind':'settle','data':s},{'kind':'broken','data':b},{'kind':'broken','data':b}]})
         def post(self,*a,**k): return R({'result':{'to':addr,'from':buyer,'value':hex((18521-18521//100-210)*10**15)}})
     old=httpx.Client; httpx.Client=C
     try:
         assert run({'mode':'discover'},kit)['warranty_ready'] is True
         x=run({'mode':'refund','order':'fixture'},kit); assert x['ok'] and x['refund']==18521
+        assert any('after=-12000' in u and 'limit=500' in u for u in seen)
         assert run({'mode':'refund','order':'fixture'},kit)['error']=='already_refunded_or_pending'
-        # 고장 신고가 없으면 절대 환불하지 않는다.
         C.get=lambda self,*a,**k: R({'entries':[{'kind':'settle','data':s}]})
         assert run({'mode':'refund','order':'nobreak'},kit)['error']=='ledger_not_unique'
     finally:
