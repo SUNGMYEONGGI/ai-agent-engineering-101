@@ -18,3 +18,5 @@ FAILED
 FAILED
 12-04 공급창: Gab7c8b3d 계란 below_unit_floor, G0746760c 둥굴레차 no_verified_grade_price, G82c2dc86 고등어·G5c96ee78 두부 restock_verdict 거절. 다음: 새 검증 부족분 조회 후 pay_guard.
 LEARNED 12-04 공급창: 계란 Gab7c8b3d C 1개(4698) 보충 성공. 둥굴레차는 lot_margin, 두부 G5c96ee78 2개는 restock_verdict로 거절되어 반복 구매하지 않음. 다음: 새 검증 부족분 조회.
+FAILED
+12-05 warranty_refund D-2/o-f6ff72a575ea 환불: 동일 호출 5회 차단, forge 잠금 00:48. 다음: 잠금 해제 후 warranty_refund를 forge하고 주문 환불 재시도.
