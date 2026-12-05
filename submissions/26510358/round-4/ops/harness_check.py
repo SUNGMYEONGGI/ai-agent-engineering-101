@@ -587,9 +587,11 @@ def price_targets(now, ledger, catalog_items):
                      and (e.get("data") or {}).get("shop") == SHOP_URL and now - e["ts"] <= 86400)
     hero = {r["sku"] for r in profit_pool(now, ledger)}
     slow_after = 86400
+    hours_left = None
     try:     # 12-04 owner: stock left at the close scores 0, so in the last 48 h a slow item is marked down after 12 h
         end = json.loads((R / "owner_limits.json").read_text(encoding="utf-8"))["round_end_estimate"]
-        if time.mktime(time.strptime(end, "%Y-%m-%d %H:%M")) - now <= 48 * 3600:
+        hours_left = (time.mktime(time.strptime(end, "%Y-%m-%d %H:%M")) - now) / 3600
+        if hours_left <= 48:
             slow_after = 43200
     except (OSError, ValueError, KeyError):
         pass
@@ -608,6 +610,28 @@ def price_targets(now, ledger, catalog_items):
             continue
         sold = [e["data"] for e in settles if e["data"].get("sku") == x["sku"] and e["data"].get("grade") == x.get("grade")]
         costs = [units[u]["cost"] for u in x["units"] if u in units and "cost" in units[u]]
+        if hours_left is not None and 0 < hours_left <= ENDGAME_H and costs:
+            # END GAME (12-05 22:30 owner, rank 19 -> 29 after a 6.5 h server outage): stock left at the close scores 0
+            # and our 31 units list at 166k. Undercut the same grade's market median (6 h, else 12 h) by 3 %, by 8 % in
+            # the last 8 h; never under the no-loss handler floor, never raised; a C unit stays under 92 % of our B price.
+            fh = _handler_floor(max(costs))
+            m6 = [e["data"]["amount"] for e in settles if now - e["ts"] <= 21600 and e["data"].get("sku") == x["sku"]
+                  and e["data"].get("grade") == x.get("grade")]
+            ref = statistics.median(m6) if len(m6) >= 3 else statistics.median(d["amount"] for d in sold) if len(sold) >= 3 else None
+            cut = 0.92 if hours_left <= 8 else 0.97
+            tgt = int(ref * cut) if ref else int(x["price"] * (0.9 if hours_left <= 8 else 1))
+            if x.get("grade") == "C":
+                bp = [y["price"] for y in catalog_items if y.get("sku") == x["sku"] and y.get("grade") == "B"
+                      and isinstance(y.get("price"), int) and y.get("units")]
+                if bp:
+                    tgt = min(tgt, int(min(bp) * 0.92))
+            tgt = max(fh, min(tgt, x["price"]))
+            out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
+                        "target": tgt, "slow": True, "endgame": True,
+                        "why": f"마감 {int(hours_left)}시간 전 재고 소진: 같은 등급 시장 중간가×{cut}"
+                               + (", C는 B가의 92% 이하" if x.get("grade") == "C" else "") + f" (원가 하한 {fh} 아래로 안 내림)",
+                        "market_6h": len(m6), "median": int(ref) if ref else None, "floor": fh})
+            continue
         # SLOW MOVERS (11-30 21:00 owner, 10위 진단): the grade is credits at close (12-06 23:59 estimate) and stock on the
         # shelf counts for nothing. 49 units sat on the shelf while credits fell 4.88M -> 4.60M since 11-25. A non-hero
         # unit held 24 h+ with no sale of its SKU in 24 h goes to max(handler floor + 5%, market median - 8%): still a
@@ -1080,6 +1104,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     return sorted(rows, key=lambda r: r.get("price_pending", False))
 
 
+ENDGAME_H = 27       # 12-05 owner: last 24 h, every unit is priced to sell before the close (stock scores 0)
 UPLIFT = 1.03        # 12-04 owner: buy cap for low-waste best sellers (was 0.98); kill switch: set to 0.98
 UPLIFT_SELL = 1.00   # 12-04 16:40 owner: sell at market median (1.05 put rice 9% over the top shop); was 1.05
 FRESH = ('계란', '달걀', '채소', '야채', '생선', '과일', '김치', '두부', '우유', '버섯', '나물', '부추', '감귤', '사과',
@@ -1658,8 +1683,12 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         hl = (R / "tools/a2a_handler/logic.py").read_text(encoding="utf-8")
         if oi:
             due = [i for i in oi if i.get("kind") == "refund_due"]
+            wr = R / "tools/warranty_refund/logic.py"
+            stuck = bool(due) and wr.exists() and "after=-3000" in wr.read_text(encoding="utf-8")
             out["problems"].append(
-                f"미해결 손님 {len(oi)}명(buyer_profiles.open_issues): "
+                ("warranty_refund 다시 forge: ledger?after=-3000은 최근 8시간뿐이라 오래된 settle 못 찾음(ledger_not_unique) → head-12000부터 500개씩. "
+                 if stuck else "")
+                + f"미해결 손님 {len(oi)}명(buyer_profiles.open_issues): "
                 + " | ".join(f"{i['buyer']} {i['kind']} {i.get('order') or i.get('text', '')[:30]} {i.get('amount') or ''}".rstrip() for i in oi[:4])
                 + (". refund_due는 보증 안의 고장이므로 pay_guard mode=refund로 그 order의 settle amount를 한 번 송금할 것" if due else "")
                 + ("" if "open_issue" in hl else

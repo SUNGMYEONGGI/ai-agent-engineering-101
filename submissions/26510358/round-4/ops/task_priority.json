@@ -1,5 +1,15 @@
 [
  {
+  "match": "warranty_refund 다시 forge",
+  "rank": -2,
+  "label": "owner 12-05: refund tool reads only 8 h of ledger"
+ },
+ {
+  "match": "목표가와 2% 넘게 다른 상품",
+  "rank": -1,
+  "label": "owner 12-05: end-game sell-through prices"
+ },
+ {
   "match": "운영 한도 먼저 갱신",
   "rank": -2,
   "label": "owner: limits before buys",
