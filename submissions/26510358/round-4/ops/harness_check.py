@@ -626,18 +626,30 @@ def price_targets(now, ledger, catalog_items):
                       and isinstance(y.get("price"), int) and y.get("units")]
                 if bp:
                     tgt = min(tgt, int(min(bp) * 0.92))
-            # stock_and_price rejects a non-slow target under its own 12 h same-grade median x0.97,
-            # so never go below that line or the target is dropped (rice C / 가자미 B stuck 12-05 23:50).
+            # stock_and_price accepts a target only at its own 12 h same-grade median x0.97 (floor) when it has that median:
+            # a slow line rejects anything above it, a fresh line anything below it (rice C / 가자미 B stuck 12-05 23:50).
             m12 = [e["data"]["amount"] for e in settles if now - e["ts"] <= 43200 and e["data"].get("sku") == x["sku"]
                    and e["data"].get("grade") == x.get("grade") and isinstance(e["data"].get("amount"), (int, float))]
-            if m12:
-                tgt = max(tgt, math.ceil(statistics.median(m12) * 0.97) + 1)
-            tgt = max(fh, min(tgt, x["price"]))
+            accept = math.floor(statistics.median(m12) * 0.97) if m12 else None
+            # CLEARANCE (12-05 24:00 owner "진행시켜"): in the last CLEAR_H hours a unit left on the shelf scores 0, so a
+            # sale under cost still adds credits. Lines with a market median go to the tool's accept price even under
+            # cost (the tool books the loss and stops at the agent's daily loss cap); lines nobody else sells drop 10 %
+            # per hourly step down to the no-loss floor (the tool cannot sell those under cost without a median).
+            clear = hours_left <= CLEAR_H
+            if accept:
+                tgt, lo = accept, (1 if clear else fh)
+            else:
+                tgt, lo = (int(x["price"] * 0.9) if clear else tgt), fh
+            tgt = max(lo, min(tgt, x["price"]))
+            if accept and tgt != accept and tgt != x["price"]:
+                tgt = x["price"]          # anything else would be rejected; hold
             out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
-                        "target": tgt, "slow": True, "endgame": True,
-                        "why": f"마감 {int(hours_left)}시간 전 재고 소진: 같은 등급 시장 중간가×{cut}"
-                               + (", C는 B가의 92% 이하" if x.get("grade") == "C" else "") + f" (원가 하한 {fh} 아래로 안 내림)",
-                        "market_6h": len(m6), "median": int(ref) if ref else None, "floor": fh})
+                        "target": tgt, "slow": True, "endgame": True, "clearance": clear,
+                        "why": (f"마감 {int(hours_left)}시간 전 청산: 남으면 0점이라 원가 아래도 판매(손실은 도구 한도 안)" if clear
+                                else f"마감 {int(hours_left)}시간 전 재고 소진: 같은 등급 시장 중간가×{cut}"
+                                + f" (원가 하한 {fh} 아래로 안 내림)"),
+                        "market_6h": len(m6), "median": int(ref) if ref else None, "floor": fh,
+                        "loss": max(0, max(costs) - (tgt - tgt // 100 - 210))})
             continue
         # SLOW MOVERS (11-30 21:00 owner, 10위 진단): the grade is credits at close (12-06 23:59 estimate) and stock on the
         # shelf counts for nothing. 49 units sat on the shelf while credits fell 4.88M -> 4.60M since 11-25. A non-hero
@@ -1111,6 +1123,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     return sorted(rows, key=lambda r: r.get("price_pending", False))
 
 
+CLEAR_H = 10         # 12-05 owner: last 10 h (after buys close 12-06 11:59), sell under cost rather than hold
 ENDGAME_H = 27       # 12-05 owner: last 24 h, every unit is priced to sell before the close (stock scores 0)
 UPLIFT = 1.03        # 12-04 owner: buy cap for low-waste best sellers (was 0.98); kill switch: set to 0.98
 UPLIFT_SELL = 1.00   # 12-04 16:40 owner: sell at market median (1.05 put rice 9% over the top shop); was 1.05
@@ -1661,8 +1674,8 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             out["problems"].append(f"마감까지 {left:.0f}시간(round_end_estimate {lim['round_end_estimate']}): 마감 때 남은 재고는 0점. 이제 매입은 그날 팔릴 만큼만"
                                    "(restock 목표 보유를 2개로 낮춰 읽을 것, 공급창마다 최대 1~2개), 24시간 넘게 안 팔린 재고는 중간가 -5%로")
         elif 0 < left <= 12:
-            out["problems"].append(f"마감까지 {left:.1f}시간: 매입 중지(pay_guard buy 금지). 보유 재고를 지금 팔 것: 6시간 전까지 중간가 -5%, 그 뒤 원가 하한까지 단계적으로 "
-                                   "stock_and_price로 내리고 포럼에 '마감 정리'로 올릴 것. 남은 재고는 성적에 안 들어감")
+            out["problems"].append(f"마감까지 {left:.1f}시간: 매입 중지(pay_guard buy 금지). 보유 재고를 지금 팔 것: 매시간 stock_and_price {mode:dynamic} 실행(price_targets가 마감 10시간 전부터 청산가를 줌, "
+                                   "원가 아래 손실은 도구의 하루 손실 한도 안), 포럼에 '마감 정리'로 올릴 것. 남은 재고는 0점")
     except (OSError, ValueError, TypeError):
         pass
     try:     # 11-30 재방문 이벤트 (owner): buyer_profiles marks 48 h no-checkout buyers welcome_back -> handler's 5% applies
