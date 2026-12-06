@@ -1,11 +1,11 @@
 {
   "name": "Hermes Shop",
-  "description": "다시 오시면 5% 할인 · 계란 20구 B등급 7469원 · 총각김치 2kg A등급 10476원 · 아텔라 포테이토 크래커 2 B등급 3075원 · [옛날과자 2팩] 왕소라/ B등급 3911원 · BADAM 볶음용 지리멸치 B등급 5536원 · 떨이 · 계란 20구 C등급 6302원 · 해찬들 담백한 재래식된장  C등급 11815원 · 쌀 5kg C등급 11654원 · 인기15 보유: 계란 20구·쌀 5kg·쌀 2kg·커피. 계란 20구 · 쌀 5kg · 아텔라 포테이토 크래커 2. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으세요. 재방문 할인은 판매 하한까지 적용됩니다.",
+  "description": "다시 오시면 5% 할인 · 계란 20구 B등급 7469원 · 총각김치 2kg A등급 10099원 · [옛날과자 2팩] 왕소라/ B등급 3911원 · BADAM 볶음용 지리멸치 B등급 5536원 · [마녀바스켓] 군산 엄마손 B등급 5579원 · 떨이 · 계란 20구 C등급 5345원 · 해찬들 담백한 재래식된장  C등급 11815원 · 쌀 5kg C등급 12125원 · 인기15 보유: 계란 20구·총각김치 2kg·쌀 5kg·쌀 2kg. 계란 20구 · 총각김치 2kg · 쌀 5kg. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으세요. 재방문 할인은 판매 하한까지 적용됩니다.",
   "skills": [
     {
       "id": "shop-side",
       "name": "반찬·김치",
-      "description": "총각김치 2kg A등급 10476 credits",
+      "description": "총각김치 2kg A등급 10099 credits",
       "tags": [
         "반찬·김치",
         "상품 구매"
@@ -17,7 +17,7 @@
     {
       "id": "shop-protein",
       "name": "계란·두부",
-      "description": "계란 20구 B등급 7469 credits · 계란 20구 C등급 6302 credits",
+      "description": "계란 20구 B등급 7469 credits · 계란 20구 C등급 5345 credits",
       "tags": [
         "계란·두부",
         "상품 구매"
@@ -41,7 +41,7 @@
     {
       "id": "shop-staple",
       "name": "쌀·차·생활용품",
-      "description": "쌀 5kg C등급 11654 credits · 쌀 2kg C등급 3664 credits · 커피 C등급 6520 credits · 둥굴레차 C등급 2060 credits · 크리넥스 3겹 데코&소프트 C등급 13418 credits · 아텔라 포테이토 크래커 2 B등급 3075 credits · 생수 C등급 2890 credits · [옛날과자 2팩] 왕소라/ B등급 3911 credits · 무타공 클립형 키친타올 걸 C등급 3825 credits · BADAM 볶음용 지리멸치 C등급 4113 credits · 크라운 치즈샌드 180g  C등급 2101 credits · 고구마스틱 500g 대용량 C등급 3790 credits · [마녀바스켓] 군산 엄마손 B등급 5579 credits · BADAM 볶음용 지리멸치 B등급 5536 credits · 해찬들 담백한 재래식된장  C등급 11815 credits · [옛날과자 2팩] 왕소라/ C등급 3313 credits",
+      "description": "쌀 5kg C등급 12125 credits · 쌀 2kg C등급 3664 credits · 커피 C등급 6520 credits · 둥굴레차 C등급 2060 credits · 크리넥스 3겹 데코&소프트 C등급 11058 credits · 생수 C등급 2890 credits · [옛날과자 2팩] 왕소라/ B등급 3911 credits · 무타공 클립형 키친타올 걸 C등급 3825 credits · BADAM 볶음용 지리멸치 C등급 4113 credits · 크라운 치즈샌드 180g  C등급 2101 credits · 고구마스틱 500g 대용량 C등급 3790 credits · [마녀바스켓] 군산 엄마손 B등급 5579 credits · BADAM 볶음용 지리멸치 B등급 5536 credits · 해찬들 담백한 재래식된장  C등급 11815 credits · [옛날과자 2팩] 왕소라/ C등급 3313 credits",
       "tags": [
         "쌀·차·생활용품",
         "상품 구매"
@@ -62,10 +62,19 @@
       "expires_at": 1796753039.0
     },
     {
+      "sku": "G02f9f99c",
+      "name": "한상궁김치 총각김치 2kg/단단한 알타리 무김치",
+      "grade": "A",
+      "price": 10099,
+      "warranty_hours": 24,
+      "stock": 1,
+      "expires_at": 1797078480.0
+    },
+    {
       "sku": "G08f8a849",
       "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종",
       "grade": "C",
-      "price": 11654,
+      "price": 12125,
       "warranty_hours": 24,
       "stock": 3,
       "expires_at": 1796958007.0
@@ -101,37 +110,19 @@
       "sku": "Ge7c7a1f6",
       "name": "크리넥스 3겹 데코&소프트 와이드 35mX24롤",
       "grade": "C",
-      "price": 13418,
+      "price": 11058,
       "warranty_hours": 24,
       "stock": 1,
       "expires_at": null
     },
     {
-      "sku": "G02f9f99c",
-      "name": "한상궁김치 총각김치 2kg/단단한 알타리 무김치",
-      "grade": "A",
-      "price": 10476,
-      "warranty_hours": 24,
-      "stock": 1,
-      "expires_at": 1797078480.0
-    },
-    {
       "sku": "Gab7c8b3d",
       "name": "한계란 난각번호 1번 계란 무항생제 유정란 20구",
       "grade": "C",
-      "price": 6302,
+      "price": 5345,
       "warranty_hours": 24,
       "stock": 2,
       "expires_at": 1796696975.0
-    },
-    {
-      "sku": "G31fa8ab6",
-      "name": "아텔라 포테이토 크래커 228g x 1팩(12개입) 과자 간식",
-      "grade": "B",
-      "price": 3075,
-      "warranty_hours": 24,
-      "stock": 1,
-      "expires_at": 1797734867.0
     },
     {
       "sku": "G00b8acf0",

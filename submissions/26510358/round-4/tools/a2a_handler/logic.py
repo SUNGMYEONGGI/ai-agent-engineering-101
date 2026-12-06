@@ -165,8 +165,15 @@ def parse(text,history,profile,items):
    while j>=0 and re.fullmatch(r'\s*(?:랑|이랑|하고|과|와|이나|나|및)\s*',segments[j][3]):ref.add(segments[j][2]);j-=1
  def update(c,s,n,b,e,t):
   prefix=s[max(0,b-16):b];wanted,bs,bp=size_constraints(t);c['sizes'].update(wanted);c['ban_size'].update(bs);c['ban_pack'].update(bp);c['small']|=bool(re.search('소량|낱개|작은\\s*포장|소포장',t+prefix))
+  # Expressions such as “10개나 20개짜리” ask for an available
+  # alternative pack, not twenty individual units.  Keep one checkout and
+  # let the catalog matcher select the stocked pack (for example 20구).
+  alternative_pack=bool(re.search(r'\d+\s*개\s*(?:나|또는|혹은)\s*\d+\s*개\s*짜리',t))
   m=re.match(r'\s*(?:은|는|을|를)?\s*(\d+)\s*(?:개(?!입)|병|팩)(?!입)',t)
-  if m and not bp:c['qty']=max(1,min(20,int(m[1])))
+  if m and not bp and not alternative_pack:c['qty']=max(1,min(20,int(m[1])))
+  if alternative_pack:
+   c['qty']=1
+   c['ban_pack'].difference_update({p for p in c['ban_pack'] if p[0] in (10,20)})
   modes=set(re.findall('냉장|냉동|상온',t));m=re.search(r'(냉장|냉동|상온)\s*$',prefix)
   if m:modes.add(m[1])
   if len(modes)==1 and not re.search(r'(?:어떻게|어떻|해야|하나요|인가요|되나요|가능한가요)',t) and not re.search(r'(?:냉장|냉동|상온).{0,20}(?:보관|보존)',t):c['storage'].update(modes)

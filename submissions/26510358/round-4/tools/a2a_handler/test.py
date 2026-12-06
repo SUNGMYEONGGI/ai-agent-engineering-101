@@ -360,3 +360,7 @@ def test(run,k):
  # A-16 audit regression: refusal of one item must preserve the accepted item.
  audit=call('요거트는 필요 없어요. 계란 B등급은 구매할게요.',['G001'])
  assert audit['data']['checkouts'][0]['sku']=='G001',audit
+ # A-33 regression: an alternative-pack request must select the stocked
+ # 20구 item rather than treating “20개” as a quantity of twenty units.
+ alt_pack=call('계란 10개나 20개짜리로 주세요.',['G001'])
+ assert len(alt_pack['data']['checkouts'])==1 and alt_pack['data']['checkouts'][0]['sku']=='G001',alt_pack
