@@ -548,7 +548,7 @@ def forum_ad_gaps(now, ledger, posts=None, items=None):
     text = " ".join(str(p.get("text") or "") for p in ours)
     if items is None:
         items = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
-    top = [sku for sku, _, n in staples(now, ledger) if n >= 50]
+    top = [sku for sku, _, n in staples(now, ledger) if n >= 100]   # 23:15: 50 also flagged 둥굴레차 C once rice/eggs were in
     held, seen = [], set()
     for it in sorted(items, key=lambda x: (top.index(x["sku"]) if x.get("sku") in top else 99, x.get("grade", "Z"))):
         w = next((w for w in AD_WORDS if w in str(it.get("name") or "")), None)
