@@ -26,3 +26,9 @@ NOW
 12-06 10: 공급창 전 점검 완료. stock_and_price dynamic은 가격 변경 제한으로 3개 목표가 미변경. card_writer 카드 갱신 완료, 포럼은 cooldown. top15 호출은 invalid page였고 매입 반복하지 않음. warranty_refund discover 정상.
 LEARNED
 12-06 공급창 직전: dynamic 반복만으로 가격 제한은 즉시 해소되지 않음; 카드 갱신은 성공하지만 포럼은 300초 쿨다운 준수.
+NOW
+12-06 15:53 쌀 5kg 미충족 수요 글 확인했으나 재고 없음·마감 전 매입 금지로 결제서 발급하지 않음. reply 대상 메시지는 대기열에 없어 직접 응답 실패. 목표가 2건은 floor 제한으로 dynamic 변경 불가.
+FAILED
+12-06 15:54 reply 118487 실패: no message waiting. 다음: 실제 대기 메시지가 생기면 reply 우선.
+LEARNED
+12-06 미충족 수요 글은 실제 대기 reply가 아니면 thread ID 직접 reply 불가; 허위 checkout 금지.
