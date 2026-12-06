@@ -9,5 +9,5 @@ permission:
   timeout: 30
 logic: logic.py
 test: test.py
-version: 16
-replaces: warranty_refund@15
+version: 17
+replaces: warranty_refund@16

@@ -1,11 +1,11 @@
 {
  "tool": "warranty_refund",
- "version": 16,
- "forged_at": 1796508564,
+ "version": 17,
+ "forged_at": 1796553014,
  "kit": "v5.3",
  "sha256": {
-  "permission.yml": "31ba1f290e5b48304276aa100261dedf5bc5199da2b0000942521bcfbfabcd2d",
-  "logic.py": "506475f8615153586a27ec0fce455ac98f6329d36c394593b1b78b2e34bcc018",
-  "test.py": "6d6aa5b0df5bd0462a57ae46c13d8006228bdc619cfd27b4a2beddae02e011f2"
+  "permission.yml": "19eabc0e96767fcf0992f577ec430c90747fe49453d73a796e94cafa88638fa2",
+  "logic.py": "4130c68e2f18c467ca8265443c9216001e1192ffae9efa1d471848020bb0510c",
+  "test.py": "4baa48f7022f934cd5e549988d154745b42be1abf0ee8750653eed30695cb2a0"
  }
 }
