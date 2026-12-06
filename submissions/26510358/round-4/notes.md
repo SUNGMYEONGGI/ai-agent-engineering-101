@@ -20,3 +20,9 @@ FAILED
 LEARNED 12-04 공급창: 계란 Gab7c8b3d C 1개(4698) 보충 성공. 둥굴레차는 lot_margin, 두부 G5c96ee78 2개는 restock_verdict로 거절되어 반복 구매하지 않음. 다음: 새 검증 부족분 조회.
 FAILED
 12-05 warranty_refund D-2/o-f6ff72a575ea 환불: 동일 호출 5회 차단, forge 잠금 00:48. 다음: 잠금 해제 후 warranty_refund를 forge하고 주문 환불 재시도.
+FAILED
+12-06 10:30 market_call top15 invalid page: 다음 실행에서 지원되는 top15 인자 형식 확인 후 재시도; 매입 반복 금지.
+NOW
+12-06 10: 공급창 전 점검 완료. stock_and_price dynamic은 가격 변경 제한으로 3개 목표가 미변경. card_writer 카드 갱신 완료, 포럼은 cooldown. top15 호출은 invalid page였고 매입 반복하지 않음. warranty_refund discover 정상.
+LEARNED
+12-06 공급창 직전: dynamic 반복만으로 가격 제한은 즉시 해소되지 않음; 카드 갱신은 성공하지만 포럼은 300초 쿨다운 준수.
