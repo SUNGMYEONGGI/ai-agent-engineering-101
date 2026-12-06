@@ -533,6 +533,38 @@ def high_ticket(now, ledger, catalog):
     return out[:8]
 
 
+AD_WORDS = ("계란", "둥굴레차", "총각김치", "취나물", "시금치", "두부", "고등어", "가자미", "김치", "커피", "쌀", "부추", "칼국수")
+
+
+def forum_ad_gaps(now, ledger, posts=None, items=None):
+    """12-06 21:30: our forum ads of the last hour named only 둥굴레차 C 2,060 and a cracker while we held eggs and rice,
+    the market's two best sellers (rice 314/24h, eggs 176). card_writer reads /api/ledger?after=-500 (about 1 h), so most
+    of our SKU-grades have no 12 h median there, and it drops any line priced above that median. Leaders (아마-ZONE)
+    list rice/eggs first and name the buyers who asked. Inquiries: us 4/h vs top shops' median 38/h."""
+    posts = get("/api/forum?role=shop&limit=100") if posts is None else posts
+    ours = [p for p in posts if isinstance(p, dict) and p.get("author") == SHOP_NAME and 0 <= now - (p.get("ts") or 0) <= 3600]
+    if len(ours) < 2:
+        return None
+    text = " ".join(str(p.get("text") or "") for p in ours)
+    if items is None:
+        items = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
+    top = [sku for sku, _, n in staples(now, ledger) if n >= 50]
+    held, seen = [], set()
+    for it in sorted(items, key=lambda x: (top.index(x["sku"]) if x.get("sku") in top else 99, x.get("grade", "Z"))):
+        w = next((w for w in AD_WORDS if w in str(it.get("name") or "")), None)
+        if it.get("sku") in top and (it.get("stock") or 0) > 0 and w and w not in seen:
+            seen.add(w)
+            held.append((w, it.get("grade"), it.get("price")))
+    missing = [h for h in held if h[0] not in text]
+    if not missing:
+        return None
+    shown = sorted({w for w in AD_WORDS if w in text}) or ["인기 품목 없음"]
+    return (f"포럼 광고가 인기 품목을 빠뜨림: 최근 1시간 글 {len(ours)}개가 {'·'.join(shown)}만, 보유 중인 "
+            + ", ".join(f"{w} {g} {p}" for w, g, p in missing[:3])
+            + " 없음. card_writer 다시 forge: ledger after=-500(약 1시간)→after=-6000, 시장 인기 SKU는 중간가 근거 없어도 첫 줄에, "
+              "forum_leads 손님 이름을 불러 줄 것(아마-ZONE 방식). 우리 문의 4/h vs 상위 38/h")
+
+
 def hero_prices(now, ledger, catalog_items):
     """Our price for each top-5 SKU against the market's own settles of the same grade in 12 h (lee-sungsoo -5.6%).
     Returns problems: price above the grade median (x0.97 until 12-01) when that still clears the handler's floor for our cost."""
@@ -1797,6 +1829,12 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                                    "'오류'와 '사과'가 없고 첫 40자 안에 숫자 가격이 있음을 assert")
     except (OSError, ValueError):
         pass
+    try:
+        miss_ad = forum_ad_gaps(now, ledger)
+        if miss_ad:
+            out["problems"].append(miss_ad)
+    except Exception as e:
+        out["problems"].append(f"harness_check 포럼 광고 점검 오류 {type(e).__name__}: {e}"[:160])
     try:
         hp = hero_prices(now, ledger, (json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []))
         if hp:

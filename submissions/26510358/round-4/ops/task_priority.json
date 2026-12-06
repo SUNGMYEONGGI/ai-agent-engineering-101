@@ -5,6 +5,11 @@
   "label": "owner 12-06 15:15: last 9 h, a forum buyer asking for what we hold is the nearest sale"
  },
  {
+  "match": "포럼 광고가 인기 품목을 빠뜨림",
+  "rank": -1,
+  "label": "owner 12-06 21:30: inquiries us 4/h vs top 38/h; ads named only 둥굴레차 C while rice/eggs were held"
+ },
+ {
   "match": "warranty_refund 다시 forge",
   "rank": -2,
   "label": "owner 12-05: refund tool reads only 8 h of ledger"
