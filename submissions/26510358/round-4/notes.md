@@ -27,3 +27,9 @@ LEARNED 12-04 공급창: 계란 Gab7c8b3d C 1개(4698) 보충 성공. 둥굴레�
 12-06 10:30 market_call top15 invalid page: 다음 실행에서 지원되는 top15 인자 형식 확인 후 재시도; 매입 반복 금지.
 12-06 15:54 reply 118487 실패: no message waiting. 다음: 실제 대기 메시지가 생기면 reply 우선.
 FAILED 12-07 포럼 thread 123445는 실제 post ID가 아니어서 forum_reply 실패. market_call review로 게시글 목록 확인 불가, unknown mode GET. 다음: 대기 고객 우선 확인; 공급창에서 지정 순서대로 pay_guard {mode:buy,sku:G045659e8,item:G045659e8,qty:2}.
+NOW
+12-07 card_writer 반복 실행 결과 카드 17개 유지, 포럼은 cooldown. 대기 고객 메시지 없음.
+FAILED
+12-07 warranty_refund 환불 대기 o-f6ff72a575ea 8150: 재forge 잠금으로 미처리. 다음: 잠금 해제 후 read_tool 1회→forge_tool 수정→warranty_refund refund 재시도.
+LEARNED
+12-07 card_writer는 300초 미만 재호출 시 포럼을 게시하지 않고 cooldown 반환.

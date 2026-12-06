@@ -367,3 +367,7 @@ def test(run,k):
  # A-33 variant: particles and “포장” suffixes must preserve one checkout.
  alt_pack_variant=call('계란 10개나 20개 포장으로 주세요.',['G001'])
  assert len(alt_pack_variant['data']['checkouts'])==1 and alt_pack_variant['data']['checkouts'][0]['sku']=='G001',alt_pack_variant
+ # A-33 regression: “10개나 20개짜리” must select the stocked package,
+ # not issue ten or twenty unit checkouts.
+ alt_pack_jjari=call('계란 10개나 20개짜리로 주세요.',['G001'])
+ assert len(alt_pack_jjari['data']['checkouts'])==1 and alt_pack_jjari['data']['checkouts'][0]['sku']=='G001',alt_pack_jjari

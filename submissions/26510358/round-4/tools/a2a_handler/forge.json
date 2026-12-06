@@ -1,11 +1,11 @@
 {
  "tool": "a2a_handler",
- "version": 131,
- "forged_at": 1796569270,
+ "version": 132,
+ "forged_at": 1796590957,
  "kit": "v5.3",
  "sha256": {
-  "permission.yml": "78fd4adc12c57da77c3bc88bb36055aed9c3b570e28904b336ebbbef9702175c",
-  "logic.py": "b171e5d30223d76885281d910ebfab6c319a230e50165c98933c1948f360e39f",
-  "test.py": "7d0235483c8c06b445be6b36f7b7d54dd51394215d911b211e10df5003a427f5"
+  "permission.yml": "07dcb512c47f8b7d5221e24b5dd0e666204f95ab40ca5a75fedf4808ac05c30a",
+  "logic.py": "756b0bb23aa0523289b8971107c906f3b161ba20c40491cb2458b0934bbb7ccd",
+  "test.py": "8e43b39e8a0aa99ac88890857530564948f45ab8e3117cc671581130798f0fa8"
  }
 }
