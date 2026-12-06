@@ -1,5 +1,10 @@
 [
  {
+  "match": "포럼 미충족 수요와 현재 재고가 일치",
+  "rank": -1,
+  "label": "owner 12-06 15:15: last 9 h, a forum buyer asking for what we hold is the nearest sale"
+ },
+ {
   "match": "warranty_refund 다시 forge",
   "rank": -2,
   "label": "owner 12-05: refund tool reads only 8 h of ledger"

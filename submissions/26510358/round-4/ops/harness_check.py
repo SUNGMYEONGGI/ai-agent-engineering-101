@@ -1674,7 +1674,7 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             out["problems"].append(f"마감까지 {left:.0f}시간(round_end_estimate {lim['round_end_estimate']}): 마감 때 남은 재고는 0점. 이제 매입은 그날 팔릴 만큼만"
                                    "(restock 목표 보유를 2개로 낮춰 읽을 것, 공급창마다 최대 1~2개), 24시간 넘게 안 팔린 재고는 중간가 -5%로")
         elif 0 < left <= 12:
-            out["problems"].append(f"마감까지 {left:.1f}시간: 매입 중지(pay_guard buy 금지). 보유 재고를 지금 팔 것: 매시간 stock_and_price {mode:dynamic} 실행(price_targets가 마감 10시간 전부터 청산가를 줌, "
+            out["problems"].append(f"마감까지 {left:.1f}시간: 매입 중지(pay_guard buy 금지). 보유 재고를 지금 팔 것: 매시간 stock_and_price {{mode:dynamic}} 실행(price_targets가 마감 10시간 전부터 청산가를 줌, "
                                    "원가 아래 손실은 도구의 하루 손실 한도 안), 포럼에 '마감 정리'로 올릴 것. 남은 재고는 0점")
     except (OSError, ValueError, TypeError):
         pass
@@ -1687,7 +1687,18 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                                    + ", ".join(f"{t['name'][:8]} {t['grade']} {t['price']}→{t['target']}" for t in off[:4])
                                    + "). stock_and_price를 다시 forge할 것: mode=dynamic이 ops/price_targets.json의 targets를 읽어 time_sale이 아닌 "
                                    "같은 sku·grade 진열가를 target으로 바꾸고(target<floor면 건너뜀), 매 실행 첫 가격 점검에서 부를 것. test.py에 목표가 적용·floor 거부 사례")
-        elif off:
+        # 12-06 15:10 owner: the agent called stock_and_price 75 times in 3 h for targets the tool had already put in
+        # targets_below_floor (rice C 12500->12125 for 17 h). Leave out what its last run rejected; that run is the answer.
+        try:
+            for ln in reversed((R / "logs/react.jsonl").read_text(encoding="utf-8").splitlines()[-400:]):
+                if '"stock_and_price"' in ln:
+                    rej = {(r[0], r[1]) for r in (json.loads(ln).get("observation") and json.loads(json.loads(ln)["observation"])
+                                                  .get("result", {}).get("targets_below_floor") or [])}
+                    off = [t for t in off if (t["sku"], t["grade"]) not in rej]
+                    break
+        except (OSError, ValueError, TypeError, AttributeError, IndexError, KeyError):
+            pass
+        if off and has_dyn:
             out["problems"].append(f"목표가와 2% 넘게 다른 상품 {len(off)}개: " + ", ".join(f"{t['name'][:8]} {t['grade']} {t['price']}→{t['target']}" for t in off[:4])
                                    + ". stock_and_price {mode:dynamic} 실행")
         card = json.loads((R / "card.json").read_text(encoding="utf-8"))
@@ -1849,6 +1860,11 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             + scenario_check.problems(res) + out["problems"]
     except Exception as e:
         out["problems"].append(f"harness_check 시나리오 점검 오류 {type(e).__name__}: {e}"[:160])
+    # 12-06 15:10 owner: pay_guard refuses every buy in the last 12 h (final_12h_buy_disabled), yet buy prompts stayed in
+    # the top 5 and the agent slept for "the next supply window". From then on only selling and customers count.
+    if out.get("hours_to_close") is not None and 0 < out["hours_to_close"] <= 12:
+        BUY = ("pay_guard {mode:buy", "다음 공급창", "운영 한도 먼저 갱신", "[S3 pay_guard]", "시장 인기 15개", "재매입", "매입 상한", "[주인 최우선 12-01 20:20")   # + a forge order from 12-01: no new forge risk in the last hours
+        out["problems"] = [p for p in out["problems"] if not any(b in p for b in BUY) or "매입 중지" in p]
     out["problems"] = persistence(out["problems"], now)
     out["problems"] = locked_last(out["problems"], now)
     import rank_review
