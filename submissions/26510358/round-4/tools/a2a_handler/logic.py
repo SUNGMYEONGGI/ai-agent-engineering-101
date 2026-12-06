@@ -168,10 +168,15 @@ def parse(text,history,profile,items):
   # Expressions such as “10개나 20개짜리” ask for an available
   # alternative pack, not twenty individual units.  Keep one checkout and
   # let the catalog matcher select the stocked pack (for example 20구).
-  alternative_pack=bool(re.search(r'\d+\s*개\s*(?:나|또는|혹은)\s*\d+\s*개\s*짜리',t))
+  # A-33: alternatives such as “10개나 20개짜리” describe the
+  # requested package size, not a quantity of ten or twenty units. Accept
+  # particles and spacing variants, then issue at most one stocked package.
+  alternative_pack=bool(re.search(r'\d+\s*개\s*(?:나|또는|혹은|이나)\s*\d+\s*개\s*(?:짜리|입|포장)?',t))
   m=re.match(r'\s*(?:은|는|을|를)?\s*(\d+)\s*(?:개(?!입)|병|팩)(?!입)',t)
   if m and not bp and not alternative_pack:c['qty']=max(1,min(20,int(m[1])))
   if alternative_pack:
+   # Never interpret the alternative numbers as order quantity. Matching is
+   # still performed against the actual catalog pack and live unit inventory.
    c['qty']=1
    c['ban_pack'].difference_update({p for p in c['ban_pack'] if p[0] in (10,20)})
   modes=set(re.findall('냉장|냉동|상온',t));m=re.search(r'(냉장|냉동|상온)\s*$',prefix)

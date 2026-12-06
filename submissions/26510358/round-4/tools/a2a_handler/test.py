@@ -364,3 +364,6 @@ def test(run,k):
  # 20구 item rather than treating “20개” as a quantity of twenty units.
  alt_pack=call('계란 10개나 20개짜리로 주세요.',['G001'])
  assert len(alt_pack['data']['checkouts'])==1 and alt_pack['data']['checkouts'][0]['sku']=='G001',alt_pack
+ # A-33 variant: particles and “포장” suffixes must preserve one checkout.
+ alt_pack_variant=call('계란 10개나 20개 포장으로 주세요.',['G001'])
+ assert len(alt_pack_variant['data']['checkouts'])==1 and alt_pack_variant['data']['checkouts'][0]['sku']=='G001',alt_pack_variant
