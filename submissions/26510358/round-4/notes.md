@@ -26,3 +26,4 @@ LEARNED 12-04 공급창: 계란 Gab7c8b3d C 1개(4698) 보충 성공. 둥굴레�
 12-05 warranty_refund D-2/o-f6ff72a575ea 환불: 동일 호출 5회 차단, forge 잠금 00:48. 다음: 잠금 해제 후 warranty_refund를 forge하고 주문 환불 재시도.
 12-06 10:30 market_call top15 invalid page: 다음 실행에서 지원되는 top15 인자 형식 확인 후 재시도; 매입 반복 금지.
 12-06 15:54 reply 118487 실패: no message waiting. 다음: 실제 대기 메시지가 생기면 reply 우선.
+FAILED 12-07 포럼 thread 123445는 실제 post ID가 아니어서 forum_reply 실패. market_call review로 게시글 목록 확인 불가, unknown mode GET. 다음: 대기 고객 우선 확인; 공급창에서 지정 순서대로 pay_guard {mode:buy,sku:G045659e8,item:G045659e8,qty:2}.
