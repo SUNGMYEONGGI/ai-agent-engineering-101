@@ -410,7 +410,8 @@ def replay_checks(now):
     out = []
     for c in REPLAY + [{"id": sid, "src": src, "why": why} for sid, (src, why) in FIXTURES.items()]:
         st, why, *evidence = rp.get(c["id"], ("skip", ""))
-        severity = 2 if c["id"] in {"A-28", "A-31", "F-10"} else 3  # wrong package or item
+        # 12-06 23:30: A-33/A-34 are eggs (our most asked item) answered '재고 없음' while 20구 was held: a lost sale
+        severity = 2 if c["id"] in {"A-28", "A-31", "F-10", "A-33", "A-34"} else 3  # wrong package or item
         blocked_sale = (c["id"] == "B-19" and st == "fail" and evidence
                         and evidence[0].get("payable_selected_units") == 0)
         if blocked_sale:
@@ -1058,6 +1059,13 @@ def i11_traffic(ctx):
         lead_f = [s.get("forum_per_h") for s in (bench.get("shops") or [])[:3] if isinstance(s.get("forum_per_h"), (int, float))]
         gap = next((g for g in bench.get("gaps") or [] if g.get("what") == "포럼 글"), {})
         forum = f"포럼 우리 {gap.get('us', ours_f)}/h vs 상위 {gap.get('leaders_median', max(lead_f) if lead_f else '?')}/h"
+        leads = ctx["report"].get("forum_leads") or []
+        if leads:
+            # 12-06 23:30 owner ("손님 유입"): 55 buyer posts in 45 min, shops answered 4; our replies hit 429 right after
+            # card_writer's ad took the forum slot (23:04, 23:10). A named reply to a buyer who looked for what we hold
+            # comes first; the ad waits.
+            return _fail(1, f"forum_reply 먼저: 손님 글 {len(leads)}건(thread {leads[0]['thread']}), 답글 끝난 뒤에만 card_writer. "
+                            f"429면 wait초 뒤 같은 답글 1번. {forum}", detail)
         return _fail(1, f"card_writer {{}} 300초마다 실행(포럼·카드 노출), 공급창 사이 sleep 전에 1회. {forum}", detail)
     return {"status": "pass", "problem": False, "detail": detail}
 

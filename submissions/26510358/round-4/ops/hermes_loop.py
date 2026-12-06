@@ -375,7 +375,7 @@ def warnings(exact, same, churn, reset, top_task=""):
     return out[:4]
 
 
-def check_move(move, exact, same, churn, run_np, top_task="", reread=None):
+def check_move(move, exact, same, churn, run_np, top_task="", reread=None, run_reads=frozenset()):
     """Hermes before_call for the move the model just chose: None (allow) or a block message."""
     act = str(move.get("action"))
     args = move.get("args") if isinstance(move.get("args"), dict) else {}
@@ -396,7 +396,10 @@ def check_move(move, exact, same, churn, run_np, top_task="", reread=None):
                     f"still flags it. Stop re-forging it unchanged; work the [>] task instead.")
         return None
     sig = signature(act, args)
-    if reread and reread.get(sig, 0) >= REREAD_BLOCK:
+    # 12-06 23:20: each run starts with an empty context, so a tool the [>] task says to re-forge must be readable once
+    # per run. Blocking it deadlocked warranty_refund (harness: "다시 forge", guard: "read 8 times") for 7 h.
+    first_read_for_forge = (act == "read_tool" and str(args.get("name")) in top_task[:60] and sig not in run_reads)
+    if reread and reread.get(sig, 0) >= REREAD_BLOCK and not first_read_for_forge:
         return (f"Blocked {act}: you read this {reread[sig]} times across runs since that tool was last forged and "
                 "nothing changed. Reading it again is not progress: forge it, or take the next task.")
     n = exact.get(sig, 0)
@@ -665,7 +668,8 @@ def guard(body, move, root, t=None):
         msg = change_control.gate(move, top, t)
     except Exception as e:
         log(root, {"kind": "change_control_error", "why": f"{type(e).__name__}: {e}"[:200]})
-    msg = msg or check_move(move, exact, same, churn, no_progress(run), top, rereads(steps, forges))
+    run_reads = {signature(a, g) for a, g, _ in run if a == "read_tool"}
+    msg = msg or check_move(move, exact, same, churn, no_progress(run), top, rereads(steps, forges), run_reads)
     args = move.get("args") or {}
     # Only routine work competes for this decision. Incoming messages, settlement, cancellation
     # and refund operations continue through their existing checks.

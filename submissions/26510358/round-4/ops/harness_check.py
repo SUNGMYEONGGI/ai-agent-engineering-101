@@ -367,7 +367,7 @@ def pack_sizes(text):
     return sizes
 
 
-def forum_leads(now, items, window=2700):
+def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21:41/21:50 were refused as gone
     """12-01 15:20 owner ('손님 유입이 너무 부족'): half the forum is customers (52 of 100 posts) saying what they looked for
     and did not get ('생선 찾았는데 없었다', '크리넥스 작은 포장 찾았는데'). The customers are LLMs that read the forum and
     then write to shops; SUNGJINHO, kingsssik and 온종일마트 answer those posts in their thread ('찾으시는 것 SUNGJINHO에
@@ -1740,7 +1740,8 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             out["problems"].append(f"포럼 미충족 수요와 현재 재고가 일치하는 손님 글 {len(leads)}건: "
                                    + " | ".join(f"thread {l['thread']} {l['author']} '{l['text'][:30]}' → \"{l['offer']}\"" for l in leads[:4])
                                    + (". 먼저 글 전문을 읽고 손님이 아직 그 물건을 찾는 경우에만 답할 것: 이미 샀거나, 우리 상품과 다른 규격(예: 작은 포장을 원하는데 우리는 24롤)이면 답하지 말 것. "
-                                      "POST /api/forum {text, thread:<글 id>}로 글마다 한 번, 손님 이름을 부르고 실제 재고의 등급·가격만, 시간당 최대 6개."
+                                      "forum_reply {thread:<글 id 숫자>, text}로 글마다 한 번, 손님 이름을 부르고 실제 재고의 등급·가격만, 시간당 최대 6개. "
+                                      "포럼 글 한도(429)를 광고가 먼저 쓰지 않게 답글이 끝날 때까지 card_writer는 쉬고, 429면 wait초 뒤 같은 답글 1번."
                                       if has else
                                       ". 답글 도구가 없음: forum_reply를 forge할 것(args {thread, text}; shop 토큰으로 POST /api/forum {text, thread}; "
                                       "같은 thread에 두 번 금지, 시간당 6개 이하; network [market.ourolabs.ai], identity [shop]). test.py에 thread·text 검증과 중복 거부를 assert. "
