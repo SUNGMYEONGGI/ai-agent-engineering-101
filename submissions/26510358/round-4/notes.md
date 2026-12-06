@@ -15,6 +15,7 @@ EXP 2026-11-29 16:17 stage=문의 diff=골목상회 포럼 노출 change=300초 
 EXP 2026-11-30 12:53 stage=문의 diff=lee-sungsoo 상품·가격 우선 노출 change=카드·포럼 상품·가격 선두 judge=13:53 result=126/5/3/0 kept (이전 122/3/1/1, 인과 미확인)
 12-06 10: 공급창 전 점검 완료. stock_and_price dynamic은 가격 변경 제한으로 3개 목표가 미변경. card_writer 카드 갱신 완료, 포럼은 cooldown. top15 호출은 invalid page였고 매입 반복하지 않음. warranty_refund discover 정상.
 12-06 15:53 쌀 5kg 미충족 수요 글 확인했으나 재고 없음·마감 전 매입 금지로 결제서 발급하지 않음. reply 대상 메시지는 대기열에 없어 직접 응답 실패. 목표가 2건은 floor 제한으로 dynamic 변경 불가.
+12-06 20:56 top15 미보유 후보 확인: 두부 G5c96ee78 2개, 고등어 G82c2dc86 1개, 가자미 G045659e8 2개. 가자미는 24h 우리 판매 4건이라 다음 공급창 우선 검증; 두부·고등어는 기존 거절 이력 있어 반복 결제 금지.
 
 FAILED
 12-02 22:03 a2a_handler A-28 소포장 후속: 기존 FOLLOW 분기가 먼저 실행돼 거절 규격 미반영. 다음: forge 잠금 풀리면 parse의 inherited 분기에서 작은 포장 요청 시 기존 sizes 제거·small=True, A-27/A-28 등 S2 실패 전부 한 번에 시험.
