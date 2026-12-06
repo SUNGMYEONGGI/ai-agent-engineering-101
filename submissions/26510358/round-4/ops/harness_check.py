@@ -1721,7 +1721,9 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                  if stuck else "")
                 + f"미해결 손님 {len(oi)}명(buyer_profiles.open_issues): "
                 + " | ".join(f"{i['buyer']} {i['kind']} {i.get('order') or i.get('text', '')[:30]} {i.get('amount') or ''}".rstrip() for i in oi[:4])
-                + (". refund_due는 보증 안의 고장이므로 pay_guard mode=refund로 그 order의 settle amount를 한 번 송금할 것" if due else "")
+                + ((f". 지금 warranty_refund {{mode:refund, order:{due[0].get('order')}}} 실행(도구는 12-06 head-12000으로 고쳐짐), 한 번만"
+                    if wr.exists() and not stuck else ". refund_due는 보증 안의 고장이므로 pay_guard mode=refund로 그 order의 settle amount를 한 번 송금할 것")
+                   if due else "")
                 + ("" if "open_issue" in hl else
                    ". a2a_handler를 다시 forge할 것: buyer_profiles의 그 손님 profile에 open_issue가 있으면 답 첫 줄에 그 건 한 문장 "
                    "(refund_due: '주문 o-… 고장 건, N credits 환불을 MM-DD HH:MM에 보냈습니다/보낼 예정입니다'; complaint: 확인된 사실만 — "
