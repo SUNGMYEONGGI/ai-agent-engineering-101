@@ -569,6 +569,40 @@ def hero_prices(now, ledger, catalog_items):
     return out
 
 
+def order_seqs(orders):
+    """{order: {settle, broken}} ledger seqs, cached in ops/order_seqs.json (scans back from head once per order)."""
+    cp = R / "ops" / "order_seqs.json"
+    try:
+        cache = json.loads(cp.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cache = {}
+    for o in orders:
+        if o in cache and cache[o].get("settle") and cache[o].get("broken"):
+            continue
+        found = {}
+        try:
+            head = get("/api/ledger?after=-1&limit=1")
+            head = (head if isinstance(head, list) else head.get("entries", []))[-1]["seq"]
+            after = max(0, head - 60000)
+            while after < head and not (found.get("settle") and found.get("broken")):
+                page = get(f"/api/ledger?after={after}&limit=500")
+                page = page if isinstance(page, list) else page.get("entries", [])
+                if not page:
+                    break
+                for e in page:
+                    if (e.get("data") or {}).get("order") == o and e.get("kind") in ("settle", "broken"):
+                        found[e["kind"]] = e["seq"]
+                after = page[-1]["seq"]
+        except Exception:
+            continue
+        cache[o] = found
+    try:
+        cp.write_text(json.dumps(cache), encoding="utf-8")
+    except OSError:
+        pass
+    return {o: cache[o] for o in orders if cache.get(o)}
+
+
 def price_targets(now, ledger, catalog_items):
     """DYNAMIC PRICING (11-30 10:35, owner): a target price for every item we list (not time sales), written to
     ops/price_targets.json for the agent's stock_and_price mode=dynamic to apply each run. Data, not a tool:
@@ -1470,6 +1504,14 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
     nh, lg, tu = out["notes"], out["learning"], out["tool_use"]
     if nh["missing_sections"] or nh["shrunk"]:
         out["problems"].append(f"notes.md 손상(빠진 섹션 {nh['missing_sections'] or '없음'}, {nh['chars']}자 / 백업 {nh['backup_chars']}자): ops/notes.backup.md에서 되살릴 것")
+    try:     # 12-06 19:20: FAILED x5 / NOW x3 header lines made memory refuse every patch ("invalid notes sections", 4 turns)
+        heads = Counter(l.strip() for l in (R / "notes.md").read_text(encoding="utf-8").splitlines() if l.strip() in ("RULES", "NOW", "FAILED", "LEARNED"))
+        dup = {k: v for k, v in heads.items() if v > 1 or k == "LEARNED"}
+        if dup:
+            out["problems"].append(f"notes.md 섹션 머리줄 중복 {dup}: memory patch가 전부 'invalid notes sections'로 거절됨. memory {{mode:write, rules, now, failed}}로 "
+                                   "RULES·NOW·FAILED 한 번씩만 다시 쓸 것(LEARNED 줄은 RULES 안에 'LEARNED ...' 한 줄로)")
+    except OSError:
+        pass
     w = memory_wipes(now)
     if w:
         out["problems"].append(f"memory 도구가 3시간 안에 notes.md를 {w}번 300자 미만으로 지움(mode patch를 지원하지 않음): memory를 섹션 patch 지원으로 다시 forge할 것")
@@ -1724,8 +1766,15 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             due = [i for i in oi if i.get("kind") == "refund_due"]
             wr = R / "tools/warranty_refund/logic.py"
             stuck = bool(due) and wr.exists() and "after=-3000" in wr.read_text(encoding="utf-8")
+            # 12-06 19:20: the re-forged tool reads ONE page (after=-12000&limit=500, seq 86088-86587); o-f6ff72a575ea's
+            # settle is seq 85106 and its broken entry 87095, so it still says ledger_not_unique. Tell it where they are.
+            seqs = order_seqs([i.get("order") for i in due if i.get("order")]) if due and wr.exists() else {}
+            page1 = bool(seqs) and "after=-12000&limit=500" in wr.read_text(encoding="utf-8")
             out["problems"].append(
-                ("warranty_refund 다시 forge: ledger?after=-3000은 최근 8시간뿐이라 오래된 settle 못 찾음(ledger_not_unique) → head-12000부터 500개씩. "
+                ("warranty_refund 다시 forge: 원장 한 페이지(500개)만 읽어 못 찾음(ledger_not_unique). "
+                 + "; ".join(f"{o} settle seq {v.get('settle')}, broken seq {v.get('broken')}" for o, v in seqs.items())
+                 + " → args에 seq를 받아 after=seq-1&limit=1로 각각 읽게. " if page1 else "")
+                + ("warranty_refund 다시 forge: ledger?after=-3000은 최근 8시간뿐이라 오래된 settle 못 찾음(ledger_not_unique) → head-12000부터 500개씩. "
                  if stuck else "")
                 + f"미해결 손님 {len(oi)}명(buyer_profiles.open_issues): "
                 + " | ".join(f"{i['buyer']} {i['kind']} {i.get('order') or i.get('text', '')[:30]} {i.get('amount') or ''}".rstrip() for i in oi[:4])
