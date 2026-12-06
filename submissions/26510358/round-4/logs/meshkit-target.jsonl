@@ -110,3 +110,29 @@
 {"event": "refused", "code": "caller_not_allowed", "ts": 1796537496}
 {"event": "refused", "code": "stale_timestamp", "ts": 1796537496}
 {"event": "refused", "code": "signature_required", "ts": 1796537496}
+{"event": "served", "capability": "shop.catalog", "caller": "app.hermes-chat", "status": "completed", "receipt": "rcpt-dd6ce59d", "ts": 1796541120}
+{"event": "served", "capability": "shop.reserve", "caller": "app.hermes-chat", "status": "completed", "receipt": "rcpt-dc25a3da", "ts": 1796541120}
+{"event": "served", "capability": "shop.reserve", "caller": "app.hermes-chat", "status": "rejected", "receipt": "rcpt-bf224198", "ts": 1796541120}
+{"event": "served", "capability": "shop.reserve", "caller": "app.hermes-chat", "status": "rejected", "receipt": "rcpt-113b8eae", "ts": 1796541120}
+{"event": "served", "capability": "shop.reserve", "caller": "app.hermes-chat", "status": "rejected", "receipt": "rcpt-7b733e1c", "ts": 1796541120}
+{"event": "refused", "code": "budget_exceeded", "ts": 1796541120}
+{"event": "served", "capability": "shop.catalog", "caller": "app.hermes-chat", "status": "completed", "receipt": "rcpt-6f120a81", "ts": 1796541120}
+{"event": "refused", "code": "replay_detected", "ts": 1796541120}
+{"event": "refused", "code": "payload_hash_mismatch", "ts": 1796541120}
+{"event": "refused", "code": "signature_mismatch", "ts": 1796541120}
+{"event": "refused", "code": "caller_not_allowed", "ts": 1796541120}
+{"event": "refused", "code": "stale_timestamp", "ts": 1796541120}
+{"event": "refused", "code": "signature_required", "ts": 1796541120}
+{"event": "served", "capability": "shop.catalog", "caller": "app.hermes-chat", "status": "completed", "receipt": "rcpt-6bcb21e7", "ts": 1796541864}
+{"event": "served", "capability": "shop.reserve", "caller": "app.hermes-chat", "status": "completed", "receipt": "rcpt-58d87617", "ts": 1796541864}
+{"event": "served", "capability": "shop.reserve", "caller": "app.hermes-chat", "status": "rejected", "receipt": "rcpt-60c72a21", "ts": 1796541864}
+{"event": "served", "capability": "shop.reserve", "caller": "app.hermes-chat", "status": "rejected", "receipt": "rcpt-02b4dbe0", "ts": 1796541864}
+{"event": "served", "capability": "shop.reserve", "caller": "app.hermes-chat", "status": "rejected", "receipt": "rcpt-4a2be55d", "ts": 1796541864}
+{"event": "refused", "code": "budget_exceeded", "ts": 1796541864}
+{"event": "served", "capability": "shop.catalog", "caller": "app.hermes-chat", "status": "completed", "receipt": "rcpt-a4f49e8a", "ts": 1796541864}
+{"event": "refused", "code": "replay_detected", "ts": 1796541864}
+{"event": "refused", "code": "payload_hash_mismatch", "ts": 1796541864}
+{"event": "refused", "code": "signature_mismatch", "ts": 1796541864}
+{"event": "refused", "code": "caller_not_allowed", "ts": 1796541865}
+{"event": "refused", "code": "stale_timestamp", "ts": 1796541865}
+{"event": "refused", "code": "signature_required", "ts": 1796541865}

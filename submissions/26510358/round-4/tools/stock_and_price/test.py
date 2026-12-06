@@ -369,7 +369,17 @@ def test(run,kit):
  stable_event=[{'kind':'settle','ts':now-10,'data':{'sku':'stable','grade':'B','amount':3200,'shop':kit.name}}]
  result=run({**paths,'now':now,'inventory':[stable_unit],'ledger_fixture':stable_event,'limits_fixture':[0,0]},kit)
  assert result['ok'] and json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000,result
+ # A fresh harness target correction is not undone by the ordinary repricing guard.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ target_row={'sku':'h-target','grade':'B','name':'검증 목표 상품','unit':'ht1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{**target_row,'price':6808,'units':['ht1'],'stock':1,'price_changed_at':now-100}]}))
+ target_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['목표가와 2% 넘게 다른 상품: 검증 목표 상품 B 6808→6127. stock_and_price {mode:dynamic}']}
+ result=run({**paths,'now':now,'inventory':[target_row],'harness_fixture':target_report,'ledger_fixture':[],'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==6808,result
  # A target below the median cannot undercut normal fresh stock.
+ # Harness targets are still ordinary repricing and cannot bypass the cooldown.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  normal_target={'sku':'targeted','grade':'B','name':'정상 상품','unit':'nt1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}

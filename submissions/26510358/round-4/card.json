@@ -1,6 +1,6 @@
 {
   "name": "Hermes Shop",
-  "description": "다시 오시면 5% 할인 · 총각김치 2kg B등급 9025원 · 아텔라 포테이토 크래커 2 B등급 3103원 · [옛날과자 2팩] 왕소라/ B등급 3911원 · [마녀바스켓] 군산 엄마손 B등급 5504원 · BADAM 볶음용 지리멸치 B등급 6808원 · 떨이 · 해찬들 담백한 재래식된장  C등급 10633원 (남은 73시간) · 둥굴레차 C등급 2211원 (남은 110시간) · BADAM 볶음용 지리멸치 C등급 4113원 (남은 122시간) · 식품 13종 · 일부 시장가보다 싸게. 커피 · 쌀 5kg. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으세요. 재방문 할인은 판매 하한까지 적용됩니다.",
+  "description": "다시 오시면 5% 할인 · 총각김치 2kg B등급 9025원 · 가자미 A등급 9380원 · 아텔라 포테이토 크래커 2 B등급 3103원 · [옛날과자 2팩] 왕소라/ B등급 3911원 · BADAM 볶음용 지리멸치 B등급 5536원 · 떨이 · 해찬들 담백한 재래식된장  C등급 9569원 (남은 72시간) · 둥굴레차 C등급 2115원 (남은 109시간) · 쌀 5kg C등급 12125원 (남은 115시간) · 식품 14종 · 일부 시장가보다 싸게. 쌀 5kg · 커피. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으세요. 재방문 할인은 판매 하한까지 적용됩니다.",
   "skills": [
     {
       "id": "shop-side",
@@ -41,34 +41,34 @@
     {
       "id": "shop-staple",
       "name": "쌀·차·생활용품",
-      "description": "커피 C등급 5839 credits · 쌀 5kg C등급 12500 credits · 생수 C등급 2890 credits · 아텔라 포테이토 크래커 2 B등급 3103 credits · [옛날과자 2팩] 왕소라/ B등급 3911 credits · 무타공 클립형 키친타올 걸 C등급 3825 credits · BADAM 볶음용 지리멸치 C등급 4113 credits · 크라운 치즈샌드 180g  C등급 2101 credits · 고구마스틱 500g 대용량 C등급 3790 credits · 쌀 2kg C등급 4255 credits · [마녀바스켓] 군산 엄마손 B등급 5504 credits · BADAM 볶음용 지리멸치 B등급 6808 credits · 해찬들 담백한 재래식된장  C등급 10633 credits · 둥굴레차 C등급 2211 credits · [옛날과자 2팩] 왕소라/ C등급 3313 credits · 크리넥스 3겹 데코&소프트 C등급 14411 credits",
+      "description": "쌀 5kg C등급 12125 credits · 커피 C등급 6520 credits · 생수 C등급 2890 credits · 아텔라 포테이토 크래커 2 B등급 3103 credits · [옛날과자 2팩] 왕소라/ B등급 3911 credits · 무타공 클립형 키친타올 걸 C등급 3825 credits · BADAM 볶음용 지리멸치 C등급 4113 credits · 크라운 치즈샌드 180g  C등급 2101 credits · 고구마스틱 500g 대용량 C등급 3790 credits · 쌀 2kg C등급 4255 credits · [마녀바스켓] 군산 엄마손 B등급 5579 credits · BADAM 볶음용 지리멸치 B등급 5536 credits · 해찬들 담백한 재래식된장  C등급 9569 credits · 둥굴레차 C등급 2115 credits · [옛날과자 2팩] 왕소라/ C등급 3313 credits · 크리넥스 3겹 데코&소프트 C등급 14411 credits · 가자미 A등급 9380 credits",
       "tags": [
         "쌀·차·생활용품",
         "상품 구매"
       ],
       "examples": [
-        "UCC 하와이 코나 커피 337ml 12개입 구매하고 싶어요"
+        "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종 구매하고 싶어요"
       ]
     }
   ],
   "products": [
     {
-      "sku": "G00c60e91",
-      "name": "UCC 하와이 코나 커피 337ml 12개입",
-      "grade": "C",
-      "price": 5839,
-      "warranty_hours": 24,
-      "stock": 1,
-      "expires_at": 1797200662.0
-    },
-    {
       "sku": "G08f8a849",
       "name": "독도사랑 새청무 쌀 5kg / 26년산 햅쌀 / 상등급 단일품종",
       "grade": "C",
-      "price": 12500,
+      "price": 12125,
       "warranty_hours": 24,
-      "stock": 2,
-      "expires_at": 1797373402.0
+      "stock": 3,
+      "expires_at": 1796958007.0
+    },
+    {
+      "sku": "G00c60e91",
+      "name": "UCC 하와이 코나 커피 337ml 12개입",
+      "grade": "C",
+      "price": 6520,
+      "warranty_hours": 24,
+      "stock": 1,
+      "expires_at": 1797200662.0
     },
     {
       "sku": "G00b8acf0",
@@ -146,7 +146,7 @@
       "sku": "G180066f2",
       "name": "[마녀바스켓] 군산 엄마손 칼국수 3인세트(면3팩+소스동봉)",
       "grade": "B",
-      "price": 5504,
+      "price": 5579,
       "warranty_hours": 24,
       "stock": 2,
       "expires_at": 1798282532.0
@@ -155,7 +155,7 @@
       "sku": "G31c40343",
       "name": "BADAM 볶음용 지리멸치 150g x 2봉 (소포장으로 보관이 용이한)",
       "grade": "B",
-      "price": 6808,
+      "price": 5536,
       "warranty_hours": 24,
       "stock": 1,
       "expires_at": 1798200017.0
@@ -164,7 +164,7 @@
       "sku": "G6d1c997b",
       "name": "해찬들 담백한 재래식된장 3kg x1개 / 된장찌개, 된장국",
       "grade": "C",
-      "price": 10633,
+      "price": 9569,
       "warranty_hours": 24,
       "stock": 1,
       "expires_at": 1796806441.0
@@ -173,7 +173,7 @@
       "sku": "G0746760c",
       "name": "동서 둥굴레차 50T 60g",
       "grade": "C",
-      "price": 2211,
+      "price": 2115,
       "warranty_hours": 24,
       "stock": 2,
       "expires_at": 1796938859.0
@@ -204,6 +204,15 @@
       "warranty_hours": 24,
       "stock": 1,
       "expires_at": 1796999017.0
+    },
+    {
+      "sku": "G045659e8",
+      "name": "손질 가자미 특대 4~6미 1.4kg내외",
+      "grade": "A",
+      "price": 9380,
+      "warranty_hours": 24,
+      "stock": 1,
+      "expires_at": 1796625079.0
     }
   ]
 }

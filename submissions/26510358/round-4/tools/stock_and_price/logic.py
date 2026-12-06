@@ -320,6 +320,9 @@ def run(args,kit):
    # Normal repricing is rate-limited regardless of the slow/overstock path.
    # Only an explicit time sale may bypass the 60-minute and 2% guards.
    if isinstance(prior,(int,float)) and prior>0 and price!=prior and tprice is None:
+    # All ordinary repricing, including harness-reported targets, obeys
+    # both the 60-minute cooldown and the 2% minimum-change guard.
+    # Only an explicit verified time sale (tprice) may bypass this rule.
     if (last and now-last<3600) or abs(price-prior)/prior<.02:
      price=int(prior);applied=[x for x in applied if (x[0],x[1])!=k]
    chosen=[]
