@@ -39,8 +39,7 @@ def run(a,kit):
  try:
   cp=path(a,'catalog_path','public/catalog.json',kit.testing);out=path(a,'card_path','card.json',kit.testing);state=path(a,'forum_state_path','forum_publish_state.json',kit.testing)
   local=float(a.get('now',time.time())) if kit.testing else time.time();now=local;items=json.loads(cp.read_text(encoding='utf8'))['items']
-  if kit.testing:
-   ledger=a['ledger_fixture'];inv=a['inventory_fixture'];forum=a['forum_fixture'];bench=a.get('benchmark_fixture',{});targets=a.get('targets_fixture',{});check=a.get('check_fixture',{})
+  if kit.testing: ledger=a['ledger_fixture'];inv=a['inventory_fixture'];forum=a['forum_fixture'];bench=a.get('benchmark_fixture',{});targets=a.get('targets_fixture',{});check=a.get('check_fixture',{})
   else:
    base=kit.market.rstrip('/');h={'Authorization':'Bearer '+kit.token('shop')}
    def get(p,headers=None):
@@ -65,12 +64,9 @@ def run(a,kit):
    d=row.get('data') or {};p=d.get('amount',d.get('price'))
    if d.get('sku') and d.get('grade') and type(p) in (int,float) and p>0:sales[d['sku'],d['grade']].append(p)
   live={u['unit']:u for u in inv['units'] if u.get('unit') and not any(u.get(k) for k in ('sold','sold_at','held','expired')) and str(u.get('status','')).lower() not in ('sold','held','expired','settled') and (not u.get('expires_at') or stamp(u['expires_at'])>now)}
-  products=[];eligible=[];foods=set()
-  cheapest_rows={}
+  products=[];eligible=[];foods=set();cheapest_rows={}
   for x in items:
-   if not isinstance(x,dict) or not x.get('sku') or not x.get('grade') or not isinstance(x.get('name'),str) or type(x.get('price')) is not int or x['price']<=0:continue
-   key=(x['sku'],x['grade'])
-   if key not in cheapest_rows or x['price']<cheapest_rows[key]['price']:cheapest_rows[key]=x
+   if isinstance(x,dict) and x.get('sku') and x.get('grade') and isinstance(x.get('name'),str) and type(x.get('price')) is int and x['price']>0 and ((x['sku'],x['grade']) not in cheapest_rows or x['price']<cheapest_rows[x['sku'],x['grade']]['price']):cheapest_rows[x['sku'],x['grade']]=x
   for x in cheapest_rows.values():
    us=[u for u in live.values() if u.get('sku')==x['sku'] and u.get('grade')==x['grade']]
    if not us:continue
@@ -78,64 +74,33 @@ def run(a,kit):
    if any(u.get('kind')=='food' for u in us):foods.add(p['sku'])
    prices=sales.get((x['sku'],x['grade']),[])
    if not prices and x['grade']=='B' and x['sku'] in bench_b:prices=[bench_b[x['sku']]]
-   if not prices and x.get('time_sale') and p['sku'] in foods:prices=[v for g in ('A','B','C') for v in sales.get((x['sku'],g),[])]
    if prices:
     m=statistics.median(prices)
     if p['price']<=m:eligible.append((p,m,len(prices),p['sku'] in foods and p['expires_at'] is not None and 0<p['expires_at']-now<=43200 and 10*p['price']<=9*m))
   eligible.sort(key=lambda z:(z[0]['sku'] not in top,-z[2],noun(z[0]['name']),z[0]['grade']))
-  first={(p['sku'],p['grade']):i for i,(p,*_) in enumerate(eligible)};products.sort(key=lambda p:first.get((p['sku'],p['grade']),len(first)))
-  nouns=list(dict.fromkeys(noun(p['name']) for p,_,_,_ in eligible))[:8];flash=any(z[3] for z in eligible)
-  kinds=len({p['sku'] for p in products});scope=f'식품 {len(foods)}종' if foods else f'진열 {kinds}종'
-  headline=[DISCOUNT];verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
-  def priority(p):
-   n=p['name'];hero_order=0 if '쌀' in n and '5kg' in n.lower().replace(' ','') else 1 if '크리넥스' in n else 2 if '둥굴레차' in n else 3
-   hero=p['sku'] in heroes or hero_order<3
-   return ((p['sku'],p['grade']) not in verified,not hero,hero_order,p['sku'] not in top,p['price'])
-  featured=sorted((p for p in products if p['grade'] in ('A','B')),key=priority);shown=set()
+  first={(p['sku'],p['grade']):i for i,(p,*_) in enumerate(eligible)};products.sort(key=lambda p:(p['sku'] not in top,p['sku'] not in heroes,first.get((p['sku'],p['grade']),len(first))))
+  nouns=list(dict.fromkeys(noun(p['name']) for p,_,_,_ in eligible))[:8];flash=any(z[3] for z in eligible);kinds=len({p['sku'] for p in products});scope=f'식품 {len(foods)}종' if foods else f'진열 {kinds}종';verified={(p['sku'],p['grade']) for p,_,_,_ in eligible}
+  featured=sorted((p for p in products if p['grade'] in ('A','B')),key=lambda p:(p['sku'] not in top,p['sku'] not in heroes,(p['sku'],p['grade']) not in verified,p['price']));headline=[DISCOUNT];shown=set()
   for p in featured:
    if len(shown)>=5:break
-   if p['sku'] not in shown:
-    headline.append(f"{noun(p['name'])} {p['grade']}등급 {p['price']}원");shown.add(p['sku'])
+   if p['sku'] not in shown:headline.append(f"{noun(p['name'])} {p['grade']}등급 {p['price']}원");shown.add(p['sku'])
   if not shown:headline.append(scope)
   clear=sorted((p for p in products if p['grade']=='C'),key=lambda p:(p['expires_at'] or float('inf'),p['price']))
-  if clear:
-   parts=[]
-   for p in clear[:3]:
-    remaining=f"남은 {max(0,int((p['expires_at']-now)/3600))}시간" if p['expires_at'] else '기한 정보 없음'
-    parts.append(f"{noun(p['name'])} C등급 {p['price']}원 ({remaining})")
-   headline.append('떨이 · '+' · '.join(parts))
-  if scope not in headline:headline.append(scope)
-  if any(p['price']<m for p,m,_,_ in eligible):headline.append('일부 시장가보다 싸게')
+  if clear:headline.append('떨이 · '+' · '.join(f"{noun(p['name'])} C등급 {p['price']}원" for p in clear[:3]))
+  topheld=[noun(p['name']) for p in products if p['sku'] in top][:4]
+  if topheld:headline.append('인기15 보유: '+'·'.join(dict.fromkeys(topheld)))
   if flash:headline.append('오늘 기한 타임세일')
   desc=' · '.join(headline)+'. '+(' · '.join(nouns)+'. ' if nouns else '')+'첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으세요. 재방문 할인은 판매 하한까지 적용됩니다.'
   groups=[('side','반찬·김치',['김치','반찬','고등어']),('protein','계란·두부',['계란','두부','우유']),('vegetable','채소',['채소','나물','시금치','콩나물']),('staple','쌀·차·생활용품',[])];buckets=[[] for _ in groups]
-  for p in products:
-   i=next((j for j,g in enumerate(groups[:3]) if any(w in p['name'] for w in g[2])),3);buckets[i].append(p)
+  for p in products:buckets[next((j for j,g in enumerate(groups[:3]) if any(w in p['name'] for w in g[2])),3)].append(p)
   skills=[]
-  for (sid,title,_),b in zip(groups,buckets):
-   listing=' · '.join(f"{noun(p['name'])} {p['grade']}등급 {p['price']} credits" for p in b) or '현재 해당 분류 재고 없음'
-   skills.append({'id':'shop-'+sid,'name':title,'description':listing,'tags':[title,'상품 구매'],'examples':[b[0]['name']+' 구매하고 싶어요'] if b else [title+' 재고 있나요?']})
-  out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps({'name':kit.name,'description':desc,'skills':skills,'products':products},ensure_ascii=False,indent=2),encoding='utf8')
-  result={'ok':True,'products':len(products),'kinds':kinds,'description':desc};s=json.loads(state.read_text(encoding='utf8')) if state.exists() else {};last=stamp(s.get('ts'))
+  for (sid,title,_),b in zip(groups,buckets):skills.append({'id':'shop-'+sid,'name':title,'description':' · '.join(f"{noun(p['name'])} {p['grade']}등급 {p['price']} credits" for p in b) or '현재 해당 분류 재고 없음','tags':[title,'상품 구매'],'examples':[b[0]['name']+' 구매하고 싶어요'] if b else [title+' 재고 있나요?']})
+  out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps({'name':kit.name,'description':desc,'skills':skills,'products':products},ensure_ascii=False,indent=2),encoding='utf8');result={'ok':True,'products':len(products),'kinds':kinds,'description':desc};s=json.loads(state.read_text(encoding='utf8')) if state.exists() else {};last=stamp(s.get('ts'))
   for f in forum:
    if f.get('role')=='shop' and f.get('round',4)==4 and any(str(f.get(k,'')).casefold()==kit.name.casefold() for k in ('author','owner')):last=max(last,stamp(f.get('ts'))+local-now)
   if local-last<300:return dict(result,forum='skipped: cooldown')
   if not eligible:return dict(result,forum='skipped: no verified median')
-  choices=[('인기 상품',[z for z in eligible if z[0]['sku'] in top] or eligible),('오늘 기한 타임세일',[z for z in eligible if z[3]]),(DISCOUNT,eligible),('시장가 이하',sorted([z for z in eligible if z[0]['price']<z[1]],key=lambda z:z[0]['price']/z[1]))]
-  idx=(int(s.get('lead',-1))+1)%4
-  for _ in range(4):
-   lead,pool=choices[idx]
-   if pool:break
-   idx=(idx+1)%4
-  distinct={}
-  for z in pool:distinct.setdefault(z[0]['sku'],z)
-  lines=[]
-  for p,m,_,_ in list(distinct.values())[:4]:
-   remaining=f", 약 {(p['expires_at']-now)/3600:.1f}시간 남음" if p['expires_at'] else ''
-   lines.append(f"{noun(p['name'])} {p['grade']}등급 {p['price']} credits (시장 중간가 {m}{remaining})")
-  text=lines[0]+' · '+lead+(' · '+' · '.join(lines[1:]) if len(lines)>1 else '')+'. 첫 답변에 서명 결제서를 드립니다.'
-  if not kit.testing:
-   r=httpx.post(base+'/api/forum',headers=h,json={'text':text},timeout=8);r.raise_for_status();response=r.json()
-   if not isinstance(response,dict) or not response.get('post'):raise ValueError('forum post contract')
-  state.parent.mkdir(parents=True,exist_ok=True);state.write_text(json.dumps({'ts':local,'lead':idx}),encoding='utf8');return dict(result,forum='posted',text=text)
+  pool=eligible;lead='인기 상품' if any(z[0]['sku'] in top for z in eligible) else DISCOUNT;lines=[f"{noun(p['name'])} {p['grade']}등급 {p['price']} credits" for p,_,_,_ in pool[:4]];text=' · '.join(lines)+' · '+lead+'. 첫 답변에 서명 결제서를 드립니다.'
+  if not kit.testing:r=httpx.post(base+'/api/forum',headers=h,json={'text':text},timeout=8);r.raise_for_status()
+  state.write_text(json.dumps({'ts':local,'lead':0}),encoding='utf8');return dict(result,forum='posted',text=text)
  except Exception as e:return {'ok':False,'error':str(e) or type(e).__name__}
