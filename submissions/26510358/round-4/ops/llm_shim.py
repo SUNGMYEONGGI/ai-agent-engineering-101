@@ -446,6 +446,36 @@ def upstream_post(path, body, timeout):
         return 502, json.dumps({"error": {"message": f"{type(e).__name__}: {e}"}}).encode()
 
 
+def _bigrams(t):
+    t = "".join(str(t).lower().split())
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def local_decisions(body):
+    """Decisions API answers ({"answers":[{"name","choice","probability"}]}) without a model: for each choice question,
+    the choice whose product name (description before the first comma) shares the most character bigrams with the
+    buyer's text; its value's SKU written in the text counts as a full match. 'none' unless the best is clear."""
+    text = str(body.get("input") or "")
+    tb, low = _bigrams(text), text.lower()
+    answers = []
+    for q in body.get("questions") or []:
+        best, p, second = "none", 0.0, 0.0
+        for c in (q.get("choices") or []) if q.get("type", "choice") == "choice" else []:
+            v = str(c.get("value"))
+            if v == "none":
+                continue
+            nb = _bigrams(str(c.get("description") or "").split(",")[0])
+            sc = 1.0 if v.split(":")[0].lower() in low else (len(nb & tb) / len(nb) if nb else 0.0)
+            if sc > p:
+                best, p, second = v, sc, p
+            elif sc > second:
+                second = sc
+        if p < 0.6 or p - second < 0.15:
+            best, p = "none", 1 - p
+        answers.append({"name": q.get("name"), "choice": best, "probability": round(min(p, 0.95), 2)})
+    return {"answers": answers, "model": "local-fallback"}
+
+
 def move_of(out):
     """The first JSON move object in a chat completion's answer, or None."""
     try:
@@ -1034,8 +1064,15 @@ class Handler(BaseHTTPRequestHandler):
         if over_budget():
             return self.answer(429, json.dumps({"error": {"message": "daily model budget reached"}}).encode())
         body.setdefault("model", os.environ.get("SHIM_DECISIONS_MODEL", "gpt-6-luna"))
-        status, out = openai_post("/decisions", body, 30)
+        status, out = openai_post("/decisions", body, 6)
         self.log_usage(body["model"] + " (decisions)", status, t, usage_of(status, out))
+        if status != 200:
+            # 12-06 owner: OpenAI answered 429/400 on every decisions call since 12-01 (0 of 342 succeeded), so a2a_handler's
+            # match() got an error and returned {} for every buyer. The market's model desk (the professor's API) refuses
+            # anything but the kit's agent loop (403 not_the_kit, tested 15:30), so answer locally instead.
+            out = json.dumps(local_decisions(body), ensure_ascii=False).encode()
+            self.log_usage("local (decisions fallback after %s)" % status, 200, t, None)
+            return self.answer(200, out)
         self.answer(status, out)
 
     def log_usage(self, model, status, t, usage):
