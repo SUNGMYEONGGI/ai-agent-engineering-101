@@ -949,6 +949,12 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             if "order_cost" in d and d.get("median_b") and uplift_ok({"staple": True, "name": nm}):
                 plan = stock_plan(d, forecast_price(sku, True))
             goal = max(1, plan["target"]) if plan["net_margin"] > 0 else 0
+            # 12-06 16:40 owner ("16~20위를 뚫어라"): the leaders sell the SAME SKUs at the same lot size, only 10-30x
+            # more often (48 h: lee-sungsoo 103 rice, 아마-ZONE 110, us 11). The newsvendor plan multiplies market demand
+            # by OUR share (1 %), so a low share kept us at 1 unit, out of stock after one sale, which kept the share low.
+            # A profitable best seller the market sells 50+/day keeps a floor on the shelf.
+            if goal and n >= 50:
+                goal = max(goal, MIN_HOLD_150 if n >= 150 else MIN_HOLD_50)
         if hours_left is not None and hours_left <= 36:      # close taper: inventory left at the close scores 0
             goal = 0 if hours_left <= 12 else min(goal, 2)
         if sku not in ours:      # 12-04: a best seller we have not sold yet starts at one unit
@@ -1123,6 +1129,8 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     return sorted(rows, key=lambda r: r.get("price_pending", False))
 
 
+MIN_HOLD_50 = 2       # 12-06 owner: shelf floor for a profitable best seller (market 50+/24h)
+MIN_HOLD_150 = 3      # ... and 150+/24h (eggs 167)
 CLEAR_H = 10         # 12-05 owner: last 10 h (after buys close 12-06 11:59), sell under cost rather than hold
 ENDGAME_H = 27       # 12-05 owner: last 24 h, every unit is priced to sell before the close (stock scores 0)
 UPLIFT = 1.03        # 12-04 owner: buy cap for low-waste best sellers (was 0.98); kill switch: set to 0.98
