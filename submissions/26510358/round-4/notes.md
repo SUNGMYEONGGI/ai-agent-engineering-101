@@ -32,3 +32,4 @@ FAILED
 12-06 15:54 reply 118487 실패: no message waiting. 다음: 실제 대기 메시지가 생기면 reply 우선.
 LEARNED
 12-06 미충족 수요 글은 실제 대기 reply가 아니면 thread ID 직접 reply 불가; 허위 checkout 금지.
+FAILED 12-06 18:25 warranty_refund o-f6ff72a575ea: 동일 인자 5회 실패로 재시도 차단. 다음: forge 잠금 해제 후 read_tool 1회와 forge_tool로 환불 오류 수정, 이후 refund 재시도. LEARNED 12-06 dynamic 목표가 반복 실행은 가격 시간 제한/floor로 변경 없음; 같은 호출 반복 금지.
