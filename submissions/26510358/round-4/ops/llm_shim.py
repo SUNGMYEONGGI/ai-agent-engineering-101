@@ -239,6 +239,19 @@ def clock_note(body):
 WINDOW_LATE = 170       # 12-04: the window stays open ~180 s; all 22 of our 429s in 24 h came 182-257 s after it opened
 
 
+def int_forum_thread(out):
+    """12-07 owner: the market answers 400 'thread must be the id of an existing post' when thread is a string.
+    Same post 126502: '126502' refused at 09:03, 126502 posted at 09:05; 37 of 38 replies in 12 h failed (400 or 429)."""
+    mv = move_of(out)
+    args = (mv or {}).get("args") or {}
+    th = args.get("thread")
+    if not mv or mv.get("action") != "forum_reply" or not isinstance(th, str) or not th.strip().isdigit():
+        return out
+    body = json.loads(out)
+    body["choices"][0]["message"]["content"] = json.dumps(dict(mv, args=dict(args, thread=int(th.strip()))), ensure_ascii=False)
+    return json.dumps(body).encode()
+
+
 def fill_refund_seqs(out):
     """12-07 owner: warranty_refund reads a settle and a broken entry by ledger seq (one 500-entry page cannot find a
     day-old order). ops/order_seqs.json holds the harness-verified seqs; the agent sent settle_seq null (01:51-02:22)
@@ -943,7 +956,7 @@ class Handler(BaseHTTPRequestHandler):
         if got:
             status, out, usage = got
             self.log_usage(os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"), status, t, usage)
-            out = fill_refund_seqs(clamp_buy(out))
+            out = int_forum_thread(fill_refund_seqs(clamp_buy(out)))
             if move_action(out) == "forge_tool" and (move_of(out).get("args") or {}).get("name") == "pay_guard":
                 files = current_tool_files("pay_guard")
                 out = guard_forge(expand_edits(out, "pay_guard", files), "pay_guard", files)
@@ -1028,7 +1041,7 @@ class Handler(BaseHTTPRequestHandler):
         """A move the guard blocks does not run: the model sees a synthetic 'Observation: {error, executed: false}' and
         answers again; if that is blocked too (or time is short) the run ends with a sleep (Hermes: halt the turn)."""
         try:
-            out = fill_refund_seqs(clamp_buy(out))
+            out = int_forum_thread(fill_refund_seqs(clamp_buy(out)))
             move = move_of(out)
             await_imminent_opening(body, move, ROOT)
             msg = restock_guard(body, move, ROOT, time.time()) or hermes_loop.guard(body, move, ROOT)
@@ -1042,7 +1055,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.log_usage("market desk (hermes guard retry)" if getattr(DESK, "auth", None) else b2.get("model"), s2, t2,
                                usage_of(s2, o2))
                 if s2 == 200:
-                    o2 = fill_refund_seqs(clamp_buy(o2))
+                    o2 = int_forum_thread(fill_refund_seqs(clamp_buy(o2)))
                     retry = move_of(o2)
                     await_imminent_opening(b2, retry, ROOT)
                     if (retry and not restock_guard(b2, retry, ROOT, time.time())

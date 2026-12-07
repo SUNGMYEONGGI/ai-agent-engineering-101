@@ -236,6 +236,13 @@ class MarketLoopTest(unittest.TestCase):
                 other = json.dumps({"choices": [{"message": {"content": json.dumps(dict(move, args={"order": "o-2"}))}}]}).encode()
                 self.assertEqual(shim.fill_refund_seqs(other), other)
 
+    def test_forum_reply_thread_goes_out_as_a_number(self):
+        move = {"thought": "", "action": "forum_reply", "args": {"thread": "126502", "text": "안녕하세요"}}
+        out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+        self.assertEqual(shim.move_of(shim.int_forum_thread(out))["args"]["thread"], 126502)
+        bad = json.dumps({"choices": [{"message": {"content": json.dumps(dict(move, args={"thread": "김은주-0765", "text": "x"}))}}]}).encode()
+        self.assertEqual(shim.int_forum_thread(bad), bad)
+
     def test_fresh_staple_with_market_volume_gets_the_buy_uplift(self):
         egg = {"staple": True, "name": "한계란 20구", "market_settles_24h": 162}
         self.assertTrue(harness_check.uplift_ok(egg))
