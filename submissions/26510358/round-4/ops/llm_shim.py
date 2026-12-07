@@ -37,6 +37,7 @@ import difflib
 import json
 import os
 import shutil
+import re
 import subprocess
 import sys
 import tempfile
@@ -237,6 +238,25 @@ def clock_note(body):
 
 
 WINDOW_LATE = 170       # 12-04: the window stays open ~180 s; all 22 of our 429s in 24 h came 182-257 s after it opened
+
+
+NOTE_HEAD = re.compile(r"(?m)^[ \t]*(RULES|NOW|FAILED|LEARNED)[ \t]*\r?\n")
+
+
+def strip_note_heads(out):
+    """12-07 owner (app checks p9/p10/p12): the kit's write_note appends text to notes.md as is. The agent wrote
+    'NOW\n…', 'FAILED\n…', 'LEARNED\n…' notes, so the file held NOW x2 and FAILED x3 header lines and the memory
+    tool refused every patch ('invalid notes sections') for 1,100 minutes. Header-only lines are dropped; the note
+    text itself (e.g. 'FAILED 12-07 … 다음: …' on one line) is kept."""
+    mv = move_of(out)
+    args = (mv or {}).get("args") or {}
+    text = args.get("text")
+    if not mv or mv.get("action") != "write_note" or not isinstance(text, str) or not NOTE_HEAD.search(text + "\n"):
+        return out
+    new = NOTE_HEAD.sub("", text + "\n").strip()
+    body = json.loads(out)
+    body["choices"][0]["message"]["content"] = json.dumps(dict(mv, args=dict(args, text=new)), ensure_ascii=False)
+    return json.dumps(body).encode()
 
 
 def int_forum_thread(out):
@@ -956,7 +976,7 @@ class Handler(BaseHTTPRequestHandler):
         if got:
             status, out, usage = got
             self.log_usage(os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"), status, t, usage)
-            out = int_forum_thread(fill_refund_seqs(clamp_buy(out)))
+            out = strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(out))))
             if move_action(out) == "forge_tool" and (move_of(out).get("args") or {}).get("name") == "pay_guard":
                 files = current_tool_files("pay_guard")
                 out = guard_forge(expand_edits(out, "pay_guard", files), "pay_guard", files)
@@ -1041,7 +1061,7 @@ class Handler(BaseHTTPRequestHandler):
         """A move the guard blocks does not run: the model sees a synthetic 'Observation: {error, executed: false}' and
         answers again; if that is blocked too (or time is short) the run ends with a sleep (Hermes: halt the turn)."""
         try:
-            out = int_forum_thread(fill_refund_seqs(clamp_buy(out)))
+            out = strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(out))))
             move = move_of(out)
             await_imminent_opening(body, move, ROOT)
             msg = restock_guard(body, move, ROOT, time.time()) or hermes_loop.guard(body, move, ROOT)
@@ -1055,7 +1075,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.log_usage("market desk (hermes guard retry)" if getattr(DESK, "auth", None) else b2.get("model"), s2, t2,
                                usage_of(s2, o2))
                 if s2 == 200:
-                    o2 = int_forum_thread(fill_refund_seqs(clamp_buy(o2)))
+                    o2 = strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(o2))))
                     retry = move_of(o2)
                     await_imminent_opening(b2, retry, ROOT)
                     if (retry and not restock_guard(b2, retry, ROOT, time.time())
