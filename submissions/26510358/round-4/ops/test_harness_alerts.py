@@ -75,6 +75,20 @@ class HarnessAlertTest(unittest.TestCase):
             (root / "pay_log.json").write_text(json.dumps(rows))
             self.assertEqual(harness.short_life_grades(root), {("fish", "C")})
 
+    def test_c_grade_the_market_does_not_buy_is_not_stock(self):
+        import tempfile
+        from collections import defaultdict
+        by = defaultdict(list, {("rice", "B"): [1] * 200, ("rice", "C"): [1] * 4, ("tea", "C"): [1] * 30, ("tea", "B"): [1] * 70})
+        self.assertTrue(harness.c_unwanted(by, "rice"))
+        self.assertFalse(harness.c_unwanted(by, "tea"))
+        ledger = [{"kind": "settle", "ts": 900, "data": {"sku": "rice", "grade": "B", "amount": 15000}}] * 20
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "public").mkdir()
+            (root / "public/catalog.json").write_text(json.dumps({"items": [
+                {"sku": "rice", "grade": "C", "units": ["u1", "u2"]}, {"sku": "rice", "grade": "B", "units": ["u3"]}]}))
+            self.assertEqual(harness.dead_c_units(ledger, 1000, root), {"rice": 2})
+
 
 if __name__ == "__main__":
     unittest.main()

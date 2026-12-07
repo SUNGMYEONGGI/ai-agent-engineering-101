@@ -904,6 +904,31 @@ def overstock(over=None):
             + " → 이 SKU는 매입 말고 먼저 팔 것(포럼 답글, 12시간 내 만료분은 타임세일)"]
 
 
+def c_unwanted(by, sku):
+    """True when the market does not buy this SKU's C grade (by: (sku, grade) -> 24 h settle amounts)."""
+    c = len(by[(sku, "C")])
+    return c < C_MIN_SETTLES or c < C_MIN_SHARE * sum(len(by[(sku, g)]) for g in ("A", "B", "C"))
+
+
+def dead_c_units(ledger, now, root=None):
+    """Our C units of SKUs whose C grade the market does not buy: they sit on the shelf and must not count as stock.
+    12-07 16:40: rice 5 kg held 2 C + 1 B, so target 3 looked met and the B the buyers want (221/24 h) was never bought."""
+    by = defaultdict(list)
+    for e in ledger:
+        d = e.get("data") or {}
+        if e.get("kind") == "settle" and d.get("sku") and d.get("grade") in ("A", "B", "C") and 0 <= now - e["ts"] <= 86400:
+            by[(d["sku"], d["grade"])].append(d.get("amount"))
+    try:
+        items = json.loads(((root or R) / "public/catalog.json").read_text(encoding="utf-8")).get("items") or []
+    except (OSError, ValueError, AttributeError):
+        return {}
+    out = Counter()
+    for x in items:
+        if isinstance(x, dict) and x.get("grade") == "C" and x.get("sku") and c_unwanted(by, x["sku"]):
+            out[x["sku"]] += len(x.get("units") or []) or int(x.get("stock") or 0)
+    return out
+
+
 def restock(now, ledger, catalog, shop=None, forecast=None):
     from demand_signal import expected_price, lot_margin, stock_plan
     from pack_demand import requests_pack, specifies_pack
@@ -958,6 +983,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         if d.get("sku") and d.get("name"):
             ledger_name.setdefault(d["sku"], str(d["name"]))
     mine = me.get("stock") or {}
+    dead_c = dead_c_units(ledger, now)
     ours = sold_recent(now, ledger)
     dem = demand_targets(now, ledger, catalog) if forecast is None else forecast
     product_names = {**ledger_name, **{sku: name for sku, name in names.items() if name}}
@@ -1037,12 +1063,15 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             missed_row["verdict"] = f"품절 문의 {missed_row['missed_buyers_24h']}명 · 시장 24h {n}건 판매 → 목표 보유 {goal}개"
             continue
         fskus.add(sku)
-        if h >= goal:
+        dead = min(h, dead_c.get(sku, 0)) if goal else 0     # unsellable C units do not fill the shelf (pay_guard counts all units)
+        if h - dead >= goal:
             continue
         front.append({"item": sku, "sku": sku, "name": nm[:60], "market_settles_24h": n, "held_now": h,
-                      "target_held": goal, "ask_demand": min(goal, 3), "staple": True,
+                      "target_held": goal + dead, "ask_demand": min(goal, 3), "staple": True,
+                      **({"dead_c_held": dead} if dead else {}),
                       **({"median_b": d["median_b"], "demand": f"예상 수요 {d['lam']}개 · 목표 {goal}개"} if d else {}),
-                      "verdict": f"인기 상시 진열 → 목표 보유 {goal}개 (시장 24h {n}건 판매, 보유 {h}개): 공급창마다 채울 것, A·B등급 우선, "
+                      "verdict": f"인기 상시 진열 → 목표 보유 {goal}개 (시장 24h {n}건 판매, 보유 {h}개"
+                                 + (f", 안 팔리는 C {dead}개 제외" if dead else "") + "): 공급창마다 채울 것, A·B등급만(C 상한 1), "
                                  + (f"예측 수요 {d['lam']}개" if d else "폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)")})
     for sku, d in dem.items():
         # 12-01 22:00: SKUs the demand model wants on the shelf that no staple/missed row covers. Only SKUs we sold in
@@ -1201,8 +1230,11 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     return sorted(rows, key=lambda r: r.get("price_pending", False))
 
 
-MIN_HOLD_50 = 2       # 12-06 owner: shelf floor for a profitable best seller (market 50+/24h)
-MIN_HOLD_150 = 3      # ... and 150+/24h (eggs 167)
+MIN_HOLD_50 = 4       # 12-06 owner: shelf floor for a profitable best seller (market 50+/24h); 12-07 16:40 2 -> 4
+MIN_HOLD_150 = 6      # ... and 150+/24h (eggs 167); 12-07 16:40 owner (병목 2): 3 -> 6. Leaders sell 50-70 of one SKU a
+                      # day (아마-ZONE rice 72, ddolcom 고등어 59); we held 1 B unit and were out after one sale.
+C_MIN_SETTLES = 5     # 12-07 16:40 owner (병목 1): market bought B 71 %, A 23 %, C 6 % in 24 h; 22 of our 30 shelf units
+C_MIN_SHARE = 0.10    # were C. A SKU whose C sold < 5 times or < 10 % of its settles in 24 h is not bought as C.
 CLEAR_H = 10         # 12-05 owner: last 10 h (after buys close 12-06 11:59), sell under cost rather than hold
 ENDGAME_H = 27       # 12-05 owner: last 24 h, every unit is priced to sell before the close (stock scores 0)
 UPLIFT = 1.03        # 12-04 owner: buy cap for low-waste best sellers (was 0.98); kill switch: set to 0.98
@@ -1283,7 +1315,7 @@ def attach_grade_prices(rows, ledger, now):
             r["median_b_obs"] = r.pop("median_b")
             r["uplift"] = UPLIFT
             uplift[sku] = {"median_b": r["median_b_obs"], "cap_b": caps["B"], "at": int(now)}
-        short = sorted(g for g in ("A", "B", "C") if (sku, g) in short_lived)
+        short = sorted(g for g in (caps or {}) if (sku, g) in short_lived or (g == "C" and c_unwanted(by, sku)))
         if caps and short:
             caps = dict(caps, **{g: 1 for g in short})
             r["short_life_grades"] = short
