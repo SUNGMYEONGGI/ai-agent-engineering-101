@@ -133,6 +133,19 @@ class ScenarioEvidenceTest(unittest.TestCase):
         ctx = {"now": self.now, "ledger": ledger, "report": {"replies": {"clock_skew_s": 154}}, "cust": lambda h: rows}
         self.assertEqual(sc.c11_settled_then_complains(ctx)["n"], 1)
 
+    def test_popular_staple_under_target_is_flagged(self):
+        # 12-08: rice B listed 13,139 while the harness target is 15,403 (30-day shelf)
+        now = self.now
+        targets = [{"sku": "R", "grade": "B", "target": 15403, "why": "인기 상시품 마진"},
+                   {"sku": "X", "grade": "C", "target": 5000, "why": "원가 하한+5%"}]
+        items = [{"sku": "R", "grade": "B", "price": 13139, "expires_at": now + 600 * 3600},
+                 {"sku": "X", "grade": "C", "price": 3000, "expires_at": now + 600 * 3600}]
+        self.assertEqual(sc.underpriced_staples(targets, items, now), [("R", "B", 13139, 15403)])
+        items[0]["expires_at"] = now + 10 * 3600
+        self.assertEqual(sc.underpriced_staples(targets, items, now), [])
+        items[0].update(expires_at=now + 600 * 3600, price=15200)
+        self.assertEqual(sc.underpriced_staples(targets, items, now), [])
+
 
 if __name__ == "__main__":
     unittest.main()

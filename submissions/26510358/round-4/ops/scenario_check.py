@@ -772,6 +772,41 @@ def g10_card_leads_with_best_sellers(ctx):
                  "그다음 나머지. 비인기 과자·칼국수를 가격 오름차순으로 앞세우지 말 것. 떨이 C는 남은 기한 3시간 미만이면 카드에서 뺄 것.")
 
 
+def underpriced_staples(targets, items, now):
+    """(sku, grade, listed, target) for popular staples listed under the harness target with >72 h shelf left."""
+    tmap = {(t.get("sku"), t.get("grade")): t for t in targets if isinstance(t, dict) and "인기" in str(t.get("why") or "")}
+    out = []
+    for it in items:
+        t = tmap.get((it.get("sku"), it.get("grade")))
+        if not t or it.get("time_sale") or not isinstance(it.get("price"), (int, float)) or not isinstance(t.get("target"), (int, float)):
+            continue
+        if float(it.get("expires_at") or 0) - now > 72 * 3600 and it["price"] < 0.98 * t["target"]:
+            out.append((it["sku"], it["grade"], int(it["price"]), int(t["target"])))
+    return out
+
+
+@check("G-11", "contract", "stock_and_price", 1)
+def g11_staples_sell_at_target(ctx):
+    """12-08 01:40 owner (마진): stock_and_price marks rice 'slow' once the oldest unit is 24 h old (30-day shelf) and
+    then rejects the harness target (15,403) for med x 0.97, so rice B sits at 13,139 while rank 1 sells 67/day at 17,900.
+    Customers do not pick shops by price (we are -6.6 % vs market with the fewest sales); the target already falls to
+    the median after 6 h unsold, so the tool's own slow cut only gives margin away."""
+    try:
+        cat = _load("public/catalog.json", {})
+    except Exception:
+        cat = {}
+    items = (cat.get("items") if isinstance(cat, dict) else cat) or []
+    targets = _load("ops/price_targets.json", {}).get("targets") or []
+    low = underpriced_staples(targets, items, time.time())
+    if not low:
+        return None
+    s = ", ".join(f"{k} {g} {p}<{t}" for k, g, p, t in low[:4])
+    return _fail(1, "[S G-11 stock_and_price] 다시 forge: 인기 상시품을 목표가보다 싸게 진열(" + s + "). slow 컷 제외",
+                 "slow(24h 보유·overstock) 판정은 남은 기한 72시간 이하 상품에만 적용할 것. price_targets why에 '인기'가 있는 "
+                 "상품은 target을 그대로 적용(targets_below_floor로 거절 금지, med×0.97로 내리지 말 것). 안 팔릴 때 내리는 건 "
+                 "하네스 target이 이미 함(6시간 안 팔리면 중간가).")
+
+
 @check("G-3", "contract", "card_writer", 3)
 def g3_card_buy_line(ctx):
     d = str(_load("card.json", {}).get("description") or "")
