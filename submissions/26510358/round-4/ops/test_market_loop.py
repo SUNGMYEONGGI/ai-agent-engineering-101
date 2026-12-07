@@ -266,6 +266,25 @@ class MarketLoopTest(unittest.TestCase):
             (root / "logs/react.jsonl").write_text(json.dumps(busy) + "\n" + json.dumps(done) + "\n")
             self.assertIsNone(shim.reply_pending(root, 1250))
 
+    def test_card_writer_waits_30_min_unless_prices_changed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "logs").mkdir()
+            card = {"ts": 1000, "action": "card_writer", "args": {},
+                    "observation": '{"ok": true, "result": {"ok": true, "products": 17}}'}
+            failed = dict(card, ts=900, observation='{"ok": true, "result": {"ok": false, "error": "429"}}')
+            log = root / "logs/react.jsonl"
+            log.write_text(json.dumps(failed) + "\n")
+            self.assertIsNone(shim.card_fresh(root, 1100))
+            log.write_text(json.dumps(failed) + "\n" + json.dumps(card) + "\n")
+            self.assertIn("1700초 뒤", shim.card_fresh(root, 1100))
+            self.assertIsNotNone(shim.restock_guard({}, {"action": "card_writer", "args": {}}, root, 1100))
+            self.assertIsNone(shim.card_fresh(root, 2900))
+            price = {"ts": 1050, "action": "stock_and_price", "args": {},
+                     "observation": '{"ok": true, "result": {"ok": true, "lines": 17}}'}
+            log.write_text(json.dumps(card) + "\n" + json.dumps(price) + "\n")
+            self.assertIsNone(shim.card_fresh(root, 1100))
+
     def test_refund_waits_until_the_tool_checksums_the_address(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

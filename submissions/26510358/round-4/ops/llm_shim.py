@@ -205,13 +205,34 @@ def refund_unsafe(root):
     return "환불 호출 보류(송금이 다시 실패하고 매입이 막힘). " + REFUND_FIX + ". forge 잠금 중이면 다른 할 일 먼저."
 
 
+def card_fresh(root, now, window=1800):
+    """12-07 13:20 owner: from 12:39 to 13:16 the agent called card_writer 11 times with the same 17 products and the
+    same description; nothing on the card changed and the turns went to no inquiries. Once a card has been written,
+    another write waits 30 min unless a price run or a buy since then could have changed what the card shows."""
+    last = None
+    for s in hermes_loop.tail_jsonl(root / "logs/react.jsonl", now - window):
+        action, obs = s.get("action"), str(s.get("observation"))
+        ok = '"result": {"ok": true' in obs
+        if action == "card_writer" and ok:
+            last = s.get("ts", now)
+        elif ok and (action == "stock_and_price"
+                     or (action == "pay_guard" and (s.get("args") or {}).get("mode") == "buy")):
+            last = None
+    if last is None:
+        return None
+    wait = max(0, int(last + window - now))
+    return (f"카드는 {int(now - last)}초 전에 이미 갱신됐고 그 뒤 가격·재고 변화가 없습니다(같은 카드 재작성은 문의를 늘리지 "
+            f"않음). {wait}초 뒤 또는 stock_and_price/매입 성공 뒤에 다시 부르세요. 지금은 답 안 한 손님 포럼 글에 "
+            "forum_reply를 하거나 다음 공급창 매입을 준비하세요.")
+
+
 def restock_guard(body, move, root, now):
     """Give routine scan/sleep turns back to the model with the next eligible order."""
     if not move:
         return None
     action, args = move.get("action"), move.get("args") or {}
     if action == "card_writer":
-        held = reply_pending(root, now)
+        held = reply_pending(root, now) or card_fresh(root, now)
         if held:
             return held
     if action == "warranty_refund" and args.get("mode") == "refund":
