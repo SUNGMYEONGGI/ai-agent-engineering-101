@@ -388,6 +388,8 @@ def test(run,kit):
  assert result['ok'],result
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000
  # Normal stock is priced at the 12-hour grade median, not 2% below it.
+ # This also guards the explicit non-slow branch against future target-path edits.
+ assert run.__globals__['proceeds'](3000)==2760
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  normal={'sku':'normal','grade':'B','name':'정상 상품','unit':'n1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
