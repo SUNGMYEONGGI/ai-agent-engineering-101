@@ -436,6 +436,7 @@ def test(run,kit):
  assert not run.__globals__['soon']({'kind':'goods','expires_at':now+3600},now)
  # A recent ordinary quote below the floor is still protected from a small,
  # non-exceptional repricing; only an explicit time sale may bypass the guard.
+ # Slow/overstock uses the same cooldown and minimum-change protection.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  scalar={'sku':'scalar','grade':'B','name':'단일 상품','unit':'scalar1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}

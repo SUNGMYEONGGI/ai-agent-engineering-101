@@ -323,7 +323,8 @@ def run(args,kit):
    prior=old_row.get('price');last=float(old_row.get('price_changed_at') or 0)
    # Normal repricing is rate-limited regardless of the slow/overstock path.
    # Only a currently verified time sale may bypass the 60-minute and 2% guards;
-   # stale catalog time_sale flags are never sufficient.
+   # stale catalog time_sale flags are never sufficient.  Slow/overstock
+   # repricing must therefore retain both cooldown and minimum-change checks.
    if isinstance(prior,(int,float)) and prior>0 and price!=prior and tprice is None:
     # Verified harness targets are explicit corrections and must be persisted
     # even when the ordinary 60-minute/2% repricing guard would defer them.
