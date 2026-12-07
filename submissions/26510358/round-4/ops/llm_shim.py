@@ -163,11 +163,38 @@ def window_candidates(root, clock, now):
     return [suggestion for _, suggestion in picks[:3]]
 
 
+def reply_pending(root, now, window=900):
+    """12-07 owner: card_writer's forum ad and forum_reply share the market's forum post limit. A buyer reply that got
+    429 in the last 15 min and has not been posted since waits for its slot; the ad goes after it (10:13 ad, 10:27
+    reply to 이옥영 thread 127192 → 429 wait 162 s; 37 of 38 replies failed in 12 h)."""
+    last = None
+    for s in hermes_loop.tail_jsonl(root / "logs/react.jsonl", now - window):
+        if s.get("action") != "forum_reply":
+            continue
+        obs = str(s.get("observation"))
+        if '"post"' in obs:
+            last = None
+        elif "HTTP 429" in obs:
+            m = re.search(r'wait\\?"?:\s*([\d.]+)', obs)
+            last = (s.get("args") or {}).get("thread"), s.get("ts", now) + (float(m.group(1)) if m else 60)
+    if not last:
+        return None
+    thread, until = last
+    wait = max(0, int(until - now))
+    return (f"포럼 답글이 먼저입니다: thread {thread} 손님 답글이 429로 대기 중. "
+            + (f"{wait}초 뒤 " if wait else "지금 ") + f"같은 forum_reply {{thread:{thread}, text}}를 1번 보내고, "
+            "게시된 뒤에 card_writer를 부르세요(광고가 포럼 한도를 먼저 쓰면 답글이 또 429).")
+
+
 def restock_guard(body, move, root, now):
     """Give routine scan/sleep turns back to the model with the next eligible order."""
     if not move:
         return None
     action, args = move.get("action"), move.get("args") or {}
+    if action == "card_writer":
+        held = reply_pending(root, now)
+        if held:
+            return held
     buying = action == "pay_guard" and args.get("mode") == "buy"
     routine = action in ("sleep", "status") or (action == "market_call" and args.get("mode") in ("scan", "top15", "inventory"))
     if not buying and not routine:

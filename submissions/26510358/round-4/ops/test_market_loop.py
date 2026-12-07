@@ -251,6 +251,21 @@ class MarketLoopTest(unittest.TestCase):
         one = json.dumps({"choices": [{"message": {"content": json.dumps(dict(move, args={"text": "FAILED 12-07 x. 다음: y"}))}}]}).encode()
         self.assertEqual(shim.strip_note_heads(one), one)
 
+    def test_card_writer_waits_for_a_throttled_buyer_reply(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "logs").mkdir()
+            busy = {"ts": 1000, "action": "forum_reply", "args": {"thread": 127192, "text": "x"},
+                    "observation": '{"ok": true, "result": {"ok": false, "error": "HTTP 429: {\\"wait\\":161.7}"}}'}
+            (root / "logs/react.jsonl").write_text(json.dumps(busy) + "\n")
+            msg = shim.reply_pending(root, 1050)
+            self.assertIn("127192", msg)
+            self.assertIn("111초 뒤", msg)
+            self.assertIsNotNone(shim.restock_guard({}, {"action": "card_writer", "args": {}}, root, 1050))
+            done = dict(busy, ts=1200, observation='{"ok": true, "result": {"ok": true, "data": {"post": 5}}}')
+            (root / "logs/react.jsonl").write_text(json.dumps(busy) + "\n" + json.dumps(done) + "\n")
+            self.assertIsNone(shim.reply_pending(root, 1250))
+
     def test_fresh_staple_with_market_volume_gets_the_buy_uplift(self):
         egg = {"staple": True, "name": "한계란 20구", "market_settles_24h": 162}
         self.assertTrue(harness_check.uplift_ok(egg))
