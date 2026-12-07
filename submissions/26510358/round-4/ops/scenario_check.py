@@ -745,6 +745,33 @@ def refused_quote_costs(ctx):
     return {"status": "pass", "problem": False, "metrics": metrics}
 
 
+@check("G-10", "contract", "card_writer", 1)
+def g10_card_leads_with_best_sellers(ctx):
+    """12-07 18:20 owner (판매 병목): card_writer v60 loads benchmark.json with `bench=check={}` and then
+    `globals()[k]=...`, which never reaches the local `bench`, so top15 is always empty. The card then lists A/B lines
+    cheapest first: 옛날과자·칼국수·멸치 lead, and 쌀 5kg (market 330 sales/24 h, we hold a B) is not on the card.
+    Leaders' cards open with 쌀 5kg · 계란 20구 · 김치. Severity 1: customers choose shops from the card."""
+    src = ""
+    try:
+        src = (R / "tools/card_writer/logic.py").read_text(encoding="utf-8")
+    except OSError:
+        pass
+    card = str(_load("card.json", {}).get("description") or "")
+    bench = _load("benchmark.json", {}).get("top15") or []
+    held = [e for e in bench if isinstance(e, dict) and e.get("we_hold")]
+    head = card[:160]
+    missing = [str(e.get("name") or "")[:12] for e in held[:2]
+               if not any(w in head for w in re.findall(r"[가-힣]+", str(e.get("name") or ""))[:4])]
+    local_bug = "globals()[k]" in src
+    if not missing and not local_bug:
+        return None
+    return _fail(1, "[S G-10 card_writer] 다시 forge: 카드가 인기 1·2위 보유품(" + "·".join(missing or ["쌀/계란"])
+                 + ")을 앞에 안 씀. globals()[k]= 대신 bench=json.loads(...) 직접 대입",
+                 "benchmark.json·harness_check.json을 지역변수 bench·check에 직접 읽을 것(globals()는 지역 bench={}를 못 바꿔 "
+                 "top15가 늘 비어 있음). 카드 첫머리는 top15 순서대로 우리가 가진 A·B 상품(쌀 5kg, 계란 20구 …)을 먼저, "
+                 "그다음 나머지. 비인기 과자·칼국수를 가격 오름차순으로 앞세우지 말 것. 떨이 C는 남은 기한 3시간 미만이면 카드에서 뺄 것.")
+
+
 @check("G-3", "contract", "card_writer", 3)
 def g3_card_buy_line(ctx):
     d = str(_load("card.json", {}).get("description") or "")
