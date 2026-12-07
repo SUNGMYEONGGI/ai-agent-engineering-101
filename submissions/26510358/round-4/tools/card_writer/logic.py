@@ -31,13 +31,9 @@ def remaining(u,now):
  if not u:return ''
  return f' 남은 {max(0,(stamp(u)-now)/3600):.1f}시간'
 def top_skus(bench):
- out=[]
  raw=bench.get('top15',[]) if isinstance(bench,dict) else []
  if isinstance(raw,dict):raw=list(raw.values())
- for e in raw:
-  s=e.get('sku') if isinstance(e,dict) else e
-  if isinstance(s,str) and s not in out:out.append(s)
- return out[:15]
+ return list(dict.fromkeys(e.get('sku') if isinstance(e,dict) else e for e in raw if isinstance(e.get('sku') if isinstance(e,dict) else e,str)))[:15]
 def run(a,kit):
  try:
   cp=path(a,'catalog_path','public/catalog.json',kit.testing);out=path(a,'card_path','card.json',kit.testing);sp=path(a,'forum_state_path','forum_publish_state.json',kit.testing)
@@ -47,33 +43,27 @@ def run(a,kit):
    base=kit.market.rstrip('/');h={'Authorization':'Bearer '+kit.token('shop')}
    def get(p):
     r=httpx.get(base+p,headers=h,timeout=8);r.raise_for_status();return r.json()
-   ledger,inv=get('/api/ledger?after=-6000'),get('/api/inventory');bench=check={}
-   for fn,k in [('benchmark.json','bench'),('harness_check.json','check')]:
-    try:globals()[k]=json.loads(Path(fn).read_text())
-    except Exception:pass
+   ledger,inv=get('/api/ledger?after=-6000'),get('/api/inventory')
+   try: bench=json.loads(Path('benchmark.json').read_text())
+   except Exception: bench={}
+   try: check=json.loads(Path('harness_check.json').read_text())
+   except Exception: check={}
   if isinstance(ledger,dict):ledger=ledger.get('entries',ledger.get('ledger',[]))
-  tops=top_skus(bench);topset=set(tops);med={}
-  for e in bench.get('top15',[]) if isinstance(bench.get('top15',[]),list) else []:
-   if isinstance(e,dict) and isinstance(e.get('sku'),str):med[e['sku']]=e.get('median_b',0)
+  tops=top_skus(bench);topset=set(tops);med={e['sku']:e.get('median_b',0) for e in bench.get('top15',[]) if isinstance(e,dict) and isinstance(e.get('sku'),str)}
   sales=defaultdict(list)
   for r in ledger:
    d=r.get('data') or {};p=d.get('amount',d.get('price'))
    if r.get('kind')=='settle' and d.get('sku') and d.get('grade') and type(p) in (int,float) and now-43200<=stamp(r.get('ts'))<=now+5:sales[d['sku'],d['grade']].append(p)
   live=[u for u in inv.get('units',[]) if u.get('unit') and not any(u.get(k) for k in ('sold','sold_at','held','expired')) and str(u.get('status','')).lower() not in ('sold','held','expired','settled') and (not u.get('expires_at') or stamp(u['expires_at'])>now)]
-  rows={}
-  for x in items:
-   if isinstance(x,dict) and x.get('sku') and x.get('grade') and isinstance(x.get('name'),str) and type(x.get('price')) is int and x['price']>0:rows.setdefault((x['sku'],x['grade']),x)
+  rows={(x['sku'],x['grade']):x for x in items if isinstance(x,dict) and x.get('sku') and x.get('grade') and isinstance(x.get('name'),str) and type(x.get('price')) is int and x['price']>0}
   products=[];eligible=[]
   for x in rows.values():
    us=[u for u in live if u.get('sku')==x['sku'] and u.get('grade')==x['grade']]
    if not us:continue
-   exp=min((stamp(u['expires_at']) for u in us if u.get('expires_at')),default=None)
-   p={k:x[k] for k in ('sku','name','grade','price','warranty_hours') if k in x};p.update(stock=len(us),expires_at=exp);products.append(p)
-   prices=sales.get((x['sku'],x['grade']),[])
-   if not prices and x['grade']=='B' and med.get(x['sku']):prices=[med[x['sku']]]
+   exp=min((stamp(u['expires_at']) for u in us if u.get('expires_at')),default=None);p={k:x[k] for k in ('sku','name','grade','price','warranty_hours') if k in x};p.update(stock=len(us),expires_at=exp);products.append(p)
+   prices=sales.get((x['sku'],x['grade']),[]) or ([med[x['sku']]] if x['grade']=='B' and med.get(x['sku']) else [])
    if prices and x['price']<=statistics.median(prices):eligible.append((p,statistics.median(prices),len(prices)))
-  products.sort(key=lambda p:(p['sku'] not in topset,p['grade'] not in ('A','B'),p['price']))
-  headline=[DISCOUNT];seen=set()
+  products.sort(key=lambda p:(p['sku'] not in topset,p['grade'] not in ('A','B'),p['price']));headline=[DISCOUNT];seen=set()
   for p in products:
    if p['grade'] in ('A','B') and len(seen)<5 and p['sku'] not in seen:headline.append(f"{noun(p['name'])} {p['grade']}등급 {p['price']}원");seen.add(p['sku'])
   clear=[p for p in products if p['grade']=='C']

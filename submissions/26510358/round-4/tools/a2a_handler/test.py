@@ -375,3 +375,8 @@ def test(run,k):
  # must still issue one stocked package rather than ten or twenty checkouts.
  alt_pack_suffix=call('계란 10개 또는 20개 포장으로 주세요.',['G001'])
  assert len(alt_pack_suffix['data']['checkouts'])==1 and alt_pack_suffix['data']['checkouts'][0]['sku']=='G001',alt_pack_suffix
+ # A-33 regression: explicit 포장으로 wording remains one stocked package.
+ alt_pack_particle=call('계란 10개나 20개짜리 포장으로 주세요.',['G001'])
+ assert len(alt_pack_particle['data']['checkouts'])==1 and alt_pack_particle['data']['checkouts'][0]['sku']=='G001',alt_pack_particle
+ alt_pack_conj=call('계란 10개 및 20개 포장으로 주세요.',['G001'])
+ assert len(alt_pack_conj['data']['checkouts'])==1 and alt_pack_conj['data']['checkouts'][0]['sku']=='G001',alt_pack_conj

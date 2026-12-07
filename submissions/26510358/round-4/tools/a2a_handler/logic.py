@@ -171,7 +171,11 @@ def parse(text,history,profile,items):
   # A-33: alternatives such as “10개나 20개짜리” describe the
   # requested package size, not a quantity of ten or twenty units. Accept
   # particles and spacing variants, then issue at most one stocked package.
-  alternative_pack=bool(re.search(r'\d+\s*개\s*(?:나|또는|혹은|이나)\s*\d+\s*(?:개\s*)?(?:짜리|짜리로|포장|포장으로|입|입으로)?',t)) or bool(re.search(r'\d+\s*(?:개입|구|팩|병)\s*(?:나|또는|혹은|이나)\s*\d+\s*(?:개입|구|팩|병)\s*(?:짜리|짜리로|포장|포장으로)?',t))
+  # A-33: alternative package sizes such as “10개나 20개짜리” or
+  # “10개 또는 20개 포장으로” are package alternatives, never order qty.
+  # Accept particles/suffixes while leaving live matching to the actual
+  # catalog pack and inventory unit.
+  alternative_pack=bool(re.search(r'\d+\s*개\s*(?:나|또는|혹은|이나|및|와|과)\s*\d+\s*(?:개\s*)?(?:짜리|짜리로|포장|포장으로|입|입으로)?',t)) or bool(re.search(r'\d+\s*(?:개입|구|팩|병)\s*(?:나|또는|혹은|이나|및|와|과)\s*\d+\s*(?:개입|구|팩|병)\s*(?:짜리|짜리로|포장|포장으로)?',t)) or bool(re.search(r'\d+\s*개\s*(?:또는|혹은|이나|나|및|와|과)\s*\d+\s*개\s*포장(?:으로)?',t))
   m=re.match(r'\s*(?:은|는|을|를)?\s*(\d+)\s*(?:개(?!입)|병|팩)(?!입)',t)
   if m and not bp and not alternative_pack:c['qty']=max(1,min(20,int(m[1])))
   if alternative_pack:
