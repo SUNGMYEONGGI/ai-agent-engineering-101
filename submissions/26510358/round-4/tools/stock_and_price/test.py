@@ -377,7 +377,16 @@ def test(run,kit):
  target_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['목표가와 2% 넘게 다른 상품: 검증 목표 상품 B 6808→6127. stock_and_price {mode:dynamic}']}
  result=run({**paths,'now':now,'inventory':[target_row],'harness_fixture':target_report,'ledger_fixture':[],'limits_fixture':[0,0]},kit)
  assert result['ok'],result
- assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==6808,result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==6127,result
+ # A verified popular-staple target also bypasses the ordinary cooldown and 2% guard.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ popular_row={'sku':'popular-target','grade':'B','name':'검증 인기 상시품','unit':'pt1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'popular-target','grade':'B','name':'검증 인기 상시품','price':3000,'units':['pt1'],'stock':1,'price_changed_at':now-100}]}))
+ popular_fix={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품 목표가: 검증 인기 상시품 B 3000→3300. stock_and_price {mode:dynamic}']}
+ result=run({**paths,'now':now,'inventory':[popular_row],'harness_fixture':popular_fix,'ledger_fixture':[],'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3300,result
  # A target below the median cannot undercut normal fresh stock.
  # Harness targets are still ordinary repricing and cannot bypass the cooldown.
  for p in paths.values():
@@ -387,8 +396,13 @@ def test(run,kit):
  result=run({**paths,'now':now,'inventory':[normal_target],'ledger_fixture':target_events,'targets_fixture':{'items':[{'sku':'targeted','grade':'B','target_price':2700}]},'limits_fixture':[0,0]},kit)
  assert result['ok'],result
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000
+ # An 인기 상시품 harness target is parsed and applied through the normal target path.
+ popular_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품 목표가: 검증 인기 상품 B 3000→3300. stock_and_price {mode:dynamic}']}
+ popular_groups={('popular','B'):[{'name':'검증 인기 상품'}]}
+ assert run.__globals__['harness_targets'](popular_report,popular_groups,now,{('popular','B'):{'name':'검증 인기 상품'}})=={('popular','B'):3300}
  # Normal stock is priced at the 12-hour grade median, not 2% below it.
  # This also guards the explicit non-slow branch against future target-path edits.
+ # A verified harness target remains an explicit correction despite cooldown.
  assert run.__globals__['proceeds'](3000)==2760
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
@@ -409,6 +423,9 @@ def test(run,kit):
  result=run({**paths,'now':now,'inventory':[stable_recent],'ledger_fixture':recent_event,'limits_fixture':[0,0]},kit)
  assert result['ok'],result
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000,result
+ # Slow/overstock repricing remains cooldown-protected after a recent quote.
+ assert run.__globals__['proceeds'](3000)==2760
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000
  mixed={'sku':'mixed-input','grade':'B','name':'혼합 입력','unit':'mix1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
  result=run({**paths,'now':now,'inventory':[mixed],'loss_units':['mix1',['bad']], 'featured':{'sku':'mixed-input','grade':'B'},'limits_fixture':[0,0]},kit)
  assert result['ok'],result

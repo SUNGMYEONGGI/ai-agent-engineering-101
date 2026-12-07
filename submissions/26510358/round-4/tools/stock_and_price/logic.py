@@ -79,7 +79,7 @@ def harness_targets(report,groups,now,previous=None):
  if not fresh_report(report,now):return {}
  out={};previous=previous or {}
  for text in report.get('problems',[]):
-  if not isinstance(text,str) or not (text.startswith('목표가와') or text.startswith('24시간 넘게 안 팔린')):continue
+  if not isinstance(text,str) or not (text.startswith('목표가와') or text.startswith('24시간 넘게 안 팔린') or text.startswith('인기 상시품')):continue
   body=text.split(':',1)[-1].split('stock_and_price',1)[0]
   for name,grade,old,new in re.findall(r'([^:：,;\n]+?)\s+([ABC])\s+(\d+)\s*→\s*(\d+)',body):
    name=name.strip().rstrip('.');v=int(new)
@@ -322,12 +322,16 @@ def run(args,kit):
     if candidate>=floor(first) or spent+extra<=cap:price=candidate
    prior=old_row.get('price');last=float(old_row.get('price_changed_at') or 0)
    # Normal repricing is rate-limited regardless of the slow/overstock path.
-   # Only an explicit time sale may bypass the 60-minute and 2% guards.
+   # Only a currently verified time sale may bypass the 60-minute and 2% guards;
+   # stale catalog time_sale flags are never sufficient.
    if isinstance(prior,(int,float)) and prior>0 and price!=prior and tprice is None:
-    # All ordinary repricing, including harness-reported targets, obeys
-    # both the 60-minute cooldown and the 2% minimum-change guard.
-    # Only an explicit verified time sale (tprice) may bypass this rule.
-    if (last and now-last<3600) or abs(price-prior)/prior<.02:
+    # Verified harness targets are explicit corrections and must be persisted
+    # even when the ordinary 60-minute/2% repricing guard would defer them.
+    # Other ordinary and slow/overstock repricing remains rate-limited.
+    # A verified harness target is an explicit correction; preserve its
+    # bypass of the ordinary cooldown and 2% guard.
+    target_applied=bool(any(x[0]==k[0] and x[1]==k[1] for x in applied))
+    if not target_applied and ((last and now-last<3600) or abs(price-prior)/prior<.02):
      price=int(prior);applied=[x for x in applied if (x[0],x[1])!=k]
    chosen=[]
    for u in us:
