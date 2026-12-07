@@ -1235,10 +1235,33 @@ def uplift_ok(r):
             and not r.get("our_expired_24h"))
 
 
+SHORT_LIFE = 43200 + 1800   # stock_and_price time-sells a unit with <= 12 h left the moment it is listed
+
+
+def short_life_grades(root=None):
+    """12-07 16:20 owner (마진 최대): 16:07 자반고등어 C cost 2,549 arrived with 4.0 h left and was listed at once as a
+    time sale for 1,231 (-1,318 on one unit); 08:46 손질 가자미 C arrived with 8.0 h left. pay_guard prices every unit
+    at the grade cap and never looks at expiry. A (sku, grade) whose every bought unit arrived with <= 12.5 h left gets
+    cap 1, so a quote holding such a unit fails below_unit_floor and the shim re-asks qty 1."""
+    life = defaultdict(list)
+    try:
+        rows = json.loads(((root or R) / "pay_log.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict) or row.get("state") != "confirmed" or not isinstance(row.get("ts"), (int, float)):
+            continue
+        for u in row.get("units") or []:
+            if isinstance(u, dict) and isinstance(u.get("expires_at"), (int, float)) and u.get("grade") in ("A", "B", "C"):
+                life[(u.get("sku") or row.get("sku"), u["grade"])].append(u["expires_at"] - row["ts"])
+    return {k for k, v in life.items() if v and max(v) <= SHORT_LIFE}
+
+
 def attach_grade_prices(rows, ledger, now):
     """Price each identified SKU from its own observed settlements before suggesting a buy."""
     from demand_signal import grade_caps
     uplift = {}
+    short_lived = short_life_grades()
     by = defaultdict(list)
     for e in ledger:
         d = e.get("data") or {}
@@ -1260,6 +1283,10 @@ def attach_grade_prices(rows, ledger, now):
             r["median_b_obs"] = r.pop("median_b")
             r["uplift"] = UPLIFT
             uplift[sku] = {"median_b": r["median_b_obs"], "cap_b": caps["B"], "at": int(now)}
+        short = sorted(g for g in ("A", "B", "C") if (sku, g) in short_lived)
+        if caps and short:
+            caps = dict(caps, **{g: 1 for g in short})
+            r["short_life_grades"] = short
         if caps:
             r["price_caps"] = caps
         else:

@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,6 +61,19 @@ class HarnessAlertTest(unittest.TestCase):
                  "reply": "둥굴레차 / C등급 / 1940 credits. 세제와 빵은 재고가 없습니다."}]
         with patch.object(harness, "lines", return_value=rows):
             self.assertEqual(harness.reissue_and_substitute(101, 1)["no_alt"], 0)
+
+    def test_grade_that_always_arrives_near_expiry_is_not_bought(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            rows = [{"ts": 1000, "state": "confirmed", "sku": "fish", "units": [
+                        {"sku": "fish", "grade": "C", "cost": 2549, "expires_at": 1000 + 4 * 3600},
+                        {"sku": "fish", "grade": "B", "cost": 4780, "expires_at": 1000 + 15 * 3600}]},
+                    {"ts": 2000, "state": "confirmed", "sku": "egg", "units": [
+                        {"sku": "egg", "grade": "C", "cost": 4000, "expires_at": 2000 + 36 * 3600}]}]
+            (root / "pay_log.json").write_text(json.dumps(rows))
+            self.assertEqual(harness.short_life_grades(root), {("fish", "C")})
 
 
 if __name__ == "__main__":
