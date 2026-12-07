@@ -266,6 +266,12 @@ class MarketLoopTest(unittest.TestCase):
             (root / "logs/react.jsonl").write_text(json.dumps(busy) + "\n" + json.dumps(done) + "\n")
             self.assertIsNone(shim.reply_pending(root, 1250))
 
+    def test_buy_qty_fits_the_per_call_pay_cap(self):
+        row = {"target_held": 8, "held_now": 3, "price_caps": {"A": 18373, "B": 14686, "C": 1}}
+        self.assertEqual(shim.buy_args(row, "rice", cap=30000)["qty"], 2)
+        self.assertEqual(shim.buy_args(row, "rice", cap=10000)["qty"], 1)
+        self.assertEqual(shim.buy_args(row, "rice")["qty"], 3)
+
     def test_card_writer_waits_30_min_unless_prices_changed(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

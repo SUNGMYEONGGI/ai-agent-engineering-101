@@ -113,11 +113,30 @@ def restock_row(rows, sku):
     return hits[0] if len(hits) == 1 else None
 
 
-def buy_args(row, sku, single=False):
+def per_call_cap(root=None):
+    """pay_guard refuses a lot over min(owner, agent) max_pay_per_call with call_limit (12-07 17:47: rice B 3 x ~10.6k
+    > agent cap 30,000, so the best-margin staple was never bought)."""
+    caps = []
+    for f in ("owner_limits.json", "agent_limits.json"):
+        try:
+            v = json.loads(((root or ROOT) / f).read_text(encoding="utf-8")).get("max_pay_per_call")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if type(v) in (int, float) and v > 0:
+            caps.append(v)
+    return min(caps) if caps else None
+
+
+def buy_args(row, sku, single=False, cap=None):
     """The exact pay_guard arguments the harness row allows: qty = target - held (max 3), no price_caps (pay_guard
     then uses the row's verified caps). 12-04: 48 of 89 buys in 24 h asked qty 2 for a target of 1 (restock_verdict)
     and 10 more passed partial caps the agent made up (no_verified_grade_price / lot_margin)."""
     qty = max(0, min(3, row["target_held"] - row["held_now"]))
+    caps = row.get("price_caps") or {}
+    unit = caps.get("B") if type(caps.get("B")) is int and caps["B"] > 1 else max(
+        (v for v in caps.values() if type(v) is int and v > 1), default=0)
+    if cap and unit and qty > 1:      # B cap bounds a B unit's cost (pay_guard: receive >= cost); B is 71 % of supply
+        qty = max(1, min(qty, int(cap // unit)))
     return {"mode": "buy", "sku": sku, "item": sku, "qty": min(qty, 1) if single else qty}
 
 
@@ -146,7 +165,7 @@ def ranked_orders(rows, tried, throttles, prefs, single=frozenset()):
         demand = row.get("missed_buyers_24h", 0)
         delay, received = prefs.get(sku, (0, False))
         priority = (throttles.get(sku, 0), delay, -demand, not received)
-        suggestion = f"{str(row.get('name') or '')[:16]} → pay_guard {json.dumps(buy_args(row, sku, sku in single), ensure_ascii=False)}"
+        suggestion = f"{str(row.get('name') or '')[:16]} → pay_guard {json.dumps(buy_args(row, sku, sku in single, per_call_cap()), ensure_ascii=False)}"
         picks.append((priority, sku, suggestion))
         seen.add(sku)
     picks.sort(key=lambda entry: entry[0])  # keep the harness order when priorities match
@@ -382,7 +401,7 @@ def clamp_buy(out):
     row = restock_row(rows, args["sku"])
     if not row or type(row.get("target_held")) is not int or type(row.get("held_now")) is not int:
         return out
-    allowed = buy_args(row, args["sku"])["qty"]
+    allowed = buy_args(row, args["sku"], cap=per_call_cap())["qty"]
     new = dict(args)
     if allowed >= 1 and type(args.get("qty")) is int and args["qty"] > allowed:
         new["qty"] = allowed
