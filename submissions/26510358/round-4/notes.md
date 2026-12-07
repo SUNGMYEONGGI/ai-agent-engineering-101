@@ -12,7 +12,7 @@ LEARNED 12-07 공급 견적은 등급이 섞여, 한 유닛만 비싸도 below_u
 LEARNED 12-06 stock_and_price dynamic 반복은 목표가를 바꾸지 못함(가격 변경 제한). 다음: 같은 dynamic 반복 말고 하네스 목표가 갱신을 기다림.
 
 NOW
-12-07 22: 공급창에서 G08f8a849 B 1개(11,173) 매입 성공. 둥굴레차·멸균두부 qty2는 restock_verdict 거절되어 반복 금지. 카드·포럼은 cooldown.
+12-08 00: 공급창 닫힘. stock_and_price dynamic 반복은 변경 없음; 카드·포럼 게시 완료. 다음 공급창에서 검증 shortage 우선 매입.
 12-07 쌀 5kg 3개·칼국수 2개·햅쌀 2kg 2개는 목표보다 많음 → 매입 말고 포럼 답글로 먼저 팔 것.
 
 FAILED
