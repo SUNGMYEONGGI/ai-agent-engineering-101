@@ -1489,6 +1489,10 @@ def agent_limits_check(now):
         try:
             if k == "max_pay_per_call" and int(a.get(k, 0)) == 0 and "중지" not in str(a.get("reason", "")):
                 out.append("에이전트 회당 매입 한도가 0: 모든 매입이 막힘 (의도라면 reason에 '매입 중지'라고 적기)")
+            elif k == "max_pay_per_call" and 0 < int(a.get(k, 0)) < 30000 and "중지" not in str(a.get("reason", "")):
+                # 12-08 00:46: restock_unit_cost 402 -> cap 1,206, every rice/egg B lot refused with call_limit
+                out.append(f"운영 한도 먼저 갱신: memory {{mode:limits, restock_unit_cost:10000}} 실행. 회당 한도 "
+                           f"{int(a[k])}원이라 쌀·계란 B 매입이 call_limit로 막힘")
             if int(a.get(k, 0)) > int(own.get(k, 0)):
                 out.append(f"에이전트 {k}가 주인 상한을 넘음")
         except (TypeError, ValueError):

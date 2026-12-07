@@ -1,4 +1,5 @@
 import json
+import time
 import tempfile
 import unittest
 from pathlib import Path
@@ -88,6 +89,17 @@ class HarnessAlertTest(unittest.TestCase):
             (root / "public/catalog.json").write_text(json.dumps({"items": [
                 {"sku": "rice", "grade": "C", "units": ["u1", "u2"]}, {"sku": "rice", "grade": "B", "units": ["u3"]}]}))
             self.assertEqual(harness.dead_c_units(ledger, 1000, root), {"rice": 2})
+
+    def test_tiny_per_call_limit_asks_for_a_limits_refresh(self):
+        # 12-08 00:46: max_pay_per_call 1,206 blocked every B lot
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            now = time.time()
+            stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({"max_pay_per_call": 465229, "max_pay_per_day": 604798, "max_loss_per_day": 27913}))
+            (Path(tmp) / "agent_limits.json").write_text(json.dumps({"max_pay_per_call": 1206, "max_pay_per_day": 1, "max_loss_per_day": 1, "set_at": stamp}))
+            self.assertTrue(any("1206원" in x for x in harness.agent_limits_check(now)))
+            (Path(tmp) / "agent_limits.json").write_text(json.dumps({"max_pay_per_call": 30000, "max_pay_per_day": 1, "max_loss_per_day": 1, "set_at": stamp}))
+            self.assertEqual(harness.agent_limits_check(now), [])
 
 
 if __name__ == "__main__":

@@ -408,6 +408,40 @@ def fill_refund_seqs(out):
     return json.dumps(body).encode()
 
 
+def limits_floor(rows):
+    """Highest per-unit B cap (else any grade) among harness restock rows, at least 10,000 (rice B ~10.6k): the unit
+    cost memory limits must cover."""
+    best = 0
+    for r in rows or []:
+        caps = r.get("price_caps") or {}
+        vals = [caps["B"]] if type(caps.get("B")) is int and caps["B"] > 1 else [v for v in caps.values() if type(v) is int and v > 1]
+        best = max([best] + vals)
+    return max(best, 10000)
+
+
+def clamp_limits(out):
+    """12-08 00:46: the agent ran memory {mode:limits, restock_unit_cost:402} (one cheap SKU), which set
+    max_pay_per_call = 1,206 and made pay_guard refuse every rice/egg B lot with call_limit. Raise the unit cost to
+    the dearest restock row's cap; only widens toward what the harness already asks to buy (owner cap still applies)."""
+    mv = move_of(out)
+    args = (mv or {}).get("args") or {}
+    if not mv or mv.get("action") != "memory" or args.get("mode") != "limits" or args.get("stop_reason"):
+        return out
+    try:
+        rows = json.loads((ROOT / "harness_check.json").read_text(encoding="utf-8"))["restock"]
+    except (KeyError, OSError, ValueError):
+        rows = []
+    floor = limits_floor(rows)
+    cost = args.get("restock_unit_cost")
+    if type(cost) in (int, float) and cost >= floor:
+        return out
+    new = dict(args, restock_unit_cost=floor)
+    hermes_loop.log(ROOT, {"kind": "limits_clamp", "from": cost, "to": floor})
+    body = json.loads(out)
+    body["choices"][0]["message"]["content"] = json.dumps(dict(mv, args=new), ensure_ascii=False)
+    return json.dumps(body).encode()
+
+
 def clamp_buy(out):
     """12-04 10:40 owner: a pay_guard buy goes out with the quantity the harness row allows and without agent-made
     price caps. Only narrows the call (qty down, caps removed); the tool's own checks still decide."""
@@ -1087,7 +1121,7 @@ class Handler(BaseHTTPRequestHandler):
         if got:
             status, out, usage = got
             self.log_usage(os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"), status, t, usage)
-            out = strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(out))))
+            out = strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(clamp_limits(out)))))
             if move_action(out) == "forge_tool" and (move_of(out).get("args") or {}).get("name") == "pay_guard":
                 files = current_tool_files("pay_guard")
                 out = guard_forge(expand_edits(out, "pay_guard", files), "pay_guard", files)
@@ -1172,7 +1206,7 @@ class Handler(BaseHTTPRequestHandler):
         """A move the guard blocks does not run: the model sees a synthetic 'Observation: {error, executed: false}' and
         answers again; if that is blocked too (or time is short) the run ends with a sleep (Hermes: halt the turn)."""
         try:
-            out = strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(out))))
+            out = strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(clamp_limits(out)))))
             move = move_of(out)
             await_imminent_opening(body, move, ROOT)
             msg = restock_guard(body, move, ROOT, time.time()) or hermes_loop.guard(body, move, ROOT)
@@ -1186,7 +1220,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.log_usage("market desk (hermes guard retry)" if getattr(DESK, "auth", None) else b2.get("model"), s2, t2,
                                usage_of(s2, o2))
                 if s2 == 200:
-                    o2 = strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(o2))))
+                    o2 = strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(clamp_limits(o2)))))
                     retry = move_of(o2)
                     await_imminent_opening(b2, retry, ROOT)
                     if (retry and not restock_guard(b2, retry, ROOT, time.time())

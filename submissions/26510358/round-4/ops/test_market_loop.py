@@ -236,6 +236,25 @@ class MarketLoopTest(unittest.TestCase):
                 other = json.dumps({"choices": [{"message": {"content": json.dumps(dict(move, args={"order": "o-2"}))}}]}).encode()
                 self.assertEqual(shim.fill_refund_seqs(other), other)
 
+    def test_limits_unit_cost_covers_the_dearest_restock_row(self):
+        # 12-08 00:46: restock_unit_cost 402 -> max_pay_per_call 1,206 -> every rice/egg B buy refused.
+        move = {"thought": "", "action": "memory", "args": {"mode": "limits", "restock_unit_cost": 402}}
+        out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "logs").mkdir()
+            rows = [{"sku": "R", "price_caps": {"A": 12000, "B": 10600}}, {"sku": "E", "price_caps": {"C": 402}}]
+            (root / "harness_check.json").write_text(json.dumps({"restock": rows}))
+            with patch.object(shim, "ROOT", root):
+                self.assertEqual(shim.move_of(shim.clamp_limits(out))["args"]["restock_unit_cost"], 10600)
+                (root / "harness_check.json").write_text(json.dumps({"restock": rows[1:]}))
+                self.assertEqual(shim.move_of(shim.clamp_limits(out))["args"]["restock_unit_cost"], 10000)
+                (root / "harness_check.json").write_text(json.dumps({"restock": rows}))
+                ok = json.dumps({"choices": [{"message": {"content": json.dumps(dict(move, args={"mode": "limits", "restock_unit_cost": 11000}))}}]}).encode()
+                self.assertEqual(shim.clamp_limits(ok), ok)
+                stop = json.dumps({"choices": [{"message": {"content": json.dumps(dict(move, args={"mode": "limits", "stop_reason": "x"}))}}]}).encode()
+                self.assertEqual(shim.clamp_limits(stop), stop)
+
     def test_forum_reply_thread_goes_out_as_a_number(self):
         move = {"thought": "", "action": "forum_reply", "args": {"thread": "126502", "text": "안녕하세요"}}
         out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
