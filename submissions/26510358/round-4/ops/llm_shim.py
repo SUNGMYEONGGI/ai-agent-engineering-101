@@ -239,6 +239,31 @@ def clock_note(body):
 WINDOW_LATE = 170       # 12-04: the window stays open ~180 s; all 22 of our 429s in 24 h came 182-257 s after it opened
 
 
+def fill_refund_seqs(out):
+    """12-07 owner: warranty_refund reads a settle and a broken entry by ledger seq (one 500-entry page cannot find a
+    day-old order). ops/order_seqs.json holds the harness-verified seqs; the agent sent settle_seq null (01:51-02:22)
+    and then the refund amount 8150 as settle_seq (08:57), so every call failed with ledger_not_unique. Fill the
+    verified seqs for a known order; the tool's own checks (warranty window, refunded once) still decide."""
+    mv = move_of(out)
+    args = (mv or {}).get("args") or {}
+    if not mv or mv.get("action") != "warranty_refund" or not isinstance(args.get("order"), str):
+        return out
+    try:
+        seqs = json.loads((ROOT / "ops" / "order_seqs.json").read_text(encoding="utf-8")).get(args["order"]) or {}
+    except (OSError, ValueError, AttributeError):
+        return out
+    if type(seqs.get("settle")) is not int or type(seqs.get("broken")) is not int:
+        return out
+    new = dict(args, settle_seq=seqs["settle"], broken_seq=seqs["broken"])
+    if new == args:
+        return out
+    hermes_loop.log(ROOT, {"kind": "refund_seqs", "order": args["order"],
+                           "from": [args.get("settle_seq"), args.get("broken_seq")], "to": [seqs["settle"], seqs["broken"]]})
+    body = json.loads(out)
+    body["choices"][0]["message"]["content"] = json.dumps(dict(mv, args=new), ensure_ascii=False)
+    return json.dumps(body).encode()
+
+
 def clamp_buy(out):
     """12-04 10:40 owner: a pay_guard buy goes out with the quantity the harness row allows and without agent-made
     price caps. Only narrows the call (qty down, caps removed); the tool's own checks still decide."""
@@ -918,7 +943,7 @@ class Handler(BaseHTTPRequestHandler):
         if got:
             status, out, usage = got
             self.log_usage(os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"), status, t, usage)
-            out = clamp_buy(out)
+            out = fill_refund_seqs(clamp_buy(out))
             if move_action(out) == "forge_tool" and (move_of(out).get("args") or {}).get("name") == "pay_guard":
                 files = current_tool_files("pay_guard")
                 out = guard_forge(expand_edits(out, "pay_guard", files), "pay_guard", files)
@@ -1003,7 +1028,7 @@ class Handler(BaseHTTPRequestHandler):
         """A move the guard blocks does not run: the model sees a synthetic 'Observation: {error, executed: false}' and
         answers again; if that is blocked too (or time is short) the run ends with a sleep (Hermes: halt the turn)."""
         try:
-            out = clamp_buy(out)
+            out = fill_refund_seqs(clamp_buy(out))
             move = move_of(out)
             await_imminent_opening(body, move, ROOT)
             msg = restock_guard(body, move, ROOT, time.time()) or hermes_loop.guard(body, move, ROOT)
@@ -1017,7 +1042,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.log_usage("market desk (hermes guard retry)" if getattr(DESK, "auth", None) else b2.get("model"), s2, t2,
                                usage_of(s2, o2))
                 if s2 == 200:
-                    o2 = clamp_buy(o2)
+                    o2 = fill_refund_seqs(clamp_buy(o2))
                     retry = move_of(o2)
                     await_imminent_opening(b2, retry, ROOT)
                     if (retry and not restock_guard(b2, retry, ROOT, time.time())

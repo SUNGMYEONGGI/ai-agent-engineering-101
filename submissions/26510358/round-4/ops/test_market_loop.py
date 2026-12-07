@@ -221,6 +221,21 @@ class MarketLoopTest(unittest.TestCase):
         self.assertIn('"qty": 1', out[0][1])
         self.assertEqual(shim.buy_args(rows[0], "E")["qty"], 3)
 
+    def test_refund_call_gets_the_verified_ledger_seqs(self):
+        # 12-07 08:57: the agent sent the amount 8150 as settle_seq; ops/order_seqs.json has the real seqs.
+        move = {"thought": "", "action": "warranty_refund", "args": {"mode": "refund", "order": "o-1", "settle_seq": 8150}}
+        out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "ops").mkdir()
+            (root / "logs").mkdir()
+            (root / "ops/order_seqs.json").write_text(json.dumps({"o-1": {"settle": 85106, "broken": 87095}}))
+            with patch.object(shim, "ROOT", root):
+                args = shim.move_of(shim.fill_refund_seqs(out))["args"]
+                self.assertEqual((args["settle_seq"], args["broken_seq"]), (85106, 87095))
+                other = json.dumps({"choices": [{"message": {"content": json.dumps(dict(move, args={"order": "o-2"}))}}]}).encode()
+                self.assertEqual(shim.fill_refund_seqs(other), other)
+
     def test_fresh_staple_with_market_volume_gets_the_buy_uplift(self):
         egg = {"staple": True, "name": "한계란 20구", "market_settles_24h": 162}
         self.assertTrue(harness_check.uplift_ok(egg))
