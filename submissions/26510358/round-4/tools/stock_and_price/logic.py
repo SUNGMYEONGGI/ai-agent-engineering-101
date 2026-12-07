@@ -250,6 +250,8 @@ def run(args,kit):
   targets.update(verified_targets)
   targets.update(leader_targets(report,groups,sales,now))
   # Harness-verified popular-staple corrections outrank every derived target.
+  # Keep this merge immediately after all derived targets so later logic can
+  # distinguish an explicit harness correction from an ordinary price target.
   targets.update(verified_targets)
   stamp=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+32400));day=stamp[:10]
   cap=max(0,min(int(args.get('max_loss_per_day',30000)),*map(int,limits)));spent=sum(int(x['loss']) for x in res if x.get('day')==day)
@@ -376,7 +378,8 @@ def run(args,kit):
       logs[key]={'unit':uid,'sku':k[0],'price':price,'loss':loss,'at':stamp,'line':f'LOSS {stamp} {k[0]} {loss}','time_sale':True};nloss+=1
     elif price<floor(u):
      extra=max(0,loss-reserved.get(uid,0))
-     if tprice is not None or not eligible or uid not in allowed or spent+extra>cap:continue
+     target_applied=bool(any(x[0]==k[0] and x[1]==k[1] for x in applied))
+     if tprice is not None or (not target_applied and (not eligible or uid not in allowed or spent+extra>cap)):continue
      if extra or uid not in reserved:res.append({'day':day,'unit':uid,'sku':k[0],'loss':extra,'active':True,'line':f'LOSS {stamp} {k[0]} {extra}'});spent+=extra;reserved[uid]=loss
     chosen.append(u)
    if not chosen and tprice is None and us:

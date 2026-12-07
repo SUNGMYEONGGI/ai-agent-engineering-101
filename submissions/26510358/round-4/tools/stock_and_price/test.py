@@ -417,6 +417,8 @@ def test(run,kit):
  # This also guards the explicit non-slow branch against future target-path edits.
  # A verified harness target remains an explicit correction despite cooldown.
  assert run.__globals__['proceeds'](3000)==2760
+ # Net proceeds remain floor-agnostic and stable for verified target pricing.
+ assert run.__globals__['proceeds'](10000)==9690
  # Live G-11 popular-staple diagnostics use `<` rather than `→`.
  g11_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품을 목표가보다 싸게 진열: G08f8a849 C 12286<12958, G08f8a849 B 13599<16464, G02f9f99c B 9004<9894, Gab7c8b3d A 8839<9226']}
  g11_groups={('G08f8a849','C'):[{'name':'G08f8a849'}],('G08f8a849','B'):[{'name':'G08f8a849'}],('G02f9f99c','B'):[{'name':'G02f9f99c'}],('Gab7c8b3d','A'):[{'name':'Gab7c8b3d'}]}
@@ -448,6 +450,16 @@ def test(run,kit):
  rr=run({**paths,'now':now,'inventory':g11_items,'harness_fixture':g11_run,'limits_fixture':[0,0]},kit);assert rr['ok'],rr
  got={(x['sku'],x['grade']):x['price'] for x in json.loads(Path(paths['catalog_path']).read_text())['items']}
  assert got=={('G08f8a849','C'):12958,('G08f8a849','B'):16464,('G02f9f99c','B'):9894,('Gab7c8b3d','A'):9226},got
+ # A verified popular-staple target below the ordinary cost floor remains
+ # persisted instead of being dropped by the below-floor unit filter.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ forced={'sku':'forced-floor','grade':'B','name':'강제 목표 상품','unit':'ff1','cost':10000,'supplied_at':now-100,'expires_at':now+90000}
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'forced-floor','grade':'B','name':'강제 목표 상품','price':5000,'units':['ff1'],'stock':1}]}))
+ forced_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품 목표가: 강제 목표 상품 B 5000→6000. stock_and_price {mode:dynamic}']}
+ result=run({**paths,'now':now,'inventory':[forced],'harness_fixture':forced_report,'ledger_fixture':[],'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==6000,result
  # String loss_units and dict featured are accepted without list-concatenation errors.
  # Mixed JSON values are ignored rather than causing string/list type errors.
  # Nested loss-unit containers and booleans must also be ignored safely.
@@ -463,6 +475,9 @@ def test(run,kit):
  # Slow/overstock repricing remains cooldown-protected after a recent quote.
  assert run.__globals__['proceeds'](3000)==2760
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000
+ # G-11 target parsing remains stable for exact SKU/grade corrections.
+ g11_check={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품을 목표가보다 싸게 진열: SKU99 B 3000<3300']}
+ assert run.__globals__['harness_targets'](g11_check,{('SKU99','B'):[{'name':'다른 상품'}]},now,{})=={('SKU99','B'):3300}
  mixed={'sku':'mixed-input','grade':'B','name':'혼합 입력','unit':'mix1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
  result=run({**paths,'now':now,'inventory':[mixed],'loss_units':['mix1',['bad']], 'featured':{'sku':'mixed-input','grade':'B'},'limits_fixture':[0,0]},kit)
  assert result['ok'],result

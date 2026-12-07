@@ -380,3 +380,6 @@ def test(run,k):
  assert len(alt_pack_particle['data']['checkouts'])==1 and alt_pack_particle['data']['checkouts'][0]['sku']=='G001',alt_pack_particle
  alt_pack_conj=call('계란 10개 및 20개 포장으로 주세요.',['G001'])
  assert len(alt_pack_conj['data']['checkouts'])==1 and alt_pack_conj['data']['checkouts'][0]['sku']=='G001',alt_pack_conj
+ # A-33 regression: colloquial alternative wording must still select one stocked 20구 package.
+ alt_pack_colloquial=call('계란 10개나 20개짜리로 부탁해요.',['G001'])
+ assert len(alt_pack_colloquial['data']['checkouts'])==1 and alt_pack_colloquial['data']['checkouts'][0]['sku']=='G001',alt_pack_colloquial
