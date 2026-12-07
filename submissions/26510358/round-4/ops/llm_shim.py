@@ -186,6 +186,25 @@ def reply_pending(root, now, window=900):
             "게시된 뒤에 card_writer를 부르세요(광고가 포럼 한도를 먼저 쓰면 답글이 또 429).")
 
 
+REFUND_FIX = ("warranty_refund를 다시 forge: ① 손님 주소는 kit.pay 전에 체크섬 형식으로(eth_utils.to_checksum_address 또는 "
+              "Web3.to_checksum_address; 소문자 주소는 'Transaction had invalid fields: to'로 송금 실패) ② pay_log.json에 쓰는 행은 "
+              "pay_guard가 읽는 ts·credits·to·data_hex·state를 모두 넣을 것(refund_pending 행에 ts가 없어 pay_guard가 KeyError 'ts'로 "
+              "모든 매입 실패, 12-07 10:44) ③ 송금이 예외로 끝나면 pending 행을 지울 것(남으면 재시도가 already_refunded_or_pending)")
+
+
+def refund_unsafe(root):
+    """12-07 10:37 owner: warranty_refund v20 passed the lower-case buyer address to kit.pay (TypeError, nothing sent) after
+    writing a refund_pending row without ts to pay_log.json; pay_guard then failed every buy with KeyError 'ts'. Until
+    the tool checksums the address and writes complete rows, a refund call would break buying again."""
+    try:
+        src = (root / "tools/warranty_refund/logic.py").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    if "checksum" in src.lower():
+        return None
+    return "환불 호출 보류(송금이 다시 실패하고 매입이 막힘). " + REFUND_FIX + ". forge 잠금 중이면 다른 할 일 먼저."
+
+
 def restock_guard(body, move, root, now):
     """Give routine scan/sleep turns back to the model with the next eligible order."""
     if not move:
@@ -193,6 +212,10 @@ def restock_guard(body, move, root, now):
     action, args = move.get("action"), move.get("args") or {}
     if action == "card_writer":
         held = reply_pending(root, now)
+        if held:
+            return held
+    if action == "warranty_refund" and args.get("mode") == "refund":
+        held = refund_unsafe(root)
         if held:
             return held
     buying = action == "pay_guard" and args.get("mode") == "buy"

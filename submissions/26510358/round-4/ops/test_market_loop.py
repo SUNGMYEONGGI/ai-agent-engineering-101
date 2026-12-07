@@ -266,6 +266,16 @@ class MarketLoopTest(unittest.TestCase):
             (root / "logs/react.jsonl").write_text(json.dumps(busy) + "\n" + json.dumps(done) + "\n")
             self.assertIsNone(shim.reply_pending(root, 1250))
 
+    def test_refund_waits_until_the_tool_checksums_the_address(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "tools/warranty_refund").mkdir(parents=True)
+            (root / "tools/warranty_refund/logic.py").write_text("k.pay(buyer, wei)")
+            move = {"action": "warranty_refund", "args": {"mode": "refund", "order": "o-1"}}
+            self.assertIn("체크섬", shim.restock_guard({}, move, root, 1000))
+            (root / "tools/warranty_refund/logic.py").write_text("k.pay(to_checksum_address(buyer), wei)")
+            self.assertIsNone(shim.restock_guard({}, move, root, 1000))
+
     def test_fresh_staple_with_market_volume_gets_the_buy_uplift(self):
         egg = {"staple": True, "name": "한계란 20구", "market_settles_24h": 162}
         self.assertTrue(harness_check.uplift_ok(egg))

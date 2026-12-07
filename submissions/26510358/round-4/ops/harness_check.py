@@ -1823,8 +1823,16 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             # settle is seq 85106 and its broken entry 87095, so it still says ledger_not_unique. Tell it where they are.
             seqs = order_seqs([i.get("order") for i in due if i.get("order")]) if due and wr.exists() else {}
             page1 = bool(seqs) and "after=-12000&limit=500" in wr.read_text(encoding="utf-8")
+            # 12-07 10:37: v20 found the order (seqs) but passed the lower-case buyer address to kit.pay ("Transaction had
+            # invalid fields: to", nothing sent) after writing a refund_pending row without ts; pay_guard then failed every
+            # buy with KeyError 'ts'. The shim holds refund calls until the tool checksums the address.
+            nochk = bool(due) and wr.exists() and "checksum" not in wr.read_text(encoding="utf-8").lower()
             out["problems"].append(
-                ("warranty_refund 다시 forge: 원장 한 페이지(500개)만 읽어 못 찾음(ledger_not_unique). "
+                ("warranty_refund 다시 forge(송금 실패): 손님 주소를 to_checksum_address로 바꿔 kit.pay(소문자 주소는 TypeError). "
+                 "pay_log 행엔 ts·credits·to·data_hex·state 모두(ts 없는 행에 pay_guard 전 매입 KeyError), 송금 예외면 pending 행 삭제. "
+                 + "; ".join(f"{o} settle seq {v.get('settle')}, broken seq {v.get('broken')}" for o, v in seqs.items()) + ". "
+                 if nochk else "")
+                + ("warranty_refund 다시 forge: 원장 한 페이지(500개)만 읽어 못 찾음(ledger_not_unique). "
                  + "; ".join(f"{o} settle seq {v.get('settle')}, broken seq {v.get('broken')}" for o, v in seqs.items())
                  + " → args에 seq를 받아 after=seq-1&limit=1로 각각 읽게. " if page1 else "")
                 + ("warranty_refund 다시 forge: ledger?after=-3000은 최근 8시간뿐이라 오래된 settle 못 찾음(ledger_not_unique) → head-12000부터 500개씩. "
@@ -1832,7 +1840,7 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                 + f"미해결 손님 {len(oi)}명(buyer_profiles.open_issues): "
                 + " | ".join(f"{i['buyer']} {i['kind']} {i.get('order') or i.get('text', '')[:30]} {i.get('amount') or ''}".rstrip() for i in oi[:4])
                 + ((f". 지금 warranty_refund {{mode:refund, order:{due[0].get('order')}}} 실행(도구는 12-06 head-12000으로 고쳐짐), 한 번만"
-                    if wr.exists() and not stuck else ". refund_due는 보증 안의 고장이므로 pay_guard mode=refund로 그 order의 settle amount를 한 번 송금할 것")
+                    if wr.exists() and not stuck and not nochk else ". 체크섬 수정 forge가 통과한 뒤 warranty_refund {mode:refund, order} 한 번" if nochk else ". refund_due는 보증 안의 고장이므로 pay_guard mode=refund로 그 order의 settle amount를 한 번 송금할 것")
                    if due else "")
                 + ("" if "open_issue" in hl else
                    ". a2a_handler를 다시 forge할 것: buyer_profiles의 그 손님 profile에 open_issue가 있으면 답 첫 줄에 그 건 한 문장 "
