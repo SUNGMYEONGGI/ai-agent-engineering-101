@@ -1,5 +1,5 @@
 name: stock_and_price
-description: 가격 변경 제한을 slow/overstock 경로에도 일관되게 적용하고 E-8 회귀 테스트를 추가합니다.
+description: 혼합 loss_units 입력을 스칼라 단위 ID로만 정규화하고 중첩 컨테이너·불리언 회귀 테스트를 추가합니다.
 permission:
   network: [market.ourolabs.ai]
   write: [public/catalog.json, public/catalog.json.next, loss_reservations.json, loss_reservations.json.next, time_sale_losses.json, time_sale_losses.json.next, tmp/test/]
@@ -8,5 +8,5 @@ permission:
   timeout: 90
 logic: logic.py
 test: test.py
-version: 90
-replaces: stock_and_price@89
+version: 94
+replaces: stock_and_price@93

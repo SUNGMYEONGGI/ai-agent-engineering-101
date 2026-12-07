@@ -79,9 +79,9 @@ def harness_targets(report,groups,now,previous=None):
  if not fresh_report(report,now):return {}
  out={};previous=previous or {}
  for text in report.get('problems',[]):
-  if not isinstance(text,str) or not (text.startswith('목표가와') or text.startswith('24시간 넘게 안 팔린') or text.startswith('인기 상시품')):continue
+  if not isinstance(text,str) or not (text.startswith('목표가와') or text.startswith('24시간 넘게 안 팔린') or text.startswith('인기 상시품') or text.startswith('인기 상시품을 목표가보다 싸게 진열')):continue
   body=text.split(':',1)[-1].split('stock_and_price',1)[0]
-  for name,grade,old,new in re.findall(r'([^:：,;\n]+?)\s+([ABC])\s+(\d+)\s*→\s*(\d+)',body):
+  for name,grade,old,new in re.findall(r'([^:：,;\n]+?)\s+([ABC])\s+(\d+)\s*(?:→|<)\s*(\d+)',body):
    name=name.strip().rstrip('.');v=int(new)
    if len(name)<4 or v<=0:continue
    keys=[k for k,us in groups.items() if k[1]==grade and (name_starts(previous.get(k,{}).get('name',''),name) or any(name_starts(u.get('name',''),name) for u in us))]
@@ -250,6 +250,8 @@ def run(args,kit):
   if isinstance(raw_loss_units,str):raw_loss_units=[raw_loss_units]
   elif not isinstance(raw_loss_units,(list,tuple,set)):raw_loss_units=[]
   # Inputs may come from JSON/UI as mixed values; retain only scalar unit IDs.
+  # Normalize mixed JSON/UI loss-unit input before constructing the allowed set.
+  # Nested containers and booleans are never valid unit identifiers.
   raw_loss_units=[x for x in raw_loss_units if isinstance(x,(str,int,float)) and not isinstance(x,bool)]
   allowed={str(x) for x in raw_loss_units}|{str(x) for x in reserved}
   raw_featured=args.get('featured',[])
@@ -313,6 +315,11 @@ def run(args,kit):
     extra=max(0,max(0,int(first['cost'])-proceeds(target))-reserved.get(first['unit'],0))
     if slow and med and target>math.floor(med*.97):rejected.append([k[0],k[1],target,low])
     elif target>=low and (not med or target>=med or slow) and not (slow and med and price==math.floor(med*.97) and target!=price):price=target;applied.append([k[0],k[1],target])
+    # Verified popular-staple harness targets are mandatory corrections. They
+    # may be above the live median and must not remain underpriced merely
+    # because the ordinary slow/median branch selected another price.
+    elif target>=low and k in harness_targets(report,groups,now,prev):
+     price=target;applied.append([k[0],k[1],target])
     elif eligible and med and target>=math.floor(med*.97) and spent+extra<=cap:
      price=target;allowed.update(u['unit'] for u in us);applied.append([k[0],k[1],target])
     else:rejected.append([k[0],k[1],target,low])

@@ -389,6 +389,16 @@ def test(run,kit):
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3300,result
  # A target below the median cannot undercut normal fresh stock.
  # Harness targets are still ordinary repricing and cannot bypass the cooldown.
+ # A verified popular-staple target above the median must be applied even when
+ # the ordinary branch selected a lower price.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ staple={'sku':'staple-target','grade':'B','name':'인기 상시품','unit':'st1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'staple-target','grade':'B','name':'인기 상시품','price':12000,'units':['st1'],'stock':1}]}))
+ staple_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품 목표가: 인기 상시품 B 12000→15000. stock_and_price {mode:dynamic}']}
+ result=run({**paths,'now':now,'inventory':[staple],'harness_fixture':staple_report,'ledger_fixture':[],'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==15000,result
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  normal_target={'sku':'targeted','grade':'B','name':'정상 상품','unit':'nt1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
@@ -400,10 +410,17 @@ def test(run,kit):
  popular_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품 목표가: 검증 인기 상품 B 3000→3300. stock_and_price {mode:dynamic}']}
  popular_groups={('popular','B'):[{'name':'검증 인기 상품'}]}
  assert run.__globals__['harness_targets'](popular_report,popular_groups,now,{('popular','B'):{'name':'검증 인기 상품'}})=={('popular','B'):3300}
+ # The live harness wording for underpriced popular staples is also parsed.
+ live_popular={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품을 목표가보다 싸게 진열: 검증 인기 상품 B 3000→3300']}
+ assert run.__globals__['harness_targets'](live_popular,popular_groups,now,{('popular','B'):{'name':'검증 인기 상품'}})=={('popular','B'):3300}
  # Normal stock is priced at the 12-hour grade median, not 2% below it.
  # This also guards the explicit non-slow branch against future target-path edits.
  # A verified harness target remains an explicit correction despite cooldown.
  assert run.__globals__['proceeds'](3000)==2760
+ # Live G-11 popular-staple diagnostics use `<` rather than `→`.
+ g11_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품을 목표가보다 싸게 진열: G08f8a849 C 12286<12958, G08f8a849 B 13599<16464, G02f9f99c B 9004<9894, Gab7c8b3d A 8839<9226']}
+ g11_groups={('G08f8a849','C'):[{'name':'G08f8a849'}],('G08f8a849','B'):[{'name':'G08f8a849'}],('G02f9f99c','B'):[{'name':'G02f9f99c'}],('Gab7c8b3d','A'):[{'name':'Gab7c8b3d'}]}
+ assert run.__globals__['harness_targets'](g11_report,g11_groups,now,{k:{'name':k[0]} for k in g11_groups})=={('G08f8a849','C'):12958,('G08f8a849','B'):16464,('G02f9f99c','B'):9894,('Gab7c8b3d','A'):9226}
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  normal={'sku':'normal','grade':'B','name':'정상 상품','unit':'n1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
@@ -414,6 +431,7 @@ def test(run,kit):
  assert not run({'catalog_path':'public/catalog.json'},kit)['ok']
  # String loss_units and dict featured are accepted without list-concatenation errors.
  # Mixed JSON values are ignored rather than causing string/list type errors.
+ # Nested loss-unit containers and booleans must also be ignored safely.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  # A normal slow-path repricing cannot change again within 60 minutes.
