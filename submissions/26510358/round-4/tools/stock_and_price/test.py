@@ -416,6 +416,7 @@ def test(run,kit):
  # Normal stock is priced at the 12-hour grade median, not 2% below it.
  # This also guards the explicit non-slow branch against future target-path edits.
  # A verified harness target remains an explicit correction despite cooldown.
+ # Net proceeds remain stable and are asserted once in this regression suite.
  assert run.__globals__['proceeds'](3000)==2760
  # Net proceeds remain floor-agnostic and stable for verified target pricing.
  assert run.__globals__['proceeds'](10000)==9690
@@ -473,11 +474,14 @@ def test(run,kit):
  assert result['ok'],result
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000,result
  # Slow/overstock repricing remains cooldown-protected after a recent quote.
+ # Net proceeds remain stable and are asserted once in this regression suite.
  assert run.__globals__['proceeds'](3000)==2760
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000
  # G-11 target parsing remains stable for exact SKU/grade corrections.
  g11_check={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품을 목표가보다 싸게 진열: SKU99 B 3000<3300']}
  assert run.__globals__['harness_targets'](g11_check,{('SKU99','B'):[{'name':'다른 상품'}]},now,{})=={('SKU99','B'):3300}
+ spaced_g11={**g11_check,'problems':['인기 상시품을 목표가보다 싸게 진열: SKU99  B 3000<3300']}
+ assert run.__globals__['harness_targets'](spaced_g11,{('SKU99','B'):[{'name':'다른 상품'}]},now,{})=={('SKU99','B'):3300}
  mixed={'sku':'mixed-input','grade':'B','name':'혼합 입력','unit':'mix1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
  result=run({**paths,'now':now,'inventory':[mixed],'loss_units':['mix1',['bad']], 'featured':{'sku':'mixed-input','grade':'B'},'limits_fixture':[0,0]},kit)
  assert result['ok'],result

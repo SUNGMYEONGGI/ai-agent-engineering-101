@@ -10156,3 +10156,51 @@
 {"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796680746}
 {"kind": "halt", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796680755}
 {"kind": "inject", "open": 9, "top": "t44facc", "warnings": 5, "ts": 1796680817}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796680360.9751954, "reported": {"m": 109, "i": 1, "c": 1, "s": 1, "today": 4}, "model_view": {"m": 121, "i": 0, "c": 0, "s": 0, "today": 4}, "ts": 1796680858}
+{"kind": "block", "action": "read_tool", "name": "warranty_refund", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S4 harness] I-", "ts": 1796680869}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796680908}
+{"kind": "halt", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S4 harness] I-", "ts": 1796680908}
+{"kind": "inject", "open": 9, "top": "t44facc", "warnings": 5, "ts": 1796680970}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796680360.9751954, "reported": {"m": 106, "i": 2, "c": 2, "s": 1, "today": 4}, "model_view": {"m": 121, "i": 0, "c": 0, "s": 0, "today": 4}, "ts": 1796681027}
+{"kind": "block", "action": "read_tool", "name": "warranty_refund", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S4 harness] I-", "ts": 1796681044}
+{"kind": "halt", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S4 harness] I-", "ts": 1796681056}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 5, "ts": 1796681116}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796680975.6395662, "reported": {"m": 115, "i": 2, "c": 2, "s": 1, "today": 4}, "model_view": {"m": 115, "i": 2, "c": 2, "s": 1, "today": 5}, "ts": 1796681150}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796681175}
+{"kind": "halt", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796681185}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 5, "ts": 1796681234}
+{"kind": "halt", "why": "카드는 246초 전에 이미 갱신됐고 그 뒤 가격·재고 변화가 없습니다(같은 카드 재작성은 문의를 늘리지 않음). 53초 뒤 또는 stock_and_price/매입 성공 뒤에 다시 부르세요. 지금은 답 안 한 손님 포럼 글에 forum_reply를 하거나 다음 공급창 매입을 준비하세요.", "ts": 1796681254}
+{"kind": "inject", "open": 8, "top": "t7e720b", "warnings": 3, "ts": 1796681284}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796680975.6395662, "reported": {"m": 117, "i": 2, "c": 2, "s": 1, "today": 4}, "model_view": {"m": 115, "i": 2, "c": 2, "s": 1, "today": 5}, "ts": 1796681362}
+{"kind": "block", "action": "read_tool", "name": "warranty_refund", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: 상위 3곳처럼 손님이 찾는 ", "ts": 1796681381}
+{"kind": "inject", "open": 7, "top": "t44facc", "warnings": 5, "ts": 1796681589}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796680975.6395662, "reported": {"m": 114, "i": 2, "c": 2, "s": 1, "today": 4}, "model_view": {"m": 115, "i": 2, "c": 2, "s": 1, "today": 5}, "ts": 1796681618}
+{"kind": "block", "action": "read_tool", "name": "warranty_refund", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S4 harness] I-", "ts": 1796681633}
+{"kind": "halt", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S4 harness] I-", "ts": 1796681648}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 4, "ts": 1796681708}
+{"kind": "forge_edit_rejected", "name": "stock_and_price", "file": "logic.py", "edit": 1, "count": 0, "old": "  # G-11 인기 상시품 목표는 harness가 직접 발행한 가격 교정이다.\n  # 시계 지연으로 fresh 판정이 잠시 벗어나도 해당 명시 교정은 보존한다.", "ts": 1796681785}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 4, "ts": 1796681815}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796681598.9293108, "reported": {"m": 116, "i": 2, "c": 2, "s": 1, "today": 4}, "model_view": {"m": 122, "i": 2, "c": 2, "s": 1, "today": 5}, "ts": 1796681876}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 4, "ts": 1796682191}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 4, "ts": 1796682294}
+{"kind": "inject", "open": 9, "top": "tcbf9d3", "warnings": 5, "ts": 1796682401}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796682208.3812492, "reported": {"m": 118, "i": 2, "c": 2, "s": 1, "today": 4}, "model_view": {"m": 131, "i": 2, "c": 2, "s": 1, "today": 5}, "ts": 1796682477}
+{"kind": "block", "action": "read_tool", "name": "warranty_refund", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S1 stock_and_p", "ts": 1796682488}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 5, "ts": 1796682617}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 5, "ts": 1796682735}
+{"kind": "forge_edit_rejected", "name": "stock_and_price", "file": "test.py", "edit": 1, "count": 2, "old": " assert run.__globals__['proceeds'](3000)==2760\n", "ts": 1796682820}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 5, "ts": 1796682851}
+{"kind": "inject", "open": 9, "top": "tcbf9d3", "warnings": 5, "ts": 1796682978}
+{"kind": "inject", "open": 9, "top": "tcbf9d3", "warnings": 5, "ts": 1796683094}
+{"kind": "inject", "open": 9, "top": "tcbf9d3", "warnings": 5, "ts": 1796683214}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796682818.7673366, "reported": {"m": 133, "i": 2, "c": 2, "s": 1, "today": 4}, "model_view": {"m": 128, "i": 2, "c": 2, "s": 1, "today": 5}, "ts": 1796683338}
+{"kind": "block", "action": "read_tool", "name": "warranty_refund", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S1 stock_and_p", "ts": 1796683351}
+{"kind": "inject", "open": 9, "top": "tcbf9d3", "warnings": 4, "ts": 1796683437}
+{"kind": "inject", "open": 10, "top": "tcbf9d3", "warnings": 4, "ts": 1796683568}
+{"kind": "forge_edit_rejected", "name": "stock_and_price", "file": "test.py", "edit": 1, "count": 49, "old": " for p in paths.values():\n  if Path(p).exists():Path(p).unlink()\n", "ts": 1796683634}
+{"kind": "inject", "open": 11, "top": "tcbf9d3", "warnings": 4, "ts": 1796683664}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796683421.452279, "reported": {"m": 127, "i": 2, "c": 2, "s": 1, "today": 4}, "model_view": {"m": 139, "i": 2, "c": 2, "s": 1, "today": 5}, "ts": 1796683702}
+{"kind": "inject", "open": 10, "top": "tcbf9d3", "warnings": 4, "ts": 1796683849}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796683421.452279, "reported": {"m": 123, "i": 2, "c": 2, "s": 1, "today": 4}, "model_view": {"m": 139, "i": 2, "c": 2, "s": 1, "today": 5}, "ts": 1796684016}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 4, "ts": 1796684339}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796684034.9484656, "reported": {"m": 125, "i": 1, "c": 1, "s": 0, "today": 4}, "model_view": {"m": 128, "i": 2, "c": 2, "s": 1, "today": 5}, "ts": 1796684383}

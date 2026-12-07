@@ -86,8 +86,8 @@ def harness_targets(report,groups,now,previous=None):
   if not isinstance(text,str) or not (text.startswith('목표가와') or text.startswith('24시간 넘게 안 팔린') or text.startswith('인기 상시품') or text.startswith('인기 상시품을 목표가보다 싸게 진열')):continue
   body=text.split(':',1)[-1].split('stock_and_price',1)[0]
   for name,grade,old,new in re.findall(r'([^:：,;\n]+?)\s+([ABC])\s+(\d+)\s*(?:→|<)\s*(\d+)',body):
-   name=name.strip().rstrip('.');v=int(new)
-   if len(name)<4 or v<=0:continue
+   name=name.strip().rstrip('.');grade=grade.strip().upper();v=int(new)
+   if len(name)<4 or grade not in ('A','B','C') or v<=0:continue
    keys=[k for k,us in groups.items() if k[1]==grade and (k[0]==name or name_starts(previous.get(k,{}).get('name',''),name) or any(k[0]==name or name_starts(u.get('name',''),name) for u in us))]
    if len(keys)==1:out[keys[0]]=v
  return out
