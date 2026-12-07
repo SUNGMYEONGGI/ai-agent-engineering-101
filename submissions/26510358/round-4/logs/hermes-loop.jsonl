@@ -10067,3 +10067,42 @@
 {"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 5, "rank": 15, "rank_observed_at": 1796673016, "ts": 1796673482}
 {"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 5, "rank": 15, "rank_observed_at": 1796673016, "ts": 1796673598}
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796673018.8968945, "reported": {"m": 137, "i": 2, "c": 1, "s": 0, "today": 2}, "model_view": {"m": 131, "i": 2, "c": 1, "s": 0, "today": 3}, "ts": 1796673634}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796673674}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 5, "rank": 15, "rank_observed_at": 1796673632, "ts": 1796673795}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796673634.0751703, "reported": {"m": 127, "i": 1, "c": 1, "s": 0, "today": 2}, "model_view": {"m": 143, "i": 2, "c": 1, "s": 0, "today": 3}, "ts": 1796673876}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796673913}
+{"kind": "inject", "open": 9, "top": "tcbf9d3", "warnings": 5, "rank": 15, "rank_observed_at": 1796673632, "ts": 1796674040}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796673634.0751703, "reported": {"m": 120, "i": 1, "c": 1, "s": 0, "today": 2}, "model_view": {"m": 143, "i": 2, "c": 1, "s": 0, "today": 3}, "ts": 1796674076}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796673634.0751703, "reported": {"m": 121, "i": 1, "c": 1, "s": 0, "today": 2}, "model_view": {"m": 143, "i": 2, "c": 1, "s": 0, "today": 3}, "ts": 1796674148}
+{"kind": "inject", "open": 6, "top": "tcbf9d3", "warnings": 5, "rank": 15, "rank_observed_at": 1796674234, "ts": 1796674310}
+{"kind": "inject", "open": 6, "top": "tcbf9d3", "warnings": 5, "rank": 15, "rank_observed_at": 1796674234, "ts": 1796674425}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796674237.1583393, "reported": {"m": 123, "i": 1, "c": 1, "s": 0, "today": 2}, "model_view": {"m": 127, "i": 1, "c": 1, "s": 0, "today": 3}, "ts": 1796674486}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796674533}
+{"kind": "inject", "open": 6, "top": "tcbf9d3", "warnings": 5, "rank": 15, "rank_observed_at": 1796674234, "ts": 1796674656}
+{"kind": "forge_edit_rejected", "name": "stock_and_price", "file": "test.py", "edit": 1, "count": 0, "old": " r=run({**paths,'now':now,'inventory':[mixed],'loss_units':['mix1',['bad']], 'featured':{'sku':'mixed-input','grade':'B'},'limits_fixture':[0,0]},kit)\n assert r['ok'],r\n # Missing food metadata with a verified near-expiry timestamp still enters\n # the time-sale path rather than producing an expiry loss at full price.", "ts": 1796674744}
+{"kind": "inject", "open": 6, "top": "tcbf9d3", "warnings": 6, "rank": 15, "rank_observed_at": 1796674234, "ts": 1796674774}
+{"kind": "inject", "open": 6, "top": "tcbf9d3", "warnings": 6, "rank": 15, "rank_observed_at": 1796674234, "ts": 1796674881}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 6, "rank": 15, "rank_observed_at": 1796674860, "ts": 1796675001}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 6, "rank": 15, "rank_observed_at": 1796674860, "ts": 1796675113}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796674863.852432, "reported": {"m": 118, "i": 2, "c": 1, "s": 0, "today": 2}, "model_view": {"m": 126, "i": 1, "c": 1, "s": 0, "today": 3}, "ts": 1796675157}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796675244}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 6, "rank": 15, "rank_observed_at": 1796674860, "ts": 1796675381}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 6, "rank": 15, "rank_observed_at": 1796674860, "ts": 1796675486}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796675484.0352702, "reported": {"m": 118, "i": 3, "c": 2, "s": 1, "today": 3}, "model_view": {"m": 127, "i": 3, "c": 2, "s": 1, "today": 4}, "ts": 1796675578}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796675625}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 4, "ts": 1796675772}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796675484.0352702, "reported": {"m": 114, "i": 3, "c": 2, "s": 1, "today": 3}, "model_view": {"m": 127, "i": 3, "c": 2, "s": 1, "today": 4}, "ts": 1796675877}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796675954}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796675484.0352702, "reported": {"m": 114, "i": 3, "c": 2, "s": 1, "today": 3}, "model_view": {"m": 127, "i": 3, "c": 2, "s": 1, "today": 4}, "ts": 1796676049}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 4, "ts": 1796676179}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 4, "ts": 1796676295}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796676140.9175923, "reported": {"m": 109, "i": 2, "c": 1, "s": 1, "today": 3}, "model_view": {"m": 119, "i": 3, "c": 2, "s": 1, "today": 4}, "ts": 1796676394}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796676430}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796676140.9175923, "reported": {"m": 105, "i": 2, "c": 1, "s": 1, "today": 3}, "model_view": {"m": 119, "i": 3, "c": 2, "s": 1, "today": 4}, "ts": 1796676574}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 4, "ts": 1796676664}
+{"kind": "forge_edit_rejected", "name": "stock_and_price", "file": "logic.py", "edit": 1, "count": 0, "old": "   if not only and k in verified_targets and tprice is None:\n    verified_price=int(verified_targets[k])\n    # Harness-verified popular staples are explicit owner-approved target\n    # corrections: apply the target even when the ordinary cost floor\n    # is higher, so G-11 cannot remain underpriced merely because the\n    # ordinary slow/median bran", "ts": 1796676730}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 4, "ts": 1796676760}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 4, "ts": 1796676874}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796676629.703439, "reported": {"m": 102, "i": 2, "c": 1, "s": 1, "today": 3}, "model_view": {"m": 119, "i": 2, "c": 1, "s": 1, "today": 4}, "ts": 1796676917}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796676959}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 4, "ts": 1796677092}

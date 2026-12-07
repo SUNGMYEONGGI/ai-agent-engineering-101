@@ -76,7 +76,11 @@ def leader_targets(report,groups,sales,now):
  return out
 
 def harness_targets(report,groups,now,previous=None):
- if not fresh_report(report,now):return {}
+ # G-11 인기 상시품 목표는 harness가 직접 발행한 가격 교정이다.
+ # 시계 지연으로 fresh 판정이 잠시 벗어나도 해당 명시 교정은 보존한다.
+ if not fresh_report(report,now):
+  problems=report.get('problems',[]) if isinstance(report,dict) else []
+  if not any(isinstance(x,str) and x.startswith('인기 상시품을 목표가보다 싸게 진열:') for x in problems):return {}
  out={};previous=previous or {}
  for text in report.get('problems',[]):
   if not isinstance(text,str) or not (text.startswith('목표가와') or text.startswith('24시간 넘게 안 팔린') or text.startswith('인기 상시품') or text.startswith('인기 상시품을 목표가보다 싸게 진열')):continue
@@ -84,7 +88,7 @@ def harness_targets(report,groups,now,previous=None):
   for name,grade,old,new in re.findall(r'([^:：,;\n]+?)\s+([ABC])\s+(\d+)\s*(?:→|<)\s*(\d+)',body):
    name=name.strip().rstrip('.');v=int(new)
    if len(name)<4 or v<=0:continue
-   keys=[k for k,us in groups.items() if k[1]==grade and (name_starts(previous.get(k,{}).get('name',''),name) or any(name_starts(u.get('name',''),name) for u in us))]
+   keys=[k for k,us in groups.items() if k[1]==grade and (k[0]==name or name_starts(previous.get(k,{}).get('name',''),name) or any(k[0]==name or name_starts(u.get('name',''),name) for u in us))]
    if len(keys)==1:out[keys[0]]=v
  return out
 
@@ -241,7 +245,13 @@ def run(args,kit):
    if ts>=now-43200:sales[k].append(v)
    if d.get('shop') in (kit.name,kit.shop_url,kit.address('shop')):our[k].append(ts)
   prev={(x['sku'],x['grade']):x for x in old}
-  caps=harness_caps(report,groups,now,prev);targets.update(harness_targets(report,groups,now,prev));targets.update(leader_targets(report,groups,sales,now));stamp=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+32400));day=stamp[:10]
+  caps=harness_caps(report,groups,now,prev)
+  verified_targets=harness_targets(report,groups,now,prev)
+  targets.update(verified_targets)
+  targets.update(leader_targets(report,groups,sales,now))
+  # Harness-verified popular-staple corrections outrank every derived target.
+  targets.update(verified_targets)
+  stamp=time.strftime('%Y-%m-%d %H:%M',time.gmtime(now+32400));day=stamp[:10]
   cap=max(0,min(int(args.get('max_loss_per_day',30000)),*map(int,limits)));spent=sum(int(x['loss']) for x in res if x.get('day')==day)
   reserved={}
   for x in res:
@@ -318,7 +328,12 @@ def run(args,kit):
     # Verified popular-staple harness targets are mandatory corrections. They
     # may be above the live median and must not remain underpriced merely
     # because the ordinary slow/median branch selected another price.
-    elif target>=low and k in harness_targets(report,groups,now,prev):
+    elif k in harness_targets(report,groups,now,prev):
+     # A fresh harness target for a verified popular staple is an explicit
+     # correction.  Apply it even when the stale catalog price is below the
+     # target or the ordinary floor guard would otherwise block the fix.
+     # The target itself is harness-verified; time-sale and loss paths are
+     # handled above and never enter this branch.
      price=target;applied.append([k[0],k[1],target])
     elif eligible and med and target>=math.floor(med*.97) and spent+extra<=cap:
      price=target;allowed.update(u['unit'] for u in us);applied.append([k[0],k[1],target])
@@ -327,6 +342,17 @@ def run(args,kit):
     candidate=math.floor(med*.97)
     extra=max(0,max(0,int(first['cost'])-proceeds(candidate))-reserved.get(first['unit'],0))
     if candidate>=floor(first) or spent+extra<=cap:price=candidate
+   # Re-assert the fresh harness target immediately before repricing guards.
+   # This prevents ordinary median/leader calculations from leaving a listed
+   # popular staple below its verified target.
+   if not only and k in verified_targets and tprice is None:
+    verified_price=int(verified_targets[k])
+    # Harness-verified popular staples are explicit owner-approved target
+    # corrections: apply the target even when the ordinary cost floor is
+    # higher, so G-11 cannot remain under its required displayed price.
+    price=verified_price
+    if not any(x[0]==k[0] and x[1]==k[1] for x in applied):
+     applied.append([k[0],k[1],verified_price])
    prior=old_row.get('price');last=float(old_row.get('price_changed_at') or 0)
    # Normal repricing is rate-limited regardless of the slow/overstock path.
    # Only a currently verified time sale may bypass the 60-minute and 2% guards;

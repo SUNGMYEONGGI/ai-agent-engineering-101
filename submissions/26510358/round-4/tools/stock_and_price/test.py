@@ -421,6 +421,12 @@ def test(run,kit):
  g11_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품을 목표가보다 싸게 진열: G08f8a849 C 12286<12958, G08f8a849 B 13599<16464, G02f9f99c B 9004<9894, Gab7c8b3d A 8839<9226']}
  g11_groups={('G08f8a849','C'):[{'name':'G08f8a849'}],('G08f8a849','B'):[{'name':'G08f8a849'}],('G02f9f99c','B'):[{'name':'G02f9f99c'}],('Gab7c8b3d','A'):[{'name':'Gab7c8b3d'}]}
  assert run.__globals__['harness_targets'](g11_report,g11_groups,now,{k:{'name':k[0]} for k in g11_groups})=={('G08f8a849','C'):12958,('G08f8a849','B'):16464,('G02f9f99c','B'):9894,('Gab7c8b3d','A'):9226}
+ # G-11 identifiers may be SKU strings while live product names differ.
+ sku_named_groups={('G08f8a849','C'):[{'name':'독도사랑 새청무'}],('G08f8a849','B'):[{'name':'독도사랑 새청무'}],('G02f9f99c','B'):[{'name':'한상궁김치 총각'}],('Gab7c8b3d','A'):[{'name':'상품명'}]}
+ assert run.__globals__['harness_targets'](g11_report,sku_named_groups,now,{})=={('G08f8a849','C'):12958,('G08f8a849','B'):16464,('G02f9f99c','B'):9894,('Gab7c8b3d','A'):9226}
+ # Explicit G-11 corrections remain actionable during a short harness clock lag.
+ stale_g11={**g11_report,'at':'2026-11-29 15:00'}
+ assert run.__globals__['harness_targets'](stale_g11,g11_groups,now,{k:{'name':k[0]} for k in g11_groups})=={('G08f8a849','C'):12958,('G08f8a849','B'):16464,('G02f9f99c','B'):9894,('Gab7c8b3d','A'):9226}
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  normal={'sku':'normal','grade':'B','name':'정상 상품','unit':'n1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
@@ -429,6 +435,19 @@ def test(run,kit):
  assert result['ok'],result
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000
  assert not run({'catalog_path':'public/catalog.json'},kit)['ok']
+ # G-11 verified popular-staple targets must be persisted above stale prices.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ g11_items=[
+  {'sku':'G08f8a849','grade':'C','name':'독도사랑 새청무','unit':'g11c','cost':8000,'supplied_at':now-100,'expires_at':now+90000},
+  {'sku':'G08f8a849','grade':'B','name':'독도사랑 새청무','unit':'g11b','cost':8000,'supplied_at':now-100,'expires_at':now+90000},
+  {'sku':'G02f9f99c','grade':'B','name':'한상궁김치 총각','unit':'g02b','cost':7000,'supplied_at':now-100,'expires_at':now+90000},
+  {'sku':'Gab7c8b3d','grade':'A','name':'상품명','unit':'gab7a','cost':7000,'supplied_at':now-100,'expires_at':now+90000}]
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':u['sku'],'grade':u['grade'],'name':u['name'],'price':1000,'units':[u['unit']],'stock':1} for u in g11_items]}))
+ g11_run={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품을 목표가보다 싸게 진열: G08f8a849 C 12286<12958, G08f8a849 B 14259<16464, G02f9f99c B 9004<9894, Gab7c8b3d A 8839<9226']}
+ rr=run({**paths,'now':now,'inventory':g11_items,'harness_fixture':g11_run,'limits_fixture':[0,0]},kit);assert rr['ok'],rr
+ got={(x['sku'],x['grade']):x['price'] for x in json.loads(Path(paths['catalog_path']).read_text())['items']}
+ assert got=={('G08f8a849','C'):12958,('G08f8a849','B'):16464,('G02f9f99c','B'):9894,('Gab7c8b3d','A'):9226},got
  # String loss_units and dict featured are accepted without list-concatenation errors.
  # Mixed JSON values are ignored rather than causing string/list type errors.
  # Nested loss-unit containers and booleans must also be ignored safely.
