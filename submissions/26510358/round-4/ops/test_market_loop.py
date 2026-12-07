@@ -261,7 +261,8 @@ class MarketLoopTest(unittest.TestCase):
             msg = shim.reply_pending(root, 1050)
             self.assertIn("127192", msg)
             self.assertIn("111초 뒤", msg)
-            self.assertIsNotNone(shim.restock_guard({}, {"action": "card_writer", "args": {}}, root, 1050))
+            # 12-07 20:10: the ad no longer waits behind a reply (ads bring inquiries)
+            self.assertIsNone(shim.restock_guard({}, {"action": "card_writer", "args": {}}, root, 1050))
             done = dict(busy, ts=1200, observation='{"ok": true, "result": {"ok": true, "data": {"post": 5}}}')
             (root / "logs/react.jsonl").write_text(json.dumps(busy) + "\n" + json.dumps(done) + "\n")
             self.assertIsNone(shim.reply_pending(root, 1250))
@@ -271,6 +272,19 @@ class MarketLoopTest(unittest.TestCase):
         self.assertEqual(shim.buy_args(row, "rice", cap=30000)["qty"], 2)
         self.assertEqual(shim.buy_args(row, "rice", cap=10000)["qty"], 1)
         self.assertEqual(shim.buy_args(row, "rice")["qty"], 3)
+
+    def test_one_forum_reply_per_thread(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "logs").mkdir()
+            posted = {"ts": 1000, "action": "forum_reply", "args": {"thread": 128157, "text": "x"},
+                      "observation": '{"ok": true, "result": {"ok": true, "data": {"post": 128259}}}'}
+            (root / "logs/react.jsonl").write_text(json.dumps(posted) + "\n")
+            again = {"action": "forum_reply", "args": {"thread": 128157, "text": "정정"}}
+            self.assertIn("128157", shim.restock_guard({}, again, root, 1300))
+            other = {"action": "forum_reply", "args": {"thread": 128999, "text": "y"}}
+            self.assertIsNone(shim.restock_guard({}, other, root, 1300))
+            self.assertIsNone(shim.restock_guard({}, again, root, 1000 + 21601))
 
     def test_card_writer_waits_30_min_unless_prices_changed(self):
         with tempfile.TemporaryDirectory() as d:
@@ -283,9 +297,9 @@ class MarketLoopTest(unittest.TestCase):
             log.write_text(json.dumps(failed) + "\n")
             self.assertIsNone(shim.card_fresh(root, 1100))
             log.write_text(json.dumps(failed) + "\n" + json.dumps(card) + "\n")
-            self.assertIn("1700초 뒤", shim.card_fresh(root, 1100))
+            self.assertIn("200초 뒤", shim.card_fresh(root, 1100))
             self.assertIsNotNone(shim.restock_guard({}, {"action": "card_writer", "args": {}}, root, 1100))
-            self.assertIsNone(shim.card_fresh(root, 2900))
+            self.assertIsNone(shim.card_fresh(root, 1301))
             price = {"ts": 1050, "action": "stock_and_price", "args": {},
                      "observation": '{"ok": true, "result": {"ok": true, "lines": 17}}'}
             log.write_text(json.dumps(card) + "\n" + json.dumps(price) + "\n")

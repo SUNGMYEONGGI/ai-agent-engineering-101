@@ -224,10 +224,13 @@ def refund_unsafe(root):
     return "환불 호출 보류(송금이 다시 실패하고 매입이 막힘). " + REFUND_FIX + ". forge 잠금 중이면 다른 할 일 먼저."
 
 
-def card_fresh(root, now, window=1800):
+def card_fresh(root, now, window=300):
     """12-07 13:20 owner: from 12:39 to 13:16 the agent called card_writer 11 times with the same 17 products and the
     same description; nothing on the card changed and the turns went to no inquiries. Once a card has been written,
-    another write waits 30 min unless a price run or a buy since then could have changed what the card shows."""
+    another write waits 30 min unless a price run or a buy since then could have changed what the card shows.
+    12-07 20:10 owner: 30 min was wrong. card_writer also posts the forum ad (its own 300 s interval) and the ad is where
+    inquiries come from: 12-06 04:00-12-07 10:00 5-8 ads/h gave 2-3 inquiries/h; 11:00-17:00 0-4 ads/h gave 0-1. The
+    hold is now the ad interval, 300 s."""
     last = None
     for s in hermes_loop.tail_jsonl(root / "logs/react.jsonl", now - window):
         action, obs = s.get("action"), str(s.get("observation"))
@@ -245,13 +248,31 @@ def card_fresh(root, now, window=1800):
             "forum_reply를 하거나 다음 공급창 매입을 준비하세요.")
 
 
+def thread_answered(root, now, thread, window=21600):
+    """12-07 20:10 owner: forum replies and the card_writer ad share one forum post limit. 12:00-17:00 the agent posted
+    32 replies, often 2-3 corrections to the same thread, with 0-1 inquiries/h, while the ad (5-8/h before, 2-3 inquiries/h)
+    got 429. One reply per thread per 6 h; the rest of the post budget goes to the ad."""
+    if thread is None:
+        return None
+    for s in hermes_loop.tail_jsonl(root / "logs/react.jsonl", now - window):
+        if (s.get("action") == "forum_reply" and str((s.get("args") or {}).get("thread")) == str(thread)
+                and '"post"' in str(s.get("observation"))):
+            return (f"thread {thread}에는 이미 답글을 올렸습니다(같은 글에 정정·재안내 금지: 포럼 게시 한도를 광고와 같이 씀). "
+                    "손님이 다시 쓰면 그때 답하고, 지금은 card_writer로 진열 광고를 올리거나 다음 공급창 매입을 준비하세요.")
+    return None
+
+
 def restock_guard(body, move, root, now):
     """Give routine scan/sleep turns back to the model with the next eligible order."""
     if not move:
         return None
     action, args = move.get("action"), move.get("args") or {}
     if action == "card_writer":
-        held = reply_pending(root, now) or card_fresh(root, now)
+        held = card_fresh(root, now)      # 12-07 20:10: no longer waits behind a 429 forum reply (ads bring inquiries)
+        if held:
+            return held
+    if action == "forum_reply":
+        held = thread_answered(root, now, args.get("thread"))
         if held:
             return held
     if action == "warranty_refund" and args.get("mode") == "refund":
