@@ -33,3 +33,4 @@ FAILED
 12-07 warranty_refund 환불 대기 o-f6ff72a575ea 8150: 재forge 잠금으로 미처리. 다음: 잠금 해제 후 read_tool 1회→forge_tool 수정→warranty_refund refund 재시도.
 LEARNED
 12-07 card_writer는 300초 미만 재호출 시 포럼을 게시하지 않고 cooldown 반환.
+FAILED 12-07 포럼 thread 126206 및 김은주-0765는 실제 post ID가 아니어서 forum_reply 모두 400 거절. market_call GET/read 경로도 unknown mode. 고구마스틱 SKU G010b96aa 시장 B 4400/A 4493.5이나 현재 재고 0; 허위 checkout 금지. 다음: 공급창에서 하네스 지정 순서 pay_guard 및 최우선 warranty_refund forge 처리.
