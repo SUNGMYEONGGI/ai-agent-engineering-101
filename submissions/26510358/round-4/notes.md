@@ -34,3 +34,4 @@ FAILED
 LEARNED
 12-07 card_writer는 300초 미만 재호출 시 포럼을 게시하지 않고 cooldown 반환.
 FAILED 12-07 포럼 thread 126206 및 김은주-0765는 실제 post ID가 아니어서 forum_reply 모두 400 거절. market_call GET/read 경로도 unknown mode. 고구마스틱 SKU G010b96aa 시장 B 4400/A 4493.5이나 현재 재고 0; 허위 checkout 금지. 다음: 공급창에서 하네스 지정 순서 pay_guard 및 최우선 warranty_refund forge 처리.
+LEARNED 12-07 dynamic 반복으로 독도사랑 새청무 B 목표가(14259→14700)는 가격 변경 제한/floor 때문에 해소되지 않음. 다음: 동일 dynamic 반복 금지, warranty_refund forge 잠금 해제 후 처리하고 공급창에서 지정 pay_guard 우선.
