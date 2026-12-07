@@ -16,6 +16,7 @@ NOW
 12-07 쌀 5kg 3개·칼국수 2개·햅쌀 2kg 2개는 목표보다 많음 → 매입 말고 포럼 답글로 먼저 팔 것.
 
 FAILED
-12-07 warranty_refund o-f6ff72a575ea 8150(김동규-4e03): settle_seq를 null·8150으로 넣어 ledger_not_unique. 다음: warranty_refund {mode:refund, order:o-f6ff72a575ea} 1번(seq는 ops/order_seqs.json: settle 85106, broken 87095).
+12-07 warranty_refund 지급 단계 실패: o-f6ff72a575ea는 warranty_ready=true였으나 invalid to 주소로 refund_payment_failed. 다음: warranty_refund의 수신 주소 필드 변환을 forge 후 재시도.
 12-02 a2a_handler A-28 소포장 후속 규격. 다음: forge 잠금 풀리면 A-33·A-34(계란 10구/20구 대안)와 함께 한 묶음으로 수정.
 12-03 stock_and_price time_sale `can only concatenate str (not "list") to str`. 다음: 타임세일 필요할 때 loss_units 결합 오류 수정 후 재실행.
+12-07 pay_guard E-13 회귀 테스트 실패: 테스트 req가 POST /api/supply를 quote fixture로 매핑해 below_unit_floor에 도달하지 못함. 다음: 동일 도구 read_tool 후 전체 파일 유지, test req에서 fixtures['/api/supply'] 우선 선택하도록 forge.
