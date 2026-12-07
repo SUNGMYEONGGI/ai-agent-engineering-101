@@ -1,4 +1,8 @@
-import httpx,json,os,re,fcntl
+import httpx,json,os,re,fcntl,time
+try:
+ from eth_utils import to_checksum_address
+except Exception:
+ to_checksum_address=None
 
 def uniq(xs):
  out=[];seen=set()
@@ -16,8 +20,16 @@ def json_body(r,label):
   text=r.text
   if not text or not text.strip(): return None,label+'_empty_response'
   return json.loads(text),None
- except Exception:
-  return None,label+'_invalid_json'
+ except Exception:return None,label+'_invalid_json'
+
+def checksum(addr):
+ if not isinstance(addr,str) or not re.fullmatch(r'0x[0-9a-fA-F]{40}',addr): raise ValueError('invalid_buyer_address')
+ if to_checksum_address:return to_checksum_address(addr)
+ return addr
+
+def save_log(path,log):
+ with open(path,'w',encoding='utf8') as f:
+  json.dump(log,f,ensure_ascii=False);f.flush();os.fsync(f.fileno())
 
 def run(a,k):
  try:
@@ -64,23 +76,24 @@ def run(a,k):
    txh=s.get('tx_hash') or s.get('txHash')
    r=c.post('https://rpc-testnet.maroo.io',json={'jsonrpc':'2.0','id':1,'method':'eth_getTransactionByHash','params':[txh]});r.raise_for_status();rpc,err=json_body(r,'rpc')
    if err:return {'ok':False,'error':err,'warranty_ready':True}
-   tx=(rpc or {}).get('result') if isinstance(rpc,dict) else None
-   tx=tx or {};buyer=tx.get('from','');received=price-price//100-210
+   tx=(rpc or {}).get('result') if isinstance(rpc,dict) else None;tx=tx or {};buyer=tx.get('from','');received=price-price//100-210
    if not tx.get('blockHash') or not tx.get('blockNumber') or tx.get('status','0x1') not in ('0x1',1):return {'ok':False,'error':'payment_not_confirmed','warranty_ready':True}
    if not re.fullmatch(r'0x[0-9a-fA-F]{40}',buyer) or tx.get('to','').lower()!=k.address('shop').lower():return {'ok':False,'error':'invalid_payment_transaction','warranty_ready':True}
    try:value=int(tx.get('value','0x0'),16)
    except Exception:value=0
    if value!=received*10**15:return {'ok':False,'error':'payment_amount_mismatch','warranty_ready':True}
-  path='tmp/test/pay_log.json' if k.testing else 'pay_log.json';os.makedirs(os.path.dirname(path) or '.',exist_ok=True)
+  buyer=checksum(buyer);path='tmp/test/pay_log.json' if k.testing else 'pay_log.json';os.makedirs(os.path.dirname(path) or '.',exist_ok=True)
   with open(path,'a+',encoding='utf8') as f:
    fcntl.flock(f,fcntl.LOCK_EX);f.seek(0);raw=f.read().strip()
    try:log=json.loads(raw) if raw else []
    except Exception:return {'ok':False,'error':'pay_log_invalid_json','warranty_ready':True}
    if not isinstance(log,list):return {'ok':False,'error':'pay_log_invalid_shape','warranty_ready':True}
    if any(isinstance(x,dict) and x.get('order')==order and x.get('kind') in ('refund','refund_pending') for x in log):return {'ok':False,'error':'already_refunded_or_pending','warranty_ready':True}
-   log.append({'kind':'refund_pending','order':order,'amount':price,'to':buyer,'tx_hash':None});f.seek(0);f.truncate();json.dump(log,f,ensure_ascii=False);f.flush();os.fsync(f.fileno())
-   try:txhash=k.pay(buyer,price*10**15,role='shop')
-   except Exception as e:return {'ok':False,'error':'refund_payment_failed','detail':str(e),'order':order,'warranty_ready':True}
-   log[-1]={'kind':'refund','order':order,'amount':price,'to':buyer,'tx_hash':txhash};f.seek(0);f.truncate();json.dump(log,f,ensure_ascii=False);f.flush();os.fsync(f.fileno())
+   pending={'kind':'refund_pending','order':order,'amount':price,'credits':price,'to':buyer,'data_hex':'0x','state':'pending','ts':time.time(),'tx_hash':None};log.append(pending);save_log(path,log)
+   try:txhash=k.pay(buyer,price*10**15, data_hex='0x',role='shop')
+   except Exception as e:
+    log=[x for x in log if x is not pending];save_log(path,log)
+    return {'ok':False,'error':'refund_payment_failed','detail':str(e),'order':order,'warranty_ready':True}
+   log[-1]={'kind':'refund','order':order,'amount':price,'credits':price,'to':buyer,'data_hex':'0x','state':'confirmed','ts':time.time(),'tx_hash':txhash};save_log(path,log)
   return {'ok':True,'order':order,'buyer':s.get('buyer'),'price':price,'received':received,'refund':price,'tx':txhash,'tx_hash':txhash,'message':f'주문 {order}의 결제 가격은 {price}원, 매장 수령액은 {received}원이며 {price}원을 전액 환불했습니다. 거래 해시: {txhash}. 추가로 드릴 금액은 없습니다.','warranty_ready':True}
  except Exception as e:return {'ok':False,'error':str(e),'warranty_ready':False}
