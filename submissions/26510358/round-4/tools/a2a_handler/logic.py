@@ -171,7 +171,7 @@ def parse(text,history,profile,items):
   # A-33: alternatives such as “10개나 20개짜리” describe the
   # requested package size, not a quantity of ten or twenty units. Accept
   # particles and spacing variants, then issue at most one stocked package.
-  alternative_pack=bool(re.search(r'\d+\s*개\s*(?:나|또는|혹은|이나)\s*\d+\s*(?:개\s*)?(?:짜리|입|포장)?',t))
+  alternative_pack=bool(re.search(r'\d+\s*개\s*(?:나|또는|혹은|이나)\s*\d+\s*(?:개\s*)?(?:짜리|짜리로|포장|포장으로|입|입으로)?',t)) or bool(re.search(r'\d+\s*(?:개입|구|팩|병)\s*(?:나|또는|혹은|이나)\s*\d+\s*(?:개입|구|팩|병)\s*(?:짜리|짜리로|포장|포장으로)?',t))
   m=re.match(r'\s*(?:은|는|을|를)?\s*(\d+)\s*(?:개(?!입)|병|팩)(?!입)',t)
   if m and not bp and not alternative_pack:c['qty']=max(1,min(20,int(m[1])))
   if alternative_pack:

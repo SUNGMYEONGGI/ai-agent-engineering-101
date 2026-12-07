@@ -371,3 +371,7 @@ def test(run,k):
  # not issue ten or twenty unit checkouts.
  alt_pack_jjari=call('계란 10개나 20개짜리로 주세요.',['G001'])
  assert len(alt_pack_jjari['data']['checkouts'])==1 and alt_pack_jjari['data']['checkouts'][0]['sku']=='G001',alt_pack_jjari
+ # A-33 regression: alternate-pack wording with an explicit 포장으로 suffix
+ # must still issue one stocked package rather than ten or twenty checkouts.
+ alt_pack_suffix=call('계란 10개 또는 20개 포장으로 주세요.',['G001'])
+ assert len(alt_pack_suffix['data']['checkouts'])==1 and alt_pack_suffix['data']['checkouts'][0]['sku']=='G001',alt_pack_suffix
