@@ -751,6 +751,12 @@ def price_targets(now, ledger, catalog_items):
         med12 = statistics.median(amounts)
         if x["sku"] in upl:      # leaders sell at 1.00-1.10x median; never above 1.08x
             target, why = max(target, int(med12 * UPLIFT_SELL)), f"저폐기 인기상품: 매입 상한 1.03 → 판매 중간가×{UPLIFT_SELL:.2f}"
+            ranked = sorted(amounts)
+            premium = min(ranked[int(SELL_Q * (len(ranked) - 1))], int(med12 * SELL_MAX))
+            stale = bool(age) and min(age) >= 21600 and not ours6.get(x["sku"])
+            if premium > target and not stale:
+                target, why = premium, (f"인기 상시품 마진: 손님이 실제 낸 값 상위 {round((1 - SELL_Q) * 100)}% 지점"
+                                        f"(최대 중간가×{SELL_MAX}), 6시간 안 팔리면 중간가로")
         if target < floor:
             if floor > med12 * (1.08 if x["sku"] in upl else 1):      # bought dearer than the market sells it: raising will not sell
                 out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
@@ -1201,18 +1207,32 @@ CLEAR_H = 10         # 12-05 owner: last 10 h (after buys close 12-06 11:59), se
 ENDGAME_H = 27       # 12-05 owner: last 24 h, every unit is priced to sell before the close (stock scores 0)
 UPLIFT = 1.03        # 12-04 owner: buy cap for low-waste best sellers (was 0.98); kill switch: set to 0.98
 UPLIFT_SELL = 1.00   # 12-04 16:40 owner: sell at market median (1.05 put rice 9% over the top shop); was 1.05
+FRESH_UPLIFT_MIN = 50  # 12-07 owner: fresh staples selling 50+/24h on the market get the 1.03 buy cap too
+# 12-07 10:30 owner ("마진도 많이 남기고 1~3등을 넘게"): a staple lists at the 75th percentile of what buyers paid for
+# that SKU+grade in 12 h, never above SELL_MAX x median. 24 h evidence: 정직한 Daintlab마트 (#2) sold rice B 43 times at
+# a fixed 17,900 while our target was the 14,700 median; we sold rice C at 12,125 and eggs B at 7,095-7,510.
+# A line held 6 h+ with no sale of its SKU in 6 h goes back to the median. Kill switch: SELL_Q = 0.5.
+SELL_Q = 0.75
+SELL_MAX = 1.12
 FRESH = ('계란', '달걀', '채소', '야채', '생선', '과일', '김치', '두부', '우유', '버섯', '나물', '부추', '감귤', '사과',
          '배추', '상추', '오이', '토마토', '고등어', '갈치', '취나물', '고기', '육', '회')
 
 
 def uplift_ok(r):
-    """Staple or regulars' row whose name carries no fresh-food word (shelf-stable tofu allowed)."""
+    """Staple or regulars' row whose name carries no fresh-food word (shelf-stable tofu allowed).
+    12-07 10:30 owner (rank 19, "마진도 많이 남기고"): a fresh staple that sells FRESH_UPLIFT_MIN+ a day on the market
+    and that we did not throw away in 24 h also qualifies. Eggs (162/24h) and 총각김치 (96/24h) sat at 0 held while
+    pay_guard refused every quote with below_unit_floor: the 0.98 x median B cap was under the supply cost of the
+    quote's units, though we sold 총각김치 at 9,025-9,594 and leaders sell eggs B at 7,500-8,400."""
     if not (r.get("staple") or r.get("regulars")) or UPLIFT <= 0.98:
         return False
     nm = str(r.get("name", ""))
     if "두부" in nm and ("상온" in nm or "멸균" in nm):
         return True
-    return not any(w in nm for w in FRESH)
+    if not any(w in nm for w in FRESH):
+        return True
+    return (r.get("staple") is True and int(r.get("market_settles_24h") or 0) >= FRESH_UPLIFT_MIN
+            and not r.get("our_expired_24h"))
 
 
 def attach_grade_prices(rows, ledger, now):
@@ -1876,6 +1896,8 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                                                + (f" (손님 {r['missed_buyers_24h']}명이 찾았는데 없었음)" if r.get("missed") else f" (시장 하루 {r['market_settles_24h']}건)")
                                                for i, r in enumerate(fr[:8]))
                                    + ". 폐기 손실은 max_loss_per_day 안에서 감수."
+                                   # 12-07 owner: a 2-3 unit quote mixes grades; one dear unit refuses the whole lot
+                                   + " qty 2~3이 below_unit_floor면 같은 공급창에서 그 SKU만 qty 1로 한 번 더(한 유닛만 비싸도 전체 거절)."
                                    + ("" if "staple" in (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8") else
                                       " pay_guard를 다시 forge할 것(12-01 12:05 계란 3/5·취나물 3/5가 restock_verdict로 거절됨): 지금 신선식품 상한이 "
                                       "max(our_sold_24h, ask_demand)-held라서 ask_demand 최대 3이면 이미 3개 가진 인기품은 목표 5개까지 못 채움. "

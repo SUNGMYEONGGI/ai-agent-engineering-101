@@ -205,6 +205,29 @@ class MarketLoopTest(unittest.TestCase):
         self.assertEqual(result["metrics"]["blocked_10m"], {"read_tool": 1})
         self.assertEqual(result["metrics"]["halts_3h"], 1)
 
+    def test_mixed_grade_lot_refusal_gets_one_qty_1_retry(self):
+        # 12-07 10:06: eggs qty 3 and 총각김치 qty 2 were refused with below_unit_floor and never retried.
+        bad = '{"ok": true, "result": {"ok": false, "error": "below_unit_floor"}}'
+        steps = [{"ts": 105, "action": "pay_guard", "args": {"mode": "buy", "sku": "E", "qty": 3}, "observation": bad},
+                 {"ts": 106, "action": "pay_guard", "args": {"mode": "buy", "sku": "K", "qty": 2}, "observation": bad},
+                 {"ts": 107, "action": "pay_guard", "args": {"mode": "buy", "sku": "K", "qty": 1}, "observation": bad},
+                 {"ts": 90, "action": "pay_guard", "args": {"mode": "buy", "sku": "R", "qty": 3}, "observation": bad}]
+        self.assertEqual(loop.single_retry(steps, 100), {"E"})
+        tried, _ = loop.tried_in_window(steps, 100)
+        rows = [{"sku": "E", "name": "계란", "target_held": 3, "held_now": 0, "price_caps": {"B": 1}},
+                {"sku": "K", "name": "김치", "target_held": 2, "held_now": 0, "price_caps": {"B": 1}}]
+        out = shim.ranked_orders(rows, tried - {"E"}, {}, {}, {"E"})
+        self.assertEqual([sku for sku, _ in out], ["E"])
+        self.assertIn('"qty": 1', out[0][1])
+        self.assertEqual(shim.buy_args(rows[0], "E")["qty"], 3)
+
+    def test_fresh_staple_with_market_volume_gets_the_buy_uplift(self):
+        egg = {"staple": True, "name": "한계란 20구", "market_settles_24h": 162}
+        self.assertTrue(harness_check.uplift_ok(egg))
+        self.assertFalse(harness_check.uplift_ok(dict(egg, market_settles_24h=20)))
+        self.assertFalse(harness_check.uplift_ok(dict(egg, our_expired_24h=1)))
+        self.assertTrue(harness_check.uplift_ok({"staple": True, "name": "쌀 5kg"}))
+
 
 if __name__ == "__main__":
     unittest.main()

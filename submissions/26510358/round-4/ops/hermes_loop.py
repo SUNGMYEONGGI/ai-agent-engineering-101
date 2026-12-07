@@ -153,6 +153,21 @@ def tried_in_window(steps, start):
     return refused, throttles
 
 
+def single_retry(steps, start):
+    """12-07 owner: SKUs whose 2-3 unit quote in this window was refused with below_unit_floor and that were not yet
+    asked at qty 1. A quote mixes grades and one dear unit refuses the whole lot (eggs 10:06 qty 3, 총각김치 qty 2)."""
+    multi, single = set(), set()
+    for step in steps:
+        args = step.get("args") or {}
+        if step.get("ts", 0) < start or step.get("action") != "pay_guard" or args.get("mode") != "buy":
+            continue
+        if args.get("qty") == 1:
+            single.add(args.get("sku"))
+        elif '"below_unit_floor"' in str(step.get("observation")):
+            multi.add(args.get("sku"))
+    return multi - single
+
+
 def buy_history_preferences(steps, at, period_s=1200):
     """SKU -> (active margin deferral in openings, received stock in the past six hours)."""
     period_s = period_s if isinstance(period_s, (int, float)) and period_s > 0 else 1200

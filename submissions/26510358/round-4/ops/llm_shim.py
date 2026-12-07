@@ -112,11 +112,12 @@ def restock_row(rows, sku):
     return hits[0] if len(hits) == 1 else None
 
 
-def buy_args(row, sku):
+def buy_args(row, sku, single=False):
     """The exact pay_guard arguments the harness row allows: qty = target - held (max 3), no price_caps (pay_guard
     then uses the row's verified caps). 12-04: 48 of 89 buys in 24 h asked qty 2 for a target of 1 (restock_verdict)
     and 10 more passed partial caps the agent made up (no_verified_grade_price / lot_margin)."""
-    return {"mode": "buy", "sku": sku, "item": sku, "qty": max(0, min(3, row["target_held"] - row["held_now"]))}
+    qty = max(0, min(3, row["target_held"] - row["held_now"]))
+    return {"mode": "buy", "sku": sku, "item": sku, "qty": min(qty, 1) if single else qty}
 
 
 def window_order_state(root, clock, start):
@@ -127,10 +128,11 @@ def window_order_state(root, clock, start):
     recent = hermes_loop.tail_jsonl(root / "logs/react.jsonl", start - hermes_loop.HISTORY_WINDOW)
     tried, throttles = hermes_loop.tried_in_window(recent, start)
     prefs = hermes_loop.buy_history_preferences(recent, start, clock.get("period_s", 1200))
-    return rows, tried, throttles, prefs
+    single = hermes_loop.single_retry(recent, start)   # 12-07: one qty-1 retry after a mixed-grade lot refusal
+    return rows, tried - single, throttles, prefs, single
 
 
-def ranked_orders(rows, tried, throttles, prefs):
+def ranked_orders(rows, tried, throttles, prefs, single=frozenset()):
     picks = []
     seen = set(tried)
     for row in rows:
@@ -143,7 +145,7 @@ def ranked_orders(rows, tried, throttles, prefs):
         demand = row.get("missed_buyers_24h", 0)
         delay, received = prefs.get(sku, (0, False))
         priority = (throttles.get(sku, 0), delay, -demand, not received)
-        suggestion = f"{str(row.get('name') or '')[:16]} → pay_guard {json.dumps(buy_args(row, sku), ensure_ascii=False)}"
+        suggestion = f"{str(row.get('name') or '')[:16]} → pay_guard {json.dumps(buy_args(row, sku, sku in single), ensure_ascii=False)}"
         picks.append((priority, sku, suggestion))
         seen.add(sku)
     picks.sort(key=lambda entry: entry[0])  # keep the harness order when priorities match
@@ -178,17 +180,17 @@ def restock_guard(body, move, root, now):
             return "도매 주문 시간이 아닙니다. 다음 공식 공급창까지 고객 응대나 진열 작업을 진행하세요."
         return None
     if buying:
-        rows, tried, throttles, prefs = window_order_state(root, clock, start)
+        rows, tried, throttles, prefs, single = window_order_state(root, clock, start)
         sku = args.get("sku")
         if sku in tried:
-            alternatives = ranked_orders(rows, tried, throttles, prefs)
+            alternatives = ranked_orders(rows, tried, throttles, prefs, single)
             return ("이번 창에서 이미 처리한 상품입니다. 다음 부족분을 주문하세요. " + alternatives[0][1] if alternatives
                     else "이번 창에서 이미 처리한 상품입니다. 다음 고객·진열 작업을 진행하세요.")
         row = restock_row(rows, sku)
         if row and type(row.get("target_held")) is int and type(row.get("held_now")) is int and row["target_held"] <= row["held_now"]:
             return "이미 목표 재고를 채웠습니다. 다른 부족 상품을 확인하세요."
         if row and not tried and not throttles and prefs.get(sku, (0, False))[0] >= 2:
-            for other, suggestion in ranked_orders(rows, tried, throttles, prefs):
+            for other, suggestion in ranked_orders(rows, tried, throttles, prefs, single):
                 if prefs.get(other) == (0, True):
                     return ("여러 공급창에서 이 상품의 마진이 부족했습니다. 최근 입고에 성공한 다른 부족 상품의 견적을 먼저 "
                             f"확인하세요. {suggestion} 그 뒤 원래 요청 규격도 다시 견적을 받을 수 있습니다.")
