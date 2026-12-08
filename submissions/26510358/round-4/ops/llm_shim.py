@@ -961,6 +961,36 @@ def expand_edits(out, name, files):
     return json.dumps(body).encode()
 
 
+def rollback_forge(out, name, mv, now=None):
+    """12-08: the harness orders 'roll back to ops/tool_snapshots/<tool>/<ts>' when a forge broke a scenario, but the
+    forge model cannot re-emit a 45 KB logic.py, so the agent looped 40 times on 'did not return the full file' and
+    bought nothing for 2 h. When a short forge targets a tool with a pending regression, install the snapshot files
+    verbatim (logic, test, permission) and log a 'rollback_forge' event. Returns new output bytes or None."""
+    try:
+        sys.path.insert(0, str(ROOT / "ops"))
+        import change_control
+        rows = json.loads((ROOT / "ops/scenario_check.json").read_text(encoding="utf-8"))
+        rows = rows if isinstance(rows, list) else rows.get("results") or rows.get("rows") or []
+        hit = next((r for r in change_control.regressions(rows, now) if r["tool"] == name), None)
+        if not hit:
+            return None
+        snap = ROOT / hit["snapshot"]
+        logic, test = (snap / "logic.py").read_text(encoding="utf-8"), (snap / "test.py").read_text(encoding="utf-8")
+        sys.path.insert(0, str(KIT_DIR))
+        import forge_runner
+        meta = forge_runner.parse_permission((snap / "permission.yml").read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    args = dict(mv.get("args") or {}, name=name, logic=logic, test=test,
+                permission=meta.get("permission") or {}, description=meta.get("description") or "")
+    hermes_loop.log(ROOT, {"kind": "rollback_forge", "name": name, "snapshot": hit["snapshot"], "broke": hit["broke"]})
+    body = json.loads(out)
+    body["choices"][0]["message"]["content"] = json.dumps(
+        {"thought": f"rollback {name} to {hit['snapshot']} (broke {', '.join(hit['broke'])})", "action": "forge_tool",
+         "args": args}, ensure_ascii=False)
+    return json.dumps(body).encode()
+
+
 def guard_forge(out, name, files):
     """A forge that would replace a working tool with much shorter code (a placeholder, or a draft written without the
     full source) is turned into a short sleep, so the kit never swaps a2a_handler for a stub."""
@@ -970,6 +1000,9 @@ def guard_forge(out, name, files):
     logic = str((mv.get("args") or {}).get("logic") or "")
     why = None
     if len(logic) < 0.6 * len(files.get("logic.py", "")):
+        rolled = rollback_forge(out, name, mv)     # 12-08 14:30: S1 rollback looped 2 h (model can't emit 45 KB)
+        if rolled:
+            return rolled
         why = (f"forge of {name} blocked by the harness: new logic.py {len(logic)} chars vs current "
                f"{len(files.get('logic.py', ''))}; the forge model did not return the full file. Retry forge_tool next run.")
     elif name == "pay_guard" and margin_repair_pending():

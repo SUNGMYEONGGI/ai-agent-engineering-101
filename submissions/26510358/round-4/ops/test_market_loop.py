@@ -255,6 +255,26 @@ class MarketLoopTest(unittest.TestCase):
                 stop = json.dumps({"choices": [{"message": {"content": json.dumps(dict(move, args={"mode": "limits", "stop_reason": "x"}))}}]}).encode()
                 self.assertEqual(shim.clamp_limits(stop), stop)
 
+    def test_short_forge_of_a_regressed_tool_installs_the_snapshot(self):
+        # 12-08 12:24-14:24: 40 'did not return the full file' sleeps on an S1 rollback; no buys for 2 h.
+        move = {"thought": "", "action": "forge_tool", "args": {"name": "t", "logic": "x" * 10, "test": "y"}}
+        out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "logs").mkdir()
+            snap = root / "ops/tool_snapshots/t/1208-111418"
+            snap.mkdir(parents=True)
+            (snap / "logic.py").write_text("L" * 1000)
+            (snap / "test.py").write_text("T")
+            (snap / "permission.yml").write_text("description: d\n")
+            (root / "ops/scenario_check.json").write_text("[]")
+            hit = [{"tool": "t", "snapshot": "ops/tool_snapshots/t/1208-111418", "broke": ["C-9:audit"]}]
+            with patch.object(shim, "ROOT", root), patch("change_control.regressions", return_value=hit):
+                args = shim.move_of(shim.guard_forge(out, "t", {"logic.py": "L" * 1000}))["args"]
+                self.assertEqual((args["logic"], args["test"]), ("L" * 1000, "T"))
+            with patch.object(shim, "ROOT", root), patch("change_control.regressions", return_value=[]):
+                self.assertEqual(shim.move_of(shim.guard_forge(out, "t", {"logic.py": "L" * 1000}))["action"], "sleep")
+
     def test_forum_reply_thread_goes_out_as_a_number(self):
         move = {"thought": "", "action": "forum_reply", "args": {"thread": "126502", "text": "안녕하세요"}}
         out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
