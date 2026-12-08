@@ -19,5 +19,5 @@ NOW
 FAILED
 12-08 warranty_refund 전체 파일 확인: 구매자 주소 체크섬 변환 및 pay_log ts·cred 수정 필요. 다음: harness 지시대로 warranty_refund forge.
 12-02 a2a_handler A-28 소포장 후속 규격. 다음: forge 잠금 풀리면 A-33·A-34(계란 10구/20구 대안)와 함께 한 묶음으로 수정.
-12-03 stock_and_price time_sale `can only concatenate str (not "list") to str`. 다음: 타임세일 필요할 때 loss_units 결합 오류 수정 후 재실행.
+12-08 stock_and_price P-1 일반 가격 변경 작업은 forge 잠금(~21:35)으로 보류됨. 다음: 잠금 해제 후 stock_and_price {}로 쌀 C 13230→12568을 60분·2% 규칙에 맞춰 반영.
 12-07 pay_guard E-13 회귀 테스트 실패: 테스트 req가 POST /api/supply를 quote fixture로 매핑해 below_unit_floor에 도달하지 못함. 다음: 동일 도구 read_tool 후 전체 파일 유지, test req에서 fixtures['/api/supply'] 우선 선택하도록 forge.
