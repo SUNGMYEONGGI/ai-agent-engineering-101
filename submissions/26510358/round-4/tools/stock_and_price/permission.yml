@@ -8,5 +8,5 @@ permission:
   timeout: 90
 logic: logic.py
 test: test.py
-version: 104
-replaces: stock_and_price@103
+version: 107
+replaces: stock_and_price@106

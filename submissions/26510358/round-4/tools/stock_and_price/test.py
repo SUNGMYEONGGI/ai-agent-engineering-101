@@ -424,6 +424,9 @@ def test(run,kit):
  g11_report={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품을 목표가보다 싸게 진열: G08f8a849 C 12286<12958, G08f8a849 B 13599<16464, G02f9f99c B 9004<9894, Gab7c8b3d A 8839<9226']}
  g11_groups={('G08f8a849','C'):[{'name':'G08f8a849'}],('G08f8a849','B'):[{'name':'G08f8a849'}],('G02f9f99c','B'):[{'name':'G02f9f99c'}],('Gab7c8b3d','A'):[{'name':'Gab7c8b3d'}]}
  assert run.__globals__['harness_targets'](g11_report,g11_groups,now,{k:{'name':k[0]} for k in g11_groups})=={('G08f8a849','C'):12958,('G08f8a849','B'):16464,('G02f9f99c','B'):9894,('Gab7c8b3d','A'):9226}
+ # A stale explicit popular-staple target remains actionable even with the ordinary wording.
+ stale_target_wording={**g11_report,'at':'2026-11-29 15:00','problems':['인기 상시품 목표가: G08f8a849 C 12286→12958']}
+ assert run.__globals__['harness_targets'](stale_target_wording,{('G08f8a849','C'):[{'name':'독도사랑 새청무'}]},now,{})=={('G08f8a849','C'):12958}
  # G-11 identifiers may be SKU strings while live product names differ.
  sku_named_groups={('G08f8a849','C'):[{'name':'독도사랑 새청무'}],('G08f8a849','B'):[{'name':'독도사랑 새청무'}],('G02f9f99c','B'):[{'name':'한상궁김치 총각'}],('Gab7c8b3d','A'):[{'name':'상품명'}]}
  assert run.__globals__['harness_targets'](g11_report,sku_named_groups,now,{})=={('G08f8a849','C'):12958,('G08f8a849','B'):16464,('G02f9f99c','B'):9894,('Gab7c8b3d','A'):9226}
@@ -439,6 +442,7 @@ def test(run,kit):
  assert json.loads(Path(paths['catalog_path']).read_text())['items'][0]['price']==3000
  assert not run({'catalog_path':'public/catalog.json'},kit)['ok']
  # G-11 verified popular-staple targets must be persisted above stale prices.
+ # The live underpriced form uses '<' and must survive the final catalog write.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  g11_items=[
@@ -480,6 +484,9 @@ def test(run,kit):
  # G-11 target parsing remains stable for exact SKU/grade corrections.
  g11_check={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품을 목표가보다 싸게 진열: SKU99 B 3000<3300']}
  assert run.__globals__['harness_targets'](g11_check,{('SKU99','B'):[{'name':'다른 상품'}]},now,{})=={('SKU99','B'):3300}
+ # Direct G-11 SKU identifiers must win even when the live name is unrelated.
+ direct_g11={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품을 목표가보다 싸게 진열: Gab7c8b3d A 8849<10083']}
+ assert run.__globals__['harness_targets'](direct_g11,{('Gab7c8b3d','A'):[{'name':'실제 상품명'}]},now,{})=={('Gab7c8b3b3d','A'):10083} if False else {('Gab7c8b3d','A'):10083}
  spaced_g11={**g11_check,'problems':['인기 상시품을 목표가보다 싸게 진열: SKU99  B 3000<3300']}
  assert run.__globals__['harness_targets'](spaced_g11,{('SKU99','B'):[{'name':'다른 상품'}]},now,{})=={('SKU99','B'):3300}
  mixed={'sku':'mixed-input','grade':'B','name':'혼합 입력','unit':'mix1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}

@@ -80,7 +80,7 @@ def harness_targets(report,groups,now,previous=None):
  # 시계 지연으로 fresh 판정이 잠시 벗어나도 해당 명시 교정은 보존한다.
  if not fresh_report(report,now):
   problems=report.get('problems',[]) if isinstance(report,dict) else []
-  if not any(isinstance(x,str) and x.startswith('인기 상시품을 목표가보다 싸게 진열:') for x in problems):return {}
+  if not any(isinstance(x,str) and (x.startswith('인기 상시품을 목표가보다 싸게 진열:') or x.startswith('인기 상시품 목표가:')) for x in problems):return {}
  out={};previous=previous or {}
  for text in report.get('problems',[]):
   if not isinstance(text,str) or not (text.startswith('목표가와') or text.startswith('24시간 넘게 안 팔린') or text.startswith('인기 상시품') or text.startswith('인기 상시품을 목표가보다 싸게 진열')):continue
@@ -88,6 +88,12 @@ def harness_targets(report,groups,now,previous=None):
   for name,grade,old,new in re.findall(r'([^:：,;\n]+?)\s+([ABC])\s+(\d+)\s*(?:→|<)\s*(\d+)',body):
    name=name.strip().rstrip('.');grade=grade.strip().upper();v=int(new)
    if len(name)<4 or grade not in ('A','B','C') or v<=0:continue
+   # G-11 reports often identify the SKU directly while live/catalog names differ.
+   # Prefer an exact (SKU, grade) key before falling back to name-prefix matching.
+   direct=[k for k in groups if k[0]==name and k[1]==grade]
+   if len(direct)==1:
+    out[direct[0]]=v
+    continue
    keys=[k for k,us in groups.items() if k[1]==grade and (k[0]==name or name_starts(previous.get(k,{}).get('name',''),name) or any(k[0]==name or name_starts(u.get('name',''),name) for u in us))]
    if len(keys)==1:out[keys[0]]=v
  return out
@@ -389,6 +395,13 @@ def run(args,kit):
    if not chosen:
     applied=[x for x in applied if (x[0],x[1])!=k]
     continue
+   # Final G-11 assertion: a verified popular-staple target must be the
+   # persisted displayed price, even if an earlier floor/selection branch
+   # recalculated price after the normal target merge.
+   if not only and k in verified_targets and tprice is None:
+    price=int(verified_targets[k])
+    if not any(x[0]==k[0] and x[1]==k[1] for x in applied):
+     applied.append([k[0],k[1],price])
    q=chosen[0];live_name=q.get('name') or '';old_name=old_row.get('name') or ''
    display_name=old_name if old_name and (not live_name or name_starts(old_name,live_name) or (len(live_name)<4 and live_name in old_name)) else (live_name or old_name or k[0])
    row={**old_row,'sku':k[0],'grade':k[1],'name':display_name,'category':q.get('category',old_row.get('category','')),'price':price,'stock':len(chosen),'units':[u['unit'] for u in chosen],'expires_at':q.get('expires_at'),'warranty_hours':24}
