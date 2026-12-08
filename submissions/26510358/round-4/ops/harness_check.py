@@ -635,6 +635,9 @@ def order_seqs(orders):
     return {o: cache[o] for o in orders if cache.get(o)}
 
 
+PRICE_SHOPPED = {"Gab7c8b3d"}     # 12-08: eggs (most asked item); buyers took our quote to other shops
+
+
 def price_targets(now, ledger, catalog_items):
     """DYNAMIC PRICING (11-30 10:35, owner): a target price for every item we list (not time sales), written to
     ops/price_targets.json for the agent's stock_and_price mode=dynamic to apply each run. Data, not a tool:
@@ -757,6 +760,13 @@ def price_targets(now, ledger, catalog_items):
             if premium > target and not stale:
                 target, why = premium, (f"인기 상시품 마진: 손님이 실제 낸 값 상위 {round((1 - SELL_Q) * 100)}% 지점"
                                         f"(최대 중간가×{SELL_MAX}), 6시간 안 팔리면 중간가로")
+        if x["sku"] in PRICE_SHOPPED and x.get("grade") in ("A", "B"):
+            # 12-08 10:40 owner: buyers compare egg quotes across shops (김순자 07:02 got our B 8,231 + 300 fee, bought
+            # at 골목상회 6,759 25 min later). Sit at the price stock_and_price accepts on any line: median x 0.97.
+            # The line floor follows our cheapest unit: one egg bought at 8,159 set the floor at 8,749 > median 8,101 and
+            # dropped the line. a2a_handler still refuses each unit under its own floor, so the dear unit just waits.
+            floor = int(_handler_floor(min(costs)) * 1.03)
+            target, why = max(int(med12 * 0.97), floor), "인기 가격비교 품목: 시장 중간가×0.97 (손님이 다른 가게 견적과 비교함)"
         if target < floor:
             if floor > med12 * (1.08 if x["sku"] in upl else 1):      # bought dearer than the market sells it: raising will not sell
                 out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],

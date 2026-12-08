@@ -294,6 +294,10 @@ def _ex(rows, f, k=3):
 # want: word -> grade that must come first if on the shelf; never: words no checkout may name; none: no checkout at all;
 # must: a checkout naming one of these; needs: skip unless the shelf holds a sellable unit naming it.
 REPLAY = [
+    # 12-08 10:40 owner (판매 병목): a buyer naming no grade got C eggs (37 h left) while B was on the shelf, then
+    # bought B eggs elsewhere 13 min later (김현주 23:40 -> 아마-ZONE). B first; C only as the named alternative.
+    {"id": "A-40", "src": "12-07 23:40 김현주", "text": "안녕하세요, 계란 20구 찾고 있어요. 지금 판매 가능한 상품명과 등급, 남은 기한, 가격 알려주시고 조건 괜찮으면 그 계란만 서명 결제서 부탁드려요.",
+     "never_grade": {"계란": "C"}, "needs": "계란", "needs_grade": "B", "why": "등급 안 정한 손님에게 B가 있는데 C 결제서"},
     {"id": "A-7", "src": "12-02 12:32", "text": "안녕하세요. 찌개에 넣을 일반 냉장 두부 한 모를 찾고 있어요. 실제 재고 있으면 등급·기한·가격 알려주세요.",
      "never": ["실큰두부", "연두부", "멸균두부"], "why": "'일반 냉장 두부'에 상온 멸균 실큰두부 결제서"},
     {"id": "A-12", "src": "12-02 12:31 손종우", "text": "아까 5kg 쌀 결제서가 서명이 안 맞는다며 거절됐습니다. 그 상품 재고 있으면 새 결제서 다시 부탁합니다.",
@@ -376,6 +380,9 @@ def replay(now=None, logic=None):
         if c.get("needs") and not any(c["needs"] in str(x.get("name")) for x in shelf):
             out[c["id"]] = ("skip", f"진열에 '{c['needs']}' 없음")
             continue
+        if c.get("needs_grade") and not any(c["needs"] in str(x.get("name")) and x.get("grade") == c["needs_grade"] for x in shelf):
+            out[c["id"]] = ("skip", f"진열에 '{c['needs']}' {c['needs_grade']}등급 없음")
+            continue
         try:
             req, ref, _ = L.parse(c["text"], [], {}, items)
             rows, miss = L.decide(req, ref, {}, items, live, {}, now, False, "", res, c["text"], ts, None) if req or ref else ([], [])
@@ -412,6 +419,8 @@ def replay_checks(now):
         st, why, *evidence = rp.get(c["id"], ("skip", ""))
         # 12-06 23:30: A-33/A-34 are eggs (our most asked item) answered '재고 없음' while 20구 was held: a lost sale
         severity = 2 if c["id"] in {"A-28", "A-31", "F-10", "A-33", "A-34"} else 3  # wrong package or item
+        if c["id"] == "A-40":    # 12-08: B-first for no-grade egg buyers is a lost sale, not a wording issue
+            severity = 1
         blocked_sale = (c["id"] == "B-19" and st == "fail" and evidence
                         and evidence[0].get("payable_selected_units") == 0)
         if blocked_sale:
