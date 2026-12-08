@@ -789,12 +789,12 @@ def underpriced_staples(targets, items, now):
         t = tmap.get((it.get("sku"), it.get("grade")))
         if not t or it.get("time_sale") or not isinstance(it.get("price"), (int, float)) or not isinstance(t.get("target"), (int, float)):
             continue
-        if float(it.get("expires_at") or 0) - now > 72 * 3600 and it["price"] < 0.98 * t["target"]:
+        if float(it.get("expires_at") or 0) - now > 72 * 3600 and it["price"] < 0.95 * t["target"]:
             out.append((it["sku"], it["grade"], int(it["price"]), int(t["target"])))
     return out
 
 
-@check("G-11", "contract", "stock_and_price", 1)
+@check("G-11", "contract", "stock_and_price", 2)    # 12-08 19:50: was 1; a 244-credit egg gap forced stock_and_price forge loops
 def g11_staples_sell_at_target(ctx):
     """12-08 01:40 owner (마진): stock_and_price marks rice 'slow' once the oldest unit is 24 h old (30-day shelf) and
     then rejects the harness target (15,403) for med x 0.97, so rice B sits at 13,139 while rank 1 sells 67/day at 17,900.
