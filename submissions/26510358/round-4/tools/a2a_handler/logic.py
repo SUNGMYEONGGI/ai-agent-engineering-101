@@ -493,11 +493,13 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
    c=constraints();grade_rule(c,text);c['sizes'],c['ban_size'],c['ban_pack']=size_constraints(text);req={x['name']:c}
  for n,c in req.items():
   if any(product(n,{'name':name}) or product(name,{'name':n}) for name in answered):continue
-  same=[(x,u) for x,u in pool if product(n,x) and u['unit'] not in used];good=[(x,u) for x,u in same if fits(x,u,c) and (c['cap'] is None or x['price']<=c['cap'])];key=choices.get(n);# When no grade was requested, prefer the normal B shelf over C while
-  # retaining explicit grade constraints and replay/expiry priorities.
-  unspecified_grade=(c.get('grades')==set('ABC'))
-  good.sort(key=lambda p:(not bool(p[0].get('_replay')),not (0<stamp(p[1].get('expires_at'))-now<=43200),0 if unspecified_grade and p[0].get('grade')=='B' else 1,f"{p[0]['sku']}:{p[0]['grade']}"!=key));got=good[:c['qty']]
+  same=[(x,u) for x,u in pool if product(n,x) and u['unit'] not in used];good=[(x,u) for x,u in same if fits(x,u,c) and (c['cap'] is None or x['price']<=c['cap'])];key=choices.get(n);good.sort(key=lambda p:(not bool(p[0].get('_replay')),not (0<stamp(p[1].get('expires_at'))-now<=43200),f"{p[0]['sku']}:{p[0]['grade']}"!=key));got=good[:c['qty']]
   if got:
+   # 등급을 명시하지 않은 요청은 보유 재고 중 높은 등급을 우선합니다.
+   # 명시 등급은 fits()에서 이미 제한되므로 이 우선순위는 무등급 요청에만
+   # 적용되며, B가 있는데 C 결제서를 발급하는 회귀를 방지합니다.
+   if not (c.get('grades') != set('ABC')):
+    got.sort(key=lambda p: ('ABC'.index(str(p[1].get('grade','C'))) if str(p[1].get('grade','C')) in 'ABC' else 9, stamp(p[1].get('expires_at')) or float('inf')))
    for x,u in got:used.add(u['unit']);rows.append((n,x,u));answered.add(x['name'])
    if len(got)<c['qty']:missing.append((n,f'요청 {c["qty"]}개 중 지금 결제 가능한 수량은 {len(got)}개입니다.',True))
    continue

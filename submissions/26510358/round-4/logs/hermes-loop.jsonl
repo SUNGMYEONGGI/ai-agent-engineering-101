@@ -10455,3 +10455,42 @@
 {"kind": "inject", "open": 9, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796705578, "ts": 1796705825}
 {"kind": "inject", "open": 9, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796705578, "ts": 1796705924}
 {"kind": "inject", "open": 9, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796705578, "ts": 1796705991}
+{"kind": "inject", "open": 9, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796705578, "ts": 1796706054}
+{"kind": "inject", "open": 9, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796705578, "ts": 1796706132}
+{"kind": "inject", "open": 9, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796705578, "ts": 1796706203}
+{"kind": "inject", "open": 9, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796705578, "ts": 1796706275}
+{"kind": "inject", "open": 10, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796706240, "ts": 1796706456}
+{"kind": "inject", "open": 11, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796706240, "ts": 1796706561}
+{"kind": "inject", "open": 10, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796706240, "ts": 1796706697}
+{"kind": "inject", "open": 10, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796706240, "ts": 1796706782}
+{"kind": "inject", "open": 10, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796706240, "ts": 1796706884}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796706869.5436509, "reported": {"m": 120, "i": 4, "c": 3, "s": 1, "today": 9}, "model_view": {"m": 128, "i": 4, "c": 3, "s": 1, "today": 11}, "ts": 1796706998}
+{"kind": "limits_clamp", "from": 9943, "to": 10000, "ts": 1796707018}
+{"kind": "inject", "open": 10, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796706867, "ts": 1796707137}
+{"kind": "inject", "open": 10, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796706867, "ts": 1796707242}
+{"kind": "inject", "open": 10, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796706867, "ts": 1796707388}
+{"kind": "inject", "open": 11, "top": "tccad8d", "warnings": 6, "rank": 15, "rank_observed_at": 1796706867, "ts": 1796707502}
+{"kind": "rollback_forge", "name": "a2a_handler", "snapshot": "ops/tool_snapshots/a2a_handler/1208-111418", "broke": ["C-9:audit"], "ts": 1796707528}
+{"kind": "rollback_forge", "name": "a2a_handler", "snapshot": "ops/tool_snapshots/a2a_handler/1208-111418", "broke": ["C-9:audit"], "ts": 1796707596}
+{"kind": "inject", "open": 10, "top": "ta8293d", "warnings": 6, "rank": 17, "rank_observed_at": 1796707720, "ts": 1796707787}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796707723.8317974, "reported": {"m": 116, "i": 0, "c": 0, "s": 0, "today": 9}, "model_view": {"m": 125, "i": 1, "c": 1, "s": 0, "today": 11}, "ts": 1796707914}
+{"kind": "inject", "open": 10, "top": "ta8293d", "warnings": 6, "rank": 17, "rank_observed_at": 1796707720, "ts": 1796708056}
+{"kind": "inject", "open": 10, "top": "ta8293d", "warnings": 6, "rank": 17, "rank_observed_at": 1796707720, "ts": 1796708168}
+{"kind": "inject", "open": 10, "top": "ta8293d", "warnings": 6, "rank": 17, "rank_observed_at": 1796708166, "ts": 1796708257}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-08 20:26:41 unless a measured severity-1 scenario fails. Continue an executable task.", "ts": 1796708383}
+{"kind": "halt", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-08 20:26:41 unless a measured severity-1 scenario fails. Continue an executable task.", "ts": 1796708383}
+{"kind": "inject", "open": 6, "top": "tf02e65", "warnings": 6, "rank": 15, "rank_observed_at": 1796708358, "ts": 1796708447}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796708437.8949175, "reported": {"m": 117, "i": 2, "c": 2, "s": 2, "today": 11}, "model_view": {"m": 122, "i": 2, "c": 2, "s": 2, "today": 13}, "ts": 1796708556}
+{"kind": "inject", "open": 6, "top": "t3da237", "warnings": 6, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796708857}
+{"kind": "halt", "why": "도매 마감까지 88초입니다. 다음 검증된 부족분을 먼저 주문하세요: 더알찬곡물 국산 현미 2kg  → pay_guard {\"mode\": \"buy\", \"sku\": \"G2b27288a\", \"item\": \"G2b27288a\", \"qty\": 1}", "ts": 1796708984}
+{"kind": "inject", "open": 7, "top": "t7e720b", "warnings": 4, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796709021}
+{"kind": "halt", "why": "도매 주문 시간이 아닙니다. 다음 공식 공급창까지 고객 응대나 진열 작업을 진행하세요.", "ts": 1796709096}
+{"kind": "inject", "open": 6, "top": "t3da237", "warnings": 6, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796709160}
+{"kind": "inject", "open": 6, "top": "t3da237", "warnings": 6, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796709168}
+{"kind": "inject", "open": 6, "top": "t3da237", "warnings": 6, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796709174}
+{"kind": "inject", "open": 6, "top": "t3da237", "warnings": 6, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796709191}
+{"kind": "inject", "open": 6, "top": "t3da237", "warnings": 6, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796709195}
+{"kind": "inject", "open": 6, "top": "t3da237", "warnings": 6, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796709234}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796708666.9545255, "reported": {"m": 115, "i": 5, "c": 4, "s": 3, "today": 12}, "model_view": {"m": 127, "i": 2, "c": 2, "s": 2, "today": 13}, "ts": 1796709290}
+{"kind": "inject", "open": 6, "top": "t3da237", "warnings": 6, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796709479}
+{"kind": "inject", "open": 6, "top": "t3da237", "warnings": 6, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796709507}
