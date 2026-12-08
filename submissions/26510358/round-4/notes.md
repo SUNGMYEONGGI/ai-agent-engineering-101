@@ -10,6 +10,7 @@ LEARNED 12-07 forum_reply의 thread가 문자열('126502')이면 HTTP 400, 숫�
 LEARNED 12-07 card_writer는 300초 안에 다시 부르면 포럼 게시 없이 cooldown.
 LEARNED 12-07 공급 견적은 등급이 섞여, 한 유닛만 비싸도 below_unit_floor로 전체 거절. 다음: 같은 창에서 qty 1로 한 번 더.
 LEARNED 12-06 stock_and_price dynamic 반복은 목표가를 바꾸지 못함(가격 변경 제한). 다음: 같은 dynamic 반복 말고 하네스 목표가 갱신을 기다림.
+LEARNED 12-09 인기15 후보도 restock_verdict 거절 시 반복 매입하지 않음; stock_and_price 후 card_writer로 카탈로그 갱신
 
 NOW
 12-08 00: 공급창 닫힘. stock_and_price dynamic 반복은 변경 없음; 카드·포럼 게시 완료. 다음 공급창에서 검증 shortage 우선 매입.
