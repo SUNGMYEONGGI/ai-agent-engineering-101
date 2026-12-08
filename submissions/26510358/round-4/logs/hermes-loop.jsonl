@@ -10732,3 +10732,32 @@
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796734273.515352, "reported": {"m": 126, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 125, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796734563}
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796734273.515352, "reported": {"m": 125, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 125, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796734653}
 {"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796734269, "ts": 1796734766}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796734885, "ts": 1796734956}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796734887.880896, "reported": {"m": 121, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 128, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796735293}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796734885, "ts": 1796735359}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796734885, "ts": 1796735442}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796735499, "ts": 1796735582}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796735499, "ts": 1796735700}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796735499, "ts": 1796735723}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796735499, "ts": 1796735732}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796735499, "ts": 1796735846}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796735499, "ts": 1796735932}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796735499, "ts": 1796736095}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796736154, "ts": 1796736250}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796736154, "ts": 1796736387}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796736157.0082324, "reported": {"m": 125, "i": 0, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 134, "i": 0, "c": 0, "s": 0, "today": 19}, "ts": 1796736474}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796736157.0082324, "reported": {"m": 125, "i": 0, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 134, "i": 0, "c": 0, "s": 0, "today": 19}, "ts": 1796736490}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796736154, "ts": 1796736758}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 18, "rank_observed_at": 1796736773, "ts": 1796736873}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 18, "rank_observed_at": 1796736773, "ts": 1796736974}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 18, "rank_observed_at": 1796736773, "ts": 1796737083}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 18, "rank_observed_at": 1796736773, "ts": 1796737196}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796736775.6354945, "reported": {"m": 132, "i": 0, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 130, "i": 0, "c": 0, "s": 0, "today": 19}, "ts": 1796737352}
+{"kind": "block", "action": "read_tool", "name": "a2a_handler", "why": "Blocked read_tool: you read this 29 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task.", "ts": 1796737404}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 7, "rank": 18, "rank_observed_at": 1796737387, "ts": 1796737471}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 7, "rank": 18, "rank_observed_at": 1796737387, "ts": 1796737614}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 18, "rank_observed_at": 1796737387, "ts": 1796737720}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796737391.0341735, "reported": {"m": 136, "i": 0, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 141, "i": 0, "c": 0, "s": 0, "today": 19}, "ts": 1796737805}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796737391.0341735, "reported": {"m": 132, "i": 0, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 141, "i": 0, "c": 0, "s": 0, "today": 19}, "ts": 1796737955}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 18, "rank_observed_at": 1796738034, "ts": 1796738168}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796738034, "ts": 1796738416}
