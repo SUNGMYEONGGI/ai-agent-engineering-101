@@ -10494,3 +10494,32 @@
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796708666.9545255, "reported": {"m": 115, "i": 5, "c": 4, "s": 3, "today": 12}, "model_view": {"m": 127, "i": 2, "c": 2, "s": 2, "today": 13}, "ts": 1796709290}
 {"kind": "inject", "open": 6, "top": "t3da237", "warnings": 6, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796709479}
 {"kind": "inject", "open": 6, "top": "t3da237", "warnings": 6, "rank": 15, "rank_observed_at": 1796708664, "ts": 1796709507}
+{"kind": "inject", "open": 6, "top": "t3da237", "warnings": 4, "ts": 1796709674}
+{"kind": "inject", "open": 6, "top": "t7e720b", "warnings": 4, "rank": 15, "rank_observed_at": 1796709917, "ts": 1796710084}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796709919.5988266, "reported": {"m": 105, "i": 5, "c": 4, "s": 3, "today": 12}, "model_view": {"m": 118, "i": 5, "c": 5, "s": 3, "today": 14}, "ts": 1796710213}
+{"kind": "block", "action": "forge_tool", "name": "pay_guard", "why": "Blocked forge_tool pay_guard (change control): limit 2 attempts per 6 h. Next slot 12-08 21:05:00 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: 상위 3곳처럼 손님이 찾는 물", "ts": 1796710387}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796709919.5988266, "reported": {"m": 104, "i": 5, "c": 4, "s": 3, "today": 12}, "model_view": {"m": 118, "i": 5, "c": 5, "s": 3, "today": 14}, "ts": 1796710417}
+{"kind": "inject", "open": 6, "top": "tcbf9d3", "warnings": 6, "rank": 15, "rank_observed_at": 1796710515, "ts": 1796710602}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796710630.8455765, "reported": {"m": 99, "i": 6, "c": 5, "s": 3, "today": 12}, "model_view": {"m": 112, "i": 5, "c": 5, "s": 3, "today": 14}, "ts": 1796710803}
+{"kind": "inject", "open": 6, "top": "tcbf9d3", "warnings": 6, "rank": 15, "rank_observed_at": 1796710626, "ts": 1796711060}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796711255.630604, "reported": {"m": 107, "i": 7, "c": 5, "s": 3, "today": 12}, "model_view": {"m": 111, "i": 7, "c": 6, "s": 3, "today": 14}, "ts": 1796711330}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-08 20:26:41 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S1 stock_and_", "ts": 1796711347}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-08 20:26:41 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S1 stock_and_", "ts": 1796711392}
+{"kind": "inject", "open": 5, "top": "tcbf9d3", "warnings": 6, "rank": 15, "rank_observed_at": 1796711253, "ts": 1796711468}
+{"kind": "inject", "open": 5, "top": "tcbf9d3", "warnings": 6, "rank": 15, "rank_observed_at": 1796711253, "ts": 1796711579}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796711255.630604, "reported": {"m": 102, "i": 6, "c": 4, "s": 1, "today": 12}, "model_view": {"m": 111, "i": 7, "c": 6, "s": 3, "today": 14}, "ts": 1796711768}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796711255.630604, "reported": {"m": 102, "i": 6, "c": 4, "s": 1, "today": 12}, "model_view": {"m": 111, "i": 7, "c": 6, "s": 3, "today": 14}, "ts": 1796711777}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796711255.630604, "reported": {"m": 102, "i": 6, "c": 4, "s": 1, "today": 12}, "model_view": {"m": 111, "i": 7, "c": 6, "s": 3, "today": 14}, "ts": 1796711783}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796711255.630604, "reported": {"m": 102, "i": 6, "c": 4, "s": 1, "today": 12}, "model_view": {"m": 111, "i": 7, "c": 6, "s": 3, "today": 14}, "ts": 1796711789}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796711255.630604, "reported": {"m": 102, "i": 6, "c": 4, "s": 1, "today": 12}, "model_view": {"m": 111, "i": 7, "c": 6, "s": 3, "today": 14}, "ts": 1796711796}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796711255.630604, "reported": {"m": 102, "i": 6, "c": 4, "s": 1, "today": 12}, "model_view": {"m": 111, "i": 7, "c": 6, "s": 3, "today": 14}, "ts": 1796711803}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796711255.630604, "reported": {"m": 102, "i": 6, "c": 4, "s": 1, "today": 12}, "model_view": {"m": 111, "i": 7, "c": 6, "s": 3, "today": 14}, "ts": 1796711808}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-08 20:26:41 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S1 stock_and_", "ts": 1796711852}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-08 20:26:41 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S1 stock_and_", "ts": 1796711882}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 6, "rank": 16, "rank_observed_at": 1796711878, "ts": 1796711967}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 6, "rank": 16, "rank_observed_at": 1796711878, "ts": 1796712148}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 6, "rank": 16, "rank_observed_at": 1796711878, "ts": 1796712258}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796711880.0695028, "reported": {"m": 106, "i": 4, "c": 2, "s": 0, "today": 12}, "model_view": {"m": 105, "i": 6, "c": 5, "s": 2, "today": 14}, "ts": 1796712409}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796712538.4368799, "reported": {"m": 108, "i": 3, "c": 2, "s": 0, "today": 12}, "model_view": {"m": 113, "i": 3, "c": 3, "s": 0, "today": 14}, "ts": 1796712651}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 6, "rank": 16, "rank_observed_at": 1796712534, "ts": 1796712827}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 6, "rank": 16, "rank_observed_at": 1796712534, "ts": 1796713028}

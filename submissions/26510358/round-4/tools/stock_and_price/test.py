@@ -518,5 +518,19 @@ def test(run,kit):
  assert result['ok'],result
  forced_written=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
  assert forced_written['price']==6000 and forced_written['units']==['fg1'] and forced_written['stock']==1,result
+ # Final write barrier keeps a verified G-11 target after normal pricing logic.
+ forced_written['price_changed_at']=now
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[forced_written]}))
+ result=run({**paths,'now':now,'inventory':[forced2],'harness_fixture':g11_force,'ledger_fixture':[],'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ final=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
+ assert final['price']==6000 and final['units']==['fg1'],final
+ # G-11 slow/overstock cuts apply only when remaining shelf life is 72 hours or less.
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
+ long_life={'sku':'long-life','grade':'B','name':'장기 보관 상품','unit':'ll1','cost':3000,'supplied_at':now-90000,'expires_at':now+73*3600}
+ long_event=[{'kind':'settle','ts':now-10,'data':{'sku':'long-life','grade':'B','amount':3000,'shop':kit.name}}]
+ result=run({**paths,'now':now,'inventory':[long_life],'ledger_fixture':long_event,'limits_fixture':[2000,2000]},kit)
+ assert result['ok'],result
+ long_row=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
+ assert long_row['price']>=3000,long_row
