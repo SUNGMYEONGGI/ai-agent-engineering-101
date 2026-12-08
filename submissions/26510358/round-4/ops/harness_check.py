@@ -987,6 +987,8 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         hours_left = None
     by_sku = Counter(d.get("sku") for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 86400
                      for d in [e.get("data") or {}] if d.get("sku"))
+    our24 = Counter(d.get("sku") for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 86400
+                    for d in [e.get("data") or {}] if d.get("shop") == SHOP_URL and d.get("sku"))
     ledger_name = {}
     for e in ledger:
         d = e.get("data") or {}
@@ -1067,6 +1069,11 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             goal = 0 if hours_left <= 12 else min(goal, 2)
         if sku not in ours:      # 12-04: a best seller we have not sold yet starts at one unit
             goal = min(goal, 1)
+        if SELL_THROUGH_CAP and goal:
+            # 12-08 14:40 owner ("순위를 높여라"): the 12-07 floors (4/6) bought 30 lots (309,248) in 24 h against 15
+            # sales (104,503); 51 units sat on the shelf, 가자미 9 with 7 dead C, rice 8 vs 1 target. Credits are the rank,
+            # stock scores 0, so a floor holds at most twice what WE sold of it in 24 h (min 2).
+            goal = min(goal, max(2, 2 * our24[sku]))
         if sku in fskus:
             missed_row = next(r for r in front if r["sku"] == sku)
             missed_row.update(staple=True, market_settles_24h=n, target_held=goal, ask_demand=min(goal, 3))
@@ -1102,6 +1109,25 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                       "ask_demand": min(goal, 3), "median_b": d["median_b"], "our_sold_24h": d["ours_24h"],
                       "forum_unmet_6h": d["forum_unmet_6h"], "demand": d["why"],
                       "verdict": f"수요 예측 매입 → 목표 보유 {goal}개 (보유 {h}개){' · 새 품목 1개 시험' if new else ''}: {d['why']}"})
+    # 12-08 14:40 owner ("품목을 늘려라"): 17 lines vs the leaders' 32, but the top-15 SKUs we lack (취나물, 둥굴레차,
+    # 두부, 시금치) lose 250-620 per unit at our cost. Widen with what pays instead: a SKU the demand model prices at
+    # WIDE_MIN_NET+ per unit, that the market sold WIDE_MIN_MARKET+ times in 24 h, lets expire <= WIDE_MAX_EXP of that,
+    # and keeps WIDE_MIN_LIFE_H+ on the shelf: one trial unit each, at most WIDE_N new lines at a time.
+    life = shelf_life_h()
+    wide = 0
+    for sku, d in sorted(dem.items(), key=lambda kv: -kv[1]["net_margin"]):
+        if wide >= WIDE_N or (hours_left is not None and hours_left <= 36):
+            break
+        if (sku in fskus or sku in ours or mine.get(sku, 0) or d["net_margin"] < WIDE_MIN_NET
+                or by_sku[sku] < WIDE_MIN_MARKET or gone24[sku] > WIDE_MAX_EXP * by_sku[sku]
+                or (life[sku] < WIDE_MIN_LIFE_H if sku in life else gone24[sku] > 0.10 * by_sku[sku])):
+            continue
+        fskus.add(sku)
+        wide += 1
+        front.append({"item": sku, "sku": sku, "name": d["name"], "held_now": 0, "target_held": 1, "ask_demand": 1,
+                      "median_b": d["median_b"], "widen": True,
+                      "verdict": f"품목 확장 시험 1개: 개당 예상 이윤 {int(d['net_margin']):,}, 시장 24h {by_sku[sku]}건 판매, "
+                                 f"폐기 {gone24[sku]}건" + (f", 진열 기한 {int(life[sku])}시간" if sku in life else "")})
     # 12-04 10:30 owner (copy the leaders' repeat buying: ddolcom 50 %, lee-sungsoo 41 %, us 0): what our returning
     # buyers bought before stays on the shelf, 1 unit each, so a regular who comes back finds it. Price evidence and
     # margin stay pay_guard's checks (attach_grade_prices marks a SKU without settlements '매입 중지').
@@ -1238,6 +1264,23 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         if margin <= 0:
             row.update(target_held=held_now, ask_demand=0, verdict=f"매입 중지: 부족분 {qty}개 주문 예상 순이익 {margin}크레딧")
     return sorted(rows, key=lambda r: r.get("price_pending", False))
+
+
+SELL_THROUGH_CAP = True   # 12-08 14:40 owner: staple floor <= 2 x our 24 h sales of the SKU (min 2); False = 12-07 floors
+WIDE_N, WIDE_MIN_NET, WIDE_MIN_MARKET, WIDE_MAX_EXP, WIDE_MIN_LIFE_H = 5, 600, 9, 0.15, 48   # 12-08 width trials; WIDE_N=0 off
+
+
+def shelf_life_h():
+    """Median hours from supply to expiry per SKU, from the market-wide unit cache (ops/shelf_units.json)."""
+    try:
+        units = json.loads((R / "ops" / "shelf_units.json").read_text(encoding="utf-8")).get("units") or {}
+    except (OSError, ValueError):
+        return {}
+    spans = defaultdict(list)
+    for u in units.values():
+        if isinstance(u, dict) and u.get("expires_at") and u.get("supplied_at"):
+            spans[u.get("sku")].append((u["expires_at"] - u["supplied_at"]) / 3600)
+    return {k: statistics.median(v) for k, v in spans.items()}
 
 
 MIN_HOLD_50 = 4       # 12-06 owner: shelf floor for a profitable best seller (market 50+/24h); 12-07 16:40 2 -> 4
