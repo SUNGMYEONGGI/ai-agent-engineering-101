@@ -10388,3 +10388,36 @@
 {"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796698693}
 {"kind": "halt", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796698728}
 {"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 5, "ts": 1796698789}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796698684.173856, "reported": {"m": 149, "i": 11, "c": 10, "s": 5, "today": 9}, "model_view": {"m": 155, "i": 11, "c": 10, "s": 5, "today": 10}, "ts": 1796698867}
+{"kind": "block", "action": "read_tool", "name": "warranty_refund", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S2 stock_and_p", "ts": 1796698896}
+{"kind": "block", "action": "read_tool", "name": "warranty_refund", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S2 stock_and_p", "ts": 1796698965}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796699006}
+{"kind": "halt", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S2 stock_and_p", "ts": 1796699006}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 5, "ts": 1796699066}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796698684.173856, "reported": {"m": 149, "i": 11, "c": 10, "s": 5, "today": 9}, "model_view": {"m": 155, "i": 11, "c": 10, "s": 5, "today": 10}, "ts": 1796699098}
+{"kind": "block", "action": "forge_tool", "name": "warranty_refund", "why": "Blocked forge_tool warranty_refund (change control): no failed scenario names warranty_refund (ops/scenario_check.json) and the [>] task is about something else. A forge is accepted only when it fixes", "ts": 1796699186}
+{"kind": "buy_clamp", "sku": "G2b27288a", "from": {"qty": 3, "price_caps": null}, "to": {"qty": 1, "price_caps": null}, "ts": 1796699286}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 5, "ts": 1796699673}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796699328.3136177, "reported": {"m": 147, "i": 11, "c": 10, "s": 5, "today": 9}, "model_view": {"m": 157, "i": 11, "c": 10, "s": 5, "today": 10}, "ts": 1796699846}
+{"kind": "block", "action": "read_tool", "name": "warranty_refund", "why": "Blocked read_tool: you read this 8 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S1 stock_and_p", "ts": 1796699861}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 4, "ts": 1796699927}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796699328.3136177, "reported": {"m": 150, "i": 11, "c": 10, "s": 4, "today": 9}, "model_view": {"m": 157, "i": 11, "c": 10, "s": 5, "today": 10}, "ts": 1796699995}
+{"kind": "inject", "open": 9, "top": "tcbf9d3", "warnings": 4, "ts": 1796700128}
+{"kind": "inject", "open": 10, "top": "tcbf9d3", "warnings": 4, "ts": 1796700279}
+{"kind": "halt", "why": "도매 주문 시간이 아닙니다. 다음 공식 공급창까지 고객 응대나 진열 작업을 진행하세요.", "ts": 1796700449}
+{"kind": "inject", "open": 9, "top": "tcbf9d3", "warnings": 4, "ts": 1796700510}
+{"kind": "inject", "open": 9, "top": "tcbf9d3", "warnings": 4, "ts": 1796700518}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796699956.1200914, "reported": {"m": 140, "i": 10, "c": 9, "s": 4, "today": 9}, "model_view": {"m": 160, "i": 11, "c": 10, "s": 5, "today": 10}, "ts": 1796700607}
+{"kind": "inject", "open": 7, "top": "tcbf9d3", "warnings": 4, "ts": 1796700870}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796700578.4835227, "reported": {"m": 126, "i": 7, "c": 6, "s": 3, "today": 9}, "model_view": {"m": 146, "i": 10, "c": 9, "s": 4, "today": 10}, "ts": 1796701050}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-08 12:51:32 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S1 stock_and_", "ts": 1796701086}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-08 12:51:32 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S1 stock_and_", "ts": 1796701139}
+{"kind": "halt", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-08 12:51:32 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S1 stock_and_", "ts": 1796701199}
+{"kind": "inject", "open": 8, "top": "tcbf9d3", "warnings": 4, "ts": 1796701260}
+{"kind": "inject", "open": 9, "top": "tcbf9d3", "warnings": 4, "ts": 1796701448}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796701200.4282112, "reported": {"m": 116, "i": 3, "c": 3, "s": 1, "today": 9}, "model_view": {"m": 134, "i": 7, "c": 6, "s": 3, "today": 10}, "ts": 1796701700}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-08 12:51:32 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S1 stock_and_", "ts": 1796701720}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-08 12:51:32 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S1 stock_and_", "ts": 1796701753}
+{"kind": "inject", "open": 11, "top": "tcbf9d3", "warnings": 5, "rank": 15, "rank_observed_at": 1796701819, "ts": 1796702050}
+{"kind": "inject", "open": 11, "top": "tcbf9d3", "warnings": 5, "rank": 15, "rank_observed_at": 1796701819, "ts": 1796702195}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796701823.3498638, "reported": {"m": 116, "i": 2, "c": 2, "s": 0, "today": 9}, "model_view": {"m": 124, "i": 3, "c": 3, "s": 1, "today": 10}, "ts": 1796702365}

@@ -508,5 +508,15 @@ def test(run,kit):
  scalar={'sku':'scalar','grade':'B','name':'단일 상품','unit':'scalar1','cost':1000,'supplied_at':now-100,'expires_at':now+90000}
  result=run({**paths,'now':now,'inventory':[scalar],'ledger_fixture':[{'kind':'settle','ts':now-10,'data':{'sku':'scalar','grade':'B','amount':3000,'shop':kit.name}}],'loss_units':'scalar1','featured':{'sku':'scalar','grade':'B'},'limits_fixture':[0,0]},kit)
  assert result['ok'],result
+ # A verified G-11 target remains actionable even when its target is below the unit floor.
+ for p in paths.values():
+  if Path(p).exists():Path(p).unlink()
+ forced2={'sku':'forced-g11','grade':'B','name':'강제 G11 상품','unit':'fg1','cost':10000,'supplied_at':now-100,'expires_at':now+90000}
+ Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'forced-g11','grade':'B','name':'강제 G11 상품','price':5000,'units':['fg1'],'stock':1}]}))
+ g11_force={'at':'2026-11-29 16:53','replies':{'clock_skew_s':155},'problems':['인기 상시품을 목표가보다 싸게 진열: forced-g11 B 5000<6000']}
+ result=run({**paths,'now':now,'inventory':[forced2],'harness_fixture':g11_force,'ledger_fixture':[],'limits_fixture':[0,0]},kit)
+ assert result['ok'],result
+ forced_written=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
+ assert forced_written['price']==6000 and forced_written['units']==['fg1'] and forced_written['stock']==1,result
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
