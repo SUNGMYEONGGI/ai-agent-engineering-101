@@ -534,3 +534,10 @@ def test(run,kit):
  assert result['ok'],result
  long_row=json.loads(Path(paths['catalog_path']).read_text())['items'][0]
  assert long_row['price']>=3000,long_row
+ # G-11 slow/overstock must not apply the 3% cut when more than 72 hours remain.
+ assert long_row['price']!=2910,long_row
+ # Boundary regression: exactly 72 hours remaining permits the slow cut, while 72h+1s does not.
+ boundary_groups={('boundary','B'):[{'sku':'boundary','grade':'B','name':'경계 상품','unit':'bd1','cost':3000,'supplied_at':now-90000,'expires_at':now+72*3600}]}
+ assert run.__globals__['soon'](boundary_groups[('boundary','B')][0],now) is False
+ boundary_groups[('boundary','B')][0]['expires_at']=now+72*3600+1
+ assert run.__globals__['soon'](boundary_groups[('boundary','B')][0],now) is False

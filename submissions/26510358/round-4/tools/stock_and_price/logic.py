@@ -80,7 +80,7 @@ def harness_targets(report,groups,now,previous=None):
  # 시계 지연으로 fresh 판정이 잠시 벗어나도 해당 명시 교정은 보존한다.
  if not fresh_report(report,now):
   problems=report.get('problems',[]) if isinstance(report,dict) else []
-  if not any(isinstance(x,str) and (x.startswith('인기 상시품을 목표가보다 싸게 진열:') or x.startswith('인기 상시품 목표가:')) for x in problems):return {}
+  if not any(isinstance(x,str) and (x.startswith('인기 상시품을 목표가보다 싸게 진열:') or x.startswith('인기 상시품 목표가:') or x.startswith('목표가와 2% 넘게 다른 상품:')) for x in problems):return {}
  out={};previous=previous or {}
  for text in report.get('problems',[]):
   if not isinstance(text,str) or not (text.startswith('목표가와') or text.startswith('24시간 넘게 안 팔린') or text.startswith('인기 상시품') or text.startswith('인기 상시품을 목표가보다 싸게 진열')):continue
@@ -297,7 +297,7 @@ def run(args,kit):
       out.append({**old_row,'units':[u['unit'] for u in live],'stock':len(live),'expires_at':live[0].get('expires_at'),'warranty_hours':24})
      continue
    if not us:continue
-   first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);slow=((k[0] in reported_overstock or age>=86400 or sum(len(groups.get((k[0],g),[])) for g in ('A','B','C'))>2*sum(len(our[(k[0],g)]) for g in ('A','B','C'))) and 0<float(first.get('expires_at') or 0)-now<=72*3600);eligible=(age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med) or k in verified_targets)
+   first=us[0];low=floor(first);med=statistics.median(sales[k]) if sales[k] else None;b=sales[k[0],'B'];age=now-float(first.get('supplied_at') or now);remaining=float(first.get('expires_at') or 0)-now;overstock_signal=(k[0] in reported_overstock or age>=86400 or sum(len(groups.get((k[0],g),[])) for g in ('A','B','C'))>2*sum(len(our[(k[0],g)]) for g in ('A','B','C')));slow=bool(overstock_signal and remaining>0 and remaining<=72*3600);eligible=(age>=86400 or (age>=21600 and now-max(our[k],default=0)>=21600 and med and int(old_row.get('price',0))>med) or k in verified_targets)
    desired=math.floor(med*(.97 if slow else 1.0)) if med else (math.floor(.8*statistics.median(b)) if k[1]=='C' and b else math.floor(.85*int(first.get('list_price') or low)))
    # Fresh ordinary stock must remain at or above the observed grade median;
    # only the verified slow/overstock path may use the 3% loss cut.
