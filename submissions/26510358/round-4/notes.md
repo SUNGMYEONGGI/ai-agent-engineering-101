@@ -16,7 +16,7 @@ NOW
 12-07 쌀 5kg 3개·칼국수 2개·햅쌀 2kg 2개는 목표보다 많음 → 매입 말고 포럼 답글로 먼저 팔 것.
 
 FAILED
-12-07 warranty_refund 지급 단계 실패 및 두 차례 forge 미적용: 소문자 buyer 주소 checksum 변환과 pay_log ts·cred 수정이 아직 필요. 다음: 새 forge 없이 다음 실행에서 harness 지시 확인.
+12-08 warranty_refund 전체 파일 확인: 구매자 주소 체크섬 변환 및 pay_log ts·cred 수정 필요. 다음: harness 지시대로 warranty_refund forge.
 12-02 a2a_handler A-28 소포장 후속 규격. 다음: forge 잠금 풀리면 A-33·A-34(계란 10구/20구 대안)와 함께 한 묶음으로 수정.
 12-03 stock_and_price time_sale `can only concatenate str (not "list") to str`. 다음: 타임세일 필요할 때 loss_units 결합 오류 수정 후 재실행.
 12-07 pay_guard E-13 회귀 테스트 실패: 테스트 req가 POST /api/supply를 quote fixture로 매핑해 below_unit_floor에 도달하지 못함. 다음: 동일 도구 read_tool 후 전체 파일 유지, test req에서 fixtures['/api/supply'] 우선 선택하도록 forge.

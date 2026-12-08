@@ -383,3 +383,10 @@ def test(run,k):
  # A-33 regression: colloquial alternative wording must still select one stocked 20구 package.
  alt_pack_colloquial=call('계란 10개나 20개짜리로 부탁해요.',['G001'])
  assert len(alt_pack_colloquial['data']['checkouts'])==1 and alt_pack_colloquial['data']['checkouts'][0]['sku']=='G001',alt_pack_colloquial
+ # A-40 regression: when the customer does not specify a grade, B must be
+ # selected before an otherwise matching C unit.
+ a40items=[{'sku':'GA40B','name':'한계란 난각번호 1번 계란 20구','grade':'B','price':7340,'floor_price':6800,'units':['u-a40-b']},{'sku':'GA40C','name':'한계란 난각번호 1번 계란 20구','grade':'C','price':6120,'floor_price':5600,'units':['u-a40-c']}]
+ a40units=[{'unit':'u-a40-b','sku':'GA40B','name':a40items[0]['name'],'grade':'B','kind':'food','expires_at':now+10000,'cert':{'cert':{'unit':'u-a40-b'},'sig':'fixture'}},{'unit':'u-a40-c','sku':'GA40C','name':a40items[1]['name'],'grade':'C','kind':'food','expires_at':now+10000,'cert':{'cert':{'unit':'u-a40-c'},'sig':'fixture'}}]
+ a40cat=root/'a40cat.json';a40cat.write_text(json.dumps({'items':a40items},ensure_ascii=False))
+ a40=call('계란 20구 결제서 부탁드립니다.',['GA40B'],catalog_path=str(a40cat),fresh_inventory_fixture={'units':a40units})
+ assert a40['data']['checkouts'][0]['grade']=='B',a40
