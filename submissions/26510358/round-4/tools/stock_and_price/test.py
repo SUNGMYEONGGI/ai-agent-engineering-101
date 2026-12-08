@@ -471,6 +471,9 @@ def test(run,kit):
  for p in paths.values():
   if Path(p).exists():Path(p).unlink()
  # A normal slow-path repricing cannot change again within 60 minutes.
+ # Mixed-grade SKU accounting remains a boolean slow/overstock decision.
+ mixed_groups={('mix','B'):[{'sku':'mix','grade':'B','unit':'mb','cost':1000,'supplied_at':now-90000,'expires_at':now+90000}]}
+ assert isinstance(run.__globals__['harness_overstock']({},mixed_groups,now),set)
  stable_recent={'sku':'stable-recent','grade':'B','name':'최근 변경 상품','unit':'sr1','cost':1000,'supplied_at':now-90000,'expires_at':now+90000}
  Path(paths['catalog_path']).write_text(json.dumps({'items':[{'sku':'stable-recent','grade':'B','name':'최근 변경 상품','price':3000,'units':['sr1'],'stock':1,'price_changed_at':now-100}]}))
  recent_event=[{'kind':'settle','ts':now-10,'data':{'sku':'stable-recent','grade':'B','amount':3200,'shop':kit.name}}]
