@@ -757,6 +757,9 @@ def price_targets(now, ledger, catalog_items):
             ranked = sorted(amounts)
             premium = min(ranked[int(SELL_Q * (len(ranked) - 1))], int(med12 * SELL_MAX))
             stale = bool(age) and min(age) >= 21600 and not ours6.get(x["sku"])
+            # 12-08 14:55 owner: rice B sat at 17,556 (median 15,675 x 1.12) with 6 units on the shelf while we sold 1-2 a
+            # day. The premium is for a line that is nearly out; with more than 2x our 24 h sales held, sell at the median.
+            stale = stale or len(x.get("units") or []) > max(2, 2 * ours24.get(x["sku"], 0))
             if premium > target and not stale:
                 target, why = premium, (f"인기 상시품 마진: 손님이 실제 낸 값 상위 {round((1 - SELL_Q) * 100)}% 지점"
                                         f"(최대 중간가×{SELL_MAX}), 6시간 안 팔리면 중간가로")
@@ -1820,8 +1823,11 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         except OSError:
             return ""
     wl, wp, wt = _rd("logic.py"), _rd("permission.yml"), _rd("test.py")
-    has_refund = bool((R / "tools/warranty_refund/forge.json").exists() and "kit.pay(" in wl and "not_implemented" not in wl
-                      and re.search(r"wallet:\s*\[[^\]]*pay", wp) and "shop" in wp and "# refund-pays" in wt)
+    # 12-08 14:50: the forged tool calls k.pay(...) (kit argument named k) and its test asserts tx_hash; the literal
+    # "kit.pay(" / "# refund-pays" check missed it, so a false owner-priority line sat first in problems for days.
+    has_refund = bool((R / "tools/warranty_refund/forge.json").exists() and re.search(r"\b\w+\.pay\(", wl)
+                      and "not_implemented" not in wl and re.search(r"wallet:\s*\[[^\]]*pay", wp) and "shop" in wp
+                      and ("# refund-pays" in wt or "tx_hash" in wt))
     wg["catalog_under_24h"] = len(cat_zero)
     wg["pay_guard_refund"] = has_refund
     if cat_zero or not has_refund:
