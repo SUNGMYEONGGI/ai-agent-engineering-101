@@ -1004,7 +1004,9 @@ def guard_forge(out, name, files):
         if rolled:
             return rolled
         why = (f"forge of {name} blocked by the harness: new logic.py {len(logic)} chars vs current "
-               f"{len(files.get('logic.py', ''))}; the forge model did not return the full file. Retry forge_tool next run.")
+               f"{len(files.get('logic.py', ''))}; the forge model did not return the full file. Do not resend a short logic: "
+               f"forge_tool {{name: {name}, edits: {{\"logic.py\": [{{\"old\": <exact current text>, \"new\": <replacement>}}], "
+               f"\"test.py\": [...]}}}} changes only those lines (12-08: 40 short drafts in a row).")
     elif name == "pay_guard" and margin_repair_pending():
         try:
             if str(KIT_DIR) not in sys.path:

@@ -419,8 +419,8 @@ def replay_checks(now):
         st, why, *evidence = rp.get(c["id"], ("skip", ""))
         # 12-06 23:30: A-33/A-34 are eggs (our most asked item) answered '재고 없음' while 20구 was held: a lost sale
         severity = 2 if c["id"] in {"A-28", "A-31", "F-10", "A-33", "A-34"} else 3  # wrong package or item
-        if c["id"] == "A-40":    # 12-08: B-first for no-grade egg buyers is a lost sale, not a wording issue
-            severity = 1
+        if c["id"] == "A-40":    # 12-08 14:45: was 1 (forced forge); the agent then looped 30 min on short drafts for a
+            severity = 2         # 579-credit grade gap (C 7,320 vs B 7,899) -- a margin issue, not a lost sale
         blocked_sale = (c["id"] == "B-19" and st == "fail" and evidence
                         and evidence[0].get("payable_selected_units") == 0)
         if blocked_sale:
