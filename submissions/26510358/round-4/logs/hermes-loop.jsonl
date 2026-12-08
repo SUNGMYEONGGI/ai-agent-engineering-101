@@ -10761,3 +10761,27 @@
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796737391.0341735, "reported": {"m": 132, "i": 0, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 141, "i": 0, "c": 0, "s": 0, "today": 19}, "ts": 1796737955}
 {"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 18, "rank_observed_at": 1796738034, "ts": 1796738168}
 {"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796738034, "ts": 1796738416}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796738034, "ts": 1796738541}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796738034, "ts": 1796738643}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796738642, "ts": 1796738744}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796738644.509522, "reported": {"m": 131, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 144, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796738875}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796738642, "ts": 1796738961}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796738642, "ts": 1796739068}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796738642, "ts": 1796739188}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796739251, "ts": 1796739300}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796739251, "ts": 1796739358}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796739251, "ts": 1796739468}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796739253.745515, "reported": {"m": 130, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 143, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796739555}
+{"kind": "halt", "why": "도매 주문 시간이 아닙니다. 다음 공식 공급창까지 고객 응대나 진열 작업을 진행하세요.", "ts": 1796739704}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796739251, "ts": 1796739764}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796739251, "ts": 1796739898}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796739907.506211, "reported": {"m": 134, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 137, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796740022}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 6, "rank": 17, "rank_observed_at": 1796739905, "ts": 1796740513}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796740514, "ts": 1796740600}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 6, "rank": 18, "rank_observed_at": 1796740514, "ts": 1796740670}
+{"kind": "inject", "open": 6, "top": "t44facc", "warnings": 6, "rank": 18, "rank_observed_at": 1796740514, "ts": 1796741018}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796741125.378571, "reported": {"m": 137, "i": 4, "c": 2, "s": 1, "today": 15}, "model_view": {"m": 146, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796741351}
+{"kind": "inject", "open": 5, "top": "t44facc", "warnings": 6, "rank": 18, "rank_observed_at": 1796741123, "ts": 1796741486}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796741125.378571, "reported": {"m": 138, "i": 4, "c": 2, "s": 1, "today": 15}, "model_view": {"m": 146, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796741555}
+{"kind": "inject", "open": 9, "top": "t750864", "warnings": 4, "rank": 18, "rank_observed_at": 1796741776, "ts": 1796741909}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796741778.3182483, "reported": {"m": 135, "i": 5, "c": 3, "s": 2, "today": 16}, "model_view": {"m": 147, "i": 5, "c": 3, "s": 2, "today": 21}, "ts": 1796741966}

@@ -22,3 +22,4 @@ FAILED
 12-02 a2a_handler A-28 소포장 후속 규격. 다음: forge 잠금 풀리면 A-33·A-34(계란 10구/20구 대안)와 함께 한 묶음으로 수정.
 12-08 stock_and_price P-1 일반 가격 변경 작업은 forge 잠금(~21:35)으로 보류됨. 다음: 잠금 해제 후 stock_and_price {}로 쌀 C 13230→12568을 60분·2% 규칙에 맞춰 반영.
 12-07 pay_guard E-13 회귀 테스트 실패: 테스트 req가 POST /api/supply를 quote fixture로 매핑해 below_unit_floor에 도달하지 못함. 다음: 동일 도구 read_tool 후 전체 파일 유지, test req에서 fixtures['/api/supply'] 우선 선택하도록 forge.
+12-08 a2a_handler C-12 수정 대기: 혼합 거절 문장에서 수락한 품목을 보존하는 완전 취소 분기 보강 필요. 다음: forge_tool에서 전체 파일 유지 후 C-12 회귀 테스트와 조건만 수정.
