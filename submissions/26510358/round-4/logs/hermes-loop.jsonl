@@ -10785,3 +10785,27 @@
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796741125.378571, "reported": {"m": 138, "i": 4, "c": 2, "s": 1, "today": 15}, "model_view": {"m": 146, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796741555}
 {"kind": "inject", "open": 9, "top": "t750864", "warnings": 4, "rank": 18, "rank_observed_at": 1796741776, "ts": 1796741909}
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796741778.3182483, "reported": {"m": 135, "i": 5, "c": 3, "s": 2, "today": 16}, "model_view": {"m": 147, "i": 5, "c": 3, "s": 2, "today": 21}, "ts": 1796741966}
+{"kind": "inject", "open": 9, "top": "t750864", "warnings": 4, "rank": 18, "rank_observed_at": 1796741776, "ts": 1796742179}
+{"kind": "halt", "why": "thread 143986에는 이미 답글을 올렸습니다(같은 글에 정정·재안내 금지: 포럼 게시 한도를 광고와 같이 씀). 손님이 다시 쓰면 그때 답하고, 지금은 card_writer로 진열 광고를 올리거나 다음 공급창 매입을 준비하세요.", "ts": 1796742517}
+{"kind": "inject", "open": 8, "top": "t9723ae", "warnings": 6, "rank": 18, "rank_observed_at": 1796742395, "ts": 1796742547}
+{"kind": "halt", "why": "도매 마감까지 44초입니다. 다음 검증된 부족분을 먼저 주문하세요: 한계란 난각번호 1번 계란 무 → pay_guard {\"mode\": \"buy\", \"sku\": \"Gab7c8b3d\", \"item\": \"Gab7c8b3d\", \"qty\": 3}", "ts": 1796742645}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 6, "rank": 18, "rank_observed_at": 1796742395, "ts": 1796742705}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796742397.7605844, "reported": {"m": 134, "i": 5, "c": 4, "s": 3, "today": 1}, "model_view": {"m": 141, "i": 4, "c": 3, "s": 2, "today": 0}, "ts": 1796742764}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 6, "rank": 18, "rank_observed_at": 1796742395, "ts": 1796742903}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796742397.7605844, "reported": {"m": 133, "i": 5, "c": 4, "s": 3, "today": 1}, "model_view": {"m": 141, "i": 4, "c": 3, "s": 2, "today": 0}, "ts": 1796743011}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 4, "ts": 1796743505}
+{"kind": "block", "action": "forge_tool", "name": "pay_guard", "why": "Blocked forge_tool pay_guard (change control): limit 2 attempts per 6 h. Next slot 12-09 06:20:51 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S2 stock_and_pr", "ts": 1796743698}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796743649.4676354, "reported": {"m": 129, "i": 5, "c": 4, "s": 3, "today": 1}, "model_view": {"m": 141, "i": 5, "c": 4, "s": 3, "today": 1}, "ts": 1796743799}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 6, "rank": 16, "rank_observed_at": 1796743647, "ts": 1796744014}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796743649.4676354, "reported": {"m": 125, "i": 5, "c": 4, "s": 3, "today": 1}, "model_view": {"m": 141, "i": 5, "c": 4, "s": 3, "today": 1}, "ts": 1796744064}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796743649.4676354, "reported": {"m": 125, "i": 6, "c": 5, "s": 4, "today": 2}, "model_view": {"m": 141, "i": 5, "c": 4, "s": 3, "today": 1}, "ts": 1796744157}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796743649.4676354, "reported": {"m": 127, "i": 9, "c": 7, "s": 4, "today": 2}, "model_view": {"m": 141, "i": 5, "c": 4, "s": 3, "today": 1}, "ts": 1796744248}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 6, "rank": 16, "rank_observed_at": 1796744254, "ts": 1796744632}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796744257.8360493, "reported": {"m": 125, "i": 10, "c": 7, "s": 4, "today": 3}, "model_view": {"m": 138, "i": 9, "c": 7, "s": 5, "today": 3}, "ts": 1796744671}
+{"kind": "block", "action": "read_tool", "name": "a2a_handler", "why": "Blocked read_tool: you read this 42 times across runs since that tool was last forged and nothing changed. Reading it again is not progress: forge it, or take the next task. 지금 [>] 할 일: [S2 stock_and_", "ts": 1796744847}
+{"kind": "halt", "why": "도매 주문 시간이 아닙니다. 다음 공식 공급창까지 고객 응대나 진열 작업을 진행하세요.", "ts": 1796744847}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 6, "rank": 16, "rank_observed_at": 1796744254, "ts": 1796744878}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 6, "rank": 16, "rank_observed_at": 1796744860, "ts": 1796744902}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 6, "rank": 16, "rank_observed_at": 1796744860, "ts": 1796744912}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 6, "rank": 16, "rank_observed_at": 1796744860, "ts": 1796745450}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796744862.804225, "reported": {"m": 123, "i": 6, "c": 4, "s": 3, "today": 3}, "model_view": {"m": 130, "i": 7, "c": 5, "s": 4, "today": 3}, "ts": 1796745494}

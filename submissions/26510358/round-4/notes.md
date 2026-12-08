@@ -15,11 +15,11 @@ NOW
 12-08 00: 공급창 닫힘. stock_and_price dynamic 반복은 변경 없음; 카드·포럼 게시 완료. 다음 공급창에서 검증 shortage 우선 매입.
 12-07 쌀 5kg 3개·칼국수 2개·햅쌀 2kg 2개는 목표보다 많음 → 매입 말고 포럼 답글로 먼저 팔 것.
 12-08 공급창 후보 Gab7c8b3d 3개는 lot_margin으로 거절됨; 카드·포럼 게시 완료. 다음 실행은 미해결 S1 forge 문제와 검증된 shortage를 우선 처리.
-12-08 포럼 429: thread 142692 답글이 wait 41.6초로 거절됨. 다음 실행에 대기 후 숫자 thread로 1회 재시도.
+12-09 포럼 thread 144359 답글이 429(wait 236초)로 거절됨. 다음 실행에 숫자 thread로 1회 재시도; 공급창 1796745876~1796746056, 손질 가자미 특 B 가격 목표 불일치.
 
 FAILED
 12-08 warranty_refund 전체 파일 확인: 구매자 주소 체크섬 변환 및 pay_log ts·cred 수정 필요. 다음: harness 지시대로 warranty_refund forge.
 12-02 a2a_handler A-28 소포장 후속 규격. 다음: forge 잠금 풀리면 A-33·A-34(계란 10구/20구 대안)와 함께 한 묶음으로 수정.
 12-08 stock_and_price P-1 일반 가격 변경 작업은 forge 잠금(~21:35)으로 보류됨. 다음: 잠금 해제 후 stock_and_price {}로 쌀 C 13230→12568을 60분·2% 규칙에 맞춰 반영.
-12-07 pay_guard E-13 회귀 테스트 실패: 테스트 req가 POST /api/supply를 quote fixture로 매핑해 below_unit_floor에 도달하지 못함. 다음: 동일 도구 read_tool 후 전체 파일 유지, test req에서 fixtures['/api/supply'] 우선 선택하도록 forge.
+12-09 pay_guard E-13 forge 테스트 실패: unit-floor 회귀 픽스처가 기존 inventory 3개 때문에 restock_verdict로 종료됨. 다음: pay_guard 전체 유지 forge에서 해당 픽스처 inventory=[]로 수정 후 재검증.
 12-08 a2a_handler C-12 수정 대기: 혼합 거절 문장에서 수락한 품목을 보존하는 완전 취소 분기 보강 필요. 다음: forge_tool에서 전체 파일 유지 후 C-12 회귀 테스트와 조건만 수정.
