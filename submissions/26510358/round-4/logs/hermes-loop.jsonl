@@ -10703,3 +10703,32 @@
 {"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796730533, "ts": 1796730952}
 {"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796730533, "ts": 1796731042}
 {"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796731144, "ts": 1796731217}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796731144, "ts": 1796731288}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796731144, "ts": 1796731382}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796731146.4135551, "reported": {"m": 125, "i": 5, "c": 2, "s": 0, "today": 14}, "model_view": {"m": 128, "i": 5, "c": 2, "s": 1, "today": 19}, "ts": 1796731432}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796731144, "ts": 1796731625}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796731144, "ts": 1796731774}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796731755, "ts": 1796731846}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796731758.1019459, "reported": {"m": 130, "i": 4, "c": 1, "s": 0, "today": 14}, "model_view": {"m": 133, "i": 4, "c": 1, "s": 0, "today": 19}, "ts": 1796732013}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796731755, "ts": 1796732172}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796731755, "ts": 1796732339}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796732401, "ts": 1796732446}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796732401, "ts": 1796732591}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796732401, "ts": 1796732693}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796732403.686696, "reported": {"m": 132, "i": 4, "c": 1, "s": 0, "today": 14}, "model_view": {"m": 139, "i": 4, "c": 1, "s": 0, "today": 19}, "ts": 1796732786}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 17, "rank_observed_at": 1796733012, "ts": 1796733161}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 17, "rank_observed_at": 1796733012, "ts": 1796733241}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 17, "rank_observed_at": 1796733012, "ts": 1796733340}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 17, "rank_observed_at": 1796733012, "ts": 1796733401}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796733014.3719301, "reported": {"m": 125, "i": 2, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 142, "i": 3, "c": 0, "s": 0, "today": 19}, "ts": 1796733467}
+{"kind": "forge_edit_rejected", "name": "a2a_handler", "file": "logic.py", "edit": 2, "count": 0, "old": " # C-12 regression: a refused category must not cancel an explicitly accepted item.\n mixed_c12=run(args('두부랑 계란은 찾는 게 아니라서 안 살게요. 시금치 부탁드립니다.'),k)\n assert sorted(x['sku'] for x in mixed_c12['data']['checkouts'])==['G004'],mixed_c12", "draft_excerpt": "L599\n # Preserve explicitly accepted items in mixed refusal messages.  Only remove", "ts": 1796733588}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 17, "rank_observed_at": 1796733012, "ts": 1796733619}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796733626.2069886, "reported": {"m": 120, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 128, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796733759}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 6, "rank": 17, "rank_observed_at": 1796733624, "ts": 1796734015}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 6, "rank": 17, "rank_observed_at": 1796733624, "ts": 1796734145}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 6, "rank": 17, "rank_observed_at": 1796733624, "ts": 1796734282}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 6, "rank": 17, "rank_observed_at": 1796733624, "ts": 1796734304}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 17, "rank_observed_at": 1796734269, "ts": 1796734386}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796734273.515352, "reported": {"m": 126, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 125, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796734563}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796734273.515352, "reported": {"m": 125, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 125, "i": 1, "c": 0, "s": 0, "today": 19}, "ts": 1796734653}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 17, "rank_observed_at": 1796734269, "ts": 1796734766}
