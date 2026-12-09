@@ -1317,7 +1317,12 @@ class Handler(BaseHTTPRequestHandler):
                 fname = (first.get("args") or {}).get("name")
                 files = current_tool_files(fname)
                 if files:
-                    b2["messages"] = list(body.get("messages") or []) + [{"role": "user", "content": (
+                    # 12-09 21:00: 31 of 41 forge calls since 14:00 got HTTP 413 (whole loop history + 81 KB of a2a_handler
+                    # source), so the agent could not fix the handler at all. The forge call keeps the system prompt and
+                    # the last two turns (the draft that asked for this forge) and drops the older history.
+                    msgs = list(body.get("messages") or [])
+                    msgs = [m for m in msgs[:1] if m.get("role") == "system"] + msgs[-2:] if len(msgs) > 3 else msgs
+                    b2["messages"] = msgs + [{"role": "user", "content": (
                         f"HARNESS: the full current files of tool {fname} (the kit cut your read_tool view at 6,000 chars). "
                         + ("Answer with forge_tool for this tool with args {name, edits}: edits = {\"logic.py\": [{\"old\": exact "
                            "current text (copy from the raw file below, occurring exactly once), \"new\": replacement}] "
