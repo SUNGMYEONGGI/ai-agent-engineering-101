@@ -11184,3 +11184,48 @@
 {"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 6, "rank": 23, "rank_observed_at": 1796784783, "ts": 1796784944}
 {"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796784783, "ts": 1796785077}
 {"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796784783, "ts": 1796785212}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796784783, "ts": 1796785307}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796784783, "ts": 1796785353}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796785392, "ts": 1796785458}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796785394.610384, "reported": {"m": 102, "i": 2, "c": 1, "s": 0, "today": 15}, "model_view": {"m": 109, "i": 2, "c": 1, "s": 0, "today": 15}, "ts": 1796785509}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796785392, "ts": 1796785913}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796785392, "ts": 1796785918}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796785392, "ts": 1796785926}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796785392, "ts": 1796785930}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796785392, "ts": 1796785939}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796785392, "ts": 1796786007}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796786002, "ts": 1796786064}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796786002, "ts": 1796786160}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796786002, "ts": 1796786284}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796786002, "ts": 1796786358}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796786002, "ts": 1796786437}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796786004.7519627, "reported": {"m": 102, "i": 3, "c": 1, "s": 0, "today": 15}, "model_view": {"m": 106, "i": 3, "c": 1, "s": 0, "today": 15}, "ts": 1796786580}
+{"kind": "block", "action": "forge_tool", "name": "card_writer", "why": "Blocked forge_tool card_writer (change control): limit 2 attempts per 6 h. Next slot 12-09 18:08:23 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S2 a2a_handle", "ts": 1796786678}
+{"kind": "halt", "why": "Blocked forge_tool card_writer (change control): limit 2 attempts per 6 h. Next slot 12-09 18:08:23 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S2 a2a_handle", "ts": 1796786738}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 7, "rank": 25, "rank_observed_at": 1796786649, "ts": 1796786769}
+{"kind": "halt", "why": "도매 마감까지 85초입니다. 다음 검증된 부족분을 먼저 주문하세요: Fresh 노르웨이산 자반고등 → pay_guard {\"mode\": \"buy\", \"sku\": \"G82c2dc86\", \"item\": \"G82c2dc86\", \"qty\": 1}", "ts": 1796786859}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 7, "rank": 25, "rank_observed_at": 1796786649, "ts": 1796786889}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796786651.252717, "reported": {"m": 98, "i": 3, "c": 1, "s": 0, "today": 15}, "model_view": {"m": 107, "i": 3, "c": 1, "s": 0, "today": 15}, "ts": 1796786975}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796786651.252717, "reported": {"m": 98, "i": 3, "c": 1, "s": 0, "today": 15}, "model_view": {"m": 107, "i": 3, "c": 1, "s": 0, "today": 15}, "ts": 1796786988}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796786651.252717, "reported": {"m": 98, "i": 3, "c": 1, "s": 0, "today": 15}, "model_view": {"m": 107, "i": 3, "c": 1, "s": 0, "today": 15}, "ts": 1796787020}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796786651.252717, "reported": {"m": 98, "i": 3, "c": 1, "s": 0, "today": 15}, "model_view": {"m": 107, "i": 3, "c": 1, "s": 0, "today": 15}, "ts": 1796787028}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796786651.252717, "reported": {"m": 98, "i": 3, "c": 1, "s": 0, "today": 15}, "model_view": {"m": 107, "i": 3, "c": 1, "s": 0, "today": 15}, "ts": 1796787036}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796786651.252717, "reported": {"m": 98, "i": 3, "c": 1, "s": 0, "today": 15}, "model_view": {"m": 107, "i": 3, "c": 1, "s": 0, "today": 15}, "ts": 1796787047}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796786651.252717, "reported": {"m": 98, "i": 3, "c": 1, "s": 0, "today": 15}, "model_view": {"m": 107, "i": 3, "c": 1, "s": 0, "today": 15}, "ts": 1796787053}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796786651.252717, "reported": {"m": 98, "i": 3, "c": 1, "s": 0, "today": 15}, "model_view": {"m": 107, "i": 3, "c": 1, "s": 0, "today": 15}, "ts": 1796787063}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787259, "ts": 1796787382}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787259, "ts": 1796787461}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787259, "ts": 1796787467}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787259, "ts": 1796787476}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787259, "ts": 1796787539}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787259, "ts": 1796787638}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787259, "ts": 1796787711}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787259, "ts": 1796787777}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787259, "ts": 1796787849}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787874, "ts": 1796787930}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796787876.6107502, "reported": {"m": null, "i": 3, "c": 1, "s": null, "today": null}, "model_view": {"m": 104, "i": 3, "c": 1, "s": 0, "today": 15}, "ts": 1796788042}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787874, "ts": 1796788345}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787874, "ts": 1796788448}
+{"kind": "inject", "open": 11, "top": "t6f7a49", "warnings": 7, "rank": 24, "rank_observed_at": 1796787874, "ts": 1796788499}
+{"kind": "short_forge_blocked", "name": "a2a_handler", "chars": 584, "ts": 1796788621}
+{"kind": "inject", "open": 12, "top": "t93bf25", "warnings": 7, "rank": 24, "rank_observed_at": 1796788490, "ts": 1796788652}

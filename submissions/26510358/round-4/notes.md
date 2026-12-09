@@ -25,3 +25,4 @@ FAILED
 12-09 stock_and_price P-1: forge 잠금으로 09:29까지 차단. 다음: 잠금 해제 후 stock_and_price {mode:dynamic} 실행하고 card_writer {} 호출.
 12-09 pay_guard E-13 forge 테스트 실패: unit-floor 회귀 픽스처가 기존 inventory 3개 때문에 restock_verdict로 종료됨. 다음: pay_guard 전체 유지 forge에서 해당 픽스처 inventory=[]로 수정 후 재검증.
 12-08 a2a_handler C-12 수정 대기: 혼합 거절 문장에서 수락한 품목을 보존하는 완전 취소 분기 보강 필요. 다음: forge_tool에서 전체 파일 유지 후 C-12 회귀 테스트와 조건만 수정.
+12-09 a2a_handler C-12 수정 대기: 직전 forge 테스트가 한글 식별자 SyntaxError로 실패. 다음: 전체 파일 유지 forge에서 테스트 변수명을 ASCII로 수정하고 C-12 혼합 거절 회귀를 재검증.

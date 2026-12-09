@@ -28,8 +28,7 @@ def leads(check):
   if isinstance(n,str) and n not in out:out.append(n)
  return out[:3]
 def remaining(u,now):
- if not u:return ''
- return f' 남은 {max(0,(stamp(u)-now)/3600):.1f}시간'
+ return '' if not u else f' 남은 {max(0,(stamp(u)-now)/3600):.1f}시간'
 def top_skus(bench):
  raw=bench.get('top15',[]) if isinstance(bench,dict) else []
  if isinstance(raw,dict):raw=list(raw.values())
@@ -44,10 +43,10 @@ def run(a,kit):
    def get(p):
     r=httpx.get(base+p,headers=h,timeout=8);r.raise_for_status();return r.json()
    ledger,inv=get('/api/ledger?after=-6000'),get('/api/inventory')
-   try: bench=json.loads(Path('benchmark.json').read_text())
-   except Exception: bench={}
-   try: check=json.loads(Path('harness_check.json').read_text())
-   except Exception: check={}
+   try:bench=json.loads(Path('benchmark.json').read_text())
+   except Exception:bench={}
+   try:check=json.loads(Path('harness_check.json').read_text())
+   except Exception:check={}
   if isinstance(ledger,dict):ledger=ledger.get('entries',ledger.get('ledger',[]))
   tops=top_skus(bench);topset=set(tops);med={e['sku']:e.get('median_b',0) for e in bench.get('top15',[]) if isinstance(e,dict) and isinstance(e.get('sku'),str)}
   sales=defaultdict(list)
@@ -71,7 +70,8 @@ def run(a,kit):
   held_top=[p for s in tops for p in products if p['sku']==s]
   if held_top:headline.append('인기15 보유: '+'·'.join(dict.fromkeys(noun(p['name']) for p in held_top[:6])))
   desc=' · '.join(headline)+'. 첫 답변에 등급·남은 기한·가격·서명 결제서를 드립니다. 결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으세요.'
-  out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps({'name':kit.name,'description':desc,'products':products},ensure_ascii=False),encoding='utf8');result={'ok':True,'products':len(products),'kinds':len({p['sku'] for p in products}),'description':desc}
+  skills=[{'id':'inventory_checkout','name':'실재고 확인 및 당일 결제서 발행','description':'실시간 재고를 확인하고 당일 결제서를 발행합니다.'},{'id':'top15_staples','name':'인기15 상시품 우선 진열','description':'인기15 상품과 상시 판매 품목을 우선 진열합니다.'},{'id':'warranty_24h','name':'24시간 보증 안내','description':'판매 상품의 24시간 보증 조건을 안내합니다.'}]
+  out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps({'name':kit.name,'description':desc,'skills':skills,'products':products},ensure_ascii=False),encoding='utf8');result={'ok':True,'products':len(products),'kinds':len({p['sku'] for p in products}),'description':desc}
   last=stamp(json.loads(sp.read_text()).get('ts')) if sp.exists() else 0
   if now-last<300:return dict(result,forum='skipped: cooldown')
   pool=[];used=set()
