@@ -306,6 +306,25 @@ class MarketLoopTest(unittest.TestCase):
                 logic.write_text("  skills=[{'id':'ask','name':'말씀만 하세요','description':'x','tags':[]}]\n")
                 self.assertEqual(shim.forum_backoff(out, 1_800_000_000), out)
 
+    def test_an_idle_sleep_becomes_the_ad_when_the_forum_slot_is_open(self):
+        # 12-09: leaders post every 5-6 min; we posted no ad 11:10-13:00. Replies and ads share one ~300 s slot.
+        sleep = json.dumps({"choices": [{"message": {"content": json.dumps({"thought": "", "action": "sleep", "args": {"seconds": 60}})}}]}).encode()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "logs").mkdir()
+            (root / "tools/card_writer").mkdir(parents=True)
+            (root / "tools/card_writer/logic.py").write_text("  skills=[{'id':'a','name':'n','description':'d'}]\n")
+            now = 1_800_000_000
+            rows = [{"ts": now - 400, "action": "card_writer", "observation": "{\"forum\": \"posted\"}"},
+                    {"ts": now - 100, "action": "forum_reply", "observation": "{\"ok\": false, \"error\": \"HTTP 429: {\\\"wait\\\":150.0}\"}"}]
+            (root / "logs/react.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+            with patch.object(shim, "ROOT", root):
+                self.assertEqual(shim.forum_slot(now)[0], now - 100 + 155)
+                self.assertEqual(shim.forum_backoff(sleep, now), sleep)                   # the 429 wait keeps the slot shut
+                self.assertEqual(shim.move_of(shim.forum_backoff(sleep, now + 60))["action"], "card_writer")
+                ad = json.dumps({"choices": [{"message": {"content": json.dumps({"thought": "", "action": "card_writer", "args": {}})}}]}).encode()
+                self.assertEqual(shim.move_of(shim.forum_backoff(ad, now - 60))["action"], "sleep")
+
     def test_three_short_forges_pause_the_tool_tasks_for_an_hour(self):
         # 12-09 12:37-12:45: 7 short a2a_handler drafts in a row, none reached forge.jsonl.
         import hermes_loop

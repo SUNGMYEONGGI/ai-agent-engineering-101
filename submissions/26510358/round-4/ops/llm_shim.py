@@ -370,47 +370,75 @@ def strip_note_heads(out):
     return json.dumps(body).encode()
 
 
-FORUM_BACKOFF_S = 600   # 12-09 owner: 26 of 75 card_writer calls in 6 h hit forum 429; 0 = off
+FORUM_BACKOFF_S = 600   # 12-09 owner: 26 of 75 card_writer calls in 6 h hit forum 429; 0 = off (slot + ad cadence below)
 
 
 STRING_SKILLS = re.compile(r"skills\s*=\s*\[\s*['\"]")   # 12-09 12:10 card_writer: ['실재고 확인 ...', ...]
 
 
+FORUM_GAP_S = 305        # 12-09: the market allows one forum post per shop per ~300 s (429 body {"wait": s})
+AD_EVERY_S = 330         # the top 5 post an ad every 5-6 min (12:27-12:56: 6 each); we went 11:10 -> 13:00 without one
+
+
+def forum_slot(now):
+    """(next second a forum post can go out, last ad ts) from logs/react.jsonl: our last accepted post (card_writer
+    'posted' or a forum_reply post) + FORUM_GAP_S, or a 429's own wait. card_writer and forum_reply share the slot."""
+    nxt, last_ad = 0.0, 0.0
+    for r in hermes_loop.tail_jsonl(ROOT / "logs/react.jsonl", now - 3600):
+        a, o, ts = r.get("action"), str(r.get("observation", "")), r.get("ts", 0)
+        if a not in ("card_writer", "forum_reply"):
+            continue
+        if "429" in o:
+            m = re.search(r'wait\\?"?:\s*([\d.]+)', o)
+            nxt = max(nxt, ts + (float(m.group(1)) + 5 if m else FORUM_GAP_S))
+        elif (a == "card_writer" and "posted" in o) or (a == "forum_reply" and '"post"' in o):
+            nxt = max(nxt, ts + FORUM_GAP_S)
+            if a == "card_writer":
+                last_ad = max(last_ad, ts)
+    return nxt, last_ad
+
+
+def _as_move(out, move):
+    body = json.loads(out)
+    body["choices"][0]["message"]["content"] = json.dumps(move, ensure_ascii=False)
+    return json.dumps(body).encode()
+
+
 def forum_backoff(out, now=None):
-    """12-09: card_writer posts to /api/forum; after a 429 the agent retried 2-7 min later and hit 429 again (10:04,
-    10:05, 10:11, 10:14). Within FORUM_BACKOFF_S of the last card_writer 429 the move becomes a short sleep that names
-    the next slot. forum_reply (a buyer waiting) is never held back."""
+    """12-09: forum posts share one ~300 s slot per shop. (1) card_writer before the slot opens becomes a short sleep
+    naming the time (it used to 429 and cost a step). (2) 12-09 13:10 owner (rank 19 -> 24): the leaders post an ad every
+    5-6 min, we had none for 2 h while the agent re-forged; when the agent picks sleep, the slot is open and our last ad is
+    AD_EVERY_S old, the sleep becomes card_writer {}. forum_reply (a buyer waiting) is never held back."""
     mv = move_of(out)
-    if not FORUM_BACKOFF_S or not mv or mv.get("action") != "card_writer":
+    if not FORUM_BACKOFF_S or not mv or mv.get("action") not in ("card_writer", "sleep"):
         return out
     now = now or time.time()
     try:
         card_logic = (ROOT / "tools/card_writer/logic.py").read_text(encoding="utf-8")
     except OSError:
         card_logic = ""
-    if STRING_SKILLS.search(card_logic):
+    held = bool(STRING_SKILLS.search(card_logic))
+    nxt, last_ad = forum_slot(now)
+    if mv["action"] == "sleep":
+        if held or not card_logic or now < nxt or now - last_ad < AD_EVERY_S:
+            return out
+        hermes_loop.log(ROOT, {"kind": "ad_cadence", "last_ad": int(last_ad), "slot": int(nxt)})
+        why = (f"forum slot open and our last ad was {int((now - last_ad) // 60)} min ago (leaders post every 5-6 min): "
+               "the harness runs card_writer instead of sleeping.")
+        return _as_move(out, {"thought": why, "action": "card_writer", "args": {}})
+    if held:
         why = ("card_writer run held by the harness (G-13): its logic.py writes skills as plain strings, and an A2A "
                "client cannot parse such a card (protobuf AgentSkill has no field '실'), so buyers would lose our card. "
                "forge card_writer first: each skill a dict {\"id\", \"name\", \"description\", \"tags\": []}.")
         hermes_loop.log(ROOT, {"kind": "card_writer_held", "why": "string skills"})
-        body = json.loads(out)
-        body["choices"][0]["message"]["content"] = json.dumps(
-            {"thought": why, "action": "sleep", "args": {"seconds": 20, "why": why}}, ensure_ascii=False)
-        return json.dumps(body).encode()
-    last = None
-    for r in hermes_loop.tail_jsonl(ROOT / "logs/react.jsonl", now - FORUM_BACKOFF_S):
-        if r.get("action") == "card_writer":
-            last = r
-    if not last or "429" not in str(last.get("observation", "")):
+        return _as_move(out, {"thought": why, "action": "sleep", "args": {"seconds": 20, "why": why}})
+    if now >= nxt:
         return out
-    nxt = time.strftime("%H:%M:%S", time.localtime(last["ts"] + FORUM_BACKOFF_S))
-    why = (f"card_writer held by the harness: forum 429 at {time.strftime('%H:%M:%S', time.localtime(last['ts']))}; "
-           f"next card_writer after {nxt}. Meanwhile do another task (forum_reply to buyers, pricing, buys).")
-    hermes_loop.log(ROOT, {"kind": "forum_backoff", "last_429": last["ts"], "next": nxt})
-    body = json.loads(out)
-    body["choices"][0]["message"]["content"] = json.dumps(
-        {"thought": why, "action": "sleep", "args": {"seconds": 20, "why": why}}, ensure_ascii=False)
-    return json.dumps(body).encode()
+    at = time.strftime("%H:%M:%S", time.localtime(nxt))
+    why = (f"card_writer held by the harness: the forum takes one post per ~5 min and the next slot is {at}. "
+           f"Meanwhile do another task (pricing, buys, customers); the harness posts the ad when the slot opens.")
+    hermes_loop.log(ROOT, {"kind": "forum_backoff", "next": at})
+    return _as_move(out, {"thought": why, "action": "sleep", "args": {"seconds": int(min(60, max(10, nxt - now))), "why": why}})
 
 
 def int_forum_thread(out):

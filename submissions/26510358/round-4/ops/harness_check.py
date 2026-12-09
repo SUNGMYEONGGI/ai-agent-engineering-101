@@ -1092,6 +1092,10 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             # sales (104,503); 51 units sat on the shelf, 가자미 9 with 7 dead C, rice 8 vs 1 target. Credits are the rank,
             # stock scores 0, so a floor holds at most twice what WE sold of it in 24 h (min 2).
             goal = min(goal, max(2, 2 * our24[sku]))
+        if goal and sku in CORE_HOLD and (hours_left is None or hours_left > 36):
+            # 12-09 13:10 owner (rank 24): the top 5 all carry and advertise these every 5-6 min; the 2x-our-sales cap
+            # held us at 1-2 units of lines the market sells 100-670 a day with <= 5 % expiring.
+            goal = max(goal, CORE_HOLD[sku])
         if LOSS_STOP and lossy24[sku] >= max(2, our24[sku]):
             goal = 0
         if sku in fskus:
@@ -1288,6 +1292,8 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     return sorted(rows, key=lambda r: r.get("price_pending", False))
 
 
+CORE_HOLD = {"G08f8a849": 6, "Gab7c8b3d": 4, "G159be1f8": 3, "G0746760c": 3, "G02f9f99c": 3}   # 12-09 13:10: rice 5kg,
+# eggs 20, 취나물, 둥굴레차, 총각김치: market 24 h 673/309/261/220/147 supplied, 5/14/10/7/3 expired; every top-5 ad lists them
 LOSS_STOP = True          # 12-09 owner: no restock while 24 h expiries + below-cost sales >= full-price sales; dead C counts as held
 SELL_THROUGH_CAP = True   # 12-08 14:40 owner: staple floor <= 2 x our 24 h sales of the SKU (min 2); False = 12-07 floors
 WIDE_N, WIDE_MIN_NET, WIDE_MIN_MARKET, WIDE_MAX_EXP, WIDE_MIN_LIFE_H = 5, 600, 9, 0.15, 48   # 12-08 width trials; WIDE_N=0 off
