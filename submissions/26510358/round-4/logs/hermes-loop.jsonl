@@ -11149,3 +11149,38 @@
 {"kind": "inject", "open": 5, "top": "tcbf9d3", "warnings": 5, "rank": 19, "rank_observed_at": 1796780983, "ts": 1796781174}
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796780985.5354884, "reported": {"m": 137, "i": 1, "c": 0, "s": 0, "today": 15}, "model_view": {"m": 140, "i": 1, "c": 0, "s": 0, "today": 15}, "ts": 1796781305}
 {"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796781591, "ts": 1796781630}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796781594.026606, "reported": {"m": 135, "i": 1, "c": 0, "s": 0, "today": 15}, "model_view": {"m": 147, "i": 1, "c": 0, "s": 0, "today": 15}, "ts": 1796781674}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796781591, "ts": 1796781892}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796781594.026606, "reported": {"m": 135, "i": 0, "c": 0, "s": 0, "today": 15}, "model_view": {"m": 147, "i": 1, "c": 0, "s": 0, "today": 15}, "ts": 1796781984}
+{"kind": "halt", "why": "thread 148797에는 이미 답글을 올렸습니다(같은 글에 정정·재안내 금지: 포럼 게시 한도를 광고와 같이 씀). 손님이 다시 쓰면 그때 답하고, 지금은 card_writer로 진열 광고를 올리거나 다음 공급창 매입을 준비하세요.", "ts": 1796782024}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796781591, "ts": 1796782055}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796781594.026606, "reported": {"m": 137, "i": 0, "c": 0, "s": 0, "today": 15}, "model_view": {"m": 147, "i": 1, "c": 0, "s": 0, "today": 15}, "ts": 1796782156}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796781594.026606, "reported": {"m": 141, "i": 0, "c": 0, "s": 0, "today": 15}, "model_view": {"m": 147, "i": 1, "c": 0, "s": 0, "today": 15}, "ts": 1796782267}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796782238, "ts": 1796782432}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796782240.9716892, "reported": {"m": 140, "i": 0, "c": 0, "s": 0, "today": 15}, "model_view": {"m": 145, "i": 0, "c": 0, "s": 0, "today": 15}, "ts": 1796782492}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796782238, "ts": 1796782749}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796782238, "ts": 1796782782}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796782919, "ts": 1796782968}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796782921.2634451, "reported": {"m": 137, "i": 0, "c": 0, "s": 0, "today": 15}, "model_view": {"m": 152, "i": 0, "c": 0, "s": 0, "today": 15}, "ts": 1796783039}
+{"kind": "forum_backoff", "last_429": 1796782830, "next": "11:30:30", "ts": 1796783168}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796782919, "ts": 1796783199}
+{"kind": "forum_backoff", "last_429": 1796782830, "next": "11:30:30", "ts": 1796783263}
+{"kind": "forum_backoff", "last_429": 1796782830, "next": "11:30:30", "ts": 1796783320}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796782919, "ts": 1796783351}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796782919, "ts": 1796783426}
+{"kind": "forge_edit_rejected", "name": "stock_and_price", "file": "test.py", "edit": 1, "count": 0, "old": " assert boundary_groups[('boundary','B')][0]['expires_at']=now+72*3600+1", "ts": 1796783525}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796782919, "ts": 1796783556}
+{"kind": "forge_edit_rejected", "name": "stock_and_price", "file": "test.py", "edit": 1, "count": 0, "old": " assert boundary_groups[('boundary','B')][0]['expires_at']=now+72*3600+1", "ts": 1796783642}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 6, "rank": 23, "rank_observed_at": 1796783530, "ts": 1796783672}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796783532.4080772, "reported": {"m": 124, "i": 0, "c": 0, "s": 0, "today": 15}, "model_view": {"m": 137, "i": 0, "c": 0, "s": 0, "today": 15}, "ts": 1796783713}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 23, "rank_observed_at": 1796783530, "ts": 1796784100}
+{"kind": "forum_backoff", "last_429": 1796783781, "next": "11:46:21", "ts": 1796784153}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 6, "rank": 23, "rank_observed_at": 1796784139, "ts": 1796784183}
+{"kind": "inject", "open": 9, "top": "t6f7a49", "warnings": 6, "rank": 23, "rank_observed_at": 1796784139, "ts": 1796784253}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796784141.1313844, "reported": {"m": 116, "i": 0, "c": 0, "s": 0, "today": 15}, "model_view": {"m": 132, "i": 0, "c": 0, "s": 0, "today": 15}, "ts": 1796784426}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 6, "rank": 23, "rank_observed_at": 1796784139, "ts": 1796784641}
+{"kind": "inject", "open": 8, "top": "t6f7a49", "warnings": 6, "rank": 23, "rank_observed_at": 1796784139, "ts": 1796784767}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 6, "rank": 23, "rank_observed_at": 1796784783, "ts": 1796784843}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 6, "rank": 23, "rank_observed_at": 1796784783, "ts": 1796784944}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796784783, "ts": 1796785077}
+{"kind": "inject", "open": 10, "top": "t6f7a49", "warnings": 7, "rank": 23, "rank_observed_at": 1796784783, "ts": 1796785212}
