@@ -11092,3 +11092,33 @@
 {"kind": "inject", "open": 6, "top": "tfcfe9e", "warnings": 5, "rank": 19, "rank_observed_at": 1796774133, "ts": 1796774170}
 {"kind": "inject", "open": 6, "top": "tfcfe9e", "warnings": 5, "rank": 19, "rank_observed_at": 1796774133, "ts": 1796774381}
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796774135.642148, "reported": {"m": 121, "i": 4, "c": 2, "s": 1, "today": 14}, "model_view": {"m": 131, "i": 4, "c": 2, "s": 1, "today": 14}, "ts": 1796774417}
+{"kind": "inject", "open": 6, "top": "tfcfe9e", "warnings": 5, "rank": 19, "rank_observed_at": 1796774133, "ts": 1796774560}
+{"kind": "inject", "open": 6, "top": "tfcfe9e", "warnings": 5, "rank": 19, "rank_observed_at": 1796774133, "ts": 1796774661}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796774135.642148, "reported": {"m": 125, "i": 4, "c": 2, "s": 1, "today": 14}, "model_view": {"m": 131, "i": 4, "c": 2, "s": 1, "today": 14}, "ts": 1796774725}
+{"kind": "block", "action": "memory", "name": null, "why": "Refused memory (memory control): 2 notes writes in the last hour (limit 2, 4 for FAILED-with-next-step or LEARNED). notes.md is working memory for decisions; routine progress belongs in the logs. The ", "ts": 1796774937}
+{"kind": "inject", "open": 5, "top": "t44facc", "warnings": 5, "rank": 19, "rank_observed_at": 1796774780, "ts": 1796775247}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796774782.2731683, "reported": {"m": 134, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 132, "i": 4, "c": 2, "s": 1, "today": 14}, "ts": 1796775282}
+{"kind": "inject", "open": 7, "top": "t82cb3c", "warnings": 5, "rank": 19, "rank_observed_at": 1796775389, "ts": 1796775448}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796775391.1219676, "reported": {"m": 138, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 142, "i": 1, "c": 0, "s": 0, "today": 14}, "ts": 1796775489}
+{"kind": "inject", "open": 7, "top": "t82cb3c", "warnings": 5, "rank": 19, "rank_observed_at": 1796775389, "ts": 1796775576}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796775391.1219676, "reported": {"m": 140, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 142, "i": 1, "c": 0, "s": 0, "today": 14}, "ts": 1796775623}
+{"kind": "inject", "open": 7, "top": "t82cb3c", "warnings": 5, "rank": 19, "rank_observed_at": 1796775389, "ts": 1796775915}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796775391.1219676, "reported": {"m": 133, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 142, "i": 1, "c": 0, "s": 0, "today": 14}, "ts": 1796775967}
+{"kind": "inject", "open": 8, "top": "t7e720b", "warnings": 2, "rank": 19, "rank_observed_at": 1796775389, "ts": 1796776025}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796776000.0155098, "reported": {"m": 136, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 142, "i": 1, "c": 0, "s": 0, "today": 14}, "ts": 1796776101}
+{"kind": "inject", "open": 7, "top": "tc706e5", "warnings": 5, "rank": 19, "rank_observed_at": 1796775996, "ts": 1796776287}
+{"kind": "inject", "open": 7, "top": "tc706e5", "warnings": 5, "rank": 19, "rank_observed_at": 1796775996, "ts": 1796776577}
+{"kind": "rollback_forge", "name": "stock_and_price", "snapshot": "ops/tool_snapshots/stock_and_price/1209-041702", "broke": ["G-11:contract"], "ts": 1796776642}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796776000.0155098, "reported": {"m": 145, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 142, "i": 1, "c": 0, "s": 0, "today": 14}, "ts": 1796776671}
+{"kind": "inject", "open": 7, "top": "t750864", "warnings": 2, "rank": 19, "rank_observed_at": 1796776642, "ts": 1796777004}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796776646.4192088, "reported": {"m": 140, "i": 1, "c": 0, "s": 0, "today": 14}, "model_view": {"m": 147, "i": 1, "c": 0, "s": 0, "today": 14}, "ts": 1796777061}
+{"kind": "inject", "open": 8, "top": "t750864", "warnings": 2, "rank": 19, "rank_observed_at": 1796776642, "ts": 1796777232}
+{"kind": "limits_clamp", "from": 0, "to": 10000, "ts": 1796777243}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796776646.4192088, "reported": {"m": 136, "i": 1, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 147, "i": 1, "c": 0, "s": 0, "today": 14}, "ts": 1796777272}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-09 11:39:22 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: 운영 한도 먼저 갱신: m", "ts": 1796777352}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-09 11:39:22 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: 운영 한도 먼저 갱신: m", "ts": 1796777391}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796777253.5282643, "reported": {"m": 140, "i": 2, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 148, "i": 1, "c": 2, "s": 0, "today": 14}, "ts": 1796777450}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796777251, "ts": 1796777516}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796777253.5282643, "reported": {"m": 143, "i": 2, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 148, "i": 1, "c": 2, "s": 0, "today": 14}, "ts": 1796777542}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796777251, "ts": 1796777749}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796777253.5282643, "reported": {"m": 144, "i": 2, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 148, "i": 1, "c": 2, "s": 0, "today": 14}, "ts": 1796777777}
