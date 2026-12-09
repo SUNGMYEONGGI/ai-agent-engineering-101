@@ -11122,3 +11122,30 @@
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796777253.5282643, "reported": {"m": 143, "i": 2, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 148, "i": 1, "c": 2, "s": 0, "today": 14}, "ts": 1796777542}
 {"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796777251, "ts": 1796777749}
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796777253.5282643, "reported": {"m": 144, "i": 2, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 148, "i": 1, "c": 2, "s": 0, "today": 14}, "ts": 1796777777}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796777864, "ts": 1796778152}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796777866.5416527, "reported": {"m": 141, "i": 2, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 148, "i": 2, "c": 2, "s": 1, "today": 15}, "ts": 1796778186}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796777864, "ts": 1796778319}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796778512.4275267, "reported": {"m": 126, "i": 3, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 141, "i": 3, "c": 2, "s": 1, "today": 15}, "ts": 1796778562}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796778510, "ts": 1796778799}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796778512.4275267, "reported": {"m": 118, "i": 3, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 141, "i": 3, "c": 2, "s": 1, "today": 15}, "ts": 1796778820}
+{"kind": "halt", "why": "thread 148412에는 이미 답글을 올렸습니다(같은 글에 정정·재안내 금지: 포럼 게시 한도를 광고와 같이 씀). 손님이 다시 쓰면 그때 답하고, 지금은 card_writer로 진열 광고를 올리거나 다음 공급창 매입을 준비하세요.", "ts": 1796778918}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796778510, "ts": 1796778979}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796778512.4275267, "reported": {"m": 117, "i": 3, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 141, "i": 3, "c": 2, "s": 1, "today": 15}, "ts": 1796779056}
+{"kind": "halt", "why": "thread 148412에는 이미 답글을 올렸습니다(같은 글에 정정·재안내 금지: 포럼 게시 한도를 광고와 같이 씀). 손님이 다시 쓰면 그때 답하고, 지금은 card_writer로 진열 광고를 올리거나 다음 공급창 매입을 준비하세요.", "ts": 1796779094}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796778510, "ts": 1796779155}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796779122.1915603, "reported": {"m": 119, "i": 3, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 127, "i": 3, "c": 2, "s": 1, "today": 15}, "ts": 1796779174}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796779122.1915603, "reported": {"m": 120, "i": 3, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 127, "i": 3, "c": 2, "s": 1, "today": 15}, "ts": 1796779276}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796779120, "ts": 1796779350}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796779122.1915603, "reported": {"m": 120, "i": 3, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 127, "i": 3, "c": 2, "s": 1, "today": 15}, "ts": 1796779404}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796779122.1915603, "reported": {"m": 119, "i": 3, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 127, "i": 3, "c": 2, "s": 1, "today": 15}, "ts": 1796779521}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796779120, "ts": 1796779602}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796779122.1915603, "reported": {"m": 122, "i": 3, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 127, "i": 3, "c": 2, "s": 1, "today": 15}, "ts": 1796779653}
+{"kind": "inject", "open": 4, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796779728, "ts": 1796779993}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796779731.7858825, "reported": {"m": 126, "i": 3, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 126, "i": 3, "c": 2, "s": 1, "today": 15}, "ts": 1796780019}
+{"kind": "inject", "open": 5, "top": "t83d9ec", "warnings": 5, "rank": 19, "rank_observed_at": 1796780373, "ts": 1796780438}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796780377.8186765, "reported": {"m": 130, "i": 3, "c": 1, "s": 1, "today": 15}, "model_view": {"m": 138, "i": 3, "c": 2, "s": 1, "today": 15}, "ts": 1796780482}
+{"kind": "inject", "open": 5, "top": "tcbf9d3", "warnings": 5, "rank": 19, "rank_observed_at": 1796780983, "ts": 1796781019}
+{"kind": "forge_edit_rejected", "name": "stock_and_price", "file": "test.py", "edit": 1, "count": 0, "old": " assert boundary_groups[('boundary','B')][0]['expires_at']=now+72*3600+1\n assert run.__globals__['soon'](boundary_groups[('boundary','B')][0],now) is False\n", "ts": 1796781144}
+{"kind": "inject", "open": 5, "top": "tcbf9d3", "warnings": 5, "rank": 19, "rank_observed_at": 1796780983, "ts": 1796781174}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796780985.5354884, "reported": {"m": 137, "i": 1, "c": 0, "s": 0, "today": 15}, "model_view": {"m": 140, "i": 1, "c": 0, "s": 0, "today": 15}, "ts": 1796781305}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796781591, "ts": 1796781630}
