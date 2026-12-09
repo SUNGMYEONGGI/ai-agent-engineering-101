@@ -852,7 +852,6 @@ textarea:focus,textarea:focus-visible{outline:none!important}
 .use div{background:var(--raised);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px var(--s3);display:grid;gap:4px}
 .use .ut{display:flex;justify-content:space-between;font-size:var(--fs-sm)}.use .ut b{font-variant-numeric:tabular-nums}
 .use small{font-size:var(--fs-cap);color:var(--text-mute)}
-#sdiff{margin:4px 0 0;padding-left:18px;font-size:var(--fs-sm)}
 .setcard{border-radius:var(--r-md)}.stopbtn{border-radius:var(--r-sm)}.confirm{border-radius:var(--r-sm)}
 .actions button{border-radius:var(--r-sm)}
 .exp{padding:var(--s3) 0}
@@ -893,3 +892,21 @@ b.pos,.aff b.pos{color:var(--ok)}b.neg,.aff b.neg{color:var(--fail)}
 .prop .pc:disabled{cursor:default}.prop .pc:disabled:not(.on){opacity:.45}
 .prop .pdone{margin-top:8px;font-size:12px;color:var(--text-mute)}
 .claims small{display:block;font-size:11px;color:var(--text-mute)}
+
+/* 12-09 MeshKit DESIGN.md for the new parts: one action colour (#0066cc), hairlines, system font, no gradient, no shadow. */
+:root{--action:#0066cc}
+@media (prefers-color-scheme:dark){:root{--action:#2997ff}}
+.actions .yes.act{background:var(--action);border-color:var(--action);color:#fff;box-shadow:none}
+.kv.gate span:first-child{font-family:inherit}
+.kv.gate span:last-child small{display:block;margin-top:2px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;font-weight:400;color:var(--text-mute)}
+#desk.fold>.proof{display:block}
+.proof{font:13px/1.4 system-ui,-apple-system,sans-serif;color:var(--text-mute);border:1px solid var(--line);border-radius:12px;background:none;box-shadow:none}
+.proof summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 12px;cursor:pointer;list-style:none}
+.proof summary::-webkit-details-marker{display:none}
+.proof b{color:var(--text);font-variant-numeric:tabular-nums}.proof .bad,.proof b.bad{color:var(--fail)}.proof .ok{color:var(--ok)}
+.proof ul{list-style:none;margin:0;padding:0 12px;border-top:1px solid var(--line)}
+.proof li{display:flex;align-items:center;gap:10px;padding:6px 0}.proof li+li{border-top:1px solid var(--line)}
+.proof li i{width:14px;font-style:normal;font-weight:700;text-align:center}
+.proof li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.proof li a{font:12px var(--mono);color:var(--action);text-decoration:none}.proof li a:hover{text-decoration:underline}
+.proof .cap{margin:0;padding:6px 12px 10px}

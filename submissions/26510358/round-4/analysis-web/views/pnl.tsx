@@ -51,6 +51,7 @@ function Body({p, src, D, per}: {p: any; src: any; D: any; per: string}) {
       <Kpi label="폐기 손실" value={won(t.expire)} sub={<>{num(p.counts.expires)}회, 매출의 {pct(t.expire, t.revenue)}{pv && <span className="ml-2">{delta('expire', -1)}</span>}</>}
         onClick={p.counts.expires ? waste : undefined} on={st.sel === 'waste'} />
     </div>
+    <ChainProof ledger={p.credits} />
     <div className="grid gap-4 xl:grid-cols-12">
       <Card className="xl:col-span-8" title="손익 흐름" desc={per}>
         {t.revenue || opex ? <IncomeSankey t={t} items={p.items} onWaste={p.counts.expires ? waste : undefined} /> : <Note>기록 없음</Note>}
@@ -86,6 +87,33 @@ function Body({p, src, D, per}: {p: any; src: any; D: any; per: string}) {
     </Card>
     <Basis p={p} per={per} />
   </>;
+}
+
+// 12-09 MeshKit: a sale counts as proven only when its transfer is confirmed on Maroo (receipt status 1, to our
+// wallet). /owner/chain checks the latest 20; the ledger's wallet figure sits next to the on-chain balance so a gap shows.
+function ChainProof({ledger: l0}: {ledger: number | null}) {
+  const C = useDesk('chain'), c = C.data;
+  if (!c) return C.error ? <ErrorLine error={C.error} onRetry={C.reload} /> : null;
+  const ledger = l0 ?? c.ledger ?? null;
+  const sales: any[] = (c.sales || []).slice().reverse(), gap = c.balance != null && ledger != null ? c.balance - ledger : null;
+  return <Card title={<>온체인 확인 <span className={cn('tnum', c.verified < c.checked && 'text-warning')}>{c.verified}/{c.checked}</span></>}
+    desc={`Maroo 테스트넷, 최근 판매 ${c.checked}건의 송금을 직접 확인 (${hhmm(c.at)} 기준)`} bodyClass="grid gap-4">
+    {c.error && <p className="text-sm text-destructive">확인하지 못했습니다: {c.error}</p>}
+    <dl className="grid grid-cols-3 gap-4 text-sm tnum">
+      <div><dt className="text-xs text-muted-foreground">장부 지갑</dt><dd className="text-lg font-semibold">{ledger != null ? won(ledger) : '-'}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">온체인 잔액</dt><dd className="text-lg font-semibold">{c.balance != null ? won(c.balance) : '-'}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">차이</dt><dd className={cn('text-lg font-semibold', gap && 'text-warning')}>{gap == null ? '-' : gap ? sgn(gap) : '일치'}</dd></div>
+    </dl>
+    {sales.length > 0 && <ul className="divide-y rounded-lg border text-sm">{sales.map(x =>
+      <li key={x.tx_hash} className="flex items-center gap-3 px-4 py-2">
+        <span role="img" aria-label={x.verified ? '온체인 확인됨' : '온체인 확인 안 됨'} className={cn('w-4 text-center font-semibold', x.verified ? 'text-success' : 'text-warning')}>{x.verified ? '✓' : '!'}</span>
+        <span className="min-w-0 flex-1 truncate">{x.name || x.sku}{x.grade && <span className="text-muted-foreground"> {x.grade}</span>}</span>
+        <span className="tnum">{won(x.amount)}</span>
+        <time className="hidden w-24 text-right text-xs text-muted-foreground tnum sm:block">{md(x.ts)}</time>
+        <a href={x.tx_url} target="_blank" rel="noreferrer" className="font-mono text-xs text-action hover:underline">{x.tx_hash.slice(0, 10)}…</a>
+      </li>)}</ul>}
+    <Note>단위 크레딧 (1,000 크레딧 = 1 tOKRW). 장부 지갑은 에이전트의 마지막 REVIEW 줄, 온체인 잔액은 Maroo에서 읽은 가게 지갑입니다.</Note>
+  </Card>;
 }
 
 // Income statement Sankey: 매출 splits into 매출원가 and 매출총이익; 매출총이익 (plus the operating loss, when there is one)

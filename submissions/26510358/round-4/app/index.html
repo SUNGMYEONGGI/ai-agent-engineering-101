@@ -74,9 +74,14 @@
   <div id="sliders"></div>
   <p class="sub" id="lerr" hidden></p>
   <label class="field"><span>에이전트에게 남길 말</span><textarea id="lnote" placeholder="예: 오늘은 가구 재고를 늘리지 말 것"></textarea></label>
-  <div class="confirm" id="sconf" hidden><p><b>이렇게 바뀝니다</b></p><ul id="sdiff"></ul></div>
   <div class="actions"><button type="button" id="lcancel">닫기</button><button type="button" class="yes" id="lsave">저장</button></div>
   <details class="fold"><summary><h4>앱이 에이전트에게 연 기능</h4></summary><p class="cap">이 앱이 열려 있는 동안 에이전트가 쓸 수 있는 기능입니다.</p><div id="apptools"></div></details>
+</div></div>
+<div class="shade" id="lgate" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lgt">
+  <h3 id="lgt">한도를 이렇게 바꿀까요?</h3>
+  <p class="sub">확인을 누르기 전에는 아무것도 보내지 않습니다.</p>
+  <div class="kv gate" id="lgdiff"></div>
+  <div class="actions"><button type="button" id="lgno">취소</button><button type="button" class="yes act" id="lgyes">확인</button></div>
 </div></div>
 <script src="/miniapp.js"></script>
 <script src="/common.js"></script>
@@ -153,10 +158,17 @@ function drawDesk() {
     (f ? `<span>정산 <b>${num(f.s)}</b></span>` : '') + (blocked ? `<span class="bad">${esc(blocked[1])} 최근 60분 0건</span>` : '') +
     `<span>토큰 <b>${Math.round(pct)}%</b></span>${end ? `<span>${esc(end)}</span>` : ''}</button>`;
   if (desk.stale || (f && f.stale)) h += '<div class="meter">가장 최근에 확인한 집계입니다. 다음 갱신을 기다리고 있습니다.</div>';
-  // 12-09 MeshKit review: completion is proven on chain, not by the market's own ledger.
-  const c = desk.chain;
-  if (c) h += c.error ? `<div class="meter">온체인 확인 실패: ${esc(c.error)}</div>`
-    : `<div class="meter">Maroo 온체인: 가게 지갑 잔액 ${num(c.balance)} tOKRW · 최근 판매 ${c.verified}/${c.checked}건 송금 확인${c.failed && c.failed.length ? ` · 확인 안 됨 ${c.failed.length}건` : ''}</div>`;
+  // 12-09 MeshKit review: completion is proven on chain, not by the market's own ledger. Each recent sale shows ✓ when
+  // its Maroo receipt landed in our wallet, ! when not, and links its tx; the ledger's wallet sits next to the chain's.
+  const c = desk.chain, wasOpen = !!($('desk').querySelector('.proof') || {}).open;
+  if (c) { const gap = c.balance != null && c.ledger != null ? c.balance - c.ledger : null;
+    h += c.error ? `<div class="proof"><span class="bad">!</span> 온체인 확인 실패: ${esc(c.error)}</div>`
+      : `<details class="proof"${wasOpen ? ' open' : ''}><summary>온체인 확인 <b class="${c.verified < c.checked ? 'bad' : ''}">${c.verified}/${c.checked}</b>` +
+        `<span>장부 지갑 <b>${c.ledger != null ? num(c.ledger) : '-'}</b></span><span>온체인 잔액 <b>${c.balance != null ? num(c.balance) : '-'}</b></span>` +
+        (gap ? `<span class="bad">차이 ${gap > 0 ? '+' : '−'}${num(Math.abs(gap))}</span>` : gap === 0 ? '<span>일치</span>' : '') + `</summary>` +
+        `<ul>${(c.sales || []).slice().reverse().map(x => `<li><i class="${x.verified ? 'ok' : 'bad'}" role="img" aria-label="${x.verified ? '온체인 확인됨' : '온체인 확인 안 됨'}">${x.verified ? '✓' : '!'}</i>` +
+          `<span>${esc(x.name || x.sku)}</span><b>${num(x.amount)}</b><a href="${esc(x.tx_url)}" target="_blank" rel="noreferrer">${esc(String(x.tx_hash).slice(0, 10))}…</a></li>`).join('') || '<li>최근 판매 없음</li>'}</ul>` +
+        `<p class="cap">단위 크레딧. 판매마다 Maroo 영수증이 가게 지갑으로 들어왔는지 직접 확인합니다.</p></details>`; }
   $('desk').innerHTML = h;
   $('desk').classList.add('fold');                // numbers live on /analysis; the chat keeps one line that links there
   if ($('stopband')) $('stopband').onclick = openSettings;
@@ -243,8 +255,6 @@ function openSettings() {
       `<b id="p-${k}"></b><button type="button" data-k="${k}" data-d="1" aria-label="${l} 0.1% 올리기">+</button></div>`).join('')}</details>` +
     `<div class="floor" id="floor" title="길게 눌러 고치기"><span>잔액 하한<small>길게 눌러 고치기</small></span><b id="floorv">${num(v.min_balance)}</b></div></div>` +
     `<button type="button" class="stopbtn${stop ? ' go' : ''}" id="lstop">${stop ? '매입 다시 시작' : '매입 즉시 정지'}</button>` +
-    `<div class="confirm" id="lconf" hidden><p>매입을 지금 멈출까요? 회당·하루 매입 한도를 0으로 고정합니다. 다시 시작할 때까지 에이전트는 송금하지 않습니다.</p>` +
-    `<div class="actions"><button type="button" id="lconfno">취소</button><button type="button" class="yes danger" id="lconfyes">매입 정지</button></div></div>` +
     `<h4>알림</h4><div class="setcard"><label class="sw"><span><b>알림 받기</b><small id="nsub"></small></span>` +
     `<input type="checkbox" role="switch" id="lnotify"><i aria-hidden="true"></i></label></div>` +
     `<h4>토큰</h4><div class="slider"><label for="s-daily_tokens">하루 토큰 상한<b id="v-daily_tokens"></b></label>` +
@@ -263,9 +273,10 @@ function openSettings() {
     $('floorin').focus() }, 600) };
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => fl.addEventListener(e, () => clearTimeout(lp)));
   fl.oncontextmenu = e => e.preventDefault();
-  $('lstop').onclick = () => stop ? setLimits({mode: 'auto'}) : ($('lconf').hidden = false, $('lconfyes').focus());
-  $('lconfno').onclick = () => { $('lconf').hidden = true };
-  $('lconfyes').onclick = () => setLimits({mode: 'fixed', max_pay_per_call: 0, max_pay_per_day: 0});
+  $('lstop').onclick = () => stop
+    ? gateLimits([['매입', '정지', '다시 시작 (잔액 비례 자동)', '에이전트가 한도 안에서 다시 송금합니다']], {mode: 'auto'})
+    : gateLimits([['회당 매입 한도', num(v.max_pay_per_call), '0', ''], ['하루 매입 한도', num(v.max_pay_per_day), '0', '다시 시작할 때까지 에이전트는 송금하지 않습니다']],
+                 {mode: 'fixed', max_pay_per_call: 0, max_pay_per_day: 0}, false, true);
   const nsub = () => { const p = 'Notification' in window ? Notification.permission : 'none';
     $('lnotify').checked = p === 'granted' && notifyOn(); $('lnotify').disabled = p === 'denied' || p === 'none';
     $('nsub').textContent = p === 'none' ? '이 브라우저는 알림을 지원하지 않습니다' : p === 'denied' ? '브라우저 설정에서 이 사이트 알림을 허용해 주세요'
@@ -286,8 +297,18 @@ function openSettings() {
     useRow('원가 아래 처분 손실', loss, +v.max_loss_per_day || 0, '크레딧') + useRow('하루 매입', null, +v.max_pay_per_day || 0, '크레딧') + '</div>' +
     `<p class="cap">${v.mode === 'auto' && v.auto_from_credits ? `매입·손실 한도는 잔액 ${num(v.auto_from_credits)} 크레딧의 비율로 10분마다 다시 계산됩니다. ` : ''}${v.set_at ? '마지막 변경 ' + esc(v.set_at) : ''}</p>`;
   fillAppTools();
-  $('sconf').hidden = true; $('lsave').textContent = '저장'; delete $('lsave').dataset.armed;
   $('settings').hidden = false;
+}
+// 12-09 MeshKit consent gate: nothing about the limits leaves the page until the owner has read, in one sheet, what
+// changes, from what to what and what it does, and pressed 확인. 취소 (or Esc, or a tap outside) sends nothing.
+function gateLimits(rows, body, close, danger) {
+  $('lgdiff').innerHTML = rows.map(([k, from, to, eff]) => `<div><span>${esc(k)}</span><span>${esc(from)} → ${esc(to)}` +
+    `${eff ? `<small>${esc(eff)}</small>` : ''}</span></div>`).join('');
+  $('lgyes').classList.toggle('danger', !!danger);
+  $('lgyes').textContent = danger ? '매입 정지' : '확인';
+  $('lgyes').onclick = () => { $('lgate').hidden = true; setLimits(body, close) };
+  $('lgno').onclick = () => closeSheet($('lgate'));
+  $('lgate').hidden = false; $('lgyes').focus();
 }
 // Kit v5.3: the page saves app-data/owner_limits.json (only the page can call save), and the desk applies it on its
 // next /owner/dash read through the same bounds. An older kit has no save: POST /owner/limits as before.
@@ -314,19 +335,19 @@ $('lsave').onclick = () => {
   const body = {note: $('lnote').value.trim().slice(0, 500), mode: $('lauto').checked ? 'auto' : 'fixed',
                 auto_pct: draftPct, daily_tokens: +$('s-daily_tokens').value};
   if ($('floorin')) body.min_balance = Math.max(0, Math.min(5000000, Math.round(+$('floorin').value || 0)));
-  // first press shows what changes (before -> after); the second saves
+  // rows of [what, from, to, expected effect] for the consent sheet; nothing is sent from here
   const v = readLimits(), pct = Object.assign({max_pay_per_day: 13, max_pay_per_call: 10, max_loss_per_day: 0.6}, v.auto_pct), d = [];
-  if (body.mode !== (v.mode === 'auto' ? 'auto' : 'fixed')) d.push(`한도 방식: ${v.mode === 'auto' ? '잔액 비례 자동' : '고정'} → ${body.mode === 'auto' ? '잔액 비례 자동' : '고정'}`);
-  PCT.forEach(([k, l]) => { if ((+pct[k]).toFixed(1) !== (+draftPct[k]).toFixed(1)) d.push(`${l} 비율: ${(+pct[k]).toFixed(1)}% → ${(+draftPct[k]).toFixed(1)}%`) });
-  if (+body.daily_tokens !== +v.daily_tokens) d.push(`하루 토큰 상한: ${num(v.daily_tokens)} → ${num(body.daily_tokens)} 토큰 (바로 적용)`);
-  if (body.min_balance != null && body.min_balance !== +v.min_balance) d.push(`잔액 하한: ${num(v.min_balance)} → ${num(body.min_balance)} 크레딧`);
-  if (body.note !== (v.note || '')) d.push('에이전트에게 남길 말 변경');
+  const MODE = m => m === 'auto' ? '잔액 비례 자동' : '고정', cr = +v.auto_from_credits || 0;
+  if (body.mode !== (v.mode === 'auto' ? 'auto' : 'fixed')) d.push(['한도 방식', MODE(v.mode), MODE(body.mode),
+    body.mode === 'auto' ? '서버가 잔액의 비율로 10분마다 다시 계산합니다' : '지금 값으로 고정합니다. 잔액이 변해도 다시 계산하지 않습니다']);
+  PCT.forEach(([k, l]) => { if ((+pct[k]).toFixed(1) !== (+draftPct[k]).toFixed(1)) d.push([l + ' 비율', (+pct[k]).toFixed(1) + '%', (+draftPct[k]).toFixed(1) + '%',
+    cr ? `잔액 ${num(cr)} 기준 ${num(Math.round(cr * pct[k] / 100))} → ${num(Math.round(cr * draftPct[k] / 100))} 크레딧` : '다음 계산 때 반영됩니다']) });
+  if (+body.daily_tokens !== +v.daily_tokens) d.push(['하루 토큰 상한', num(v.daily_tokens), num(body.daily_tokens),
+    `바로 적용됩니다. 오늘 ${num(Math.round(((desk && desk.tokens && desk.tokens.today) || 0)))} 토큰을 썼습니다`]);
+  if (body.min_balance != null && body.min_balance !== +v.min_balance) d.push(['잔액 하한', num(v.min_balance), num(body.min_balance), '잔액이 이 값보다 적으면 매입하지 않습니다']);
+  if (body.note !== (v.note || '')) d.push(['에이전트에게 남길 말', v.note ? '있음' : '없음', body.note ? '새 내용' : '지움', '에이전트가 다음 실행에서 읽습니다']);
   if (!d.length) { $('settings').hidden = true; return }
-  if ($('lsave').dataset.armed !== '1') {
-    $('sdiff').innerHTML = d.map(x => `<li>${esc(x)}</li>`).join(''); $('sconf').hidden = false;
-    $('lsave').dataset.armed = '1'; $('lsave').textContent = '확인하고 저장'; return;
-  }
-  setLimits(body, true);
+  gateLimits(d, body, true);
 };
 
 // Chat history: kit v5.3 keeps the chat itself (.kit/chat.jsonl, in view.chat after a restart). The page keeps only
