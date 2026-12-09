@@ -1071,6 +1071,44 @@ def rollback_forge(out, name, mv, now=None):
     return json.dumps(body).encode()
 
 
+RESTORE = {"a2a_handler": "tools/.deprecated/a2a_handler@141"}   # 12-09 13:52: with REACT_ONLY's stub guard off, an
+# 899-char draft replaced the 51,883-char handler (v141, 05:50) and 22 short re-forges followed; buyers got no checkout.
+
+
+def keep_tool(out, name, files):
+    """The one rail REACT_ONLY keeps: a forge may not replace a working tool with a much shorter file (a draft written
+    without the full source). (1) While RESTORE names a fuller earlier version of this tool than the installed one, the
+    forge installs that version's own files (it still has to pass its own test in the kit). (2) Otherwise a logic.py under
+    60 % of the installed one becomes a short sleep that says so. Every other forge goes through untouched."""
+    mv = move_of(out)
+    if not mv or mv.get("action") != "forge_tool" or not files:
+        return out
+    cur = len(files.get("logic.py", ""))
+    src = ROOT / RESTORE.get(name, "-")
+    try:
+        old = {f: (src / f).read_text(encoding="utf-8") for f in ("logic.py", "test.py", "permission.yml")}
+    except OSError:
+        old = None
+    if old and cur < 0.6 * len(old["logic.py"]):
+        sys.path.insert(0, str(KIT_DIR))
+        import forge_runner
+        meta = forge_runner.parse_permission(old["permission.yml"])
+        args = dict(mv.get("args") or {}, name=name, logic=old["logic.py"], test=old["test.py"],
+                    permission=meta.get("permission") or {}, description=meta.get("description") or "")
+        args.pop("edits", None)
+        hermes_loop.log(ROOT, {"kind": "restore_forge", "name": name, "from": RESTORE[name], "installed_chars": cur})
+        return _as_move(out, {"thought": f"restore {name} from {RESTORE[name]} ({len(old['logic.py'])} chars; the installed "
+                                         f"one is a {cur}-char draft)", "action": "forge_tool", "args": args})
+    logic = str((mv.get("args") or {}).get("logic") or "")
+    if cur and len(logic) < 0.6 * cur:
+        why = (f"forge of {name} not applied: new logic.py {len(logic)} chars vs installed {cur}; a short draft would "
+               f"replace the working tool. Send edits instead: forge_tool {{name: {name}, edits: {{\"logic.py\": "
+               f"[{{\"old\": <exact current text>, \"new\": <replacement>}}]}}}}.")
+        hermes_loop.log(ROOT, {"kind": "short_forge_blocked", "name": name, "chars": len(logic)})
+        return _as_move(out, {"thought": why, "action": "sleep", "args": {"seconds": 10, "why": why}})
+    return out
+
+
 def guard_forge(out, name, files):
     """A forge that would replace a working tool with much shorter code (a placeholder, or a draft written without the
     full source) is turned into a short sleep, so the kit never swaps a2a_handler for a stub."""
@@ -1308,6 +1346,8 @@ class Handler(BaseHTTPRequestHandler):
             out = expand_edits(out, fname, current_tool_files(fname))
             if move_action(out) == "forge_tool" and not REACT_ONLY:
                 out = guard_forge(out, fname, current_tool_files(fname))
+            elif move_action(out) == "forge_tool":
+                out = keep_tool(out, fname, current_tool_files(fname))
             if move_action(out) == "forge_tool":      # 12-02 16:50 change control: rollback target + scenario baseline
                 try:
                     sys.path.insert(0, str(ROOT / "ops"))
