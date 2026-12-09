@@ -2,13 +2,14 @@
 
 The kit's mini app (scripts/round4/miniapp.py, read-only) serves only app/ and its own /api/*, and keeps nothing the
 owner sets on the server. This small server sits next to it on 127.0.0.1:8801; the named tunnel sends
-app.hermes-market.shop/owner/* here (path rule in ~/.cloudflared/hermes-shop.yml), so the page and the iOS app reach it
+app.hermes-market.shop/owner/* here (path rule in ~/.cloudflared/hermes-shop.yml), so the page reaches it
 on the same origin with the same access cookie (miniapp_access = .kit/app.key).
 
   GET  /owner/dash    funnel, experiments, winners, tokens, losses, limits, alerts (JSON)
+  GET  /owner/chain   recent sales checked on Maroo (✓ per tx), on-chain balance, ledger wallet (also in dash's chain)
   POST /owner/limits  {max_loss_per_day, max_pay_per_call, max_pay_per_day, daily_tokens, note} -> owner_limits.json
-                      (kept for the iOS app; the web page saves app-data/owner_limits.json with kit v5.3's
-                      miniapp.save, which only the page can do, and apply_app_limits() copies it in)
+                      (the page posts here on a kit without miniapp.save; with kit v5.3 it saves
+                      app-data/owner_limits.json and apply_app_limits() copies it in)
   POST /owner/veto    {exp, action: stop|revert} -> owner_vetoes.jsonl (the app also tells the agent in the chat)
   GET  /owner/chatlog  read only: the chat the page kept before kit v5.3 (.kit/chatlog.jsonl) and the agent's cards
                       from its logs. Kit v5.3 keeps the chat itself (.kit/chat.jsonl) and the page keeps its cards
@@ -824,7 +825,7 @@ def chain_proof(now=None):
     now = now or time.time()
     if _chain["value"] is not None and now - _chain["at"] < CHAIN_TTL:
         return _chain["value"]
-    out = {"at": int(now), "checked": 0, "verified": 0, "failed": [], "error": ""}
+    out = {"at": int(now), "checked": 0, "verified": 0, "failed": [], "error": "", "ledger": credits_now()}
     try:
         kit = str(R / "kit")
         if kit not in sys.path:
