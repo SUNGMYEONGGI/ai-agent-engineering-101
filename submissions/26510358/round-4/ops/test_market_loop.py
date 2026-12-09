@@ -291,6 +291,37 @@ class MarketLoopTest(unittest.TestCase):
                 reply = json.dumps({"choices": [{"message": {"content": json.dumps(dict(move, action="forum_reply"))}}]}).encode()
                 self.assertEqual(shim.forum_backoff(reply, now), reply)
 
+    def test_card_writer_is_held_while_it_writes_string_skills(self):
+        # 12-09 12:10: skills=['실재고 확인 ...'] -> a2a AgentCard parse fails for every SDK buyer.
+        move = {"thought": "", "action": "card_writer", "args": {}}
+        out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "logs").mkdir()
+            (root / "tools/card_writer").mkdir(parents=True)
+            logic = root / "tools/card_writer/logic.py"
+            logic.write_text("  skills=['실재고 확인','24시간 보증']\n")
+            with patch.object(shim, "ROOT", root):
+                self.assertEqual(shim.move_of(shim.forum_backoff(out, 1_800_000_000))["action"], "sleep")
+                logic.write_text("  skills=[{'id':'ask','name':'말씀만 하세요','description':'x','tags':[]}]\n")
+                self.assertEqual(shim.forum_backoff(out, 1_800_000_000), out)
+
+    def test_three_short_forges_pause_the_tool_tasks_for_an_hour(self):
+        # 12-09 12:37-12:45: 7 short a2a_handler drafts in a row, none reached forge.jsonl.
+        import hermes_loop
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "logs").mkdir()
+            t = 1_800_000_000
+            rows = [{"kind": "short_forge_blocked", "name": "a2a_handler", "ts": t - 300 + 60 * k} for k in range(3)]
+            (root / "logs/hermes-loop.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+            self.assertEqual(hermes_loop.short_forge_pauses(root, t), {"a2a_handler": t - 180 + 3600})
+            self.assertEqual(hermes_loop.short_forge_pauses(root, t + 1800), {})
+            state = {}
+            probs = ["[S2 a2a_handler] A-33 재생 실패: 대안 규격", "[S2 stock_and_price] G-11 다시 forge"]
+            open_ = hermes_loop.update_tasks(probs, state, t, retry_at=hermes_loop.short_forge_pauses(root, t))
+            self.assertEqual([state[i]["text"][:20] for i in open_], [probs[1][:20]])
+
     def test_forum_reply_thread_goes_out_as_a_number(self):
         move = {"thought": "", "action": "forum_reply", "args": {"thread": "126502", "text": "안녕하세요"}}
         out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()

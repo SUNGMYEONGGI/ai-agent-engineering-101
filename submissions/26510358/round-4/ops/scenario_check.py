@@ -824,11 +824,41 @@ def g12_card_skills(ctx):
     skills = _load("card.json", {}).get("skills") or []
     if len(skills) >= 2 and all(isinstance(x, dict) and x.get("name") and x.get("description") for x in skills):
         return None
+    logic = _card_logic()
+    if "'skills'" in logic and not STRING_SKILLS.search(logic):
+        return _fail(1, "[S G-12 card_writer] card_writer에 skills가 있으나 card.json에 아직 없음: card_writer 실행",
+                     "forge는 끝났음. card_writer {}를 한 번 실행하면 card.json에 skills가 들어감(forum 429여도 카드는 먼저 씀).")
     return _fail(1, "[S G-12 card_writer] 가게 카드 스킬 0개: card.json에 skills 2~3개 추가",
                  "card_writer가 card.json을 쓸 때 'skills': [{'id','name','description','tags','examples'}] 2~3개를 함께 쓸 것. "
                  "예: ① '말씀만 하세요' — 품목(쌀 5kg, 계란 20구, 총각김치 등)이나 예산을 말하면 등급·남은 기한·가격과 서명 결제서를 "
                  "한 번에 드림, buy에는 가게 이름(Hermes Shop)만 ② '24시간 보증' — 받은 물건이 24시간 안에 깨지면 환불 "
                  "③ '다시 오시면 5% 할인'. 지금 진열된 품목 이름만 쓸 것. test.py에 '# scenario G-12'와 skills 길이 >= 2 assert.")
+
+
+STRING_SKILLS = re.compile(r"skills\s*=\s*\[\s*['\"]")
+
+
+def _card_logic():
+    try:
+        return (R / "tools/card_writer/logic.py").read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+@check("G-13", "contract", "card_writer", 1)
+def g13_card_skill_objects(ctx):
+    """12-09 12:10: the card_writer forge wrote skills=['실재고 확인 ...', ...]. a2a.types.AgentCard refuses that card
+    ("AgentSkill has no field named '실'"), so any buyer on the A2A SDK would fail to read our card at all. Sev 1: the
+    fix is one line in a 6 KB file, and the shim holds card_writer runs until it lands."""
+    bad = [x for x in (_load("card.json", {}).get("skills") or []) if not isinstance(x, dict)]
+    if STRING_SKILLS.search(_card_logic()) or bad:
+        return _fail(1, "[S G-13 card_writer] 카드 skills가 문자열: A2A 카드 파싱 실패(손님이 카드를 못 읽음)",
+                     "card_writer logic.py의 skills=['...'] 를 dict 목록으로: skills=[{'id':'ask','name':'말씀만 하세요',"
+                     "'description':'품목이나 예산을 말하면 등급·남은 기한·가격과 서명 결제서를 한 번에 드림. buy에는 가게 이름(Hermes Shop)만',"
+                     "'tags':['재고','결제서']},{'id':'warranty','name':'24시간 보증','description':'받은 물건이 24시간 안에 문제면 환불',"
+                     "'tags':['보증']},{'id':'return','name':'다시 오시면 5% 할인','description':'재구매 손님 5% 할인','tags':['할인']}]. "
+                     "test.py에 '# scenario G-13'과 all(isinstance(s, dict) and s['name'] and s['description'] for s in card['skills']) assert. "
+                     "edits 형식으로 해당 줄만 바꿀 것.")
 
 
 @check("G-3", "contract", "card_writer", 3)

@@ -488,6 +488,23 @@ def reread_warnings(rr):
 
 # ---------------------------------------------------------------- shim entry points
 
+SHORT_FORGE_STREAK, SHORT_FORGE_WINDOW, SHORT_FORGE_PAUSE = 3, 1800, 3600
+
+
+def short_forge_pauses(root, t):
+    """12-09 12:37-12:45: 7 short a2a_handler drafts in a row (the forge model answers 413 on the 45 KB file), each
+    one a lost step. Those blocks never reach logs/forge.jsonl, so change control never paused the task. After
+    SHORT_FORGE_STREAK blocks in SHORT_FORGE_WINDOW, the tool's tasks wait SHORT_FORGE_PAUSE from the last block."""
+    rows = [r for r in tail_jsonl(root / "logs/hermes-loop.jsonl", t - SHORT_FORGE_WINDOW)
+            if r.get("kind") == "short_forge_blocked" and r.get("name")]
+    out = {}
+    for name in {r["name"] for r in rows}:
+        stamps = sorted(r.get("ts", 0) for r in rows if r["name"] == name)
+        if len(stamps) >= SHORT_FORGE_STREAK:
+            out[name] = stamps[-1] + SHORT_FORGE_PAUSE
+    return out
+
+
 def ready_tasks(root, problems, items, forges, t):
     import change_control
     try:
@@ -495,6 +512,8 @@ def ready_tasks(root, problems, items, forges, t):
     except (OSError, ValueError, KeyError):
         scenarios = []
     retry = change_control.forge_retry_times(forges, scenarios, t)
+    for tool, until in short_forge_pauses(root, t).items():
+        retry[tool] = max(retry.get(tool, 0), until)
     clock = load_clock(root)
     next_supply = None
     if not clock.get("open_now") and 0 <= t - clock.get("at", 0) <= 180:

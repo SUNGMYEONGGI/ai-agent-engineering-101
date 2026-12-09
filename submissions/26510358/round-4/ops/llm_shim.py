@@ -373,6 +373,9 @@ def strip_note_heads(out):
 FORUM_BACKOFF_S = 600   # 12-09 owner: 26 of 75 card_writer calls in 6 h hit forum 429; 0 = off
 
 
+STRING_SKILLS = re.compile(r"skills\s*=\s*\[\s*['\"]")   # 12-09 12:10 card_writer: ['실재고 확인 ...', ...]
+
+
 def forum_backoff(out, now=None):
     """12-09: card_writer posts to /api/forum; after a 429 the agent retried 2-7 min later and hit 429 again (10:04,
     10:05, 10:11, 10:14). Within FORUM_BACKOFF_S of the last card_writer 429 the move becomes a short sleep that names
@@ -381,6 +384,19 @@ def forum_backoff(out, now=None):
     if not FORUM_BACKOFF_S or not mv or mv.get("action") != "card_writer":
         return out
     now = now or time.time()
+    try:
+        card_logic = (ROOT / "tools/card_writer/logic.py").read_text(encoding="utf-8")
+    except OSError:
+        card_logic = ""
+    if STRING_SKILLS.search(card_logic):
+        why = ("card_writer run held by the harness (G-13): its logic.py writes skills as plain strings, and an A2A "
+               "client cannot parse such a card (protobuf AgentSkill has no field '실'), so buyers would lose our card. "
+               "forge card_writer first: each skill a dict {\"id\", \"name\", \"description\", \"tags\": []}.")
+        hermes_loop.log(ROOT, {"kind": "card_writer_held", "why": "string skills"})
+        body = json.loads(out)
+        body["choices"][0]["message"]["content"] = json.dumps(
+            {"thought": why, "action": "sleep", "args": {"seconds": 20, "why": why}}, ensure_ascii=False)
+        return json.dumps(body).encode()
     last = None
     for r in hermes_loop.tail_jsonl(ROOT / "logs/react.jsonl", now - FORUM_BACKOFF_S):
         if r.get("action") == "card_writer":
@@ -1034,6 +1050,7 @@ def guard_forge(out, name, files):
                f"{len(files.get('logic.py', ''))}; the forge model did not return the full file. Do not resend a short logic: "
                f"forge_tool {{name: {name}, edits: {{\"logic.py\": [{{\"old\": <exact current text>, \"new\": <replacement>}}], "
                f"\"test.py\": [...]}}}} changes only those lines (12-08: 40 short drafts in a row).")
+        hermes_loop.log(ROOT, {"kind": "short_forge_blocked", "name": name, "chars": len(logic)})
     elif name == "pay_guard" and margin_repair_pending():
         try:
             if str(KIT_DIR) not in sys.path:
