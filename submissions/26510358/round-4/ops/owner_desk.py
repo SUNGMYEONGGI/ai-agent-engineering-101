@@ -482,7 +482,7 @@ def dash(now=None, notes=None):
             "loss_today": loss, "limits": lim, "agent_limits": agent_limits(now), "alerts": alerts,
             "learned": parse_learned(notes), "wanted": wanted(now, notes), "checks": checks(), "benchmark": benchmark(),
             "market": {k: _mkt.get(k) for k in ("at", "rank", "of", "history", "forum", "error")},
-            "wake": next_wake(now)}
+            "wake": next_wake(now), "chain": chain_proof(now)}
 
 
 def next_wake(now):
@@ -812,9 +812,60 @@ def activity(now=None, notes=None):
     return {"ts": int(now), "events": ev[:80]}
 
 
+CHAIN_TTL, CHAIN_CHECK = 120, 20
+_chain = {"at": 0, "value": None}
+
+
+def chain_proof(now=None):
+    """12-09 (MeshKit review: "completion is proven", and its superapp ledger lists only on-chain confirmed entries).
+    The page's numbers come from the market's ledger; this checks them against Maroo: the shop wallet's balance, and
+    for our last CHAIN_CHECK sales with a tx_hash, that the transfer landed (receipt status 1, sent to our wallet).
+    Verified hashes are cached in .kit/chain_verified.json; the whole answer is kept CHAIN_TTL s. Never raises."""
+    now = now or time.time()
+    if _chain["value"] is not None and now - _chain["at"] < CHAIN_TTL:
+        return _chain["value"]
+    out = {"at": int(now), "checked": 0, "verified": 0, "failed": [], "error": ""}
+    try:
+        kit = str(R / "kit")
+        if kit not in sys.path:
+            sys.path.insert(0, kit)
+        import maroo
+        import urllib.request
+        card = json.load(urllib.request.urlopen("http://127.0.0.1:8890/.well-known/agent-card.json", timeout=5))
+        wallet = str((card.get("wallets") or {}).get("shop") or "").lower()
+        out["wallet"] = wallet
+        out["balance"] = maroo.balance(wallet) // 10 ** 15 if wallet else None
+        cache_p = R / ".kit" / "chain_verified.json"
+        try:
+            ok = set(json.loads(cache_p.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            ok = set()
+        try:
+            rows = json.loads(LEDGER.read_text(encoding="utf-8")).get("rows") or []
+        except (OSError, ValueError, AttributeError):
+            rows = []
+        sales = [r[2] for r in rows if isinstance(r, list) and len(r) == 3 and r[1] == "settle"
+                 and str(r[2].get("tx_hash") or "").startswith("0x")][-CHAIN_CHECK:]
+        for r in sales:
+            h = r["tx_hash"]
+            if h not in ok:
+                rec = maroo.rpc("eth_getTransactionReceipt", h, timeout=5) or {}
+                if rec.get("status") == "0x1" and str(rec.get("to") or "").lower() == wallet:
+                    ok.add(h)
+                else:
+                    out["failed"].append(h)
+            out["verified"] += h in ok
+        out["checked"] = len(sales)
+        cache_p.write_text(json.dumps(sorted(ok)), encoding="utf-8")
+    except Exception as e:                       # the page must still load when Maroo or the kit does not answer
+        out["error"] = f"{type(e).__name__}: {e}"[:160]
+    _chain.update(at=now, value=out)
+    return out
+
+
 LEDGER = R / ".kit" / "desk_ledger.json"
 LEDGER_KINDS = ("supply", "settle", "expire", "broken", "grant")
-LEDGER_KEEP = {"supply": ("sku", "qty", "total", "storage", "fees", "units"), "settle": ("amount", "unit", "sku", "name", "grade"),
+LEDGER_KEEP = {"supply": ("sku", "qty", "total", "storage", "fees", "units"), "settle": ("amount", "unit", "sku", "name", "grade", "tx_hash"),
                "expire": ("cost", "units", "skus"), "broken": ("refunded", "unit", "sku", "item"), "grant": ("credits", "why")}
 _led = {"error": "", "at": 0}
 

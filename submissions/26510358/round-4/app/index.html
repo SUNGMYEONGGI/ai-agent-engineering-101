@@ -153,6 +153,10 @@ function drawDesk() {
     (f ? `<span>정산 <b>${num(f.s)}</b></span>` : '') + (blocked ? `<span class="bad">${esc(blocked[1])} 최근 60분 0건</span>` : '') +
     `<span>토큰 <b>${Math.round(pct)}%</b></span>${end ? `<span>${esc(end)}</span>` : ''}</button>`;
   if (desk.stale || (f && f.stale)) h += '<div class="meter">가장 최근에 확인한 집계입니다. 다음 갱신을 기다리고 있습니다.</div>';
+  // 12-09 MeshKit review: completion is proven on chain, not by the market's own ledger.
+  const c = desk.chain;
+  if (c) h += c.error ? `<div class="meter">온체인 확인 실패: ${esc(c.error)}</div>`
+    : `<div class="meter">Maroo 온체인: 가게 지갑 잔액 ${num(c.balance)} tOKRW · 최근 판매 ${c.verified}/${c.checked}건 송금 확인${c.failed && c.failed.length ? ` · 확인 안 됨 ${c.failed.length}건` : ''}</div>`;
   $('desk').innerHTML = h;
   $('desk').classList.add('fold');                // numbers live on /analysis; the chat keeps one line that links there
   if ($('stopband')) $('stopband').onclick = openSettings;
