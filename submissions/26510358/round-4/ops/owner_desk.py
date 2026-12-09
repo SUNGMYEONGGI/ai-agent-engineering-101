@@ -844,8 +844,9 @@ def chain_proof(now=None):
             rows = json.loads(LEDGER.read_text(encoding="utf-8")).get("rows") or []
         except (OSError, ValueError, AttributeError):
             rows = []
-        sales = [r[2] for r in rows if isinstance(r, list) and len(r) == 3 and r[1] == "settle"
+        sales = [dict(r[2], ts=int(r[0])) for r in rows if isinstance(r, list) and len(r) == 3 and r[1] == "settle"
                  and str(r[2].get("tx_hash") or "").startswith("0x")][-CHAIN_CHECK:]
+        out["sales"] = []
         for r in sales:
             h = r["tx_hash"]
             if h not in ok:
@@ -855,6 +856,8 @@ def chain_proof(now=None):
                 else:
                     out["failed"].append(h)
             out["verified"] += h in ok
+            out["sales"].append({"ts": r["ts"], "sku": r.get("sku"), "name": r.get("name"), "grade": r.get("grade"),
+                                 "amount": r.get("amount"), "tx_hash": h, "tx_url": maroo.tx_url(h), "verified": h in ok})
         out["checked"] = len(sales)
         cache_p.write_text(json.dumps(sorted(ok)), encoding="utf-8")
     except Exception as e:                       # the page must still load when Maroo or the kit does not answer
@@ -1054,6 +1057,8 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self.reply(400, {"error": "days must be a number, day YYYY-MM-DD"})
             return self.reply(200, pnl(days, day=day))
+        if self.path.split("?")[0] == "/owner/chain":       # 12-09: per-sale Maroo proof for the app (MeshKit review)
+            return self.reply(200, chain_proof())
         if self.path.split("?")[0] == "/owner/dash":
             apply_app_limits()                    # a save from the page shows up on its next read
             return self.reply(200, dict(dash(), limits_error=_app["limits_error"]))
