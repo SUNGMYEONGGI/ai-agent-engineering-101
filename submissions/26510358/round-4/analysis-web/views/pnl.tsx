@@ -91,9 +91,10 @@ function Body({p, src, D, per}: {p: any; src: any; D: any; per: string}) {
 
 // 12-09 MeshKit: a sale counts as proven only when its transfer is confirmed on Maroo (receipt status 1, to our
 // wallet). /owner/chain checks the latest 20; the ledger's wallet figure sits next to the on-chain balance so a gap shows.
-function ChainProof({ledger}: {ledger: number | null}) {
+function ChainProof({ledger: l0}: {ledger: number | null}) {
   const C = useDesk('chain'), c = C.data;
   if (!c) return C.error ? <ErrorLine error={C.error} onRetry={C.reload} /> : null;
+  const ledger = l0 ?? c.ledger ?? null;
   const sales: any[] = (c.sales || []).slice().reverse(), gap = c.balance != null && ledger != null ? c.balance - ledger : null;
   return <Card title={<>온체인 확인 <span className={cn('tnum', c.verified < c.checked && 'text-warning')}>{c.verified}/{c.checked}</span></>}
     desc={`Maroo 테스트넷, 최근 판매 ${c.checked}건의 송금을 직접 확인 (${hhmm(c.at)} 기준)`} bodyClass="grid gap-4">
