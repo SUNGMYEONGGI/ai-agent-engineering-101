@@ -62,6 +62,10 @@ KIT_VERSION = "v5.3"
 RUNNER = HERE / "forge_runner.py"
 MARK = "@@forge-result@@ "
 NAME = re.compile(r"[a-z][a-z0-9_]{1,40}")
+# Hermes 12-09 13:50 owner ("rule-based는 없애고 ReAct loop에서만"): with KIT_REACT_ONLY=1 a buyer's A2A message goes to
+# the agent's loop (Messages waiting for you -> reply), not straight to the forged a2a handler tool; the agent may still
+# call that tool itself for a quote/checkout. The kit's automatic listing of received stock is off too. 0 = before.
+REACT_ONLY = os.environ.get("KIT_REACT_ONLY", "1") == "1"
 A2A_WAIT = 80                      # seconds a buyer's message waits for the agent before a "busy" answer (a
                                    # Cloudflare tunnel gives up on an origin after 100 s)
 TOOL_TIMEOUT = 30                  # default seconds a tool may run; permission.timeout raises it up to 180
@@ -514,6 +518,8 @@ class Mind:
     def list_received_stock(self):
         """Run the shop's forged pricing tool once for newly confirmed, unpublished units."""
         now = time.time()
+        if REACT_ONLY:                                  # Hermes: ReAct-only, the agent lists its own stock
+            return
         if ("shop" not in self.roles or "stock_and_price" not in self.toolbox.tools
                 or any(not event.done.is_set() for event in self.pending.values())):
             return
@@ -727,7 +733,7 @@ def agent_app(root, name, mind, toolbox, public):
             # Hermes: the same task can be continued by a different claimed sender.
             hist = histories.setdefault((task.id, str(claim or "")), [])
             answer, why = None, None
-            h = toolbox.handler("a2a")
+            h = None if REACT_ONLY else toolbox.handler("a2a")      # Hermes: ReAct-only (see REACT_ONLY)
             if h:
                 # Hermes: ordinary metadata may accompany a shopping inquiry; signed settlement messages go directly to the handler.
                 text_only = bool(text) and not re.search(r"환불|파손|보증\s*청구", text) and (
