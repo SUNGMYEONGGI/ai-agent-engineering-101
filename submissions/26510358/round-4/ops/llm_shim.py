@@ -56,6 +56,15 @@ KIT_DIR = ROOT.parent.parent.parent / "scripts" / "round4"     # forge_runner.pa
 USAGE_LOG = ROOT / "logs" / "llm-shim.jsonl"
 
 
+# 12-09 13:40 owner: "rule-based인 것들은 전부 없애고 React-loop에서만 돌도록". With REACT_ONLY the shim only carries
+# the agent's model calls: no move is rewritten, held, redirected or replaced (forum slot/ad cadence, buy/limit clamps,
+# refund seq fill, thread int, note heads, restock/loop guards and re-asks, forge push/stub guard/rollback, sleep
+# bending, supply-window dictation, task-list injection, local rule-based decisions). What stays: transport, the
+# token budget, goal_patch (the owner's goal text), and tool-quality help for a forge the agent chose (full source for
+# the forge model, edits expanded into whole files). SHIM_REACT_ONLY=0 restores the old harness.
+REACT_ONLY = os.environ.get("SHIM_REACT_ONLY", "1") == "1"
+
+
 def rewrite(body):
     """The request the kit sent, made acceptable to a reasoning model."""
     body = dict(body)
@@ -1213,11 +1222,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         raw = self.rfile.read(int(self.headers.get("content-length") or 0))
         try:
-            body = goal_patch(clock_note(rewrite(json.loads(raw))))
+            body = goal_patch(rewrite(json.loads(raw)) if REACT_ONLY else clock_note(rewrite(json.loads(raw))))
         except (ValueError, TypeError) as e:
             return self.send_error(400, f"bad json: {e}")
         try:                                               # 12-01 Hermes loop: task list at run start, loop warnings
-            body = hermes_loop.prepare(body, ROOT)
+            if not REACT_ONLY:
+                body = hermes_loop.prepare(body, ROOT)
         except Exception as e:                             # never let loop control stop the shop
             print(f"[shim] hermes_loop.prepare: {type(e).__name__}: {e}", flush=True)
         t = time.time()
@@ -1228,6 +1238,8 @@ class Handler(BaseHTTPRequestHandler):
         if got:
             status, out, usage = got
             self.log_usage(os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"), status, t, usage)
+            if REACT_ONLY:
+                return self.answer(status, out)
             out = forum_backoff(strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(clamp_limits(out))))))
             if move_action(out) == "forge_tool" and (move_of(out).get("args") or {}).get("name") == "pay_guard":
                 files = current_tool_files("pay_guard")
@@ -1245,12 +1257,12 @@ class Handler(BaseHTTPRequestHandler):
         status, out = upstream_post("/chat/completions", body, 60 if fell_back else 150)
         tag = f" (claude fallback: {LAST_CLAUDE_ERROR['why']})" if fell_back else ""
         self.log_usage(("market desk" if getattr(DESK, "auth", None) else body.get("model")) + tag, status, t, usage_of(status, out))
-        if status == 200:                                  # 12-01 Hermes tool_guardrails: block -> synthetic observation, ask again once
+        if status == 200 and not REACT_ONLY:               # 12-01 Hermes tool_guardrails: block -> synthetic observation, ask again once
             status, out, body = self.hermes_guard(body, status, out, t)
         forge_model = os.environ.get("SHIM_FORGE_MODEL", "gpt-6.1-terra")   # owner 11-30 09:50: forge on terra, not sol
         first = move_of(out) or {} if status == 200 else {}
         rname = (first.get("args") or {}).get("name") if first.get("action") == "read_tool" else None
-        push = bool(rname) and overdue_forge(rname) and current_tool_files(rname) is not None
+        push = bool(rname) and not REACT_ONLY and overdue_forge(rname) and current_tool_files(rname) is not None
         if push:
             push = not hermes_loop.guard(body, {"action": "forge_tool", "args": {"name": rname}}, ROOT)
         # FORGE ON INTENT (11-29 22:55): terra opened a2a_handler with read_tool 5 times in 50 min, saw it cut at 6,000
@@ -1286,7 +1298,7 @@ class Handler(BaseHTTPRequestHandler):
                 proposal = move_of(o2) if s2 == 200 else None
                 ok = bool(proposal and proposal.get("action") == "forge_tool"
                           and (proposal.get("args") or {}).get("name") == fname
-                          and not hermes_loop.guard(body, proposal, ROOT))
+                          and (REACT_ONLY or not hermes_loop.guard(body, proposal, ROOT)))
                 self.log_usage(f"{forge_model} (forge{'' if ok else ' failed, first answer kept'})", s2, t2, usage_of(s2, o2))
                 if ok:
                     status, out = s2, o2
@@ -1294,7 +1306,7 @@ class Handler(BaseHTTPRequestHandler):
             fm = move_of(out) or {}
             fname = (fm.get("args") or {}).get("name")
             out = expand_edits(out, fname, current_tool_files(fname))
-            if move_action(out) == "forge_tool":
+            if move_action(out) == "forge_tool" and not REACT_ONLY:
                 out = guard_forge(out, fname, current_tool_files(fname))
             if move_action(out) == "forge_tool":      # 12-02 16:50 change control: rollback target + scenario baseline
                 try:
@@ -1303,12 +1315,12 @@ class Handler(BaseHTTPRequestHandler):
                     change_control.snapshot(fname, current_tool_files(fname))
                 except Exception:
                     pass
-        if move_action(out) == "sleep":
+        if move_action(out) == "sleep" and not REACT_ONLY:
             # 12-09 13:25: 0 ads in 20 min. Every sleep since 13:08 was one the harness wrote (blocked forge, loop guard),
             # made after the first forum_backoff pass, so the ad cadence never saw an agent-chosen sleep. Any final sleep
             # becomes the ad when the forum slot is open.
             out = forum_backoff(out)
-        if move_action(out) == "sleep":
+        if move_action(out) == "sleep" and not REACT_ONLY:
             out = bend_sleep(out)
         with self._wlock:
             beat.set()
@@ -1383,7 +1395,7 @@ class Handler(BaseHTTPRequestHandler):
         body.setdefault("model", os.environ.get("SHIM_DECISIONS_MODEL", "gpt-6-luna"))
         status, out = openai_post("/decisions", body, 6)
         self.log_usage(body["model"] + " (decisions)", status, t, usage_of(status, out))
-        if status != 200:
+        if status != 200 and not REACT_ONLY:
             # 12-06 owner: OpenAI answered 429/400 on every decisions call since 12-01 (0 of 342 succeeded), so a2a_handler's
             # match() got an error and returned {} for every buyer. The market's model desk (the professor's API) refuses
             # anything but the kit's agent loop (403 not_the_kit, tested 15:30), so answer locally instead.
