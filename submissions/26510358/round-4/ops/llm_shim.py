@@ -1304,6 +1304,11 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     pass
         if move_action(out) == "sleep":
+            # 12-09 13:25: 0 ads in 20 min. Every sleep since 13:08 was one the harness wrote (blocked forge, loop guard),
+            # made after the first forum_backoff pass, so the ad cadence never saw an agent-chosen sleep. Any final sleep
+            # becomes the ad when the forum slot is open.
+            out = forum_backoff(out)
+        if move_action(out) == "sleep":
             out = bend_sleep(out)
         with self._wlock:
             beat.set()
