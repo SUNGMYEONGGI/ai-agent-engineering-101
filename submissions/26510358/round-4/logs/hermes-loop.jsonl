@@ -11050,3 +11050,45 @@
 {"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 18, "rank_observed_at": 1796770406, "ts": 1796770559}
 {"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 18, "rank_observed_at": 1796770406, "ts": 1796770731}
 {"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796770408.445706, "reported": {"m": 110, "i": 4, "c": 4, "s": 0, "today": 13}, "model_view": {"m": 120, "i": 4, "c": 5, "s": 0, "today": 13}, "ts": 1796770789}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 18, "rank_observed_at": 1796771052, "ts": 1796771169}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796771054.5869834, "reported": {"m": 112, "i": 4, "c": 4, "s": 0, "today": 13}, "model_view": {"m": 116, "i": 4, "c": 5, "s": 0, "today": 13}, "ts": 1796771191}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796771054.5869834, "reported": {"m": 114, "i": 6, "c": 5, "s": 0, "today": 13}, "model_view": {"m": 116, "i": 4, "c": 5, "s": 0, "today": 13}, "ts": 1796771317}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796771347}
+{"kind": "block", "action": "forge_tool", "name": "pay_guard", "why": "Blocked forge_tool pay_guard (change control): limit 2 attempts per 6 h. Next slot 12-09 12:59:27 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S2 stock_and_pr", "ts": 1796771366}
+{"kind": "halt", "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796771366}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 18, "rank_observed_at": 1796771052, "ts": 1796771397}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796771054.5869834, "reported": {"m": 117, "i": 7, "c": 6, "s": 1, "today": 14}, "model_view": {"m": 116, "i": 4, "c": 5, "s": 0, "today": 13}, "ts": 1796771444}
+{"kind": "halt", "why": "도매 주문 시간이 아닙니다. 다음 공식 공급창까지 고객 응대나 진열 작업을 진행하세요.", "ts": 1796771516}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 18, "rank_observed_at": 1796771052, "ts": 1796771577}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796771054.5869834, "reported": {"m": 120, "i": 7, "c": 6, "s": 1, "today": 14}, "model_view": {"m": 116, "i": 4, "c": 5, "s": 0, "today": 13}, "ts": 1796771625}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 18, "rank_observed_at": 1796771663, "ts": 1796771968}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796771665.4194627, "reported": {"m": 121, "i": 7, "c": 6, "s": 1, "today": 14}, "model_view": {"m": 127, "i": 7, "c": 7, "s": 1, "today": 14}, "ts": 1796771994}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 18, "rank_observed_at": 1796771663, "ts": 1796772075}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796771665.4194627, "reported": {"m": 119, "i": 7, "c": 6, "s": 1, "today": 14}, "model_view": {"m": 127, "i": 7, "c": 7, "s": 1, "today": 14}, "ts": 1796772096}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-09 11:39:22 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S2 stock_and_", "ts": 1796772110}
+{"kind": "block", "action": "forge_tool", "name": "a2a_handler", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-09 11:39:22 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S2 stock_and_", "ts": 1796772147}
+{"kind": "halt", "why": "Blocked forge_tool a2a_handler (change control): limit 2 attempts per 6 h. Next slot 12-09 11:39:22 unless a measured severity-1 scenario fails. Continue an executable task. 지금 [>] 할 일: [S2 stock_and_", "ts": 1796772166}
+{"kind": "inject", "open": 5, "top": "t9723ae", "warnings": 5, "rank": 18, "rank_observed_at": 1796771663, "ts": 1796772226}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796771665.4194627, "reported": {"m": 121, "i": 7, "c": 6, "s": 1, "today": 14}, "model_view": {"m": 127, "i": 7, "c": 7, "s": 1, "today": 14}, "ts": 1796772259}
+{"kind": "block", "action": "pay_guard", "name": null, "why": "Blocked pay_guard: the same call failed 5 times with identical arguments since the tool's last forge. Stop retrying it unchanged; change strategy (re-forge the tool or take the next task).", "ts": 1796772285}
+{"kind": "inject", "open": 9, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796772270, "ts": 1796772405}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796772273.7591908, "reported": {"m": 124, "i": 4, "c": 3, "s": 1, "today": 14}, "model_view": {"m": 127, "i": 7, "c": 7, "s": 1, "today": 14}, "ts": 1796772435}
+{"kind": "inject", "open": 8, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796772270, "ts": 1796772628}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796772273.7591908, "reported": {"m": 126, "i": 4, "c": 3, "s": 1, "today": 14}, "model_view": {"m": 127, "i": 7, "c": 7, "s": 1, "today": 14}, "ts": 1796772659}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796772916, "ts": 1796773015}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796772919.9791687, "reported": {"m": 122, "i": 4, "c": 3, "s": 1, "today": 14}, "model_view": {"m": 132, "i": 4, "c": 3, "s": 1, "today": 14}, "ts": 1796773049}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796772919.9791687, "reported": {"m": 122, "i": 4, "c": 3, "s": 1, "today": 14}, "model_view": {"m": 132, "i": 4, "c": 3, "s": 1, "today": 14}, "ts": 1796773091}
+{"kind": "inject", "open": 7, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796772916, "ts": 1796773306}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796772919.9791687, "reported": {"m": 119, "i": 4, "c": 3, "s": 1, "today": 14}, "model_view": {"m": 132, "i": 4, "c": 3, "s": 1, "today": 14}, "ts": 1796773372}
+{"kind": "inject", "open": 8, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796772916, "ts": 1796773474}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796772919.9791687, "reported": {"m": 124, "i": 4, "c": 3, "s": 1, "today": 14}, "model_view": {"m": 132, "i": 4, "c": 3, "s": 1, "today": 14}, "ts": 1796773517}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796773526.5238361, "reported": {"m": 126, "i": 5, "c": 3, "s": 1, "today": 14}, "model_view": {"m": 127, "i": 4, "c": 3, "s": 1, "today": 14}, "ts": 1796773615}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796773524, "ts": 1796773668}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796773526.5238361, "reported": {"m": 124, "i": 5, "c": 3, "s": 1, "today": 14}, "model_view": {"m": 127, "i": 4, "c": 3, "s": 1, "today": 14}, "ts": 1796773711}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796773524, "ts": 1796773889}
+{"kind": "inject", "open": 6, "top": "t9723ae", "warnings": 5, "rank": 19, "rank_observed_at": 1796773524, "ts": 1796774046}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796773526.5238361, "reported": {"m": 125, "i": 4, "c": 2, "s": 1, "today": 14}, "model_view": {"m": 127, "i": 4, "c": 3, "s": 1, "today": 14}, "ts": 1796774087}
+{"kind": "halt", "why": "thread 147850에는 이미 답글을 올렸습니다(같은 글에 정정·재안내 금지: 포럼 게시 한도를 광고와 같이 씀). 손님이 다시 쓰면 그때 답하고, 지금은 card_writer로 진열 광고를 올리거나 다음 공급창 매입을 준비하세요.", "ts": 1796774110}
+{"kind": "inject", "open": 6, "top": "tfcfe9e", "warnings": 5, "rank": 19, "rank_observed_at": 1796774133, "ts": 1796774170}
+{"kind": "inject", "open": 6, "top": "tfcfe9e", "warnings": 5, "rank": 19, "rank_observed_at": 1796774133, "ts": 1796774381}
+{"kind": "status_funnel_view", "source": "ops/funnel.json", "observed_at": 1796774135.642148, "reported": {"m": 121, "i": 4, "c": 2, "s": 1, "today": 14}, "model_view": {"m": 131, "i": 4, "c": 2, "s": 1, "today": 14}, "ts": 1796774417}

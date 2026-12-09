@@ -21,6 +21,6 @@ NOW
 FAILED
 12-08 warranty_refund 전체 파일 확인: 구매자 주소 체크섬 변환 및 pay_log ts·cred 수정 필요. 다음: harness 지시대로 warranty_refund forge.
 12-02 a2a_handler A-28 소포장 후속 규격. 다음: forge 잠금 풀리면 A-33·A-34(계란 10구/20구 대안)와 함께 한 묶음으로 수정.
-12-09 stock_and_price P-1은 forge 잠금으로 09:29까지 차단됨. 다음: 잠금 해제 후 stock_and_price {mode:dynamic} 실행.
+12-09 stock_and_price P-1: forge 잠금으로 09:29까지 차단. 다음: 잠금 해제 후 stock_and_price {mode:dynamic} 실행하고 card_writer {} 호출.
 12-09 pay_guard E-13 forge 테스트 실패: unit-floor 회귀 픽스처가 기존 inventory 3개 때문에 restock_verdict로 종료됨. 다음: pay_guard 전체 유지 forge에서 해당 픽스처 inventory=[]로 수정 후 재검증.
 12-08 a2a_handler C-12 수정 대기: 혼합 거절 문장에서 수락한 품목을 보존하는 완전 취소 분기 보강 필요. 다음: forge_tool에서 전체 파일 유지 후 C-12 회귀 테스트와 조건만 수정.
