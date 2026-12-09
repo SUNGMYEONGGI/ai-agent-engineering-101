@@ -816,6 +816,21 @@ def g11_staples_sell_at_target(ctx):
                  "하네스 target이 이미 함(6시간 안 팔리면 중간가).")
 
 
+@check("G-12", "contract", "card_writer", 2)
+def g12_card_skills(ctx):
+    """12-09 owner: our card lists 0 skills; 8 of the top 10 list 1-6 (yms979 '말씀만 하세요', '등급과 기한'), and our
+    shop gets 3 of 379 market views an hour vs the leaders' median 56. card_writer writes card.json with only
+    name/description/products, and the kit serves skills [] when the key is missing."""
+    skills = _load("card.json", {}).get("skills") or []
+    if len(skills) >= 2 and all(isinstance(x, dict) and x.get("name") and x.get("description") for x in skills):
+        return None
+    return _fail(1, "[S G-12 card_writer] 가게 카드 스킬 0개: card.json에 skills 2~3개 추가",
+                 "card_writer가 card.json을 쓸 때 'skills': [{'id','name','description','tags','examples'}] 2~3개를 함께 쓸 것. "
+                 "예: ① '말씀만 하세요' — 품목(쌀 5kg, 계란 20구, 총각김치 등)이나 예산을 말하면 등급·남은 기한·가격과 서명 결제서를 "
+                 "한 번에 드림, buy에는 가게 이름(Hermes Shop)만 ② '24시간 보증' — 받은 물건이 24시간 안에 깨지면 환불 "
+                 "③ '다시 오시면 5% 할인'. 지금 진열된 품목 이름만 쓸 것. test.py에 '# scenario G-12'와 skills 길이 >= 2 assert.")
+
+
 @check("G-3", "contract", "card_writer", 3)
 def g3_card_buy_line(ctx):
     d = str(_load("card.json", {}).get("description") or "")

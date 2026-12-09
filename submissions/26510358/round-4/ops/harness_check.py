@@ -990,8 +990,23 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         hours_left = None
     by_sku = Counter(d.get("sku") for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 86400
                      for d in [e.get("data") or {}] if d.get("sku"))
-    our24 = Counter(d.get("sku") for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 86400
-                    for d in [e.get("data") or {}] if d.get("shop") == SHOP_URL and d.get("sku"))
+    # 12-09 10:50 owner: 가자미 bought 17 (108,927) / sold 10 (33,139, mostly C time sales at ~1,046) / expired 6 in 24 h;
+    # the time sales raised our24 and with it the cap. Only sales at or above our unit cost count as sell-through, and a
+    # SKU whose expiries + loss sales match its full-price sales is not restocked (LOSS_STOP).
+    our_cost = defaultdict(list)
+    for e in ledger:
+        d = e.get("data") or {}
+        if e.get("kind") == "supply" and d.get("shop") in (SHOP_URL, SHOP_NAME) and d.get("qty") and isinstance(d.get("total"), (int, float)):
+            our_cost[d.get("sku")].append(d["total"] / d["qty"])
+    our24, lossy24 = Counter(), Counter()
+    for e in ledger:
+        d = e.get("data") or {}
+        if e.get("kind") == "settle" and now - e["ts"] <= 86400 and d.get("shop") == SHOP_URL and d.get("sku"):
+            c = statistics.median(our_cost[d["sku"]]) if our_cost[d["sku"]] else 0
+            amt = d.get("amount")
+            (lossy24 if isinstance(amt, int) and amt < c else our24)[d["sku"]] += 1
+        elif e.get("kind") == "expire" and now - e["ts"] <= 86400 and d.get("shop") == SHOP_NAME:
+            lossy24.update(d.get("skus") or [])
     ledger_name = {}
     for e in ledger:
         d = e.get("data") or {}
@@ -1077,13 +1092,17 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             # sales (104,503); 51 units sat on the shelf, 가자미 9 with 7 dead C, rice 8 vs 1 target. Credits are the rank,
             # stock scores 0, so a floor holds at most twice what WE sold of it in 24 h (min 2).
             goal = min(goal, max(2, 2 * our24[sku]))
+        if LOSS_STOP and lossy24[sku] >= max(2, our24[sku]):
+            goal = 0
         if sku in fskus:
             missed_row = next(r for r in front if r["sku"] == sku)
             missed_row.update(staple=True, market_settles_24h=n, target_held=goal, ask_demand=min(goal, 3))
             missed_row["verdict"] = f"품절 문의 {missed_row['missed_buyers_24h']}명 · 시장 24h {n}건 판매 → 목표 보유 {goal}개"
             continue
         fskus.add(sku)
-        dead = min(h, dead_c.get(sku, 0)) if goal else 0     # unsellable C units do not fill the shelf (pay_guard counts all units)
+        # 12-09: dead C units used to be added on top of the goal, so the more C sat unsold, the more B we bought (가자미).
+        # They count as held now; they leave through time sales.
+        dead = min(h, dead_c.get(sku, 0)) if goal and not LOSS_STOP else 0
         if h - dead >= goal:
             continue
         front.append({"item": sku, "sku": sku, "name": nm[:60], "market_settles_24h": n, "held_now": h,
@@ -1269,6 +1288,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     return sorted(rows, key=lambda r: r.get("price_pending", False))
 
 
+LOSS_STOP = True          # 12-09 owner: no restock while 24 h expiries + below-cost sales >= full-price sales; dead C counts as held
 SELL_THROUGH_CAP = True   # 12-08 14:40 owner: staple floor <= 2 x our 24 h sales of the SKU (min 2); False = 12-07 floors
 WIDE_N, WIDE_MIN_NET, WIDE_MIN_MARKET, WIDE_MAX_EXP, WIDE_MIN_LIFE_H = 5, 600, 9, 0.15, 48   # 12-08 width trials; WIDE_N=0 off
 

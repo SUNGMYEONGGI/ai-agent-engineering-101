@@ -275,6 +275,22 @@ class MarketLoopTest(unittest.TestCase):
             with patch.object(shim, "ROOT", root), patch("change_control.regressions", return_value=[]):
                 self.assertEqual(shim.move_of(shim.guard_forge(out, "t", {"logic.py": "L" * 1000}))["action"], "sleep")
 
+    def test_card_writer_waits_after_a_forum_429(self):
+        # 12-09 10:04-10:14: four card_writer 429s in 10 min.
+        move = {"thought": "", "action": "card_writer", "args": {}}
+        out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "logs").mkdir()
+            now = 1_800_000_000
+            rows = [{"ts": now - 120, "action": "card_writer", "observation": "{\"error\": \"429 Too Many Requests\"}"}]
+            (root / "logs/react.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+            with patch.object(shim, "ROOT", root):
+                self.assertEqual(shim.move_of(shim.forum_backoff(out, now))["action"], "sleep")
+                self.assertEqual(shim.forum_backoff(out, now + 700), out)
+                reply = json.dumps({"choices": [{"message": {"content": json.dumps(dict(move, action="forum_reply"))}}]}).encode()
+                self.assertEqual(shim.forum_backoff(reply, now), reply)
+
     def test_forum_reply_thread_goes_out_as_a_number(self):
         move = {"thought": "", "action": "forum_reply", "args": {"thread": "126502", "text": "안녕하세요"}}
         out = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
