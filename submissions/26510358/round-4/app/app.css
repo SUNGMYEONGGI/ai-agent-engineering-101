@@ -897,6 +897,7 @@ b.pos,.aff b.pos{color:var(--ok)}b.neg,.aff b.neg{color:var(--fail)}
 :root{--action:#0066cc}
 @media (prefers-color-scheme:dark){:root{--action:#2997ff}}
 .actions .yes.act{background:var(--action);border-color:var(--action);color:#fff;box-shadow:none}
+.kv.gate span:first-child{font-family:inherit}
 .kv.gate span:last-child small{display:block;margin-top:2px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;font-weight:400;color:var(--text-mute)}
 #desk.fold>.proof{display:block}
 .proof{font:13px/1.4 system-ui,-apple-system,sans-serif;color:var(--text-mute);border:1px solid var(--line);border-radius:12px;background:none;box-shadow:none}
