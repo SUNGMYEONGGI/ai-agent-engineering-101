@@ -1903,6 +1903,7 @@ class Handler(BaseHTTPRequestHandler):
 
 _chk = {"at": 0}
 _bm = {"at": 0}
+_vr = {"at": 0}
 
 
 def benchmark():
@@ -1948,6 +1949,14 @@ def tick():
                 bm.write()
             except Exception as e:
                 print(f"[desk] benchmark: {type(e).__name__}: {e}", flush=True)
+        if time.time() - _vr["at"] >= 180:                # 12-10: real-time in-town customer radar every 3 min
+            _vr["at"] = time.time()
+            try:
+                sys.path.insert(0, str(Path(__file__).resolve().parent))
+                import village_radar
+                village_radar.write()
+            except Exception as e:
+                print(f"[desk] village_radar: {type(e).__name__}: {e}", flush=True)
         if time.time() - _chk["at"] >= 600:                # code-run harness checks for the agent's REVIEW and the app
             _chk["at"] = time.time()
             try:

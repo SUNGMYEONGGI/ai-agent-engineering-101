@@ -672,6 +672,13 @@ def price_targets(now, ledger, catalog_items):
         upl = json.loads((R / "ops" / "price_uplift.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         upl = {}
+    surge_day = False
+    try:     # 12-10: village market_day (장날) / payday (월급날) triggers Tier-3 surge pricing
+        vr = json.loads((R / "ops" / "village_radar.json").read_text(encoding="utf-8"))
+        if abs(now - float(vr.get("ts") or 0)) <= 1800:
+            surge_day = bool(vr.get("market_day") or vr.get("payday"))
+    except (OSError, ValueError, TypeError):
+        pass
     out = []
     try:     # 12-02 16:50 change control: a target moves at most once an hour and by 2% or more (buyers saw re-quotes)
         prev = {(t["sku"], t["grade"]): t for t in json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8")).get("targets", [])
@@ -756,17 +763,32 @@ def price_targets(now, ledger, catalog_items):
             target, why = int(target * 1.03), "6시간 2개+ 판매·재고 1개 이하 +3%"
         floor = int(_handler_floor(max(costs)) * 1.03)
         med12 = statistics.median(amounts)
-        if x["sku"] in upl:      # leaders sell at 1.00-1.10x median; never above 1.08x
+        if x["sku"] in upl or x["sku"] in CORE_HOLD:
+            # 12-10 3-tier elastic pricing (아마-ZONE inflow + SUNGJINHO/Daintlab margin):
+            #   Tier 1 (stalled): handled below (0.97x median for stalled rice/eggs)
+            #   Tier 2 (normal velocity, ours6>=1): >= 1.03x median (regulars get 5% off -> ~0.98x + strong joy)
+            #   Tier 3 (scarcity ours6>=2 & units<=2, OR 장날/월급날): 1.08x~1.14x median (Daintlab harvest)
             target, why = max(target, int(med12 * UPLIFT_SELL)), f"저폐기 인기상품: 매입 상한 1.03 → 판매 중간가×{UPLIFT_SELL:.2f}"
             ranked = sorted(amounts)
-            premium = min(ranked[int(SELL_Q * (len(ranked) - 1))], int(med12 * SELL_MAX))
+            p75 = ranked[int(SELL_Q * (len(ranked) - 1))]
+            premium = min(p75, int(med12 * SELL_MAX))
             stale = bool(age) and min(age) >= 21600 and not ours6.get(x["sku"])
-            # 12-08 14:55 owner: rice B sat at 17,556 (median 15,675 x 1.12) with 6 units on the shelf while we sold 1-2 a
-            # day. The premium is for a line that is nearly out; with more than 2x our 24 h sales held, sell at the median.
-            stale = stale or len(x.get("units") or []) > max(2, 2 * ours24.get(x["sku"], 0))
-            if premium > target and not stale:
-                target, why = premium, (f"인기 상시품 마진: 손님이 실제 낸 값 상위 {round((1 - SELL_Q) * 100)}% 지점"
-                                        f"(최대 중간가×{SELL_MAX}), 6시간 안 팔리면 중간가로")
+            over_cap = len(x.get("units") or []) > max(2, 2 * ours24.get(x["sku"], 0))
+            scarcity = ours6.get(x["sku"], 0) >= 2 and len(x.get("units") or []) <= 2
+            if (scarcity or (surge_day and not stale)) and not over_cap:
+                surge_target = min(int(med12 * 1.14), max(p75, int(med12 * 1.08)))
+                if surge_target > target:
+                    tag = "장날/월급날" if surge_day and not scarcity else "품귀 고회전"
+                    target, why = surge_target, f"3단계 탄력가({tag}): 시장 중간가×1.08~1.14 (단골 5% 할인 시 시장가 수준)"
+            elif not stale and not over_cap:
+                tier2 = max(premium, int(med12 * 1.03)) if ours6.get(x["sku"], 0) >= 1 else premium
+                if tier2 > target:
+                    target, why = tier2, (f"2단계 탄력가(정상 회전): 손님 상위 {round((1 - SELL_Q) * 100)}%·최소 중간가×1.03"
+                                          f"(최대 중간가×{SELL_MAX})")
+            if x["sku"] == "Ge7c7a1f6" and x.get("grade") in ("A", "B") and (x.get("warranty_hours") or 0) >= 72:
+                w72 = int(med12 * 1.05)
+                if w72 > target:
+                    target, why = w72, "크리넥스 72시간 보증 프리미엄(시장 중간가×1.05, jiseokkk/ddolcom 벤치마크)"
         stalled_rice = (x["sku"] == "G08f8a849" and x.get("grade") == "B"
                         and len(x.get("units") or []) >= 3 and not ours6.get("G08f8a849", 0))
         if (x["sku"] in PRICE_SHOPPED and x.get("grade") in ("A", "B")) or stalled_rice:
@@ -1310,9 +1332,11 @@ CORE_HOLD = {
     "Gab7c8b3d": 4,  # 한계란 난각번호 1번 계란 20구 (+1,037/개)
     "G045659e8": 2,  # 손질 가자미 특대 1.4kg (+2,175/개)
     "G6e208aec": 2,  # 도드람한돈 생 삼겹살 500g (+1,759/개, 폐기 3.3%)
+    "G5e1cf31d": 2,  # 후디스 그릭요거트 400g×2 (+1,634/개)
+    "G65142db1": 2,  # 다담 된장/청국장 양념 (+1,988/개, 폐기 0%)
     "G159be1f8": 3,  # [반찬천국] 취나물 (+477/개, 고회전 유입 미끼)
-    "Ge7c7a1f6": 2,  # 크리넥스 3겹 24롤 (+2,007/개, 폐기 0%)
-}   # 12-10 단위경제학 재편: 저마진 둥굴레차(+97원) 제외, 고수익 핵심 7종 집중
+    "Ge7c7a1f6": 2,  # 크리넥스 3겹 24롤 (+2,007/개, 폐기 0%, 72h 보증 타겟)
+}   # 12-10 단위경제학 재편: 저마진 둥굴레차(+97원) 제외, 고수익 핵심 9종 집중
 LOSS_STOP = True          # 12-09 owner: no restock while 24 h expiries + below-cost sales >= full-price sales; dead C counts as held
 SELL_THROUGH_CAP = True   # 12-08 14:40 owner: staple floor <= 2 x our 24 h sales of the SKU (min 2); False = 12-07 floors
 WIDE_N, WIDE_MIN_NET, WIDE_MIN_MARKET, WIDE_MAX_EXP, WIDE_MIN_LIFE_H = 5, 600, 9, 0.15, 48   # 12-08 width trials; WIDE_N=0 off
@@ -1917,6 +1941,18 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                 "pay_guard를 다시 forge할 것: restock 행에 staple이 True이면 신선식품 한도를 건너뛰고 allowed=min(3, target_held-held)(가격 상한·lot_margin·잔액 하한 검사는 그대로). "
                 "test.py에 '# staple-target' 주석과 함께 assert: staple True, target_held 5, held_now 3, ask_demand 3인 계란 행 → qty 2 허용, staple 없는 같은 행 → qty 2 거절")
     except (OSError, ValueError):
+        pass
+    try:
+        vr = json.loads((R / "ops" / "village_radar.json").read_text(encoding="utf-8"))
+        out["village_radar"] = {
+            "at": vr.get("at"), "market_day": vr.get("market_day"), "payday": vr.get("payday"),
+            "matched_count": vr.get("matched_count"),
+            "top_targets": [{"name": t["short_name"], "item": t["item_label"], "why": t["why"]}
+                            for t in (vr.get("targets") or [])[:4]],
+            "forum_ad_155": vr.get("forum_ad_155"),
+            "unmet_in_town": (vr.get("unmet_in_town") or [])[:4],
+        }
+    except (OSError, ValueError, KeyError, TypeError):
         pass
     try:     # 12-01 15:20 owner: customers' forum posts are the inflow; answer the ones we can serve, in their thread
         leads = forum_leads(now, json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or [])
