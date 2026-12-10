@@ -302,7 +302,9 @@ def app(root, mind, toolbox, Event, name="agent", key=None):
             if custom.resolve() in f.parents and f.is_file():
                 media = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
                          ".png": "image/png", ".jpg": "image/jpeg", ".json": "application/json"}.get(f.suffix, "application/octet-stream")
-                return Response(f.read_bytes(), media_type=media)
+                # 12-10: prevent Cloudflare 4h edge cache from serving stale app.css/common.js against updated index.html
+                hdrs = {"cache-control": "no-store"} if f.suffix in (".html", ".css", ".js") and not rel.startswith("analysis/_next/") else None
+                return Response(f.read_bytes(), media_type=media, headers=hdrs)
             return JSONResponse({"error": "not found"}, status_code=404)
         return HTMLResponse(PAGE) if rel == "index.html" else JSONResponse({"error": "not found"}, status_code=404)
 

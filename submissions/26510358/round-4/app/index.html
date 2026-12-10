@@ -13,7 +13,7 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Hermes Agent · MeshKit Superapp</title>
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/app.css?v=20261210-2">
 </head>
 <body>
 <div class="app">
@@ -314,7 +314,7 @@
 </div></div>
 
 <script src="/miniapp.js"></script>
-<script src="/common.js"></script>
+<script src="/common.js?v=20261210-2"></script>
 <script>
 let me = 'guest-' + Math.random().toString(36).slice(2, 6);
 try { me = localStorage.getItem('miniapp-user') || me; localStorage.setItem('miniapp-user', me) } catch (e) {}
@@ -330,6 +330,8 @@ function setPane(p) {
   activePane = p;
   document.querySelectorAll('.view-pane').forEach(el => { el.hidden = el.dataset.view !== p; });
   $('composer-wrap').hidden = p !== 'chat';
+  const ft = document.querySelector('footer');
+  if (ft) ft.classList.toggle('no-comp', p !== 'chat');
   document.querySelectorAll('[data-pane]').forEach(b => {
     const on = b.dataset.pane === p;
     b.classList.toggle('on', on);
