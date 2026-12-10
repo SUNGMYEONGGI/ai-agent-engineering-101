@@ -31,7 +31,7 @@ from pathlib import Path
 
 R = Path(__file__).resolve().parent.parent
 FORGE_WINDOW, FORGE_MAX = 6 * 3600, 2
-CONTROL_START = 1796197852            # forges before change control went live do not count against the budget
+CONTROL_START = 1796905320            # 12-10 21:22 owner batch: reset 6h forge budget after E-13 v2 & card_writer alignment
 MEM_WINDOW, MEM_MAX, MEM_MAX_KEY = 3600, 2, 4
 COMPUTED = re.compile(r"^\s*(FUNNEL|WANTED)\b")
 KEY_LINE = re.compile(r"^\s*(LEARNED|EXP)\b|다음[:=]|→")
@@ -49,6 +49,7 @@ CRITERIA_VERSIONS = {
     ("I-3", "loop"): 2,
     ("P-1", "contract"): 2,
     ("E-8", "contract"): 2,
+    ("E-13", "audit"): 2,
 }
 
 
