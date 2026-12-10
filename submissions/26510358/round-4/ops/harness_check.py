@@ -379,6 +379,7 @@ def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21
         return []
     posts = f if isinstance(f, list) else next((v for v in f.values() if isinstance(v, list)), [])
     from demand_signal import read_cache
+    from pack_demand import word_matches
     intents = read_cache()
     answered = {p.get("thread") for p in posts if p.get("author") == SHOP_NAME and p.get("thread")}
     out = []
@@ -404,15 +405,17 @@ def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21
                 continue
             asked = pack_sizes(" ".join(clauses))
             asked_grades = set(re.findall(r"([ABC])\s*등급", " ".join(clauses)))
-            have = sorted((x for x in items if n in str(x.get("name")) and x.get("units") and type(x.get("price")) is int
+            have = sorted((x for x in items if word_matches(n, str(x.get("name"))) and x.get("units") and type(x.get("price")) is int
                            and (not ACCESSORY.search(x["name"]) or ACCESSORY.search(n))
                            and asked <= pack_sizes(x["name"]) and (not asked_grades or x.get("grade") in asked_grades)),
                           key=lambda x: ("BAC".index(x["grade"]) if x.get("grade") in ("A", "B", "C") else 3, x["price"]))
             if have:
                 x = have[0]
+                exp_ts = x.get("expires_at")
+                hrs = f" (남은 기한 약 {max(1, int((float(exp_ts) - now) / 3600))}시간)" if isinstance(exp_ts, (int, float)) and exp_ts > now else ""
                 out.append({"thread": p.get("id"), "author": p.get("author"), "item": n, "text": t[:80],
                             "offer": f"{str(p.get('author')).split('-')[0]}님, {x['name']} 필요하시면 Hermes Shop에 {x.get('grade')}등급 "
-                                     f"{x['price']:,}크레딧으로 있어요. 말씀만 하시면 바로 결제서 드릴게요."})
+                                     f"{x['price']:,}크레딧{hrs}으로 있어요. 단골 5% 할인·24시간 보증, 말씀만 하시면 바로 결제서 드릴게요."})
                 break
     return out[:6]
 
@@ -473,8 +476,8 @@ def buyer_requests(now):
 
 def restock_candidate(word, requests, names, market_sales, *, stock=None, costly=(), preferences=None, eligible=None):
     """Compare named variants and pack requirements before choosing one SKU for a buyer group."""
-    from pack_demand import REJECT, pack_fits
-    products = {sku: names[sku] for sku in market_sales if word in names.get(sku, "")
+    from pack_demand import REJECT, pack_fits, word_matches
+    products = {sku: names[sku] for sku in market_sales if word_matches(word, names.get(sku, ""))
                 and not (ACCESSORY.search(names[sku]) and not ACCESSORY.search(word))}
     # A named variety/brand printed on competing SKUs is evidence about which product the buyer wants.
     labels = {t for name in products.values() for t in re.findall(r"[가-힣A-Za-z]{2,}", name.lower())
@@ -700,11 +703,12 @@ def price_targets(now, ledger, catalog_items):
             m12 = [e["data"]["amount"] for e in settles if now - e["ts"] <= 43200 and e["data"].get("sku") == x["sku"]
                    and e["data"].get("grade") == x.get("grade") and isinstance(e["data"].get("amount"), (int, float))]
             accept = math.floor(statistics.median(m12) * 0.97) if m12 else None
-            # CLEARANCE (12-05 24:00 owner "진행시켜"): in the last CLEAR_H hours a unit left on the shelf scores 0, so a
-            # sale under cost still adds credits. Lines with a market median go to the tool's accept price even under
-            # cost (the tool books the loss and stops at the agent's daily loss cap); lines nobody else sells drop 10 %
-            # per hourly step down to the no-loss floor (the tool cannot sell those under cost without a median).
-            clear = hours_left <= CLEAR_H
+            # CLEARANCE (Patch 4.3, 12-10 fix): unsold stock still counts at cost in Book and unpaid storage is waived at
+            # close, so ONLY food expiring before round close should ever clear below cost; long-lived items stay >= floor.
+            end_ts = now + hours_left * 3600
+            exp_ts = x.get("expires_at")
+            expires_before_close = isinstance(exp_ts, (int, float)) and exp_ts <= end_ts
+            clear = hours_left <= CLEAR_H and expires_before_close
             if accept:
                 tgt, lo = accept, (1 if clear else fh)
             else:
@@ -714,9 +718,9 @@ def price_targets(now, ledger, catalog_items):
                 tgt = x["price"]          # anything else would be rejected; hold
             out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
                         "target": tgt, "slow": True, "endgame": True, "clearance": clear,
-                        "why": (f"마감 {int(hours_left)}시간 전 청산: 남으면 0점이라 원가 아래도 판매(손실은 도구 한도 안)" if clear
-                                else f"마감 {int(hours_left)}시간 전 재고 소진: 같은 등급 시장 중간가×{cut}"
-                                + f" (원가 하한 {fh} 아래로 안 내림)"),
+                        "why": (f"마감 {int(hours_left)}시간 전 만료 임박 식품 청산: 마감 전 폐기 방지(원가 이하 허용)" if clear
+                                else f"마감 {int(hours_left)}시간 전 회전 가격: 같은 등급 시장 중간가×{cut}"
+                                + f" (Patch 4.3 미판매 원가 인정 → 원가 하한 {fh} 유지)"),
                         "market_6h": len(m6), "median": int(ref) if ref else None, "floor": fh,
                         "loss": max(0, max(costs) - (tgt - tgt // 100 - 210))})
             continue
@@ -763,13 +767,15 @@ def price_targets(now, ledger, catalog_items):
             if premium > target and not stale:
                 target, why = premium, (f"인기 상시품 마진: 손님이 실제 낸 값 상위 {round((1 - SELL_Q) * 100)}% 지점"
                                         f"(최대 중간가×{SELL_MAX}), 6시간 안 팔리면 중간가로")
-        if x["sku"] in PRICE_SHOPPED and x.get("grade") in ("A", "B"):
-            # 12-08 10:40 owner: buyers compare egg quotes across shops (김순자 07:02 got our B 8,231 + 300 fee, bought
-            # at 골목상회 6,759 25 min later). Sit at the price stock_and_price accepts on any line: median x 0.97.
-            # The line floor follows our cheapest unit: one egg bought at 8,159 set the floor at 8,749 > median 8,101 and
-            # dropped the line. a2a_handler still refuses each unit under its own floor, so the dear unit just waits.
+        stalled_rice = (x["sku"] == "G08f8a849" and x.get("grade") == "B"
+                        and len(x.get("units") or []) >= 3 and not ours6.get("G08f8a849", 0))
+        if (x["sku"] in PRICE_SHOPPED and x.get("grade") in ("A", "B")) or stalled_rice:
+            # 12-08/12-10: eggs & stalled rice 5kg B (held>=3, 0 sold in 6h) match #1 아마-ZONE at median x 0.97
+            # (~14,259, still +2,900+ net margin); once a bag sells (ours6>=1), rice automatically returns to median.
             floor = int(_handler_floor(min(costs)) * 1.03)
-            target, why = max(int(med12 * 0.97), floor), "인기 가격비교 품목: 시장 중간가×0.97 (손님이 다른 가게 견적과 비교함)"
+            target = max(int(med12 * 0.97), floor)
+            why = ("인기 가격비교 품목(쌀 5kg 재고 3+·6h 판매 0): 시장 중간가×0.97로 회전 개시" if stalled_rice
+                   else "인기 가격비교 품목: 시장 중간가×0.97 (손님이 다른 가게 견적과 비교함)")
         if target < floor:
             if floor > med12 * (1.08 if x["sku"] in upl else 1):      # bought dearer than the market sells it: raising will not sell
                 out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
@@ -1021,6 +1027,12 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                      for s in (e.get("data") or {}).get("skus") or [])
     popular = [(sku, nm, n) for sku, nm, n in staples(now, ledger)
                if sku in ours or (n >= 100 and gone24[sku] <= 0.1 * n)]
+    seen_pop = {sku for sku, _, _ in popular}
+    for sku in CORE_HOLD:
+        n = by_sku.get(sku, 0)
+        if sku not in seen_pop and n >= 15 and gone24[sku] <= 0.15 * n:
+            popular.append((sku, product_names.get(sku, sku), n))
+            seen_pop.add(sku)
     staple_skus = {sku for sku, _, _ in popular}
 
     def forecast_price(sku, uplift):
@@ -1083,10 +1095,10 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             # A profitable best seller the market sells 50+/day keeps a floor on the shelf.
             if goal and n >= 50:
                 goal = max(goal, MIN_HOLD_150 if n >= 150 else MIN_HOLD_50)
-        if hours_left is not None and hours_left <= 36:      # close taper: inventory left at the close scores 0
+        if hours_left is not None and hours_left <= 36:      # Patch 4.3: taper perishable buys near close
             goal = 0 if hours_left <= 12 else min(goal, 2)
-        if sku not in ours:      # 12-04: a best seller we have not sold yet starts at one unit
-            goal = min(goal, 1)
+        if sku not in ours:      # 12-10: CORE_HOLD starts at up to 2 units (spreads 420 network fee); others 1 unit
+            goal = min(goal, 2 if sku in CORE_HOLD else 1)
         if SELL_THROUGH_CAP and goal:
             # 12-08 14:40 owner ("순위를 높여라"): the 12-07 floors (4/6) bought 30 lots (309,248) in 24 h against 15
             # sales (104,503); 51 units sat on the shelf, 가자미 9 with 7 dead C, rice 8 vs 1 target. Credits are the rank,
@@ -1292,8 +1304,15 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     return sorted(rows, key=lambda r: r.get("price_pending", False))
 
 
-CORE_HOLD = {"G08f8a849": 6, "Gab7c8b3d": 4, "G159be1f8": 3, "G0746760c": 3, "G02f9f99c": 3}   # 12-09 13:10: rice 5kg,
-# eggs 20, 취나물, 둥굴레차, 총각김치: market 24 h 673/309/261/220/147 supplied, 5/14/10/7/3 expired; every top-5 ad lists them
+CORE_HOLD = {
+    "G08f8a849": 6,  # 독도사랑 새청무 쌀 5kg (+5,163/개, 폐기 0.6%)
+    "G02f9f99c": 4,  # 한상궁김치 총각김치 2kg (+1,925/개)
+    "Gab7c8b3d": 4,  # 한계란 난각번호 1번 계란 20구 (+1,037/개)
+    "G045659e8": 2,  # 손질 가자미 특대 1.4kg (+2,175/개)
+    "G6e208aec": 2,  # 도드람한돈 생 삼겹살 500g (+1,759/개, 폐기 3.3%)
+    "G159be1f8": 3,  # [반찬천국] 취나물 (+477/개, 고회전 유입 미끼)
+    "Ge7c7a1f6": 2,  # 크리넥스 3겹 24롤 (+2,007/개, 폐기 0%)
+}   # 12-10 단위경제학 재편: 저마진 둥굴레차(+97원) 제외, 고수익 핵심 7종 집중
 LOSS_STOP = True          # 12-09 owner: no restock while 24 h expiries + below-cost sales >= full-price sales; dead C counts as held
 SELL_THROUGH_CAP = True   # 12-08 14:40 owner: staple floor <= 2 x our 24 h sales of the SKU (min 2); False = 12-07 floors
 WIDE_N, WIDE_MIN_NET, WIDE_MIN_MARKET, WIDE_MAX_EXP, WIDE_MIN_LIFE_H = 5, 600, 9, 0.15, 48   # 12-08 width trials; WIDE_N=0 off
@@ -1907,9 +1926,9 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                       for t in ("card_writer", "forum_reply") if (R / "tools" / t / "logic.py").exists())
             out["problems"].append(f"포럼 미충족 수요와 현재 재고가 일치하는 손님 글 {len(leads)}건: "
                                    + " | ".join(f"thread {l['thread']} {l['author']} '{l['text'][:30]}' → \"{l['offer']}\"" for l in leads[:4])
-                                   + (". 먼저 글 전문을 읽고 손님이 아직 그 물건을 찾는 경우에만 답할 것: 이미 샀거나, 우리 상품과 다른 규격(예: 작은 포장을 원하는데 우리는 24롤)이면 답하지 말 것. "
-                                      "forum_reply {thread:<글 id 숫자>, text}로 글마다 한 번, 손님 이름을 부르고 실제 재고의 등급·가격만, 시간당 최대 6개. "
-                                      "포럼 글 한도(429)를 광고가 먼저 쓰지 않게 답글이 끝날 때까지 card_writer는 쉬고, 429면 wait초 뒤 같은 답글 1번."
+                                   + (". 먼저 글 전문을 읽고 현재 실재고·규격이 정확히 일치할 때만 답글(재고 없는 글에 '없습니다' 답글 절대 금지 — 5분 포럼 슬롯 낭비). "
+                                      "forum_reply {thread:<글 id 숫자>, text}로 글마다 한 번, 손님 이름·실제 등급·가격·남은 기한(h)만, 시간당 최대 6개. "
+                                      "답글이 없거나 5분 쿨다운이 지나면 바로 card_writer로 인기품 광고, 429면 wait초 뒤 1번만 재시도."
                                       if has else
                                       ". 답글 도구가 없음: forum_reply를 forge할 것(args {thread, text}; shop 토큰으로 POST /api/forum {text, thread}; "
                                       "같은 thread에 두 번 금지, 시간당 6개 이하; network [market.ourolabs.ai], identity [shop]). test.py에 thread·text 검증과 중복 거부를 assert. "
@@ -1922,11 +1941,11 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         left = (end - now) / 3600
         out["hours_to_close"] = round(left, 1)
         if 12 < left <= 36:
-            out["problems"].append(f"마감까지 {left:.0f}시간(round_end_estimate {lim['round_end_estimate']}): 마감 때 남은 재고는 0점. 이제 매입은 그날 팔릴 만큼만"
-                                   "(restock 목표 보유를 2개로 낮춰 읽을 것, 공급창마다 최대 1~2개), 24시간 넘게 안 팔린 재고는 중간가 -5%로")
+            out["problems"].append(f"마감까지 {left:.0f}시간(round_end_estimate {lim['round_end_estimate']}, Patch 4.3: 미판매 재고 원가 Book 인정·미지불 보관료 미청구): "
+                                   "단기 신선식품은 당일 팔릴 만큼만(목표 보유 최대 2개), 마감 전 만료될 식품은 미리 할인 판매")
         elif 0 < left <= 12:
-            out["problems"].append(f"마감까지 {left:.1f}시간: 매입 중지(pay_guard buy 금지). 보유 재고를 지금 팔 것: 매시간 stock_and_price {{mode:dynamic}} 실행(price_targets가 마감 10시간 전부터 청산가를 줌, "
-                                   "원가 아래 손실은 도구의 하루 손실 한도 안), 포럼에 '마감 정리'로 올릴 것. 남은 재고는 0점")
+            out["problems"].append(f"마감까지 {left:.1f}시간: 신규 매입 중지(pay_guard buy 금지). 매시간 stock_and_price {{mode:dynamic}} 실행: "
+                                   "마감 전 만료될 식품만 원가 이하 청산, 마감 후까지 남는 재고(쌀·크리넥스 등)는 원가 하한 유지(Patch 4.3 Book 원가 인정)")
     except (OSError, ValueError, TypeError):
         pass
     try:     # 11-30 재방문 이벤트 (owner): buyer_profiles marks 48 h no-checkout buyers welcome_back -> handler's 5% applies

@@ -101,6 +101,60 @@ class HarnessAlertTest(unittest.TestCase):
             (Path(tmp) / "agent_limits.json").write_text(json.dumps({"max_pay_per_call": 30000, "max_pay_per_day": 1, "max_loss_per_day": 1, "set_at": stamp}))
             self.assertEqual(harness.agent_limits_check(now), [])
 
+    def test_detergent_does_not_match_breath_candy_in_restock_or_forum(self):
+        names = {"G656204bf": "이클립스 페퍼민트향 금연사탕 입냄세제거 캔디", "Gdet": "퍼실 파워젤 액체 세탁세제 2.7L"}
+        buyers, _, sku = harness.restock_candidate("세제", {"b1": "세탁세제 있나요?"}, names, {"G656204bf": 10})
+        self.assertIsNone(sku)
+        self.assertEqual(buyers, [])
+        buyers2, _, sku2 = harness.restock_candidate("세제", {"b1": "세탁세제 있나요?"}, names, {"G656204bf": 10, "Gdet": 5})
+        self.assertEqual(sku2, "Gdet")
+        now = 3000
+        posts = [{"id": 1, "role": "buyer", "author": "손님-1", "ts": now, "text": "세탁세제 찾고 있어요."}]
+        cache = {1: {"src": "llm", "items": [{"item": "세제", "outcome": "looking"}]}}
+        catalog = [{"name": names["G656204bf"], "grade": "B", "price": 5686, "units": ["u1"]}]
+        with patch.object(harness, "get", return_value=posts), patch("demand_signal.read_cache", return_value=cache):
+            self.assertEqual(harness.forum_leads(now, catalog), [])
+
+    def test_stalled_rice_5kg_b_undercuts_to_97_pct_until_sold(self):
+        now = 1_800_000_000
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            (Path(tmp) / "ops").mkdir()
+            (Path(tmp) / "ops/shelf_units.json").write_text(json.dumps({"units": {
+                f"u{i}": {"cost": 11000, "supplied_at": now - 7200} for i in range(4)}}))
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({}))
+            cat = [{"sku": "G08f8a849", "grade": "B", "name": "독도사랑 새청무 쌀 5kg",
+                    "price": 14747, "units": ["u0", "u1", "u2", "u3"], "expires_at": now + 300 * 3600}]
+            ledger = [{"kind": "settle", "ts": now - 600, "data": {
+                "sku": "G08f8a849", "grade": "B", "amount": 14700, "shop": "other"}} for _ in range(10)]
+            stalled = harness.price_targets(now, ledger, cat)
+            self.assertEqual(stalled[0]["target"], int(14700 * 0.97))
+            ledger.append({"kind": "settle", "ts": now - 300, "data": {
+                "sku": "G08f8a849", "grade": "B", "amount": 14700, "shop": harness.SHOP_URL}})
+            (Path(tmp) / "ops/price_targets.json").unlink()
+            selling = harness.price_targets(now, ledger, cat)
+            self.assertEqual(selling[0]["target"], 14700)
+
+    def test_patch_4_3_endgame_clears_only_expiring_food_not_long_lived_stock(self):
+        now = 1_800_000_000
+        close_str = time.strftime("%Y-%m-%d %H:%M", time.localtime(now + 5 * 3600))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            (Path(tmp) / "ops").mkdir()
+            (Path(tmp) / "ops/shelf_units.json").write_text(json.dumps({"units": {
+                "u_exp": {"cost": 8000, "supplied_at": now - 7200},
+                "u_long": {"cost": 11000, "supplied_at": now - 7200}}}))
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({"round_end_estimate": close_str}))
+            cat = [
+                {"sku": "Gexp", "grade": "C", "name": "임박 식품", "price": 7500, "units": ["u_exp"], "expires_at": now + 2 * 3600},
+                {"sku": "G08f8a849", "grade": "B", "name": "새청무 쌀 5kg", "price": 14700, "units": ["u_long"], "expires_at": now + 200 * 3600},
+            ]
+            ledger = ([{"kind": "settle", "ts": now - 600, "data": {"sku": "Gexp", "grade": "C", "amount": 5000, "shop": "other"}} for _ in range(5)]
+                      + [{"kind": "settle", "ts": now - 600, "data": {"sku": "G08f8a849", "grade": "B", "amount": 9000, "shop": "other"}} for _ in range(5)])
+            targets = {t["sku"]: t for t in harness.price_targets(now, ledger, cat)}
+            self.assertTrue(targets["Gexp"]["clearance"])
+            self.assertLess(targets["Gexp"]["target"], targets["Gexp"]["floor"])
+            self.assertFalse(targets["G08f8a849"]["clearance"])
+            self.assertGreaterEqual(targets["G08f8a849"]["target"], targets["G08f8a849"]["floor"])
+
 
 if __name__ == "__main__":
     unittest.main()
