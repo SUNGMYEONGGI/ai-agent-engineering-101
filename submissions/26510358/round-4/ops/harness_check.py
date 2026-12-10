@@ -1958,12 +1958,14 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                                    + "). stock_and_price를 다시 forge할 것: mode=dynamic이 ops/price_targets.json의 targets를 읽어 time_sale이 아닌 "
                                    "같은 sku·grade 진열가를 target으로 바꾸고(target<floor면 건너뜀), 매 실행 첫 가격 점검에서 부를 것. test.py에 목표가 적용·floor 거부 사례")
         # 12-06 15:10 owner: the agent called stock_and_price 75 times in 3 h for targets the tool had already put in
-        # targets_below_floor (rice C 12500->12125 for 17 h). Leave out what its last run rejected; that run is the answer.
+        # targets_below_floor (rice C 12500->12125 for 17 h). Leave out only genuine below-floor rejections (target < low),
+        # so an above-floor competitive target (e.g. rice B 14259 >= floor 9552) is still published for verified_targets.
         try:
             for ln in reversed((R / "logs/react.jsonl").read_text(encoding="utf-8").splitlines()[-400:]):
                 if '"stock_and_price"' in ln:
                     rej = {(r[0], r[1]) for r in (json.loads(ln).get("observation") and json.loads(json.loads(ln)["observation"])
-                                                  .get("result", {}).get("targets_below_floor") or [])}
+                                                  .get("result", {}).get("targets_below_floor") or [])
+                           if len(r) < 4 or not (isinstance(r[2], (int, float)) and isinstance(r[3], (int, float)) and r[2] >= r[3])}
                     off = [t for t in off if (t["sku"], t["grade"]) not in rej]
                     break
         except (OSError, ValueError, TypeError, AttributeError, IndexError, KeyError):
