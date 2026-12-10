@@ -183,6 +183,19 @@ class HarnessAlertTest(unittest.TestCase):
             t3 = {t["sku"]: t for t in harness.price_targets(now, ledger, cat)}
             self.assertGreaterEqual(t3["G02f9f99c"]["target"], int(9500 * 1.08))
 
+    def test_c_grade_without_same_grade_samples_anchors_below_ab_median(self):
+        now = 1_800_000_000
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            (Path(tmp) / "ops").mkdir()
+            (Path(tmp) / "ops/shelf_units.json").write_text(json.dumps({"units": {"u_c": {"cost": 10000, "supplied_at": now - 3600}}}))
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({}))
+            cat = [{"sku": "Ge7c7a1f6", "grade": "C", "name": "크리넥스 3겹 24롤", "price": 22525, "units": ["u_c"]}]
+            ledger = [{"kind": "settle", "ts": now - 600, "data": {"sku": "Ge7c7a1f6", "grade": "A", "amount": 18000, "shop": "other"}} for _ in range(5)]
+            targets = harness.price_targets(now, ledger, cat)
+            self.assertEqual(len(targets), 1)
+            self.assertEqual(targets[0]["target"], int(18000 * 0.78))
+            self.assertLess(targets[0]["target"], 18000)
+
 
 if __name__ == "__main__":
     unittest.main()

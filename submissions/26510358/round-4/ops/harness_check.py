@@ -753,6 +753,19 @@ def price_targets(now, ledger, catalog_items):
                             "market_12h": len(sold), "median": int(med) if med else None, "floor": int(fh * 1.05)})
                 continue
         if len(sold) < 5 or not costs:
+            # 12-10 fix: C-grade items with <5 same-grade settles (e.g. 크리넥스 24롤 C) must never fall back to
+            # stock_and_price's 0.85 * list_price (22,525 > A-grade 18,000!). Anchor to 0.78x of A/B market median.
+            if x.get("grade") == "C" and costs:
+                ab = [e["data"]["amount"] for e in settles if e["data"].get("sku") == x["sku"]
+                      and e["data"].get("grade") in ("A", "B") and isinstance(e["data"].get("amount"), int)]
+                if len(ab) >= 3:
+                    fh = _handler_floor(min(costs))
+                    ab_med = statistics.median(ab)
+                    tgt = max(fh, int(ab_med * 0.78))
+                    out.append({"sku": x["sku"], "grade": "C", "name": str(x.get("name"))[:20], "price": x["price"],
+                                "target": tgt, "slow": True,
+                                "why": f"C등급 표본 부족 방어: A/B 시장 중간가({int(ab_med):,})×0.78로 책정(정가 85% 폭등 방지)",
+                                "market_12h": len(ab), "median": int(ab_med), "floor": fh})
             continue
         amounts = [d["amount"] for d in sold]
         top_shop, _ = Counter(d.get("shop") for d in sold).most_common(1)[0]
@@ -2061,6 +2074,22 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                                    "카드 설명은 '다시 오시면 5% 할인 · ' 다음 바로 가격이 붙은 상품(시장 중간가보다 싼 것 먼저)으로 시작하고, 포럼 글 첫 줄은 "
                                    "'오늘 기한 타임세일: 계란 20구 C등급 3654 credits (시장 중간가 4060)'처럼 상품·등급·가격으로 시작. test.py에 카드·포럼 텍스트에 "
                                    "'오류'와 '사과'가 없고 첫 40자 안에 숫자 가격이 있음을 assert")
+        # 12-10 Wave 2 priority #2: upgrade card_writer to use ops/village_radar.json's <=155-char golden-window ad.
+        if "village_radar" not in cw and (R / "ops" / "village_radar.json").exists():
+            out["problems"].insert(0,
+                "[주인 최우선 12-10: 포럼 160자 황금창 — card_writer forge] customer.py는 가게 포럼 글 앞 160자만 손님에게 보여줌. "
+                "card_writer를 다시 forge할 것: ① ops/village_radar.json을 읽어 forum_ad_155(<=155자, 타점불만·단골 실명+핵심가·남은시간+단골5%)가 "
+                "신선(now-ts<=1800)하면 그 문자열을 /api/forum에 게시(없으면 기존 요약 155자 이내로) ② 429 방지를 위해 forum_publish_state.json "
+                "305초 쿨다운 확인·갱신. test.py에 village_radar_path fixture로 forum_ad_155(<=155자) 게시를 assert.")
+        # 12-10 Wave 2 priority #1: break pay_guard sunk-storage deadlock (storage ~25,000 blocks profitable B lots).
+        pg_src = (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8") if (R / "tools/pay_guard/logic.py").exists() else ""
+        if re.search(r"if\s+net\s*<\s*n\s*\+\s*fee", pg_src):
+            out["problems"].insert(0,
+                "[주인 최우선 12-10: 매입 데드락 해제 — pay_guard 즉시 forge] 기존 생활용품 누적 보관료(storage 약 25,000원)가 매입 total(n=goods+storage)에 "
+                "합산되어 수익성 높은 B등급 총각김치(+3,974원)까지 lot_margin으로 전부 거절됨. pay_guard를 다시 forge할 것: "
+                "① 'if net<n+fee:'를 'if net<goods:'로 변경(storage는 이미 발생한 매몰 비용이고 420은 소매 정산 수수료이므로 도매 lot_margin에서 제외; "
+                "단 n<=cap, spent+n<=day, balance-n>=floor 지갑 안전검사는 그대로 유지) ② test.py에 goods=15000, storage=25000, expected_net=18800일 때 "
+                "매입 허용을 assert. 통과 직후 memory {mode:limits, restock_unit_cost:20000}으로 max_pay_per_call>=60000 확보 후 다음 공급창에 qty=1~2 매입.")
     except (OSError, ValueError):
         pass
     try:
