@@ -78,6 +78,19 @@ class ScenarioEvidenceTest(unittest.TestCase):
         self.assertEqual(sc.i11_traffic({"report": {"traffic": t}, "now": now})["n"], 1)
         self.assertEqual(sc.i11_traffic({"report": {"traffic": t}, "now": now + 1300})["status"], "skip")
 
+    def test_g14_requires_village_radar_ad_and_forbids_literal_tag(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
+            root = Path(tmp)
+            (root / "ops").mkdir()
+            (root / "tools/card_writer").mkdir(parents=True)
+            (root / "ops/village_radar.json").write_text('{"ts": 100, "forum_ad_155": "[Hermes] ad"}')
+            (root / "tools/card_writer/logic.py").write_text("AD='forum_ad_155'\ntext='[광고]['+AD+']'")
+            self.assertEqual(sc.g14_forum_radar_ad({})["n"], 1)
+            (root / "tools/card_writer/logic.py").write_text(
+                "vr=json.loads(Path('ops/village_radar.json').read_text())\ntext=vr.get('forum_ad_155','')"
+            )
+            self.assertIsNone(sc.g14_forum_radar_ad({}))
+
     def test_returns_count_dates_in_korea_and_load_legacy_rows(self):
         midnight = sc.datetime(2026, 12, 2, tzinfo=sc.KST).timestamp()
         def row(ts, text, buyer="손님-0001"):

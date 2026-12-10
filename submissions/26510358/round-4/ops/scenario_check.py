@@ -862,6 +862,34 @@ def g13_card_skill_objects(ctx):
                      "edits 형식으로 해당 줄만 바꿀 것.")
 
 
+@check("G-14", "contract", "card_writer", 1)
+def g14_forum_radar_ad(ctx):
+    """12-11 owner (트래픽 2/h vs 상위 42/h): card_writer v77 hardcodes AD='forum_ad_155' and posts '[광고][forum_ad_155] 쌀만'
+    because price<=median drops all 1.03x elastic-priced SKUs, ignoring ops/village_radar.json['forum_ad_155'] (<=155 chars,
+    in-town competitor-unhappy & regular buyer names + top prices/hours left). Sev 1 to immediately restore traffic."""
+    if not (R / "ops" / "village_radar.json").exists():
+        return skip("ops/village_radar.json 없음")
+    logic = _card_logic()
+    bad_literal = bool(re.search(r"""AD\s*=\s*['"]forum_ad_155['"]""", logic))
+    reads_radar = ("village_radar" in logic and ("get('forum_ad_155'" in logic or 'get("forum_ad_155"' in logic
+                                                or "['forum_ad_155']" in logic or '["forum_ad_155"]' in logic))
+    if bad_literal or not reads_radar:
+        return _fail(
+            1,
+            "[S G-14 card_writer] 포럼에 문자열 '[광고][forum_ad_155]'만 게시 중: ops/village_radar.json['forum_ad_155'] 실제 광고로 즉시 교체",
+            "card_writer의 기존 card.json(SKILLS·url·products·G-10/G-12/G-13)은 그대로 유지하고 포럼 게시 부분만 edits로 수정할 것: "
+            "① 상단의 `AD='forum_ad_155'` 제거(문자열 'forum_ad_155'를 포럼 글에 절대 출력 금지!). "
+            "② 포럼 게시 전 `vr_path = path(a, 'village_radar_path', 'ops/village_radar.json', kit.testing)`(없으면 `check.get('village_radar')`)에서 "
+            "JSON을 읽어 `ad = str(vr.get('forum_ad_155') or '').strip()`이 비어있지 않고 `now - stamp(vr.get('ts', 0)) <= 1800`이며 `len(ad) <= 155`이면 "
+            "`text = ad`를 그대로 `/api/forum`에 게시. "
+            "③ radar가 없을 때만 폴백으로 보유 A/B 인기품(price<=median 제한 제거해 1.03x 탄력가 포함, 최대 4개)을 155자 이내로 요약 게시. "
+            "④ 305초 쿨다운(`forum_publish_state.json`) 유지. "
+            "⑤ test.py의 구형 `'forum_ad_155' in r['text']` assert를 제거하고 `# scenario G-14`로 `check_fixture={'village_radar':{'ts':100000,'forum_ad_155':'[Hermes] 테스트 광고'}}`일 때 "
+            "`r['text']=='[Hermes] 테스트 광고'` 및 `'forum_ad_155' not in r['text']`를 assert. "
+            "forge 통과 직후 `card_writer {}`를 1회 실행해 즉시 포럼에 게시할 것."
+        )
+
+
 @check("G-3", "contract", "card_writer", 3)
 def g3_card_buy_line(ctx):
     d = str(_load("card.json", {}).get("description") or "")
