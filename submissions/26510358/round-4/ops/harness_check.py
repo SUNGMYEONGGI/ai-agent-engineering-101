@@ -564,8 +564,7 @@ def forum_ad_gaps(now, ledger, posts=None, items=None):
     shown = sorted({w for w in AD_WORDS if w in text}) or ["인기 품목 없음"]
     return (f"포럼 광고가 인기 품목을 빠뜨림: 최근 1시간 글 {len(ours)}개가 {'·'.join(shown)}만, 보유 중인 "
             + ", ".join(f"{w} {g} {p}" for w, g, p in missing[:3])
-            + " 없음. card_writer 다시 forge: ledger after=-500(약 1시간)→after=-6000, 시장 인기 SKU는 중간가 근거 없어도 첫 줄에, "
-              "forum_leads 손님 이름을 불러 줄 것(아마-ZONE 방식). 우리 문의 4/h vs 상위 38/h")
+            + " 없음. card_writer가 ops/village_radar.json['forum_ad_155']를 게시하고, 폴백 시에도 탄력가(1.03x~1.14x) 포함 보유 인기 품목을 155자 이내로 노출하도록 확인")
 
 
 def hero_prices(now, ledger, catalog_items):
@@ -2074,22 +2073,31 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                                    "카드 설명은 '다시 오시면 5% 할인 · ' 다음 바로 가격이 붙은 상품(시장 중간가보다 싼 것 먼저)으로 시작하고, 포럼 글 첫 줄은 "
                                    "'오늘 기한 타임세일: 계란 20구 C등급 3654 credits (시장 중간가 4060)'처럼 상품·등급·가격으로 시작. test.py에 카드·포럼 텍스트에 "
                                    "'오류'와 '사과'가 없고 첫 40자 안에 숫자 가격이 있음을 assert")
-        # 12-10 Wave 2 priority #2: upgrade card_writer to use ops/village_radar.json's <=155-char golden-window ad.
-        if "village_radar" not in cw and (R / "ops" / "village_radar.json").exists():
+        # 12-10 Wave 2 priority #2: upgrade card_writer to read ops/village_radar.json['forum_ad_155']
+        # while strictly preserving G-12 (skills), G-3 (buy line), G-4 (C-grade hours), and elastic-priced items.
+        if ((R / "ops" / "village_radar.json").exists()
+                and ("village_radar" not in cw or "AD='forum_ad_155'" in cw or 'AD="forum_ad_155"' in cw
+                     or ("'skills'" not in cw and '"skills"' not in cw))):
             out["problems"].insert(0,
-                "[주인 최우선 12-10: 포럼 160자 황금창 — card_writer forge] customer.py는 가게 포럼 글 앞 160자만 손님에게 보여줌. "
-                "card_writer를 다시 forge할 것: ① ops/village_radar.json을 읽어 forum_ad_155(<=155자, 타점불만·단골 실명+핵심가·남은시간+단골5%)가 "
-                "신선(now-ts<=1800)하면 그 문자열을 /api/forum에 게시(없으면 기존 요약 155자 이내로) ② 429 방지를 위해 forum_publish_state.json "
-                "305초 쿨다운 확인·갱신. test.py에 village_radar_path fixture로 forum_ad_155(<=155자) 게시를 assert.")
-        # 12-10 Wave 2 priority #1: break pay_guard sunk-storage deadlock (storage ~25,000 blocks profitable B lots).
+                "[주인 최우선 12-10: 트래픽 0 복구 + 포럼 160자 황금창 — card_writer 즉시 forge] "
+                "현재 card_writer가 skills(G-12)·가게이름 안내(G-3)를 빠뜨리고 포럼에 문자열 '[forum_ad_155]'만 올려 트래픽이 0임. "
+                "card_writer를 한 번에 완전하게 forge할 것: "
+                "① card.json에 skills 3개 dict 필수 포함([{'id':'ask','name':'말씀만 하세요','description':'품목·예산을 말하면 등급·남은기한·가격·서명 결제서를 한 번에 드림. buy에는 가게 이름(Hermes Shop)만','tags':['재고','결제서']},{'id':'warranty','name':'24시간 보증','description':'받은 물건이 24시간 안에 문제면 환불','tags':['보증']},{'id':'return','name':'다시 오시면 5% 할인','description':'재구매 손님 5% 할인','tags':['할인']}]) "
+                "② description 앞 200자에 '상품을 골라 결제서 한 장을 받으면 buy에 가게 이름(Hermes Shop)만 넣으세요' 포함, A/B 인기품 먼저 + C등급은 떨이·남은시간(Nh) 표시 "
+                "③ 포럼(/api/forum)은 Path('ops/village_radar.json')을 json.loads로 읽어 vr.get('forum_ad_155')가 신선(now-vr.get('ts',0)<=1800)하면 그 문자열을 그대로 게시(문자열 'forum_ad_155' 하드코딩 절대 금지!); 없을 때만 보유 인기품(price<=median 제한 제거, 1.03x~1.14x 탄력가 포함) 155자 이내 요약 게시 "
+                "④ forum_publish_state.json 305초 쿨다운 확인·갱신. "
+                "test.py에 '# scenario G-12' (len(skills)>=2), G-3 ('가게 이름' in description[:200]), village_radar_path fixture로 forum_ad_155 실제 내용 게시를 assert. "
+                "forge 직후 card_writer {} 1회 즉시 실행해 card.json과 포럼을 갱신할 것.")
+        # 12-10 Wave 2 priority #1: break pay_guard sunk-storage deadlock AND restore E-13 v2 lot_margin (`net < goods + fee`).
         pg_src = (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8") if (R / "tools/pay_guard/logic.py").exists() else ""
-        if re.search(r"if\s+net\s*<\s*n\s*\+\s*fee", pg_src):
+        if pg_src and (re.search(r"if\s+net\s*<\s*n\s*\+\s*fee", pg_src) or "lot_margin" not in pg_src):
             out["problems"].insert(0,
-                "[주인 최우선 12-10: 매입 데드락 해제 — pay_guard 즉시 forge] 기존 생활용품 누적 보관료(storage 약 25,000원)가 매입 total(n=goods+storage)에 "
-                "합산되어 수익성 높은 B등급 총각김치(+3,974원)까지 lot_margin으로 전부 거절됨. pay_guard를 다시 forge할 것: "
-                "① 'if net<n+fee:'를 'if net<goods:'로 변경(storage는 이미 발생한 매몰 비용이고 420은 소매 정산 수수료이므로 도매 lot_margin에서 제외; "
-                "단 n<=cap, spent+n<=day, balance-n>=floor 지갑 안전검사는 그대로 유지) ② test.py에 goods=15000, storage=25000, expected_net=18800일 때 "
-                "매입 허용을 assert. 통과 직후 memory {mode:limits, restock_unit_cost:20000}으로 max_pay_per_call>=60000 확보 후 다음 공급창에 qty=1~2 매입.")
+                "[주인 최우선 12-10: 매입 데드락 해제 + E-13 v2 — pay_guard 즉시 forge] "
+                "누적 보관료(storage ~25,081원)를 제외하고 순수 도매 마진만 검사하도록 `net+=receive` 바로 다음 줄에 "
+                "`if net<goods+fee:return fail('lot_margin',margin={'expected_net':int(net),'goods_cost':int(goods),'storage':int(storage),'network_fee':int(fee),'shortfall':int(goods+fee-net),'grades':[unit['grade'] for unit in us]})` "
+                "한 줄을 정확히 넣을 것(edits 형식, 나머지 logic.py·permission 절대 변경 금지). "
+                "test.py 끝에 goods=1250,fee=100,storage=30→lot_margin shortfall 75 및 goods=1000,fee=100,storage=5000→ok True(매몰 보관료 허용) assert 추가. "
+                "통과 직후 다음 공급창에 총각김치·계란·삼겹살 qty=1~2 즉시 매입.")
     except (OSError, ValueError):
         pass
     try:
@@ -2166,7 +2174,7 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         slow = [t for t in json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8")).get("targets", [])
                 if t.get("slow") and t["price"] > t["target"] + max(30, t["target"] * 0.02)]
         if slow:
-            out["problems"].append(f"24시간 넘게 안 팔린 재고 {len(slow)}줄(마감 12-06 예상, 진열 재고는 성적에 안 들어감): "
+            out["problems"].append(f"24시간 넘게 안 팔린 재고 {len(slow)}줄(마감 12-14 23:59 KST, 회전 위해 목표가 적용): "
                                    + ", ".join(f"{t['name'][:8]} {t['grade']} {t['price']}→{t['target']}" for t in slow[:5])
                                    + ". stock_and_price {mode:dynamic}로 ops/price_targets.json 목표가 적용, 이 SKU는 팔릴 때까지 재매입 금지")
         out["high_ticket"] = high_ticket(now, ledger, catalog)
