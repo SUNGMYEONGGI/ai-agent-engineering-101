@@ -232,3 +232,82 @@ assert pd["total"]["fees"] == 10 and pd["total"]["revenue"] == 0 and pd["until"]
 d.sync_ledger(fetch=lambda p: (_ for _ in ()).throw(OSError("down")))
 assert "down" in d._led["error"] and len(json.loads(d.LEDGER.read_text())["rows"]) == 5
 print("pnl ok")
+
+# 12-10: MeshKit Preference Memory, ACP Mesh state/execution, Trust Paths, and Shop Analytics
+pr0 = d.preferences()
+assert pr0["items"] == [] and pr0["schemaVersion"] == "meshkit-preference-memory/v1", pr0
+saved = d.save_preference({"key": "payment_proof_policy", "value": "온체인 영수증 검증 후 정산", "category": "trust", "importance": 0.9})
+assert saved["key"] == "payment_proof_policy" and saved["status"] == "promoted", saved
+d.save_preference({"key": "margin_floor", "value": "신선식품 원가 아래 처분 금지", "category": "pricing", "importance": 0.8})
+assert len(d.preferences()["items"]) == 2
+assert [x["key"] for x in d.preferences(query="영수증")["items"]] == ["payment_proof_policy"]
+try:
+    d.save_preference({"key": "bad key!", "value": "x"})
+    raise AssertionError("accepted invalid preference key")
+except ValueError:
+    pass
+try:
+    d.save_preference({"key": "echo_test", "value": "   "})
+    raise AssertionError("accepted blank preference value")
+except ValueError:
+    pass
+assert d.delete_preference("margin_floor")["deleted"] is True
+assert len(d.preferences()["items"]) == 1
+print("preferences ok")
+
+ms = d.mesh_state(now=day0)
+assert ms["schemaVersion"] == "meshkit-acp-superapp/v1"
+assert any(a["appId"] == "app.hermes-shop" for a in ms["apps"]), ms["apps"]
+ex_off = d.mesh_execute({"capabilityId": "shop.catalog_quote", "arguments": {"query": "사과"}}, now=day0)
+assert ex_off["route"] == "offchain_app_call" and ex_off["status"] == "succeeded" and ex_off["receiptId"], ex_off
+try:
+    d.mesh_execute({"capabilityId": "shop.reserve_order", "arguments": {"item": "사과", "budget_krw": "5000"}, "approved": False}, now=day0)
+    raise AssertionError("allowed spend:money without consent")
+except ValueError:
+    pass
+ex_on = d.mesh_execute({"capabilityId": "shop.reserve_order", "arguments": {"item": "사과", "budget_krw": "5000"}, "approved": True}, now=day0)
+assert ex_on["route"] == "onchain_payment" and ex_on["status"] == "succeeded" and ex_on["orderId"].startswith("HRM-"), ex_on
+ms2 = d.mesh_state(now=day0)
+assert len(ms2["executions"]) == 2 and ms2["executions"][0]["capabilityId"] == "shop.reserve_order", ms2["executions"]
+print("mesh ok")
+
+# Trust paths (graph nodes/edges + cashflow bridge)
+d._chain["value"] = {
+    "at": int(day0), "checked": 1, "verified": 1, "failed": [], "error": "",
+    "wallet": "0xabc", "balance": 5100, "ledger": 5100,
+    "sales": [{"ts": int(day0), "sku": "A", "name": "사과", "grade": "A", "amount": 500,
+               "tx_hash": "0x" + "1" * 64, "tx_url": "https://explorer-testnet.maroo.io/tx/0x" + "1" * 64, "verified": True}],
+}
+d._chain["at"] = day0
+tp = d.trust_paths(now=day0)
+assert tp["network"] == "maroo-testnet" and len(tp["records"]) == 1, tp
+rec0 = tp["records"][0]
+assert rec0["receiptStatus"] == "verified" and len(rec0["graphNodes"]) == 4 and len(rec0["graphEdges"]) == 3, rec0
+assert tp["cashflow"]["revenue_in"] == 500 and tp["cashflow"]["supply_out"] == 600 and tp["cashflow"]["waste_out"] == 300, tp["cashflow"]
+print("trust_paths ok")
+
+# Analytics (overview, 24h hourly, funnel, sku_efficiency, customer_health, agent_roi)
+(tmp / "logs" / "llm-shim.jsonl").write_text(json.dumps({
+    "ts": day0, "status": 200, "usage": {"total_tokens": 120000}
+}) + "\n", encoding="utf-8")
+an = d.analytics(days=7, now=day0)
+assert an["days"] == 7 and len(an["hourly"]) == 24, an.keys()
+assert sum(h["inquiries"] for h in an["hourly"]) >= 2 and sum(h["settlements"] for h in an["hourly"]) == 1, an["hourly"]
+assert an["funnel"]["inquiries"] >= 2 and an["funnel"]["settlements"] == 1, an["funnel"]
+assert any(x["sku"] == "A" and x["revenue"] == 500 for x in an["sku_efficiency"]), an["sku_efficiency"]
+assert an["customer_health"]["tiers"]["regular"] == 1 and len(an["customer_health"]["affinity_bins"]) == 5, an["customer_health"]
+assert an["agent_roi"]["tokens_total"] >= 120000 and len(an["agent_roi"]["daily"]) >= 1, an["agent_roi"]
+assert "action_items" in an["overview"] and an["overview"]["onchain_verified"] == 1, an["overview"]
+
+# Empty directory resilience
+empty_tmp = Path(tempfile.mkdtemp(prefix="owner-desk-empty-"))
+old_R, old_S, old_L = d.R, d.STATE, d.LEDGER
+try:
+    d.R, d.STATE, d.LEDGER = empty_tmp, empty_tmp / ".kit" / "desk_state.json", empty_tmp / ".kit" / "desk_ledger.json"
+    d._chain["value"] = None
+    an0 = d.analytics(days=7, now=day0)
+    assert len(an0["hourly"]) == 24 and an0["sku_efficiency"] == [] and an0["funnel"]["settlements"] == 0, an0
+    assert d.preferences()["items"] == []
+finally:
+    d.R, d.STATE, d.LEDGER = old_R, old_S, old_L
+print("analytics ok")
