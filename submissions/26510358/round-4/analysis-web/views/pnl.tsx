@@ -78,8 +78,10 @@ function Body({p, src, D, per}: {p: any; src: any; D: any; per: string}) {
       {p.daily.length ? <Daily days={p.daily} m={st.m} sel={st.day} onPick={day => go({day: day === st.day ? '' : day, sel: ''}, true)} /> : <Note>기록 없음</Note>}
     </Card>
     {src && src.items.length > 1 && <Card title="상품 분석" desc={st.day ? dayLabel(st.day) : per}
-      action={<Seg label="분석" value={st.an || 'abc'} options={[['abc', 'ABC 매출 집중도'], ['bcg', '판매량 × 마진']]} onChange={an => go({an})} />}>
-      {(st.an || 'abc') === 'abc' ? <Pareto items={src.items} /> : <Matrix items={src.items} waste={src.waste} onPick={sku => go({sel: 'item:' + sku}, true)} />}
+      action={<Seg label="분석" value={st.an || 'abc'} options={[['abc', 'ABC 매출 집중도'], ['bcg', '판매량 × 마진'], ['eff', '효율 · 폐기 리스크']]} onChange={an => go({an})} />}>
+      {(st.an || 'abc') === 'abc' ? <Pareto items={src.items} />
+        : st.an === 'eff' ? <SkuEfficiency days={st.d} onPick={sku => go({sel: 'item:' + sku}, true)} />
+        : <Matrix items={src.items} waste={src.waste} onPick={sku => go({sel: 'item:' + sku}, true)} />}
     </Card>}
     <Card title="상품별 손익" desc={st.day ? dayLabel(st.day) : per} bodyClass="grid gap-3"
       action={st.day ? <FilterPill label={`${dayShort(st.day)}만 보기`} onClear={() => go({day: ''}, true)} /> : undefined}>
@@ -89,31 +91,64 @@ function Body({p, src, D, per}: {p: any; src: any; D: any; per: string}) {
   </>;
 }
 
-// 12-09 MeshKit: a sale counts as proven only when its transfer is confirmed on Maroo (receipt status 1, to our
-// wallet). /owner/chain checks the latest 20; the ledger's wallet figure sits next to the on-chain balance so a gap shows.
+// 12-10 MeshKit: completion is proven on Maroo (receipt status 1, to our wallet) + Trust Path cashflow bridge.
 function ChainProof({ledger: l0}: {ledger: number | null}) {
-  const C = useDesk('chain'), c = C.data;
+  const C = useDesk('trust-paths'), c = C.data;
   if (!c) return C.error ? <ErrorLine error={C.error} onRetry={C.reload} /> : null;
   const ledger = l0 ?? c.ledger ?? null;
-  const sales: any[] = (c.sales || []).slice().reverse(), gap = c.balance != null && ledger != null ? c.balance - ledger : null;
-  return <Card title={<>온체인 확인 <span className={cn('tnum', c.verified < c.checked && 'text-warning')}>{c.verified}/{c.checked}</span></>}
-    desc={`Maroo 테스트넷, 최근 판매 ${c.checked}건의 송금을 직접 확인 (${hhmm(c.at)} 기준)`} bodyClass="grid gap-4">
+  const records: any[] = c.records || [], cf = c.cashflow || {};
+  const gap = c.balance != null && ledger != null ? c.balance - ledger : null;
+  return <Card
+    title={<>Maroo 온체인 확인 <span className={cn('tnum', c.verified < c.checked && 'text-warning')}>{c.verified}/{c.checked}</span></>}
+    desc={`Maroo 테스트넷, 최근 판매 ${c.checked}건의 송금 영수증과 자금 흐름 대조 (${hhmm(c.ts)} 기준)`}
+    action={<a href="/#trust" className="text-xs font-semibold text-primary hover:underline">Trust Path 체인 보기 ↗</a>}
+    bodyClass="grid gap-4"
+  >
     {c.error && <p className="text-sm text-destructive">확인하지 못했습니다: {c.error}</p>}
-    <dl className="grid grid-cols-3 gap-4 text-sm tnum">
-      <div><dt className="text-xs text-muted-foreground">장부 지갑</dt><dd className="text-lg font-semibold">{ledger != null ? won(ledger) : '-'}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">온체인 잔액</dt><dd className="text-lg font-semibold">{c.balance != null ? won(c.balance) : '-'}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">차이</dt><dd className={cn('text-lg font-semibold', gap && 'text-warning')}>{gap == null ? '-' : gap ? sgn(gap) : '일치'}</dd></div>
+    <dl className="grid grid-cols-2 gap-3 text-sm tnum sm:grid-cols-5">
+      <div className="rounded-xl bg-muted/60 px-3.5 py-2.5"><dt className="text-xs text-muted-foreground">장부 지갑</dt><dd className="mt-0.5 text-base font-semibold">{ledger != null ? won(ledger) : '-'}</dd></div>
+      <div className="rounded-xl bg-muted/60 px-3.5 py-2.5"><dt className="text-xs text-muted-foreground">온체인 잔액</dt><dd className="mt-0.5 text-base font-semibold">{c.balance != null ? won(c.balance) : '-'}</dd></div>
+      <div className="rounded-xl bg-muted/60 px-3.5 py-2.5"><dt className="text-xs text-muted-foreground">정합성 차이</dt><dd className={cn('mt-0.5 text-base font-semibold', gap ? 'text-warning' : 'text-success')}>{gap == null ? '-' : gap ? sgn(gap) : '일치 ✓'}</dd></div>
+      <div className="rounded-xl bg-muted/60 px-3.5 py-2.5"><dt className="text-xs text-muted-foreground">누적 정산 유입</dt><dd className="mt-0.5 text-base font-semibold text-success">{won(cf.revenue_in)}</dd></div>
+      <div className="rounded-xl bg-muted/60 px-3.5 py-2.5"><dt className="text-xs text-muted-foreground">누적 도매 지출</dt><dd className="mt-0.5 text-base font-semibold">−{num(cf.supply_out || 0)}</dd></div>
     </dl>
-    {sales.length > 0 && <ul className="divide-y rounded-lg border text-sm">{sales.map(x =>
-      <li key={x.tx_hash} className="flex items-center gap-3 px-4 py-2">
-        <span role="img" aria-label={x.verified ? '온체인 확인됨' : '온체인 확인 안 됨'} className={cn('w-4 text-center font-semibold', x.verified ? 'text-success' : 'text-warning')}>{x.verified ? '✓' : '!'}</span>
-        <span className="min-w-0 flex-1 truncate">{x.name || x.sku}{x.grade && <span className="text-muted-foreground"> {x.grade}</span>}</span>
-        <span className="tnum">{won(x.amount)}</span>
+    {records.length > 0 && <ul className="divide-y rounded-xl border text-sm">{records.slice(0, 10).map(x =>
+      <li key={x.txHash} className="flex items-center gap-3 px-4 py-2.5">
+        <span role="img" aria-label={x.isComplete ? '온체인 확인됨' : '온체인 확인 안 됨'} className={cn('w-4 text-center font-semibold', x.isComplete ? 'text-success' : 'text-warning')}>{x.isComplete ? '✓' : '!'}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{x.item}{x.grade && <span className="text-muted-foreground font-normal"> {x.grade}</span>}</span>
+        <Badge tone={x.isComplete ? 'ok' : 'warn'}>{x.isComplete ? '영수증 확인' : '대기'}</Badge>
+        <span className="tnum font-medium">{won(x.amount)}</span>
         <time className="hidden w-24 text-right text-xs text-muted-foreground tnum sm:block">{md(x.ts)}</time>
-        <a href={x.tx_url} target="_blank" rel="noreferrer" className="font-mono text-xs text-action hover:underline">{x.tx_hash.slice(0, 10)}…</a>
+        <a href={x.txUrl} target="_blank" rel="noreferrer" className="font-mono text-xs text-action hover:underline">{x.txHash.slice(0, 10)}…</a>
       </li>)}</ul>}
-    <Note>단위 크레딧 (1,000 크레딧 = 1 tOKRW). 장부 지갑은 에이전트의 마지막 REVIEW 줄, 온체인 잔액은 Maroo에서 읽은 가게 지갑입니다.</Note>
+    <Note>단위 크레딧 (1,000 크레딧 = 1 tOKRW). 장부 지갑은 에이전트의 마지막 REVIEW 줄, 온체인 잔액은 Maroo에서 직접 읽은 가게 지갑입니다.</Note>
   </Card>;
+}
+
+function SkuEfficiency({days, onPick}: {days: string; onPick: (sku: string) => void}) {
+  const A = useDesk('analytics?days=' + days);
+  const rows: any[] = A.data?.sku_efficiency || [];
+  if (!A.data) return A.error ? <ErrorLine error={A.error} onRetry={A.reload} /> : <Skeleton rows={4} />;
+  if (!rows.length) return <Note>분석할 SKU 기록이 없습니다.</Note>;
+  const badge = (s: string) => s === 'core' ? <Badge tone="ok">핵심 수익</Badge> : s === 'bleed' ? <Badge tone="fail">폐기·적자</Badge> : <Badge tone="warn">관찰</Badge>;
+  return <div className="grid gap-3">
+    <div className="grid grid-cols-3 gap-3 text-sm">
+      <div className="rounded-xl border px-3.5 py-2.5"><div className="text-xs text-muted-foreground">핵심 수익 SKU</div><div className="mt-0.5 text-lg font-semibold text-success tnum">{rows.filter(r => r.status === 'core').length}개</div></div>
+      <div className="rounded-xl border px-3.5 py-2.5"><div className="text-xs text-muted-foreground">관찰 SKU</div><div className="mt-0.5 text-lg font-semibold text-warning tnum">{rows.filter(r => r.status === 'watch').length}개</div></div>
+      <div className="rounded-xl border px-3.5 py-2.5"><div className="text-xs text-muted-foreground">폐기·적자 SKU</div><div className="mt-0.5 text-lg font-semibold text-destructive tnum">{rows.filter(r => r.status === 'bleed').length}개</div></div>
+    </div>
+    <DataTable head={[['상품'], ['등급'], ['일 판매속도', 'text-right'], ['매출총이익', 'text-right'], ['폐기 손실', 'text-right'], ['폐기율', 'text-right'], ['폐기 후 순이익', 'text-right']]}>
+      {rows.slice(0, 20).map(r => <Row key={r.sku} id={'eff:' + r.sku} sel="" onOpen={() => onPick(r.sku)}>
+        <Td className="font-medium">{r.name}<Sub mono>{r.sku}</Sub></Td>
+        <Td>{badge(r.status)}</Td>
+        <Td className={N}>{r.velocity_per_day}개/일</Td>
+        <Td className={N}>{won(r.gross_profit)}<Sub>마진 {r.margin_pct}%</Sub></Td>
+        <Td className={cn(N, r.waste_cost > 0 && 'text-destructive')}>{r.waste_cost ? '−' + num(r.waste_cost) : '-'}</Td>
+        <Td className={cn(N, r.waste_pct >= 20 && 'text-warning font-medium')}>{r.waste_pct}%</Td>
+        <Td className={cn(N, 'font-semibold', r.net_profit < 0 ? 'text-destructive' : 'text-success')}>{won(r.net_profit)}</Td>
+      </Row>)}
+    </DataTable>
+  </div>;
 }
 
 // Income statement Sankey: 매출 splits into 매출원가 and 매출총이익; 매출총이익 (plus the operating loss, when there is one)

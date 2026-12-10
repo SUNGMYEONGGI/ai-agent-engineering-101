@@ -2,7 +2,7 @@
 // 가게 운영: 상품·재고 (restock comparison table + review request), 판매·순위 (rank step chart 8 cols, our last-60-minute
 // counts 4 cols, competitor table with our row pinned; Vercel Analytics layout), 실험 (table marked 인과 미확인).
 import React, {useState} from 'react';
-import {CartesianGrid, Area, AreaChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis} from 'recharts';
+import {Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis} from 'recharts';
 import {useDesk, useLocal, useRoute} from '@/lib/store';
 import {cn, deskCall, md, num, pct, short} from '@/lib/util';
 import {Badge, Button, Card, Chip, Count, DataTable, ErrorLine, Fold, KV, N, Note, Raw, Row, Search, Section, Seg, Select, Skeleton, Sub, Tabs, Td, Toolbar} from '@/components/ui';
@@ -128,6 +128,7 @@ function Sales({d}: {d: any}) {
       </Card>
     </div>
     {bm.length > 1 && <Card title="경쟁 포지셔닝" desc={`벤치마크 ${d.benchmark.at || ''}`}><Positioning bm={bm} /></Card>}
+    <HourlyDemand />
     {bm.length > 0 && <Card title="경쟁 가게 비교" desc="우리 가게는 맨 위 고정" bodyClass="grid gap-3">
       <DataTable head={[th('shop', '가게', 'text-left'), th('rank', '순위'), th('settles', '정산'), [...th('buyers', '구매 손님', 'text-right hidden md:table-cell')] as any, th('repeat_pct', '재구매율'),
         [...th('price_gap_pct', '가격 차이', 'text-right hidden md:table-cell')] as any, [...th('lines', '품목', 'text-right hidden lg:table-cell')] as any, th('units', '재고')]}>
@@ -192,6 +193,32 @@ function Rank({mk, period, now, pin, onPin, onClear}: {mk: any; period: string; 
       {stat('최고', best + '위')}{stat('최저', worst + '위')}{stat('평균', avg.toFixed(1) + '위')}{stat('변동', moves + '회')}
     </div>
   </div>;
+}
+
+function HourlyDemand() {
+  const A = useDesk('analytics?days=7');
+  const hourly: any[] = A.data?.hourly || [];
+  if (!hourly.length) return null;
+  const fn = A.data?.funnel || {};
+  return <Card title="시간대별 문의 · 정산 패턴 (최근 7일)" desc={`문의 ${num(fn.inquiries)}건 → 결제서 ${num(fn.checkouts)}건 → 정산 ${num(fn.settlements)}건 (전환율 ${fn.overall_pct ?? 0}%)`}>
+    <div className="h-[210px]"><ResponsiveContainer>
+      <ComposedChart data={hourly} margin={{top: 8, right: 8, left: 0, bottom: 0}}>
+        <CartesianGrid {...GRID} />
+        <XAxis dataKey="label" {...AX} interval={2} />
+        <YAxis yAxisId="l" {...AX} width={32} allowDecimals={false} />
+        <YAxis yAxisId="r" orientation="right" {...AX} width={32} allowDecimals={false} />
+        <Tooltip cursor={{fill: 'var(--muted)'}} content={<Tip title={l => `${l} (KST)`} rows={p => [
+          ['문의', `${num(p.inquiries)}건`, 'var(--chart-other)'],
+          ['결제서', `${num(p.checkouts)}건`, 'var(--chart-sub)'],
+          ['정산', `${num(p.settlements)}건`, 'var(--chart-us)'],
+          ['전환율', `${p.conv_pct}%`],
+        ]} />} />
+        <Bar yAxisId="l" dataKey="inquiries" fill="var(--chart-other)" fillOpacity={0.35} radius={[4, 4, 0, 0]} maxBarSize={16} isAnimationActive={false} />
+        <Bar yAxisId="l" dataKey="checkouts" fill="var(--chart-sub)" fillOpacity={0.7} radius={[4, 4, 0, 0]} maxBarSize={16} isAnimationActive={false} />
+        <Line yAxisId="r" type="monotone" dataKey="settlements" stroke="var(--chart-us)" strokeWidth={2} dot={false} isAnimationActive={false} />
+      </ComposedChart>
+    </ResponsiveContainer></div>
+  </Card>;
 }
 
 // competitor positioning: price gap to the market median × settlements; our shop in indigo

@@ -55,6 +55,7 @@ function Body({all}: {all: any[]}) {
       <Kpi label="최근 운영 오류" value={cnt('err')} sub="최근 600단계 안에 실패한 도구" onClick={() => pick('err')} on={st.f === 'err'} tone={cnt('err') ? 'neg' : undefined} />
       <Kpi label="최근 1시간 실행" value={cnt('fresh')} sub="도구 수" onClick={() => pick('fresh')} on={st.f === 'fresh'} />
     </div>
+    <MeshAcpCard />
     <Card title="기능 목록" desc={undefined} bodyClass="grid gap-3">
       <Toolbar count={<Count shown={rows.length} total={all.length} unit="개" filtered={st.f !== 'all' || !!q || !!st.a} onReset={reset} />}>
         <Search value={st.q} onChange={q => go({q})} placeholder="도구 검색" />
@@ -79,6 +80,24 @@ function Body({all}: {all: any[]}) {
       <Note>운영 오류는 최근 600단계, 누적 호출은 전체 기간 기준</Note>
     </Card>
   </>;
+}
+
+function MeshAcpCard() {
+  const M = useDesk('mesh');
+  const m = M.data;
+  if (!m) return null;
+  const rs = m.routingSummary || {};
+  return <Card
+    title="MeshKit ACP 앱 · 라우팅 현황"
+    desc={`레지스트리 ${m.registryMode || 'ocg-manifest'} · 연결된 앱 ${num((m.apps || []).length)}개`}
+    action={<a href="/#apps" className="text-xs font-semibold text-primary hover:underline">슈퍼앱에서 호출 테스트 ↗</a>}
+  >
+    <div className="grid grid-cols-3 gap-3 text-sm">
+      <div className="rounded-xl bg-muted/60 px-3.5 py-2.5"><div className="text-xs text-muted-foreground">발견된 ACP 앱</div><div className="mt-0.5 text-lg font-semibold tnum">{num((m.apps || []).length)}개</div></div>
+      <div className="rounded-xl bg-muted/60 px-3.5 py-2.5"><div className="text-xs text-muted-foreground">오프체인 호출</div><div className="mt-0.5 text-lg font-semibold tnum">{num(rs.offchain || 0)}건</div></div>
+      <div className="rounded-xl bg-muted/60 px-3.5 py-2.5"><div className="text-xs text-muted-foreground">온체인 결제 라우팅</div><div className="mt-0.5 text-lg font-semibold text-primary tnum">{num(rs.onchain || 0)}건</div></div>
+    </div>
+  </Card>;
 }
 
 function Detail({t}: {t: any}) {
