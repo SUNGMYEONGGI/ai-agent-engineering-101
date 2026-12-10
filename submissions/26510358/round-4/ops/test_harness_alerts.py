@@ -155,6 +155,34 @@ class HarnessAlertTest(unittest.TestCase):
             self.assertFalse(targets["G08f8a849"]["clearance"])
             self.assertGreaterEqual(targets["G08f8a849"]["target"], targets["G08f8a849"]["floor"])
 
+    def test_three_tier_elastic_pricing_velocity_scarcity_and_market_day(self):
+        now = 1_800_000_000
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            (Path(tmp) / "ops").mkdir()
+            (Path(tmp) / "ops/shelf_units.json").write_text(json.dumps({"units": {
+                "u1": {"cost": 7000, "supplied_at": now - 3600},
+                "u2": {"cost": 7000, "supplied_at": now - 3600},
+                "u3": {"cost": 15000, "supplied_at": now - 3600}}}))
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({}))
+            cat = [
+                {"sku": "G02f9f99c", "grade": "B", "name": "총각김치 2kg", "price": 9400, "units": ["u1", "u2"], "expires_at": now + 100 * 3600},
+                {"sku": "Ge7c7a1f6", "grade": "A", "name": "크리넥스 24롤", "price": 17500, "units": ["u3"], "warranty_hours": 72},
+            ]
+            ledger = (
+                [{"kind": "settle", "ts": now - 600, "data": {"sku": "G02f9f99c", "grade": "B", "amount": 9500, "shop": "other"}} for _ in range(8)]
+                + [{"kind": "settle", "ts": now - 500, "data": {"sku": "G02f9f99c", "grade": "B", "amount": 9500, "shop": harness.SHOP_URL}}]
+                + [{"kind": "settle", "ts": now - 600, "data": {"sku": "Ge7c7a1f6", "grade": "A", "amount": 18000, "shop": "other"}} for _ in range(8)]
+            )
+            # Tier 2 normal velocity (ours6=1, units=2) -> >= 1.03x median; 크리넥스 72h -> >= 1.05x
+            t2 = {t["sku"]: t for t in harness.price_targets(now, ledger, cat)}
+            self.assertGreaterEqual(t2["G02f9f99c"]["target"], int(9500 * 1.03))
+            self.assertGreaterEqual(t2["Ge7c7a1f6"]["target"], int(18000 * 1.05))
+            # Tier 3 market_day surge -> >= 1.08x median
+            (Path(tmp) / "ops/price_targets.json").unlink()
+            (Path(tmp) / "ops/village_radar.json").write_text(json.dumps({"ts": now, "market_day": True, "payday": False}))
+            t3 = {t["sku"]: t for t in harness.price_targets(now, ledger, cat)}
+            self.assertGreaterEqual(t3["G02f9f99c"]["target"], int(9500 * 1.08))
+
 
 if __name__ == "__main__":
     unittest.main()
