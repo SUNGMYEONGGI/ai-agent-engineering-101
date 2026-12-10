@@ -2,9 +2,11 @@
 // 고객: clickable KPIs that filter, one toolbar (search / filter / sort / result count) bound to the table, a detail panel
 // with the conversation. The KPIs count all customers; the list is the most recent ones the desk sends.
 import React, {useEffect, useState} from 'react';
+import {Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
 import {useDesk, useRoute} from '@/lib/store';
 import {cn, deskCall, hhmm, md, num, pct, pid, pname, rel} from '@/lib/util';
 import {Badge, Button, Card, Chip, Count, DataTable, ErrorLine, KV, Kpi, Note, Row, Search, Section, Select, Skeleton, Sub, Td, Toolbar} from '@/components/ui';
+import {AX, GRID, Tip} from '@/components/chart';
 import {PageHead, Stale, WithDetail, refocus} from '@/components/shell';
 
 const TIER: Record<string, string> = {regular: '단골', returning: '재방문', new: '신규', at_risk: '이탈 위험', lost: '이탈', shop: '가게'};
@@ -44,6 +46,7 @@ function Body({c}: {c: any}) {
       <Kpi label={`같은 답 반복${partial ? ` (최근 ${num(L.length)}명)` : ''}`} value={num(cnt('repeat')) + '명'} sub="같은 답장을 연달아 받은 고객" onClick={() => pick('repeat')} on={st.f === 'repeat'} tone={cnt('repeat') ? 'warn' : undefined} />
       <Kpi label={`미해결 문제${partial ? ` (최근 ${num(L.length)}명)` : ''}`} value={num(cnt('open')) + '명'} sub={`서버 집계 ${num(sm.open_issues)}건`} onClick={() => pick('open')} on={st.f === 'open'} tone={cnt('open') ? 'neg' : undefined} />
     </div>
+    <CustomerHealth />
     <Card title={partial ? `최근 활동 고객 ${num(L.length)}명` : `고객 ${num(L.length)}명`}
       desc={partial ? `전체 ${num(sm.customers)}명 중` : sm.affinity_avg != null ? `평균 호감 ${affn(sm.affinity_avg)} (−1 ~ +1, 서버 계산)` : undefined}
       bodyClass="grid gap-3">
@@ -70,6 +73,42 @@ function Body({c}: {c: any}) {
       <Note>결제서 = 발급 건수</Note>
     </Card>
   </>;
+}
+
+function CustomerHealth() {
+  const A = useDesk('analytics?days=7');
+  const ch = A.data?.customer_health;
+  if (!ch) return null;
+  const tierEntries = Object.entries(ch.tiers || {}).filter(([, n]: any) => n > 0).sort((a: any, b: any) => b[1] - a[1]);
+  const tierTotal = Math.max(1, tierEntries.reduce((s, [, n]: any) => s + n, 0));
+  const bins: any[] = ch.affinity_bins || [];
+  const hasAff = bins.some(b => b.count > 0);
+  if (!tierEntries.length && !hasAff) return null;
+  const tColor = (k: string) => k === 'regular' ? 'var(--success)' : k === 'returning' ? 'var(--chart-us)' : (k === 'at_risk' || k === 'lost') ? 'var(--destructive)' : 'var(--chart-other)';
+  return <div className="grid gap-4 xl:grid-cols-12">
+    <Card className="xl:col-span-6" title="고객 등급 구성" desc={`재방문율 ${ch.repeat_rate_pct ?? 0}% · 재방문 고객 ${num(ch.returning)}명`}>
+      {tierEntries.length ? <ul className="grid gap-2.5">
+        {tierEntries.map(([k, n]: any) => <li key={k} className="grid grid-cols-[84px_1fr_72px] items-center gap-3 text-sm">
+          <span className="font-medium">{TIER[k] || k}</span>
+          <span className="h-2.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full" style={{width: `${(100 * n / tierTotal).toFixed(1)}%`, background: tColor(k)}} /></span>
+          <span className="text-right tnum">{num(n)}명 <span className="text-xs text-muted-foreground">{pct(n, tierTotal, 0)}</span></span>
+        </li>)}
+      </ul> : <Note>등급 집계 없음</Note>}
+    </Card>
+    <Card className="xl:col-span-6" title="호감도 분포 (−1.0 ~ +1.0)" desc={ch.affinity_avg != null ? `평균 호감 ${affn(ch.affinity_avg)}` : undefined}>
+      {hasAff ? <div className="h-[175px]"><ResponsiveContainer>
+        <BarChart data={bins} margin={{top: 6, right: 8, left: 0, bottom: 0}}>
+          <CartesianGrid {...GRID} />
+          <XAxis dataKey="label" {...AX} />
+          <YAxis {...AX} width={28} allowDecimals={false} />
+          <Tooltip cursor={{fill: 'var(--muted)'}} content={<Tip title={(_, p) => `${p.label} (${p.range})`} rows={p => [['고객 수', `${num(p.count)}명`]]} />} />
+          <Bar dataKey="count" radius={[5, 5, 0, 0]} maxBarSize={36} isAnimationActive={false}>
+            {bins.map((b, i) => <Cell key={b.label} fill={i <= 1 ? 'var(--destructive)' : i === 2 ? 'var(--chart-other)' : 'var(--chart-us)'} />)}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer></div> : <Note>호감도 데이터 없음</Note>}
+    </Card>
+  </div>;
 }
 
 const CLAIM: Record<string, [string, any]> = {open: ['미확인', 'neutral'], unconfirmed: ['미확인', 'neutral'], unverified: ['미확인', 'neutral'], pending: ['미확인', 'neutral'], new: ['미확인', 'neutral'],

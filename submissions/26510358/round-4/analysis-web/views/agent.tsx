@@ -2,9 +2,9 @@
 // 에이전트: 실행 현황 (status strip; 12 five-minute stacked bars linked to the event list, Datadog metric → logs;
 // system, tokens and limits on the right), 점검 결과, 변경 기록, 전체 활동 (Langfuse: list stays, detail on the side).
 import React, {useState} from 'react';
-import {Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
+import {Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
 import {useDesk, useRoute} from '@/lib/store';
-import {act, ACT, CAT, cn, hhmm, md, num, PCT, pname, rel} from '@/lib/util';
+import {act, ACT, CAT, cn, hhmm, md, num, PCT, pname, rel, won} from '@/lib/util';
 import {Badge, Button, Card, Chip, Count, DataTable, ErrorLine, Fold, KV, Meter, N, Note, Raw, Row, Search, Section, Seg, Skeleton, Sub, Tabs, Td, Toolbar} from '@/components/ui';
 import {AX, FilterPill, GRID, Tip} from '@/components/chart';
 import {PageHead, Stale, WithDetail, refocus} from '@/components/shell';
@@ -93,6 +93,7 @@ function Run({h, d}: {h: any; d: any}) {
                 <span className="mt-0.5 block text-[13px] text-muted-foreground">{x.thought}{x.why ? ', 이유: ' + x.why : ''}</span></span>
             </li> })}</ul> : <Note>{w >= 0 || c ? '조건에 맞는 행동 없음' : '기록 없음'}</Note>}
         </Card>
+        <AgentRoi />
       </div>
       <div className="grid content-start gap-4 xl:col-span-4">
         <Card title="시스템 상태"><ul className="divide-y">{h.health.filter((r: any) => r.key !== 'loop').map((r: any) =>
@@ -117,6 +118,34 @@ function Run({h, d}: {h: any; d: any}) {
       </div>
     </div>
   </>;
+}
+
+function AgentRoi() {
+  const A = useDesk('analytics?days=7');
+  const roi = A.data?.agent_roi;
+  if (!roi || !(roi.daily || []).length) return null;
+  return <Card title="에이전트 ROI (일별 토큰 대비 정산 · 이익)" desc={`7일 총 ${(roi.tokens_total / 1e6).toFixed(1)}M 토큰 · 호출 ${num(roi.calls_total)}회 (오류 ${num(roi.error_calls)}회)`}>
+    <div className="mb-3 grid grid-cols-3 gap-2 text-sm">
+      <div className="rounded-xl bg-muted/60 px-3 py-2"><div className="text-xs text-muted-foreground">정산 1건당 토큰</div><div className="mt-0.5 font-semibold tnum">{roi.tokens_per_settle ? (roi.tokens_per_settle / 1e6).toFixed(2) + 'M' : '-'}</div></div>
+      <div className="rounded-xl bg-muted/60 px-3 py-2"><div className="text-xs text-muted-foreground">1M 토큰당 영업이익</div><div className={cn('mt-0.5 font-semibold tnum', (roi.profit_per_m_tokens || 0) < 0 ? 'text-destructive' : 'text-success')}>{roi.profit_per_m_tokens != null ? won(roi.profit_per_m_tokens) : '-'}</div></div>
+      <div className="rounded-xl bg-muted/60 px-3 py-2"><div className="text-xs text-muted-foreground">LLM 호출 성공률</div><div className="mt-0.5 font-semibold tnum">{roi.calls_total ? (100 * (roi.calls_total - roi.error_calls) / roi.calls_total).toFixed(1) + '%' : '-'}</div></div>
+    </div>
+    <div className="h-[190px]"><ResponsiveContainer>
+      <ComposedChart data={roi.daily} margin={{top: 6, right: 8, left: 0, bottom: 0}}>
+        <CartesianGrid {...GRID} />
+        <XAxis dataKey="day" {...AX} tickFormatter={(s: string) => s.slice(5)} />
+        <YAxis yAxisId="l" {...AX} width={34} tickFormatter={v => v + 'M'} />
+        <YAxis yAxisId="r" orientation="right" {...AX} width={32} allowDecimals={false} />
+        <Tooltip cursor={{fill: 'var(--muted)'}} content={<Tip title={l => String(l)} rows={p => [
+          ['토큰', `${p.tokens_m}M`, 'var(--chart-other)'],
+          ['정산', `${num(p.settlements)}건`, 'var(--chart-us)'],
+          ['영업이익', won(p.operating)],
+        ]} />} />
+        <Bar yAxisId="l" dataKey="tokens_m" fill="var(--chart-other)" fillOpacity={0.35} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
+        <Line yAxisId="r" type="monotone" dataKey="settlements" stroke="var(--chart-us)" strokeWidth={2.2} dot={{r: 3}} isAnimationActive={false} />
+      </ComposedChart>
+    </ResponsiveContainer></div>
+  </Card>;
 }
 
 // ---- 점검 결과 ------------------------------------------------------------------------------------------------------------
