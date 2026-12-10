@@ -694,9 +694,9 @@ def e8_expiry_cost(ctx):
 @check("E-12", "contract", "pay_guard", 4, problem=False)
 def e12_staples(ctx):
     held = " ".join(x["name"] for x in ctx["catalog"] if x.get("units"))
-    miss = [w for w in ("쌀", "둥굴레차", "취나물", "계란") if w not in held]
+    miss = [w for w in ("쌀", "계란", "총각김치", "삼겹살") if w not in held]
     if miss:
-        return _fail(len(miss), f"[S E-12 pay_guard] 주력 품목 {', '.join(miss)} 재고 0", "lee-sungsoo 정산 상위: 쌀·둥굴레차·취나물")
+        return _fail(len(miss), f"[S E-12 pay_guard] 주력 품목 {', '.join(miss)} 재고 0", "Round 4 고마진 주력: 쌀·계란·총각김치·삼겹살")
 
 
 @check("E-13", "audit", "pay_guard", 3)
@@ -725,7 +725,8 @@ def refused_quote_costs(ctx):
         if not isinstance(m, dict) or not all(type(m.get(k)) is int for k in fields):
             missing += 1
             continue
-        required = m["goods_cost"] + (m["storage"] + m["network_fee"] if code == "lot_margin" else 0)
+        # 12-10 owner (E-13 v2): lot_margin excludes sunk storage (goods + network_fee only); storage is still logged in margin.
+        required = m["goods_cost"] + (m["network_fee"] if code == "lot_margin" else 0)
         qty = args.get("qty")
         grades = m.get("grades")
         if (type(qty) is not int or qty <= 0 or not isinstance(grades, list) or
@@ -744,11 +745,11 @@ def refused_quote_costs(ctx):
     failed = [code for code, passed in metrics.get("fixture_pass", {}).items() if not passed]
     if missing or failed:
         return {**_fail(missing or len(failed), f"마진 거절 운영 근거 누락 {missing}건·모의 견적 실패 {len(failed)}건. pay_guard를 다시 forge해 실제 비용 기록",
-                        "lot_margin은 묶음, below_unit_floor는 실패 유닛의 수수료 차감 후 예상 수입(expected_net)·원가(goods_cost)·"
-                        "부족액(shortfall)·실제 등급 목록(grades)을 도구 반환 dict의 margin에 기록. storage·network_fee는 묶음 기준. "
-                        "기존 test.py limits/now 사용. qty=1, held=0, target=1, B cap=1500, median_b 없음, "
-                        "100bps, fee=100, storage=30. 402 quote의 units=[B 1개], total=goods+30, wei=total*credit_wei. "
-                        "goods=1280이면 unit 부족 5, 1250이면 lot 부족 105 (expected_net=1275). 기존 테스트·거절 판정 유지."), "metrics": metrics}
+                        "lot_margin은 매몰 보관료(storage)를 제외하고 'if net<goods+fee:'로 검사(부족액 shortfall=goods+fee-net), "
+                        "below_unit_floor는 실패 유닛의 receive<cost 검사. 둘 다 margin dict(expected_net, goods_cost, storage, "
+                        "network_fee, shortfall, grades)를 반환. 기존 test.py limits/now 사용: qty=1, held=0, target=1, B cap=1500, "
+                        "median_b 없음, 100bps, fee=100, storage=30일 때 goods=1280→unit shortfall 5, goods=1250→lot shortfall 75 "
+                        "(expected_net=1275); goods=1000, storage=5000→lot_margin 없이 매입 허용."), "metrics": metrics}
     if not reasons and not metrics.get("fixture_pass"):
         return skip("검증할 도구 또는 최근 마진 거절 없음")
     return {"status": "pass", "problem": False, "metrics": metrics}
@@ -816,7 +817,7 @@ def g11_staples_sell_at_target(ctx):
                  "하네스 target이 이미 함(6시간 안 팔리면 중간가).")
 
 
-@check("G-12", "contract", "card_writer", 2)
+@check("G-12", "contract", "card_writer", 1)
 def g12_card_skills(ctx):
     """12-09 owner: our card lists 0 skills; 8 of the top 10 list 1-6 (yms979 '말씀만 하세요', '등급과 기한'), and our
     shop gets 3 of 379 market views an hour vs the leaders' median 56. card_writer writes card.json with only

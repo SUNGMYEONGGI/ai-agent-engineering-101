@@ -36,6 +36,18 @@ class SelectedBuyForgeTest(unittest.TestCase):
             self.assertEqual(replay.call_count, 1)
         with patch("quote_scenarios.check_file", return_value={"mixed_lot_margin": False}):
             self.assertEqual(guarded(candidate), "sleep")
+        # 12-10 E-13 v2: restoring missing lot_margin (with int(...) casts & net < goods + fee) passes guard_forge.
+        v22_missing_lot = ("def decide():\n if repeated: return fail('duplicate_transfer')\n"
+                           " if receive < cost: return fail('below_unit_floor', margin={'expected_net': int(receive), 'goods_cost': int(cost), 'storage': int(storage), 'network_fee': int(fee), 'shortfall': int(cost-receive), 'grades': [u['grade']]})\n")
+        v23_restored = (v22_missing_lot
+                        + " if net < goods + fee: return fail('lot_margin', margin={'expected_net': int(net), 'goods_cost': int(goods), 'storage': int(storage), 'network_fee': int(fee), 'shortfall': int(goods+fee-net), 'grades': [unit['grade'] for unit in us]})\n")
+        files_v22 = dict(files, **{"logic.py": v22_missing_lot})
+        move_v23 = {"action": "forge_tool", "args": {"name": "pay_guard", "logic": v23_restored,
+                    "test": baseline_test + "\n assert check_sunk()", "permission": {"wallet": ["pay"]}}}
+        out_v23 = json.dumps({"choices": [{"message": {"content": json.dumps(move_v23)}}]}).encode()
+        with patch.object(llm_shim, "margin_repair_pending", return_value=True), \
+             patch("quote_scenarios.check_file", return_value={"below_unit_floor": True, "lot_margin": True, "sunk_storage_allowed": True}):
+            self.assertEqual(llm_shim.move_action(llm_shim.guard_forge(out_v23, "pay_guard", files_v22)), "forge_tool")
 
     def test_raw_python_is_presented_and_a_near_match_never_edits_it(self):
         files = {"logic.py": 'def pick():\n    return r"\\d{2}\\s?"\n', "test.py": "def test(): pass\n"}

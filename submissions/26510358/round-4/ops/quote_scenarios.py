@@ -17,9 +17,10 @@ def replay(tool):
     out = {}
     cases = (
         ("below_unit_floor", [("B", 1280)], "below_unit_floor", 1275, 1280, ["B"], 5),
-        ("lot_margin", [("B", 1250)], "lot_margin", 1275, 1250, ["B"], 105),
+        # 12-10 owner: lot_margin excludes sunk storage (goods + network_fee only) so accrued storage never deadlocks buys.
+        ("lot_margin", [("B", 1250)], "lot_margin", 1275, 1250, ["B"], 75),
         ("mixed_unit_floor", [("B", 1200), ("C", 1182)], "below_unit_floor", 1176, 1182, ["C"], 6),
-        ("mixed_lot_margin", [("B", 1250), ("C", 1150)], "lot_margin", 2451, 2400, ["B", "C"], 79),
+        ("mixed_lot_margin", [("B", 1250), ("C", 1150)], "lot_margin", 2451, 2400, ["B", "C"], 49),
     )
     for name, units, error, net, cost, grades, shortfall in cases:
         goods = sum(amount for _, amount in units)
@@ -34,6 +35,17 @@ def replay(tool):
         expected = {"expected_net": net, "goods_cost": cost, "grades": grades, "storage": 30, "network_fee": 100, "shortfall": shortfall}
         values = result.get("margin") or {}
         out[name] = result.get("ok") is False and result.get("error") == error and all(values.get(k) == v for k, v in expected.items())
+    # 12-10: profitable B lot with large sunk storage (5,000) must NOT be refused by lot_margin (1275 >= 1000 + 100).
+    sunk_quote = {"quote": "fixture-sunk", "goods": 1000, "storage": 5000, "total": 6000,
+                  "pay": {"wei": 6000 * 1000, "to": "0x" + "1" * 40, "data": "0x"},
+                  "units": [{"sku": "egg", "grade": "B", "cost": 1000}]}
+    sunk_fixtures = {"/api/chain": (200, {"credit_wei": 1000, "network_fee_credits": 100, "market_fee_bps": 100}),
+                     "/api/inventory": (200, {"balance": 3600000, "units": []}),
+                     "quote": (402, sunk_quote),
+                     "confirm": (200, {"units": [{"unit": "u-sunk", "sku": "egg", "grade": "B", "cost": 1000}]})}
+    sunk_args = {"mode": "buy", "now": 1795875103, "sku": "egg", "item": "egg", "qty": 1, "files": files, "fixtures": sunk_fixtures}
+    sunk_res = tool.run(sunk_args, SimpleNamespace(testing=True, pay=lambda *a, **kw: "0x" + "2" * 64))
+    out["sunk_storage_allowed"] = sunk_res.get("ok") is True and sunk_res.get("error") != "lot_margin"
     return out
 
 
