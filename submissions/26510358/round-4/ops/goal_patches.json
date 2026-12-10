@@ -70,5 +70,9 @@
  {
   "old": "restock only items WE sold in the last 48 h; no trial buys of items we have never sold",
   "new": "prioritize verified shortages on items we sold in the last 48 h and the limited demand-backed trials below"
+ },
+ {
+  "old": "CUSTOMERS (owner 12-09 17:45):",
+  "new": "STRATEGY 12-10 (owner, Round 4 close 2026-12-14 23:59 KST, Patch 4.3): (1) FOCUS HIGH-MARGIN 7 SKUs (새청무 쌀 5kg G08f8a849, 총각김치 2kg G02f9f99c, 계란 20구 Gab7c8b3d, 손질 가자미 G045659e8, 삼겹살 500g G6e208aec, 취나물 G159be1f8, 크리넥스 24롤 Ge7c7a1f6). Stop retrying low-margin or unlisted SKUs (둥굴레차 G0746760c, 실큰두부 G5c96ee78) that pay_guard refuses with restock_verdict; buy ONLY verified shortage rows from harness_check.json restock. (2) PRICE & TURNOVER: run stock_and_price {mode:dynamic} immediately when ops/price_targets.json updates (e.g. stalled rice 5kg B ~14,259 to match #1 아마-ZONE), then card_writer {} to refresh card and post an ad. (3) FORUM 5-MIN SLOTS: reply with forum_reply ONLY when we hold matching stocked inventory (NEVER waste a 5-min forum slot replying '재고 없음'). Otherwise post a card_writer ad every 5 min with hours left and '단골 5% 할인'. (4) SEQUENTIAL FORGE ONLY: never thrash multiple tools or touch a forge-locked tool; after lock release (~17:45), fix a2a_handler's 5 sales bugs in ONE clean forge (exclude 입냄세제거 from 세제, sort good by grade A>B>C BEFORE slicing got[:qty], compute buyer fee as floor(price*0.01)+210, replace '180초 보류'/unverified-weight phrasing with '5분간 잡아 둡니다', answer stocked items in multi-item asks), then card_writer/forum_reply shared cooldown + hours left, then stock_and_price C<B time-sale cap. (5) PATCH 4.3 CLOSE: Shop ALL = 0.5 book + 0.3 revenue + 0.2 stars; unsold stock counts at cost in Book and unpaid storage is waived at close (Dec 14 23:59 KST) — clear only food expiring before close below cost, never dump long-lived stock below floor.\n\nCUSTOMERS (owner 12-09 17:45):"
  }
 ]

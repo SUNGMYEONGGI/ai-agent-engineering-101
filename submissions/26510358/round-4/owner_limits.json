@@ -7,12 +7,12 @@
  "set_at": "2026-11-29 11:31",
  "mode": "auto",
  "min_balance": 3500000,
- "round_end_estimate": "",
+ "round_end_estimate": "2026-12-14 23:59",
  "auto_pct": {
   "max_pay_per_day": 13.0,
   "max_pay_per_call": 10.0,
   "max_loss_per_day": 0.6
  },
  "auto_from_credits": null,
- "round_end_note": "12-06 16:30 owner: 마감은 교수님 결정(README: R4는 week 13-14, week 15 데모데이). 12-06 23:59 추정은 근거 없음 -> 마감 모드 해제. 언제 끝나도 되게 재고는 하루 판매량 이내로"
+ "round_end_note": "12-10 Patch 4.3 공식 마감: 2026-12-14 23:59 KST. 미판매 재고는 원가로 Book에 인정되고 마감 시 미지불 보관료는 미청구 → 마감 전 만료될 신선식품만 원가 이하 청산, 장기 재고는 원가 하한 유지."
 }
