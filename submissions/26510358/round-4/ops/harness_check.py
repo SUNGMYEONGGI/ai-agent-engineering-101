@@ -755,11 +755,11 @@ def price_targets(now, ledger, catalog_items):
         if len(sold) < 5 or not costs:
             # 12-10 fix: C-grade items with <5 same-grade settles (e.g. 크리넥스 24롤 C) must never fall back to
             # stock_and_price's 0.85 * list_price (22,525 > A-grade 18,000!). Anchor to 0.78x of A/B market median.
-            if x.get("grade") == "C" and costs:
+            if x.get("grade") == "C":
                 ab = [e["data"]["amount"] for e in settles if e["data"].get("sku") == x["sku"]
                       and e["data"].get("grade") in ("A", "B") and isinstance(e["data"].get("amount"), int)]
                 if len(ab) >= 3:
-                    fh = _handler_floor(min(costs))
+                    fh = _handler_floor(min(costs)) if costs else 0
                     ab_med = statistics.median(ab)
                     tgt = max(fh, int(ab_med * 0.78))
                     out.append({"sku": x["sku"], "grade": "C", "name": str(x.get("name"))[:20], "price": x["price"],
