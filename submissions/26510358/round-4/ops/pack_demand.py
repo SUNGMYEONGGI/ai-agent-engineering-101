@@ -13,6 +13,16 @@ CLAUSE_END = re.compile(r'[?!;。\n]|(?<!\d)\.|\.(?!\d)|,(?!\d)')
 JOIN = re.compile(r'(?:이랑|랑|하고|이나|나|그리고|및|와|과)\s+')
 KEYS = ["계란", "두부", "취나물", "시금치", "김치", "우유", "콩나물", "쌀", "돼지고기", "삼겹살", "고등어", "커피", "생수", "과일", "빵"]
 MISS_WORDS = KEYS + ["세제", "휴지", "라면", "원두", "귤", "감귤", "부추", "쌈채소", "가자미", "요거트", "된장", "현미", "치약", "샴푸"]
+FALSE_MATCHES = {
+    "세제": ("입냄세제", "냄새제거", "금연사탕", "캔디"),
+}
+
+
+def word_matches(word, name):
+    """True when `word` appears in `name` without matching a known false substring (e.g. '세제' in '입냄세제거')."""
+    if not word or not isinstance(name, str) or word not in name:
+        return False
+    return not any(bad in name for bad in FALSE_MATCHES.get(word, ()))
 
 
 def item_phrases(text, words):

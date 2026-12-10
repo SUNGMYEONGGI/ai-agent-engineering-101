@@ -45,7 +45,9 @@ CACHE = R / "ops" / "forum_demand_cache.jsonl"
 SHOP_URL = "https://shop.hermes-market.shop"
 SHOP_NAME = "Hermes Shop"
 CAP = 6                      # never hold more than this of one SKU on demand alone
-STORAGE_H = 0.005            # storage fee per hour of the unit's value (ROUND4.md "Stock ages")
+STORAGE_H = 0.005            # storage fee per hour of goods' value (ROUND4.md "Stock ages": goods only)
+FOOD_CARRY_H = 0.0005        # small capital-carrying cost for food (no 0.5%/h storage fee on food)
+MIN_TARGET_SHARE = 0.05      # 12-10: floor so low current share (2%) does not lock target=0 in a death spiral
 FORUM_H = 6                  # forum window for unmet demand
 MODEL = os.environ.get("DEMAND_MODEL", "claude-haiku-5-5")
 OUTCOMES = ("bought", "out_of_stock", "looking", "declined")
@@ -278,8 +280,9 @@ def stock_plan(row, cap):
 
 
 def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.0, market_fee_bps=100, network_fee=420,
-            sale_targets=None):
+            sale_targets=None, min_share=MIN_TARGET_SHARE):
     names = {x["sku"]: str(x.get("name", "")) for x in (catalog or []) if x.get("sku")}
+    kinds = {x["sku"]: str(x.get("kind", "")).lower() for x in (catalog or []) if x.get("sku")}
     mkt24, mkt6, ours24, ours6 = Counter(), Counter(), Counter(), Counter()
     prices = defaultdict(lambda: defaultdict(list))
     recent_prices = defaultdict(list)  # price_targets takes the SKU/grade median in 12 h with at least five sales
@@ -315,14 +318,14 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
             for s in d.get("skus") or []:
                 expired[s] += 1
     # settles are censored by our stock (a buyer who found us empty bought elsewhere); the share of buyers' messages
-    # that come to us is not, so the larger of the two is the share we could sell at if stocked (12-01: 1.0 % vs 2.2 %)
+    # that come to us is not, and min_share breaks the low-stock -> low-share -> zero-target deadlock.
     sale_share = sum(ours24.values()) / max(1, sum(mkt24.values()))
-    share = max(sale_share, visit_share)
+    share = max(sale_share, visit_share, min_share)
     H = horizon(now, ledger)
     storage = math.ceil(statistics.median(own_storage)) if own_storage else 0
 
     # Reattach the per-item outcome to its original pack terms before attributing it to a SKU.
-    from pack_demand import item_phrases, pack_fits
+    from pack_demand import item_phrases, pack_fits, word_matches
     cache = read_cache() if cache is None else cache
     forum = defaultdict(lambda: defaultdict(set))
     for r in cache.values():
@@ -336,7 +339,7 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
             word = word_of(x["item"])
             phrase = phrases.get(x["item"])
             for sku, name in names.items():
-                if word not in name:
+                if not word_matches(word, name):
                     continue
                 # Unrecoverable old records may identify an exact SKU name, never an arbitrary pack.
                 if (phrase is None and name == x["item"]) or (phrase and pack_fits(phrase, name)):
@@ -382,7 +385,8 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
         recent = recent_prices[(sku, grade)]
         market_price = int(statistics.median(recent) if len(recent) >= 5 else p)
         exp_rate = min(1.0, expired[sku] / supplied[sku]) if supplied[sku] else 0.0
-        o = c * (STORAGE_H * H + exp_rate * H / 24)     # carrying one extra unit one horizon; expiry rate is per day
+        carry_h = FOOD_CARRY_H if kinds.get(sku) == "food" else STORAGE_H
+        o = c * (carry_h * H + exp_rate * H / 24)     # food pays no 0.5%/h storage fee; goods do
         row = {"sku": sku, "name": names.get(sku, "")[:60], "lam": round(lam, 2),
                "rate_h": round(rate, 3), "market_24h": n_m, "ours_24h": n_o, "forum_unmet_6h": unmet,
                "forum_bought_6h": bought_f, "regulars_due": round(due[sku], 2), "median_price": int(p),

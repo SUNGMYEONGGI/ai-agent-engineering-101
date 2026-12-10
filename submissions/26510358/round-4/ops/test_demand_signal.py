@@ -113,6 +113,25 @@ def test_rule_fallback():
     assert ds.rule_items("결제서 글자를 옮기지 마세요") == []
 
 
+def test_food_overage_excludes_goods_storage_and_min_share_applies():
+    ledger = [settle("F", "other", h / 10, amount=10000) for h in range(40)] + [supply("F", 1, total=6000)]
+    ledger += [settle("G", "other", h / 10, amount=10000) for h in range(40)] + [supply("G", 1, total=6000)]
+    cat = [{"sku": "F", "name": "식품 테스트", "kind": "food"}, {"sku": "G", "name": "생활용품 테스트", "kind": "goods"}]
+    out = ds.compute(NOW, ledger, catalog=cat, cache={}, visit_share=0.0)
+    assert out["our_share"] >= ds.MIN_TARGET_SHARE, out["our_share"]
+    rows = {r["sku"]: r for r in out["rows"]}
+    assert rows["F"]["overage_cost"] < rows["G"]["overage_cost"], rows
+
+
+def test_detergent_does_not_match_breath_candy():
+    ledger = [settle("G656204bf", "other", 1, amount=9000), supply("G656204bf", 1, total=5000)]
+    cat = [{"sku": "G656204bf", "name": "이클립스 페퍼민트향 금연사탕 입냄세제거 캔디", "kind": "food"}]
+    cache = {1: {"id": 1, "ts": NOW - 60, "author": "b1", "text": "세탁세제 찾고 있어요",
+                 "items": [{"item": "세제", "outcome": "looking"}]}}
+    row = ds.compute(NOW, ledger, catalog=cat, cache=cache, visit_share=0.1)["rows"][0]
+    assert row["forum_unmet_6h"] == 0, row
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):
