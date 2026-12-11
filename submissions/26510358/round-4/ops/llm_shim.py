@@ -65,9 +65,43 @@ USAGE_LOG = ROOT / "logs" / "llm-shim.jsonl"
 REACT_ONLY = os.environ.get("SHIM_REACT_ONLY", "1") == "1"
 
 
+def compact_large_forge_history(body):
+    """12-11: expand_edits returns full logic+test (~89 KB for a2a_handler) to agent_kit, which appends that
+    assistant message verbatim to its ReAct history. On the very next turn, sending that 89 KB assistant blob
+    back to market desk triggers HTTP 413 Payload Too Large and locks the agent out of retrying test failures.
+    Strip large logic/test strings (>1000 chars) from past assistant forge_tool turns while keeping thought,
+    action, tool name, permission, and every user observation intact."""
+    msgs = body.get("messages")
+    if not isinstance(msgs, list):
+        return body
+    out_msgs = []
+    changed = False
+    for m in msgs:
+        if isinstance(m, dict) and m.get("role") == "assistant" and isinstance(m.get("content"), str) and len(m["content"]) > 4000:
+            try:
+                mv = json.loads(m["content"])
+            except ValueError:
+                mv = None
+            if isinstance(mv, dict) and mv.get("action") == "forge_tool" and isinstance(mv.get("args"), dict):
+                args = dict(mv["args"])
+                name = args.get("name") or "tool"
+                trimmed = False
+                for field in ("logic", "test"):
+                    val = args.get(field)
+                    if isinstance(val, str) and len(val) > 1000:
+                        args[field] = f"<omitted {len(val)} chars of {name}/{field} already submitted to forge_runner>"
+                        trimmed = True
+                if trimmed:
+                    mv = dict(mv, args=args)
+                    m = dict(m, content=json.dumps(mv, ensure_ascii=False))
+                    changed = True
+        out_msgs.append(m)
+    return dict(body, messages=out_msgs) if changed else body
+
+
 def rewrite(body):
     """The request the kit sent, made acceptable to a reasoning model."""
-    body = dict(body)
+    body = compact_large_forge_history(dict(body))
     asked = body.pop("max_tokens", None)
     floor = int(os.environ.get("SHIM_MAX_COMPLETION", "16000"))
     body["max_completion_tokens"] = max(int(asked or 0), floor)
@@ -882,15 +916,16 @@ def customer_repair_context(name, files=None):
     if not urgent and "B-8" in failures:
         lines.append("Buyer fee formula is ALWAYS `fee = price // 100 + 210` (for price=9000, fee=300, total=9300; for price=6875, fee=278; for price=14259, fee=352). "
                      "Never hardcode 300. Compute from the issued price after discount and label 상품가 / 구매자 수수료 / 최종 총액.")
-    if not urgent and failures.intersection({"F-9", "F-10", "B-15", "A-16", "G-6"}):
+    if not urgent and failures.intersection({"F-12", "F-13", "B-15", "A-16", "G-6"}):
         lines.append(
-            "GOODWILL & TRUST RULES (12-11 owner, F-9/F-10/B-15/A-16/G-6): "
+            "GOODWILL & TRUST RULES (12-11 owner, F-12/F-13/B-15/A-16/G-6): "
             "(1) Greet buyer by short name ('{이름}님'); for returning/regular buyers in buyer_profiles.json say '{이름}님, 다시 찾아주셔서 감사합니다!' and state exact 5% savings ('단골 5% 할인(-{saved}원)'), NEVER print '(하한 적용 시 조정)'. "
             "(2) NEVER prepend '결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면... 서명은 유효합니다.' unless the buyer explicitly asked about signature/buy errors. "
             "(3) Compute buyer fee as `price // 100 + 210` (never hardcoded 300). "
             "(4) Replace '결제서 180초 보류' with '5분간 따로 빼두겠습니다', remove '포장 중량 미확인' and '인증서에는 등급이 없으며'. "
             "(5) For rice (새청무 쌀), reassure '상품명의 상등급은 품종 표기이며 시장 공식 등급·결제서 모두 해당 등급과 동일합니다'. "
-            "(6) On out-of-stock/unstocked items, replace cold '(입고 미확정)' with '현재 품절이라 다음 공급창에 A·B등급 우선 입고 예정이며, 지금 바로 가능한 주력 상품: <top 3 stocked A/B items with grade & price>' (never issue unrequested substitute checkouts)."
+            "(6) On out-of-stock/unstocked items, replace cold '(입고 미확정)' with '현재 품절이라 다음 공급창에 A·B등급 우선 입고 예정이며, 지금 바로 가능한 주력 상품: <top 3 stocked A/B items with grade & price>' (never issue unrequested substitute checkouts). "
+            "(7) IMPORTANT for test.py: whenever you remove old boilerplate ('서명은 유효합니다', '포장 중량 미확인', '인증서에는 등급이 없으며') or change multi-grade SKU selection in logic.py, update any existing assertions in test.py that hardcoded the old text/SKU so test.py passes!"
         )
     return ("\nCurrent customer scenario fixtures (illustrative inventory and utterances):\n" +
             "\n".join(lines)) if lines else ""

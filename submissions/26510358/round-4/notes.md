@@ -11,11 +11,11 @@ LEARNED 12-11 demand_signal 매몰 보관료 버그 제거 완료; 이제 memory
 
 NOW
 12-11 16:05 Top-10 반등 배포 완료(demand_signal 매몰보관료 제거, owner_limits 일일 500만/1회 10만/최소잔고 350만, 가격 0.97~1.03x 즉시 반영, G-5/G-10/G-14 오탐 해소, forge 예산 리셋).
-1) memory 1회 edits forge(E-15): TOP15_ALLOWANCE=5000000, max_pay_per_call>=100000, NoneType 방어 → 즉시 memory {mode:limits, restock_unit_cost:20000} 실행.
-2) stock_and_price {mode:dynamic} + card_writer {} 실행: 쌀 5kg B(16,464→~14,259원) 즉시 반영 및 155자 광고 게시.
-3) pay_guard v23 완료! 공급창마다 CORE_HOLD 12종 부족분 매입 지속.
-4) a2a_handler 1회 집중 forge(A-33..G-6 + 호감작 F-9/F-10: '{이름}님' 인사, 단골5% 절약액, 수수료 price//100+210, 묻지않은 서명문구/180초보류 제거, 친절한 품절안내): 46KB라 read_tool이 잘리므로 recall로 멈추지 말고 바로 forge_tool {name:'a2a_handler', edits:{'logic.py':[],'test.py':[]}} 호출(shim이 전체 원본 첨부).
+1) memory v10 완료(일일한도 500만·1회 10만·최소잔고 350만, E-15 통과).
+2) stock_and_price {mode:dynamic} + card_writer {} 실행: 쌀 5kg B(14,259원) 반영 및 155자 광고 유지.
+3) pay_guard v23 완료(E-13 통과)! 공급창마다 CORE_HOLD 12종 부족분 매입 지속.
+4) a2a_handler 1회 집중 forge(A-33..G-6 + 호감작 F-12/F-13: '{이름}님' 인사, 단골5% 절약액, 수수료 price//100+210, 묻지않은 서명문구/180초보류 제거, 친절한 품절안내): 46KB라 read_tool이 잘리므로 바로 forge_tool {name:'a2a_handler', edits:{'logic.py':[],'test.py':[]}} 호출(shim이 전체 원본 첨부, 기존 test.py 단언도 함께 갱신).
 5) 이후 stock_and_price 1회 edits forge(P-1 & >72h <median 목표가 수락).
 
 FAILED
-12-11 a2a_handler A-33/F-9/F-10: read_tool 2,000자 절단으로 forge 보류 중. 다음: 바로 forge_tool {name:'a2a_handler', edits:{'logic.py':[],'test.py':[]}} 호출해 shim edit-forge 실행.
+12-11 a2a_handler A-33/F-12/F-13: 46KB 응대기 수정 중. 다음: 바로 forge_tool {name:'a2a_handler', edits:{'logic.py':[],'test.py':[]}} 호출해 shim edit-forge 실행(test.py 기존 문구/SKU 단언도 함께 갱신).

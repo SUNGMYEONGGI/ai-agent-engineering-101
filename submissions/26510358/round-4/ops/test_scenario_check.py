@@ -316,7 +316,7 @@ class ScenarioEvidenceTest(unittest.TestCase):
             rep_ok = {"tools": {"forges_24h": {}}, "shelf": {"hours_since_restock": 0.5}, "restock": []}
             self.assertIsNone(sc.i13_forge_thrash_or_restock_drought({"now": self.now, "report": rep_ok}))
 
-    def test_f9_requires_name_greeting_and_friendly_regular_discount(self):
+    def test_f12_requires_name_greeting_and_friendly_regular_discount(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
             (Path(tmp) / "buyer_profiles.json").write_text(json.dumps({
                 "buyers": {"양영호-2bb9": {"tier": "regular", "bought_before": True}}
@@ -324,29 +324,29 @@ class ScenarioEvidenceTest(unittest.TestCase):
             # Missing name greeting for regular buyer -> fail
             cold = [{"at": self.now - 60, "buyer": "양영호-2bb9", "text": "계란 있나요?",
                      "reply": "한계란 20구 B등급 7900원입니다.", "co": [{"price": 7900}]}]
-            self.assertEqual(sc.f9_regular_goodwill_greeting({"now": self.now, "cust": lambda h: cold})["n"], 1)
+            self.assertEqual(sc.f12_regular_goodwill_greeting({"now": self.now, "cust": lambda h: cold})["n"], 1)
             # Cold internal discount wording -> fail
             jargon = [{"at": self.now - 60, "buyer": "양영호-2bb9", "text": "계란 있나요?",
                        "reply": "양영호님, 한계란 7505원. 재방문 5% 할인 적용(하한 적용 시 조정).", "co": [{"price": 7505}]}]
-            self.assertEqual(sc.f9_regular_goodwill_greeting({"now": self.now, "cust": lambda h: jargon})["n"], 1)
+            self.assertEqual(sc.f12_regular_goodwill_greeting({"now": self.now, "cust": lambda h: jargon})["n"], 1)
             # Warm name greeting + clear savings -> pass
             warm = [{"at": self.now - 60, "buyer": "양영호-2bb9", "text": "계란 있나요?",
                      "reply": "양영호님, 다시 찾아주셔서 감사합니다! 단골 5% 할인(-395원) 적용해 7,505원에 드립니다.", "co": [{"price": 7505}]}]
-            self.assertIsNone(sc.f9_regular_goodwill_greeting({"now": self.now, "cust": lambda h: warm}))
+            self.assertIsNone(sc.f12_regular_goodwill_greeting({"now": self.now, "cust": lambda h: warm}))
 
-    def test_f10_catches_unsolicited_sig_boilerplate_fee_mismatch_and_cold_oos(self):
+    def test_f13_catches_unsolicited_sig_boilerplate_fee_mismatch_and_cold_oos(self):
         # 1) Unsolicited signature boilerplate
         unsol = [{"at": self.now - 60, "buyer": "양영호-2bb9", "text": "계란 20구 있나요?",
                   "reply": "결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면 받은 결제서로 결제됩니다. 서명은 유효합니다. 한계란 6875원", "co": [{"price": 6875}]}]
-        self.assertGreaterEqual(sc.f10_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: unsol})["n"], 1)
+        self.assertGreaterEqual(sc.f13_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: unsol})["n"], 1)
         # 2) Fee mismatch: 6875 -> floor(68.75)+210 = 278, NOT 300
         bad_fee = [{"at": self.now - 60, "buyer": "양영호-2bb9", "text": "계란 얼마예요?",
                     "reply": "양영호님, 상품가 6875 credits / 구매자 수수료 300 credits / 최종 총액 7175 credits.", "co": [{"price": 6875}]}]
-        self.assertGreaterEqual(sc.f10_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: bad_fee})["n"], 1)
+        self.assertGreaterEqual(sc.f13_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: bad_fee})["n"], 1)
         # 3) Cold OOS with "(입고 미확정)" and no helpful alternative/next-restock promise
         cold_oos = [{"at": self.now - 60, "buyer": "이은미-c888", "text": "돼지고기 있나요?",
                      "reply": "돼지고기: 요청 조건에 맞는 재고가 없습니다. 다음 공급창: 13:06 KST (입고 미확정).", "co": []}]
-        self.assertGreaterEqual(sc.f10_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: cold_oos})["n"], 1)
+        self.assertGreaterEqual(sc.f13_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: cold_oos})["n"], 1)
         # 4) Clean accurate reply + warm OOS -> pass
         good = [
             {"at": self.now - 60, "buyer": "양영호-2bb9", "text": "계란 얼마예요?",
@@ -354,7 +354,32 @@ class ScenarioEvidenceTest(unittest.TestCase):
             {"at": self.now - 50, "buyer": "이은미-c888", "text": "돼지고기 있나요?",
              "reply": "이은미님, 돼지고기는 현재 품절이라 다음 공급창에 A·B등급 우선 입고 예정입니다. 지금 바로 가능한 주력: 새청무 쌀 5kg B등급 14,259원.", "co": []},
         ]
-        self.assertIsNone(sc.f10_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: good}))
+        self.assertIsNone(sc.f13_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: good}))
+
+    def test_llm_shim_compacts_large_forge_history(self):
+        import llm_shim
+        big_assistant = json.dumps({
+            "thought": "fix a2a_handler",
+            "action": "forge_tool",
+            "args": {
+                "name": "a2a_handler",
+                "logic": "x" * 46000,
+                "test": "y" * 42000,
+                "permission": {"timeout": 120},
+            },
+        }, ensure_ascii=False)
+        body = {"messages": [
+            {"role": "system", "content": "sys"},
+            {"role": "assistant", "content": big_assistant},
+            {"role": "user", "content": "error: AssertionError line 111"},
+        ]}
+        out = llm_shim.rewrite(body)
+        compacted = json.loads(out["messages"][1]["content"])
+        self.assertLess(len(out["messages"][1]["content"]), 1000)
+        self.assertEqual(compacted["thought"], "fix a2a_handler")
+        self.assertEqual(compacted["args"]["name"], "a2a_handler")
+        self.assertIn("omitted 46000 chars", compacted["args"]["logic"])
+        self.assertEqual(out["messages"][2]["content"], "error: AssertionError line 111")
 
 
 if __name__ == "__main__":
