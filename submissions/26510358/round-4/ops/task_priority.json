@@ -21,9 +21,14 @@
   "label": "owner 12-11: unblock pay_guard E-13 v2 lot_margin before restock"
  },
  {
-  "match": "pay_guard",
+  "match": "[S3 pay_guard]",
   "rank": -3,
-  "label": "owner 12-11: restock money path above card polish"
+  "label": "owner 12-11: pay_guard scenario fix before restock"
+ },
+ {
+  "match": "[주인 최우선 12-10: 매입 데드락",
+  "rank": -3,
+  "label": "owner 12-11: unblock pay_guard lot_margin deadlock"
  },
  {
   "match": "[S2 card_writer]",
@@ -46,6 +51,11 @@
   "label": "owner 12-11: card forum hygiene after core recovery"
  },
  {
+  "match": "P-1",
+  "rank": -1,
+  "label": "owner 12-11: stock_and_price <median support and cooldown hygiene"
+ },
+ {
   "match": "[S2 a2a_handler]",
   "rank": -2,
   "label": "owner 12-11: fix checkout conversion leaks"
@@ -61,7 +71,7 @@
   "label": "owner: warranty 24h"
  },
  {
-  "match": "공급창",
+  "match": "다음 공급창에 이 순서대로",
   "rank": -2,
   "label": "owner 12-11: refill 12 CORE_HOLD SKUs at every supply window"
  },
@@ -84,11 +94,6 @@
   "match": "목표가와 2% 넘게 다른 상품",
   "rank": -1,
   "label": "owner 12-11: apply competitive 0.97-1.03x targets immediately"
- },
- {
-  "match": "P-1",
-  "rank": -1,
-  "label": "owner 12-11: stock_and_price <median support and cooldown hygiene"
  },
  {
   "match": "포럼 미충족 수요와 현재 재고가 일치",

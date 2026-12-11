@@ -118,6 +118,25 @@ class VillageRadarTest(unittest.TestCase):
         self.assertIn("쌈채소", ad)
         self.assertLess(ad.index("고등어"), ad.index("왕소라") if "왕소라" in ad else len(ad))
 
+    def test_doenjang_and_snack_callouts_render_matching_offer_text_for_g15(self):
+        items = [
+            {"sku": "G65142db1", "name": "(냉장) 다담 된장/청국장/우렁강된장 양념 3개", "grade": "B", "price": 13438,
+             "units": ["u-d"], "expires_at": self.now + 400 * 3600},
+            {"sku": "G527d0404", "name": "[옛날과자 2팩] 왕소라/ 왕고구마/", "grade": "B", "price": 3837,
+             "units": ["u-s"], "expires_at": self.now + 320 * 3600},
+        ]
+        targets = [
+            {"short_name": "오봉수", "item_label": "된장", "sku": "G65142db1"},
+            {"short_name": "김간식", "item_label": "과자", "sku": "G527d0404"},
+        ]
+        ad = vr.build_forum_ad_155(items, targets, self.now)
+        self.assertLessEqual(len(ad), 155)
+        head, body = ad.split("!", 1)
+        self.assertIn("된장", head)
+        self.assertIn("된장", body)
+        self.assertIn("과자", head)
+        self.assertIn("과자", body)
+
 
 if __name__ == "__main__":
     unittest.main()

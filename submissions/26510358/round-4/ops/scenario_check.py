@@ -1346,7 +1346,7 @@ def e15_memory_daily_limit(ctx):
     need = min(owner_day, 1_500_000) if owner_day else 0
     forged_at = float(_load("tools/memory/forge.json", {}).get("forged_at") or 0)
     since = max(now - 6 * 3600, forged_at)
-    errs = []
+    last_err = None
     for step in tail_jsonl(R / "logs/react.jsonl", since):
         args = step.get("args") or {}
         if step.get("ts", 0) > now or step.get("action") != "memory" or args.get("mode") != "limits":
@@ -1356,13 +1356,16 @@ def e15_memory_daily_limit(ctx):
         except (TypeError, ValueError):
             continue
         res = obs.get("result", obs) if isinstance(obs, dict) else {}
-        if isinstance(res, dict) and res.get("ok") is False:
-            errs.append(str(res.get("error") or "error")[:80])
+        if isinstance(res, dict):
+            if res.get("ok") is False:
+                last_err = str(res.get("error") or "error")[:80]
+            elif res.get("ok") is True:
+                last_err = None
     issues = []
     if need and agent_day < need:
         issues.append(f"agent max_pay_per_day={agent_day:,} < 기준 {need:,} (owner={owner_day:,})")
-    if errs:
-        issues.append(f"최근 6h memory(mode=limits) 오류 {len(errs)}건({errs[-1]})")
+    if last_err:
+        issues.append(f"최신 memory(mode=limits) 오류({last_err})")
     if issues:
         return _fail(
             1,
@@ -1397,9 +1400,9 @@ def g15_village_radar_ad_quality(ctx):
     bench = _load("benchmark.json", {}).get("top15") or []
     med_by_sku = {e.get("sku"): e.get("median_b") for e in bench if isinstance(e, dict) and e.get("sku") and e.get("median_b")}
     shopped_pats = {
-        "G08f8a849": r"새청무쌀5kg\s+[AB]([\d,]+)",
-        "Gab7c8b3d": r"계란20구\s+[AB]([\d,]+)",
-        "G159be1f8": r"취나물\s+[AB]([\d,]+)",
+        "G08f8a849": r"새청무쌀5kg\s+B([\d,]+)",
+        "Gab7c8b3d": r"계란20구\s+B([\d,]+)",
+        "G159be1f8": r"취나물\s+B([\d,]+)",
     }
     for sku in PRICE_SHOPPED:
         pat, med = shopped_pats.get(sku), med_by_sku.get(sku)

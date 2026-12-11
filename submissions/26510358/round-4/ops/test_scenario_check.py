@@ -255,12 +255,20 @@ class ScenarioEvidenceTest(unittest.TestCase):
             self.assertEqual(sc.e15_memory_daily_limit({"now": self.now})["n"], 1)
             (root / "agent_limits.json").write_text(json.dumps({"max_pay_per_day": 5_000_000}))
             self.assertIsNone(sc.e15_memory_daily_limit({"now": self.now}))
-            # Recent memory(mode=limits) error fails even if file looks high
+            # Recent memory(mode=limits) error fails if it is the latest call
             (root / "logs/react.jsonl").write_text(json.dumps({
                 "ts": self.now - 120, "action": "memory", "args": {"mode": "limits"},
                 "observation": json.dumps({"ok": True, "result": {"ok": False, "error": "NoneType"}}),
             }) + "\n")
             self.assertEqual(sc.e15_memory_daily_limit({"now": self.now})["n"], 1)
+            # Subsequent ok:true memory(mode=limits) clears the transient error
+            (root / "logs/react.jsonl").write_text(
+                json.dumps({"ts": self.now - 120, "action": "memory", "args": {"mode": "limits"},
+                            "observation": json.dumps({"ok": True, "result": {"ok": False, "error": "NoneType"}})}) + "\n"
+                + json.dumps({"ts": self.now - 60, "action": "memory", "args": {"mode": "limits"},
+                              "observation": json.dumps({"ok": True, "result": {"ok": True}})}) + "\n"
+            )
+            self.assertIsNone(sc.e15_memory_daily_limit({"now": self.now}))
 
     def test_g15_detects_callout_offer_mismatch_and_overpriced_staple_ad(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
@@ -280,6 +288,11 @@ class ScenarioEvidenceTest(unittest.TestCase):
             self.assertEqual(sc.g15_village_radar_ad_quality({"now": self.now})["n"], 1)
             (root / "ops/village_radar.json").write_text(json.dumps({
                 "ts": self.now, "forum_ad_155": "[Hermes] 김진혁님 쌀! 새청무쌀5kg B14259(300h) | 단골5%"
+            }))
+            self.assertIsNone(sc.g15_village_radar_ad_quality({"now": self.now}))
+            # A-grade rice (~17,500) must NOT be falsely compared against B-grade median (14,700)
+            (root / "ops/village_radar.json").write_text(json.dumps({
+                "ts": self.now, "forum_ad_155": "[Hermes] 김진혁님 쌀! 새청무쌀5kg A17500(300h) | 단골5%"
             }))
             self.assertIsNone(sc.g15_village_radar_ad_quality({"now": self.now}))
 

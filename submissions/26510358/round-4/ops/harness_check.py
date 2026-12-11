@@ -595,7 +595,10 @@ def hero_prices(now, ledger, catalog_items):
             lead = [d["amount"] for d in sold if d.get("shop") == top_shop]
             # 12-01 owner (top-3 benchmark): leaders sell at the market median x1.00-1.10 and outsell us at x0.97 with 11% margin.
             # The price is not why buyers pass us by (stock is), so the target is the market median, no longer x0.97 / leader -1%.
-            target = int(statistics.median(seen))
+            if x["sku"] in PRICE_SHOPPED and x.get("grade") in ("A", "B"):
+                target = int(statistics.median(seen) * 0.97)
+            else:
+                target = int(statistics.median(seen))
             floor = int(_handler_floor(max(costs)) * 1.03)
             target = max(target, floor)
             if x["price"] > target >= floor:
@@ -1130,12 +1133,12 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         if d:
             if sku in CORE_HOLD and "order_cost" in d and "unit_cost" in d:
                 lot_qty = min(3, CORE_HOLD[sku])
-                sale_p = forecast_price(sku, uplift_ok({"staple": True, "name": nm}))
+                sale_p = forecast_price(sku, uplift_ok({"staple": True, "name": nm, "market_settles_24h": n}))
                 unit_net = sale_p - sale_p * d.get("market_fee_bps", 100) // 10000 - 210 - d["unit_cost"]
                 goal = CORE_HOLD[sku] if (unit_net > 0 and lot_margin(d, lot_qty, sale_p) > 0) else 0
             else:
                 plan = d
-                if "order_cost" in d and d.get("median_b") and uplift_ok({"staple": True, "name": nm}):
+                if "order_cost" in d and d.get("median_b") and uplift_ok({"staple": True, "name": nm, "market_settles_24h": n}):
                     plan = stock_plan(d, forecast_price(sku, True))
                 goal = max(1, plan["target"]) if plan["net_margin"] > 0 else 0
                 if goal and n >= 50:

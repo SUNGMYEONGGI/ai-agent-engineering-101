@@ -292,6 +292,67 @@ class HarnessAlertTest(unittest.TestCase):
             self.assertNotIn("Gmissed", skus_70)
             self.assertNotIn("Gnoncore", skus_70)
 
+    def test_fresh_core_hold_gets_uplift_with_market_settles_24h(self):
+        now = 1_800_000_000
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            (Path(tmp) / "ops").mkdir()
+            (Path(tmp) / "logs").mkdir()
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({}))
+            (Path(tmp) / "benchmark.json").write_text(json.dumps({"top15": []}))
+            (Path(tmp) / "buyer_profiles.json").write_text(json.dumps({"buyers": {}}))
+            ledger = (
+                [{"kind": "settle", "ts": now - 600, "data": {"sku": "G82c2dc86", "grade": "B", "amount": 5969, "shop": "other", "name": "Fresh 노르웨이산 자반고등어"}} for _ in range(103)]
+                + [{"kind": "settle", "ts": now - 600, "data": {"sku": "G1f5bc355", "grade": "B", "amount": 5776, "shop": "other", "name": "당일수확 GAP인증 쌈채소 모듬 1kg"}} for _ in range(64)]
+            )
+            forecast = {
+                "G82c2dc86": {"sku": "G82c2dc86", "name": "Fresh 노르웨이산 자반고등어", "lam": 0.9, "market_24h": 103, "ours_24h": 0, "forum_unmet_6h": 0,
+                              "median_b": 5969, "market_price": 6147, "forecast_grade": "B", "unit_cost": 5447, "sale_cap": 5849, "expected_sale_price": 5849,
+                              "overage_cost": 30, "market_fee_bps": 100, "order_cost": 420, "target": 0, "net_margin": -18, "why": "needs uplift"},
+                "G1f5bc355": {"sku": "G1f5bc355", "name": "당일수확 GAP인증 쌈채소 모듬 1kg", "lam": 0.6, "market_24h": 64, "ours_24h": 0, "forum_unmet_6h": 0,
+                              "median_b": 5776, "market_price": 5900, "forecast_grade": "B", "unit_cost": 5290, "sale_cap": 5660, "expected_sale_price": 5660,
+                              "overage_cost": 30, "market_fee_bps": 100, "order_cost": 420, "target": 0, "net_margin": -106, "why": "needs uplift"},
+            }
+            cat = [{"sku": k, "name": v["name"]} for k, v in forecast.items()]
+            with patch.object(harness, "lines", return_value=[]), patch.object(harness, "buyer_requests", return_value=({}, {})):
+                rows = harness.restock(now, ledger, cat, shop={"stock": {}}, forecast=forecast)
+            by_sku = {r.get("sku") or r.get("item"): r for r in rows}
+            self.assertEqual(by_sku.get("G82c2dc86", {}).get("target_held"), 3)
+            self.assertEqual(by_sku.get("G1f5bc355", {}).get("target_held"), 2)
+
+    def test_hero_prices_matches_price_shopped_97_pct_target(self):
+        now = 1_800_000_000
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            (Path(tmp) / "ops").mkdir()
+            (Path(tmp) / "benchmark.json").write_text(json.dumps({"top15": [{"sku": "G08f8a849", "name": "독도사랑 새청무 쌀 5kg"}]}))
+            (Path(tmp) / "ops/shelf_units.json").write_text(json.dumps({"units": {"u1": {"cost": 11000}}}))
+            ledger = [{"kind": "settle", "ts": now - 600, "data": {"sku": "G08f8a849", "grade": "B", "amount": 14700, "shop": "other"}} for _ in range(10)]
+            cat_hi = [{"sku": "G08f8a849", "grade": "B", "name": "독도사랑 새청무 쌀 5kg", "price": 16464, "units": ["u1"]}]
+            self.assertEqual(harness.hero_prices(now, ledger, cat_hi), ["독도사랑 새청무 쌀 B 16464→14259"])
+            cat_ok = [{"sku": "G08f8a849", "grade": "B", "name": "독도사랑 새청무 쌀 5kg", "price": 14259, "units": ["u1"]}]
+            self.assertEqual(harness.hero_prices(now, ledger, cat_ok), [])
+
+    def test_goal_patches_and_task_priority_have_no_stale_12_10_or_priority_inversion(self):
+        import hermes_loop as hl
+        import llm_shim as shim
+        root = Path(__file__).resolve().parent.parent
+        goal = json.loads((root / "agent.json").read_text(encoding="utf-8"))["goal"]
+        body = {"messages": [{"role": "system", "content": goal}]}
+        shim.goal_patch(body)
+        patched = body["messages"][0]["content"]
+        self.assertIn("STRATEGY 12-11", patched)
+        self.assertNotIn("STRATEGY 12-10", patched)
+        self.assertNotIn("<=20 gas", patched)
+        self.assertNotIn("1.08~1.14x", patched)
+        self.assertNotIn("250,000 for TOP 15", patched)
+        ov = json.loads((root / "ops/task_priority.json").read_text(encoding="utf-8"))
+        self.assertEqual(hl.rank("[S2 memory] E-15 일일 매입 한도", ov)[0], -4)
+        self.assertEqual(hl.rank("[S3 pay_guard] E-13 마진 거절", ov)[0], -3)
+        self.assertEqual(hl.rank("상위 3곳처럼 손님이 찾는 물건을 늘 갖출 것: 다음 공급창에 이 순서대로 pay_guard {mode:buy}", ov)[0], -2)
+        self.assertEqual(hl.rank("[S2 stock_and_price] P-1 가격 변경", ov)[0], -1)
+        self.assertEqual(hl.rank("목표가와 2% 넘게 다른 상품 3개", ov)[0], -1)
+        self.assertEqual(hl.rank("[S4 harness] I-11 card_writer {} 300초마다 실행, 공급창 사이 sleep 전에 1회", ov)[0], 0)
+        self.assertGreater(hl.rank("찾는 물건이 없을 때 '치약: 다음 공급창'", ov)[0], -1)
+
     def test_c_grade_without_same_grade_samples_anchors_below_ab_median(self):
         now = 1_800_000_000
         with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
