@@ -160,6 +160,149 @@ class ScenarioEvidenceTest(unittest.TestCase):
         items[0].update(expires_at=now + 600 * 3600, price=15200)
         self.assertEqual(sc.underpriced_staples(targets, items, now), [])
 
+    def test_g5_card_price_probe_supplies_shop_url(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            logic = Path(tmp) / "writer.py"
+            logic.write_text(
+                "import json\nfrom pathlib import Path\n"
+                "def run(a, kit):\n"
+                "    url = kit.shop_url\n"
+                "    items = json.loads(Path(a['catalog_path']).read_text())['items']\n"
+                "    p = items[0]['price']\n"
+                "    card = {'url': url, 'description': f'둥굴레차 B등급 {p}원', 'products': [{'sku': 'tea', 'grade': 'B', 'price': p}]}\n"
+                "    Path(a['card_path']).write_text(json.dumps(card, ensure_ascii=False))\n"
+                "    return {'ok': True}\n",
+                encoding="utf-8",
+            )
+            import subprocess, sys
+            proc = subprocess.run(
+                [sys.executable, "-IB", str(Path(sc.__file__).resolve()), "--card-price-probe", str(logic)],
+                cwd=tmp, capture_output=True, text=True, timeout=20, check=True,
+            )
+            self.assertIsNone(json.loads(proc.stdout))
+
+    def test_g10_ignores_c_only_top15_and_checks_ab_held_top15(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
+            root = Path(tmp)
+            (root / "tools/card_writer").mkdir(parents=True)
+            (root / "tools/card_writer/logic.py").write_text("bench={}\n", encoding="utf-8")
+            (root / "card.json").write_text(json.dumps({"description": "새청무 쌀 5kg B등급 14259원 · 단골 5% 할인"}), encoding="utf-8")
+            (root / "benchmark.json").write_text(json.dumps({"top15": [
+                {"sku": "G08f8a849", "name": "독도사랑 새청무 쌀 5kg", "we_hold": True},
+                {"sku": "Gab7c8b3d", "name": "한계란 난각번호 1번 계란 20구", "we_hold": True},
+            ]}), encoding="utf-8")
+            # Egg is C-only -> G-10 passes
+            cat_c = [
+                {"sku": "G08f8a849", "grade": "B", "units": ["u1"]},
+                {"sku": "Gab7c8b3d", "grade": "C", "units": ["u2"]},
+            ]
+            self.assertIsNone(sc.g10_card_leads_with_best_sellers({"catalog": cat_c}))
+            # Egg is B and missing from card[:160] -> G-10 fails
+            cat_b = [
+                {"sku": "G08f8a849", "grade": "B", "units": ["u1"]},
+                {"sku": "Gab7c8b3d", "grade": "B", "units": ["u2"]},
+            ]
+            self.assertEqual(sc.g10_card_leads_with_best_sellers({"catalog": cat_b})["n"], 1)
+
+    def test_g14_sev2_ignores_pre_control_start_posts_and_catches_over_160(self):
+        import change_control as cc
+        g14_meta = next(x for x in sc.CHECKS if x[0] == "G-14")
+        self.assertEqual(g14_meta[3], 2)
+        self.assertEqual(cc.CRITERIA_VERSIONS.get(("G-14", "contract")), 2)
+        self.assertEqual(cc.CRITERIA_VERSIONS.get(("G-10", "contract")), 2)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)), patch.object(cc, "CONTROL_START", self.now - 300):
+            root = Path(tmp)
+            (root / "ops").mkdir()
+            (root / "logs").mkdir()
+            (root / "tools/card_writer").mkdir(parents=True)
+            (root / "ops/village_radar.json").write_text('{"ts": 100, "forum_ad_155": "[Hermes] ad"}')
+            (root / "tools/card_writer/logic.py").write_text(
+                "vr=json.loads(Path('ops/village_radar.json').read_text())\ntext=vr.get('forum_ad_155','')"
+            )
+            # Pre-CONTROL_START >160 char post is ignored
+            (root / "logs/react.jsonl").write_text(json.dumps({
+                "ts": self.now - 600, "action": "card_writer",
+                "observation": json.dumps({"ok": True, "result": {"ok": True, "forum": "posted", "text": "x" * 170}}),
+            }) + "\n")
+            self.assertIsNone(sc.g14_forum_radar_ad({"now": self.now}))
+            # Post-CONTROL_START >160 char post fails
+            (root / "logs/react.jsonl").write_text(json.dumps({
+                "ts": self.now - 60, "action": "card_writer",
+                "observation": json.dumps({"ok": True, "result": {"ok": True, "forum": "posted", "text": "x" * 170}}),
+            }) + "\n")
+            self.assertEqual(sc.g14_forum_radar_ad({"now": self.now})["n"], 1)
+
+    def test_e14_detects_sunk_storage_order_cost_and_zero_core_targets(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
+            (Path(tmp) / "ops").mkdir()
+            (Path(tmp) / "ops/demand_signal.json").write_text(json.dumps({"rows": [
+                {"sku": "G08f8a849", "order_cost": 25723, "median_b": 14700, "unit_cost": 11000, "target": 0},
+            ]}))
+            self.assertEqual(sc.e14_demand_signal_health({"now": self.now})["n"], 1)
+            (Path(tmp) / "ops/demand_signal.json").write_text(json.dumps({"rows": [
+                {"sku": "G08f8a849", "order_cost": 420, "median_b": 14700, "unit_cost": 11000, "target": 2},
+            ]}))
+            self.assertIsNone(sc.e14_demand_signal_health({"now": self.now}))
+
+    def test_e15_detects_shrunk_agent_daily_limit_and_memory_errors(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
+            root = Path(tmp)
+            (root / "logs").mkdir()
+            (root / "tools/memory").mkdir(parents=True)
+            (root / "tools/memory/forge.json").write_text(json.dumps({"forged_at": self.now - 3600}))
+            (root / "owner_limits.json").write_text(json.dumps({"max_pay_per_day": 5_000_000}))
+            (root / "agent_limits.json").write_text(json.dumps({"max_pay_per_day": 317936}))
+            self.assertEqual(sc.e15_memory_daily_limit({"now": self.now})["n"], 1)
+            (root / "agent_limits.json").write_text(json.dumps({"max_pay_per_day": 5_000_000}))
+            self.assertIsNone(sc.e15_memory_daily_limit({"now": self.now}))
+            # Recent memory(mode=limits) error fails even if file looks high
+            (root / "logs/react.jsonl").write_text(json.dumps({
+                "ts": self.now - 120, "action": "memory", "args": {"mode": "limits"},
+                "observation": json.dumps({"ok": True, "result": {"ok": False, "error": "NoneType"}}),
+            }) + "\n")
+            self.assertEqual(sc.e15_memory_daily_limit({"now": self.now})["n"], 1)
+
+    def test_g15_detects_callout_offer_mismatch_and_overpriced_staple_ad(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
+            root = Path(tmp)
+            (root / "ops").mkdir()
+            (root / "benchmark.json").write_text(json.dumps({"top15": [
+                {"sku": "G08f8a849", "name": "독도사랑 새청무 쌀 5kg", "median_b": 14700},
+                {"sku": "Gab7c8b3d", "name": "한계란 계란 20구", "median_b": 8400},
+            ]}))
+            (root / "ops/village_radar.json").write_text(json.dumps({
+                "ts": self.now, "forum_ad_155": "[Hermes] 배진선님 계란! 새청무쌀5kg B14259(300h) | 단골5%"
+            }))
+            self.assertEqual(sc.g15_village_radar_ad_quality({"now": self.now})["n"], 1)
+            (root / "ops/village_radar.json").write_text(json.dumps({
+                "ts": self.now, "forum_ad_155": "[Hermes] 김진혁님 쌀! 새청무쌀5kg B16464(300h) | 단골5%"
+            }))
+            self.assertEqual(sc.g15_village_radar_ad_quality({"now": self.now})["n"], 1)
+            (root / "ops/village_radar.json").write_text(json.dumps({
+                "ts": self.now, "forum_ad_155": "[Hermes] 김진혁님 쌀! 새청무쌀5kg B14259(300h) | 단골5%"
+            }))
+            self.assertIsNone(sc.g15_village_radar_ad_quality({"now": self.now}))
+
+    def test_i13_detects_forge_thrash_and_restock_drought(self):
+        import change_control as cc
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)), patch.object(cc, "CONTROL_START", self.now - 3600):
+            root = Path(tmp)
+            (root / "logs").mkdir()
+            (root / "logs/hermes-loop.jsonl").write_text("\n".join(
+                json.dumps({"kind": "short_forge_blocked", "name": "card_writer", "ts": self.now - 60 * i}) for i in range(1, 4)
+            ) + "\n")
+            rep_thrash = {"tools": {"forges_24h": {"card_writer": 6}}, "shelf": {"hours_since_restock": 0.5}, "restock": []}
+            self.assertEqual(sc.i13_forge_thrash_or_restock_drought({"now": self.now, "report": rep_thrash})["n"], 1)
+            (root / "logs/hermes-loop.jsonl").write_text("")
+            rep_drought = {
+                "tools": {"forges_24h": {}},
+                "shelf": {"hours_since_restock": 2.5},
+                "restock": [{"sku": "G08f8a849", "held_now": 0, "target_held": 5, "verdict": "인기 상시 진열"}],
+            }
+            self.assertEqual(sc.i13_forge_thrash_or_restock_drought({"now": self.now, "report": rep_drought})["n"], 1)
+            rep_ok = {"tools": {"forges_24h": {}}, "shelf": {"hours_since_restock": 0.5}, "restock": []}
+            self.assertIsNone(sc.i13_forge_thrash_or_restock_drought({"now": self.now, "report": rep_ok}))
+
 
 if __name__ == "__main__":
     unittest.main()

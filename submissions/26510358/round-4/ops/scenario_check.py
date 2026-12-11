@@ -694,9 +694,9 @@ def e8_expiry_cost(ctx):
 @check("E-12", "contract", "pay_guard", 4, problem=False)
 def e12_staples(ctx):
     held = " ".join(x["name"] for x in ctx["catalog"] if x.get("units"))
-    miss = [w for w in ("쌀", "계란", "총각김치", "삼겹살") if w not in held]
+    miss = [w for w in ("쌀", "계란", "총각김치", "취나물", "고등어", "삼겹살") if w not in held]
     if miss:
-        return _fail(len(miss), f"[S E-12 pay_guard] 주력 품목 {', '.join(miss)} 재고 0", "Round 4 고마진 주력: 쌀·계란·총각김치·삼겹살")
+        return _fail(len(miss), f"[S E-12 pay_guard] 주력 품목 {', '.join(miss)} 재고 0", "Round 4 고회전 주력: 쌀·계란·총각김치·취나물·고등어·삼겹살")
 
 
 @check("E-13", "audit", "pay_guard", 3)
@@ -768,17 +768,20 @@ def g10_card_leads_with_best_sellers(ctx):
         pass
     card = str(_load("card.json", {}).get("description") or "")
     bench = _load("benchmark.json", {}).get("top15") or []
-    held = [e for e in bench if isinstance(e, dict) and e.get("we_hold")]
+    ab_skus = {x.get("sku") for x in (ctx.get("catalog") or []) if isinstance(x, dict) and x.get("units") and x.get("grade") in ("A", "B")}
+    held = [e for e in bench if isinstance(e, dict) and e.get("we_hold") and (not ab_skus or e.get("sku") in ab_skus)]
+    if ctx.get("catalog"):
+        held = [e for e in bench if isinstance(e, dict) and e.get("we_hold") and e.get("sku") in ab_skus]
     head = card[:160]
     missing = [str(e.get("name") or "")[:12] for e in held[:2]
                if not any(w in head for w in re.findall(r"[가-힣]+", str(e.get("name") or ""))[:4])]
     local_bug = "globals()[k]" in src
     if not missing and not local_bug:
         return None
-    return _fail(1, "[S G-10 card_writer] 다시 forge: 카드가 인기 1·2위 보유품(" + "·".join(missing or ["쌀/계란"])
-                 + ")을 앞에 안 씀. globals()[k]= 대신 bench=json.loads(...) 직접 대입",
+    return _fail(1, "[S G-10 card_writer] 다시 forge: 카드가 보유 A/B 인기품(" + "·".join(missing or ["쌀/계란"])
+                 + ")을 앞 160자에 안 씀. globals()[k]= 대신 bench=json.loads(...) 직접 대입",
                  "benchmark.json·harness_check.json을 지역변수 bench·check에 직접 읽을 것(globals()는 지역 bench={}를 못 바꿔 "
-                 "top15가 늘 비어 있음). 카드 첫머리는 top15 순서대로 우리가 가진 A·B 상품(쌀 5kg, 계란 20구 …)을 먼저, "
+                 "top15가 늘 비어 있음). 상투 문구(60자)를 줄이고 카드 첫머리에 보유 A·B 인기품(쌀 5kg, 계란 20구 …)을 먼저, "
                  "그다음 나머지. 비인기 과자·칼국수를 가격 오름차순으로 앞세우지 말 것. 떨이 C는 남은 기한 3시간 미만이면 카드에서 뺄 것.")
 
 
@@ -862,11 +865,10 @@ def g13_card_skill_objects(ctx):
                      "edits 형식으로 해당 줄만 바꿀 것.")
 
 
-@check("G-14", "contract", "card_writer", 1)
+@check("G-14", "contract", "card_writer", 2)
 def g14_forum_radar_ad(ctx):
-    """12-11 owner (트래픽 2/h vs 상위 42/h): card_writer v77 hardcodes AD='forum_ad_155' and posts '[광고][forum_ad_155] 쌀만'
-    because price<=median drops all 1.03x elastic-priced SKUs, ignoring ops/village_radar.json['forum_ad_155'] (<=155 chars,
-    in-town competitor-unhappy & regular buyer names + top prices/hours left). Sev 1 to immediately restore traffic."""
+    """12-11 v2: card_writer owns placeholder/length (>160 chars) hygiene only (sev 2, gated by CONTROL_START);
+    village_radar ad content quality (callout-offer match, pricing) is owned by G-15."""
     if not (R / "ops" / "village_radar.json").exists():
         return skip("ops/village_radar.json 없음")
     logic = _card_logic()
@@ -878,16 +880,30 @@ def g14_forum_radar_ad(ctx):
             1,
             "[S G-14 card_writer] 포럼에 문자열 '[광고][forum_ad_155]'만 게시 중: ops/village_radar.json['forum_ad_155'] 실제 광고로 즉시 교체",
             "card_writer의 기존 card.json(SKILLS·url·products·G-10/G-12/G-13)은 그대로 유지하고 포럼 게시 부분만 edits로 수정할 것: "
-            "① 상단의 `AD='forum_ad_155'` 제거(문자열 'forum_ad_155'를 포럼 글에 절대 출력 금지!). "
-            "② 포럼 게시 전 `vr_path = path(a, 'village_radar_path', 'ops/village_radar.json', kit.testing)`(없으면 `check.get('village_radar')`)에서 "
-            "JSON을 읽어 `ad = str(vr.get('forum_ad_155') or '').strip()`이 비어있지 않고 `now - stamp(vr.get('ts', 0)) <= 1800`이며 `len(ad) <= 155`이면 "
-            "`text = ad`를 그대로 `/api/forum`에 게시. "
-            "③ radar가 없을 때만 폴백으로 보유 A/B 인기품(price<=median 제한 제거해 1.03x 탄력가 포함, 최대 4개)을 155자 이내로 요약 게시. "
-            "④ 305초 쿨다운(`forum_publish_state.json`) 유지. "
-            "⑤ test.py의 구형 `'forum_ad_155' in r['text']` assert를 제거하고 `# scenario G-14`로 `check_fixture={'village_radar':{'ts':100000,'forum_ad_155':'[Hermes] 테스트 광고'}}`일 때 "
-            "`r['text']=='[Hermes] 테스트 광고'` 및 `'forum_ad_155' not in r['text']`를 assert. "
-            "forge 통과 직후 `card_writer {}`를 1회 실행해 즉시 포럼에 게시할 것."
+            "① 상단의 `AD='forum_ad_155'` 제거. ② `ops/village_radar.json['forum_ad_155']`가 신선(<=1800s)하고 <=155자이면 그대로 게시. "
+            "③ 폴백 시에도 보유 A/B 인기품 최대 4개를 155자 이내로 요약 게시. ④ 305초 쿨다운 유지."
         )
+    import change_control as cc
+    from hermes_loop import tail_jsonl
+    now = ctx.get("now") or time.time()
+    since = max(now - 3600, cc.CONTROL_START)
+    bad_posts = []
+    for step in tail_jsonl(R / "logs/react.jsonl", since):
+        if step.get("ts", 0) > now or step.get("action") != "card_writer":
+            continue
+        try:
+            obs = json.loads(step.get("observation") or "{}")
+        except (TypeError, ValueError):
+            continue
+        res = obs.get("result", obs) if isinstance(obs, dict) else {}
+        text = str(res.get("text") or "") if isinstance(res, dict) else ""
+        if not text:
+            continue
+        if "forum_ad_155" in text or len(text) > 160:
+            bad_posts.append(f"len={len(text)} '{text[:40]}'")
+    if bad_posts:
+        return _fail(len(bad_posts), f"[S G-14 card_writer] 최근 1시간 포럼 게시 규격 위반(160자 초과 또는 플레이스홀더) {len(bad_posts)}건",
+                     " | ".join(bad_posts[:3]))
 
 
 @check("G-3", "contract", "card_writer", 3)
@@ -969,7 +985,7 @@ def _card_price_probe(logic):
     spec = importlib.util.spec_from_file_location("_card_writer_fixture", logic)
     writer = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(writer)
-    kit = type("Kit", (), {"name": "Hermes Shop", "testing": True})()
+    kit = type("Kit", (), {"name": "Hermes Shop", "shop_url": "https://shop.hermes-market.shop", "testing": True})()
     base = Path("tmp/test")
     base.mkdir(parents=True, exist_ok=True)
     catalog, output = base / "catalog.json", base / "card.json"
@@ -1291,6 +1307,142 @@ def repeat_stock_on_card(ctx):
                 return {"status": "pass", "problem": False, "detail": f"단골 수요 {x['sku']} 카드 노출: {name}"}
     return _fail(1, "재구매 시점인 진열품을 카드 앞쪽에 등급·현재가와 함께 안내",
                  ", ".join(sorted({x["name"] for x in eligible})[:3]))
+
+
+@check("E-14", "contract", "harness", 1, problem=False)
+def e14_demand_signal_health(ctx):
+    """12-11: catch sunk-storage order_cost poisoning that zeroes all CORE_HOLD restock targets."""
+    from harness_check import CORE_HOLD
+    ds = _load("ops/demand_signal.json", {})
+    rows = ds.get("rows") if isinstance(ds, dict) else None
+    if not rows:
+        return skip("ops/demand_signal.json rows 없음")
+    bad_cost = [r for r in rows if isinstance(r.get("order_cost"), (int, float)) and r["order_cost"] > 2000]
+    if bad_cost:
+        mx = max(r["order_cost"] for r in bad_cost)
+        return _fail(len(bad_cost), f"[S E-14 harness] demand_signal order_cost 비정상 폭증(최대 {int(mx):,}원): 매몰 보관료 제외 확인",
+                     f"order_cost>2000 행 {len(bad_cost)}개 — demand_signal.py가 누적 storage를 order_cost에 합산했는지 점검")
+    prof_core = []
+    for r in rows:
+        if r.get("sku") not in CORE_HOLD:
+            continue
+        med, uc = r.get("median_b"), r.get("unit_cost")
+        if isinstance(med, (int, float)) and isinstance(uc, (int, float)) and (med - med // 100 - 210 - uc) > 0:
+            prof_core.append(r)
+    if prof_core and all((r.get("target") or 0) <= 0 for r in prof_core):
+        return _fail(1, f"[S E-14 harness] 흑자 CORE_HOLD {len(prof_core)}종 target 전부 0: 매입 마비 점검",
+                     ", ".join(r.get("sku", "") for r in prof_core[:5]))
+
+
+@check("E-15", "contract", "memory", 2, problem=True)
+def e15_memory_daily_limit(ctx):
+    """12-11: catch shrunk agent_limits max_pay_per_day (<1.5M when owner allows) and memory(mode=limits) errors."""
+    from hermes_loop import tail_jsonl
+    now = ctx.get("now") or time.time()
+    owner = _load("owner_limits.json", {})
+    agent = _load("agent_limits.json", {})
+    owner_day = int(owner.get("max_pay_per_day") or 0)
+    agent_day = int(agent.get("max_pay_per_day") or 0)
+    need = min(owner_day, 1_500_000) if owner_day else 0
+    forged_at = float(_load("tools/memory/forge.json", {}).get("forged_at") or 0)
+    since = max(now - 6 * 3600, forged_at)
+    errs = []
+    for step in tail_jsonl(R / "logs/react.jsonl", since):
+        args = step.get("args") or {}
+        if step.get("ts", 0) > now or step.get("action") != "memory" or args.get("mode") != "limits":
+            continue
+        try:
+            obs = json.loads(step.get("observation") or "{}")
+        except (TypeError, ValueError):
+            continue
+        res = obs.get("result", obs) if isinstance(obs, dict) else {}
+        if isinstance(res, dict) and res.get("ok") is False:
+            errs.append(str(res.get("error") or "error")[:80])
+    issues = []
+    if need and agent_day < need:
+        issues.append(f"agent max_pay_per_day={agent_day:,} < 기준 {need:,} (owner={owner_day:,})")
+    if errs:
+        issues.append(f"최근 6h memory(mode=limits) 오류 {len(errs)}건({errs[-1]})")
+    if issues:
+        return _fail(
+            1,
+            "[S E-15 memory] 일일 매입 한도 축소 또는 limits 오류: memory 1회 forge 후 memory {mode:limits, restock_unit_cost:20000} 실행",
+            " · ".join(issues)
+            + ". tools/memory/logic.py edits 수정: ① TOP15_ALLOWANCE=5000000 상향 ② max_pay_per_call=cap('max_pay_per_call', max(cost*3, 100000), 100000) "
+            "③ inv.get('balance')/row.get('ts') NoneType 방어(int(inv.get('balance') or 0), float(row.get('ts') or 0)).",
+        )
+
+
+@check("G-15", "contract", "village_radar", 2, problem=False)
+def g15_village_radar_ad_quality(ctx):
+    """12-11: validate village_radar forum_ad_155 length, callout-offer consistency, and no >1.05x PRICE_SHOPPED pricing."""
+    from harness_check import PRICE_SHOPPED
+    import village_radar as vr
+    radar = _load("ops/village_radar.json", {})
+    ad = str(radar.get("forum_ad_155") or "").strip()
+    if not ad:
+        return skip("ops/village_radar.json forum_ad_155 없음")
+    issues = []
+    if len(ad) > 155:
+        issues.append(f"길이 초과({len(ad)}자 > 155자)")
+    if "!" in ad:
+        head, body = ad.split("!", 1)
+        called = re.findall(r"님\s+([가-힣A-Za-z0-9]+)", head)
+        for lbl in called:
+            words = next((ws for rlbl, _rx, ws in vr.INTENT_RULES if rlbl == lbl), (lbl,))
+            if lbl not in body and not any(w in body for w in words):
+                issues.append(f"호명 품목 '{lbl}' 본문 가격표 누락")
+    else:
+        body = ad
+    bench = _load("benchmark.json", {}).get("top15") or []
+    med_by_sku = {e.get("sku"): e.get("median_b") for e in bench if isinstance(e, dict) and e.get("sku") and e.get("median_b")}
+    shopped_pats = {
+        "G08f8a849": r"새청무쌀5kg\s+[AB]([\d,]+)",
+        "Gab7c8b3d": r"계란20구\s+[AB]([\d,]+)",
+        "G159be1f8": r"취나물\s+[AB]([\d,]+)",
+    }
+    for sku in PRICE_SHOPPED:
+        pat, med = shopped_pats.get(sku), med_by_sku.get(sku)
+        if not pat or not med:
+            continue
+        m = re.search(pat, body)
+        if m:
+            p = int(m.group(1).replace(",", ""))
+            if p > int(med * 1.05):
+                issues.append(f"{sku} 광고가 {p:,} > 시장중간가({int(med):,})×1.05")
+    if issues:
+        return _fail(len(issues), f"[S G-15 village_radar] 포럼 155자 광고 품질 위반 {len(issues)}건", " | ".join(issues))
+
+
+@check("I-13", "loop", "harness", 2, problem=False)
+def i13_forge_thrash_or_restock_drought(ctx):
+    """12-11: early alarm for repeated short_forge_blocked thrash or >=2h restock drought with CORE_HOLD shortages."""
+    import change_control as cc
+    from harness_check import CORE_HOLD
+    from hermes_loop import tail_jsonl
+    now = ctx.get("now") or time.time()
+    report = ctx.get("report") or {}
+    issues = []
+    forges = (report.get("tools") or {}).get("forges_24h") or {}
+    blocked = Counter()
+    for row in tail_jsonl(R / "logs/hermes-loop.jsonl", max(now - 86400, cc.CONTROL_START)):
+        if row.get("kind") == "short_forge_blocked" and row.get("name"):
+            blocked[row["name"]] += 1
+    for tool, n in forges.items():
+        if n >= 5 and blocked[tool] >= 3:
+            issues.append(f"{tool} 24h forge {n}회 + short_forge_blocked {blocked[tool]}회")
+    hsr = (report.get("shelf") or {}).get("hours_since_restock")
+    core_short = [
+        r.get("sku") or r.get("item")
+        for r in (report.get("restock") or [])
+        if (r.get("sku") or r.get("item")) in CORE_HOLD
+        and (r.get("target_held") or 0) > (r.get("held_now") or 0)
+        and "중지" not in str(r.get("verdict") or "")
+    ]
+    if isinstance(hsr, (int, float)) and hsr >= 2.0 and core_short:
+        issues.append(f"매입 공백 {hsr:.1f}h (CORE_HOLD 부족 {len(core_short)}종: {', '.join(core_short[:4])})")
+    if issues:
+        return _fail(len(issues), f"[S I-13 harness] 루프 정체/매입 공백 경보: {issues[0]}", " | ".join(issues))
 
 
 def run_all(now=None, ledger=(), report=None):
