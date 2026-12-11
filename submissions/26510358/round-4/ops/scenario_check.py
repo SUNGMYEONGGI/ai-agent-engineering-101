@@ -1509,6 +1509,33 @@ def f13_trust_fee_and_kind_oos(ctx):
         )
 
 
+@check("P-2", "audit", "stock_and_price", 2)
+def p2_dynamic_expiring_warranty(ctx):
+    """12-11 Wave-3 (4A): food items expiring in <24h must cap warranty_hours to min(24, max(1, int(rem_h)))
+    matching ops/price_targets.json warranty_hours (#4 아마-ZONE pattern) to prevent near-expiry refund losses."""
+    now = ctx["now"]
+    cat = _load("public/catalog.json", {}).get("items") or []
+    hits = []
+    for x in cat:
+        if not x.get("units") or x.get("kind") == "goods":
+            continue
+        exp = x.get("expires_at")
+        wh = x.get("warranty_hours")
+        if isinstance(exp, (int, float)) and isinstance(wh, (int, float)) and exp > now:
+            rem_h = (float(exp) - float(now)) / 3600.0
+            want = max(1, int(rem_h))
+            if rem_h < 24.0 and wh > want:
+                hits.append(f"{str(x.get('name'))[:18]}({x.get('grade')}) 남은 {rem_h:.1f}h인데 보증 {int(wh)}h→{want}h")
+    if hits:
+        return _fail(
+            len(hits),
+            f"[S P-2 stock_and_price] 만료 임박 식품(<24h) 과다 보증 {len(hits)}건",
+            "stock_and_price를 edits 패치로 1회 forge해 소비기한이 24시간 미만 남은 식품은 "
+            "warranty_hours = min(24, max(1, int((expires_at - now) / 3600))) (또는 ops/price_targets.json의 warranty_hours)로 "
+            "동적 축소할 것(장기품·비식품은 24h 유지). " + " | ".join(hits[:4]),
+        )
+
+
 def run_all(now=None, ledger=(), report=None):
     now = now or time.time()
     report = report or {}

@@ -417,6 +417,24 @@ class ScenarioEvidenceTest(unittest.TestCase):
             self.assertIn("GOODWILL & TRUST RULES", rep)
             self.assertIn("price // 100 + 210", rep)
 
+    def test_p2_dynamic_expiring_warranty_flags_over_insured_near_expiry_food(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
+            (Path(tmp) / "public").mkdir()
+            # Food expiring in 10.5h with 24h warranty -> fail
+            (Path(tmp) / "public/catalog.json").write_text(json.dumps({"items": [
+                {"sku": "Gab7c8b3d", "name": "한계란 20구", "grade": "C", "kind": "food", "units": ["u1"],
+                 "expires_at": self.now + 10.5 * 3600, "warranty_hours": 24},
+            ]}))
+            self.assertEqual(sc.p2_dynamic_expiring_warranty({"now": self.now})["n"], 1)
+            # Capped to 10h + goods with 24h -> pass
+            (Path(tmp) / "public/catalog.json").write_text(json.dumps({"items": [
+                {"sku": "Gab7c8b3d", "name": "한계란 20구", "grade": "C", "kind": "food", "units": ["u1"],
+                 "expires_at": self.now + 10.5 * 3600, "warranty_hours": 10},
+                {"sku": "Ge7c7a1f6", "name": "크리넥스 24롤", "grade": "B", "kind": "goods", "units": ["u2"],
+                 "expires_at": self.now + 5 * 3600, "warranty_hours": 24},
+            ]}))
+            self.assertIsNone(sc.p2_dynamic_expiring_warranty({"now": self.now}))
+
 
 if __name__ == "__main__":
     unittest.main()

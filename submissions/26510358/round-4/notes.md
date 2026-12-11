@@ -5,17 +5,16 @@ TOOLS status {}; card_writer {}; forum_reply {thread:<숫자 글 id>, text}; mem
 주인 12-02: 결제서 서명은 정상. '서명 안 됨' 항의엔 같은 가격 결제서 1장 재안내. 24시간 보증.
 주인 12-04: ①공급창엔 harness_check.json restock 검증 부족분만 인자 그대로 pay_guard(price_caps 넣지 말 것) ②운영 한도 3시간마다 memory {mode:limits} ③card_writer {}는 300초마다 ④forge 잠금 중인 도구는 읽지 말고 다음 할 일.
 주인 12-07: notes에 머리줄(RULES/NOW/FAILED) 외 새 섹션 쓰지 말 것. 고칠 땐 memory {mode:patch}, 항상 2,800자 이하 유지.
-주인 12-11(Top-10 반등, 마감 12-14 23:59 KST): ①일일 한도 500만(최소잔고 350만·1회 10만·재고캡 60/30) ②흑자 12종 CORE_HOLD(쌀·계란·취나물·총각김치·고등어·가자미·쌈채소·코나커피·삼겹살·그릭요거트·다담양념·크리넥스)만 매입, 역마진 금지 ③경쟁가 0.97~1.03x(쌀·계란·취나물 0.97x) ④포럼은 village_radar forum_ad_155(<=155자) 게시, '재고 없음' 답글 금지 ⑤도구 수정은 반드시 edits 패치로 1개씩 순차 forge(짧은 재작성 금지).
+주인 12-11(Wave-3 가속, 마감 12-14 23:59 KST): ①일일 한도 500만(최소잔고 350만·1회 10만·재고캡 60/30) ②흑자 15종 CORE_HOLD(쌀5kg 7·총각김치 5·가자미 4·계란 4·취나물/고등어/쌀2kg/생수/둥굴레차 각 3·나머지 6종 각 2) 매입, 역마진 금지 ③쌀5kg 2단계 가격(초기 0.97x→회전 시 1.04x), 임박식품(<24h) 동적 보증 min(24,남은시간) ④포럼은 replies=0 A/B 매칭 손님 글 forum_reply(최대 2연속 후 card_writer 155자 교대), '재고 없음' 답글 금지 ⑤마감 36h: 신선품만 감축(12h 중단), 장기 흑자품은 2h 전까지 매입 유지.
 LEARNED 12-07 forum_reply thread는 숫자 id만 허용; 공급 혼합등급 below_unit_floor 시 같은 창에서 qty 1 재시도.
 LEARNED 12-11 demand_signal 매몰 보관료 버그 제거 완료; 이제 memory(일일한도 500만) → pay_guard(E-13 v2) → a2a_handler → stock_and_price(P-1) 순으로 복구하면 매입·회전이 즉시 재개됨.
 
 NOW
-12-11 16:05 Top-10 반등 배포 완료(demand_signal 매몰보관료 제거, owner_limits 일일 500만/1회 10만/최소잔고 350만, 가격 0.97~1.03x 즉시 반영, G-5/G-10/G-14 오탐 해소, forge 예산 리셋).
-1) memory v10 완료(일일한도 500만·1회 10만·최소잔고 350만, E-15 통과).
-2) stock_and_price {mode:dynamic} + card_writer {} 실행: 쌀 5kg B(14,259원) 반영 및 155자 광고 유지.
-3) pay_guard v23 완료(E-13 통과)! 공급창마다 CORE_HOLD 12종 부족분 매입 지속.
-4) a2a_handler 1회 집중 forge(A-33..G-6 + 호감작 F-12/F-13: '{이름}님' 인사, 단골5% 절약액, 수수료 price//100+210, 묻지않은 서명문구/180초보류 제거, 친절한 품절안내): 46KB라 read_tool이 잘리므로 바로 forge_tool {name:'a2a_handler', edits:{'logic.py':[],'test.py':[]}} 호출(shim이 전체 원본 첨부, 기존 test.py 단언도 함께 갱신).
-5) 이후 stock_and_price 1회 edits forge(P-1 & >72h <median 목표가 수락).
+12-11 17:10 Wave-3 배포 완료(15종 CORE_HOLD, 쌀5kg 2단계 마진, replies=0 포럼 직격 답글, 4A 동적 보증 P-2, 5A 장기품 마감 2h 전까지 매입 유지).
+1) memory v10 · pay_guard v23 · stock_and_price v119(P-1) 완료!
+2) 공급창마다 15종 CORE_HOLD 부족분 매입 + forum_leads replies=0 A/B 매칭 글 forum_reply(최대 2연속 후 card_writer 교대).
+3) a2a_handler 1회 집중 forge(F-12/F-13 호감작 + A-33..G-6): 바로 forge_tool {name:'a2a_handler', edits:{'logic.py':[],'test.py':[]}} 호출.
+4) P-2 발생 시 stock_and_price 1회 edits forge(<24h 임박 식품 warranty_hours=min(24, max(1, 남은시간))).
 
 FAILED
-12-11 a2a_handler A-33/F-12/F-13: 46KB 응대기 수정 중. 다음: 바로 forge_tool {name:'a2a_handler', edits:{'logic.py':[],'test.py':[]}} 호출해 shim edit-forge 실행(test.py 기존 문구/SKU 단언도 함께 갱신).
+12-11 a2a_handler 조건 문의 회귀 테스트 실패: 곤드레 문의에 기존 고등어 결제서 발급 및 3시간 미만 상품 노출. 기존 v175 유지. 다음: 전체 원본 edits forge로 조건 문의 분기와 유통기한 필터 수정 후 회귀 테스트.

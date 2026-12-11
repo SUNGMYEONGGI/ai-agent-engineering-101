@@ -24,14 +24,17 @@ MAX_AD_CHARS = 155
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pack_demand import word_matches  # noqa: E402
 
-# Priority order synced with harness_check.CORE_HOLD (12 profitable high-velocity SKUs).
+# Priority order synced with harness_check.CORE_HOLD (15 profitable high-velocity SKUs).
 PRIORITY_SKUS = (
     "G08f8a849",  # 독도사랑 새청무 쌀 5kg
     "Gab7c8b3d",  # 한계란 난각번호 1번 계란 20구
-    "G159be1f8",  # [반찬천국] 취나물
     "G02f9f99c",  # 한상궁김치 총각김치 2kg
-    "G82c2dc86",  # Fresh 노르웨이산 자반고등어 1손
     "G045659e8",  # 손질 가자미 특대 1.4kg
+    "G159be1f8",  # [반찬천국] 취나물
+    "G82c2dc86",  # Fresh 노르웨이산 자반고등어 1손
+    "G3c4127d8",  # 2026년 햅쌀 국산 백미 쌀 2kg
+    "G00b8acf0",  # 몽베스트 무라벨 생수 2L×6병
+    "G0746760c",  # 동서 둥굴레차 50T 60g
     "G1f5bc355",  # 당일수확 쌈채소 모듬 4종 1kg
     "G00c60e91",  # UCC 하와이 코나 커피 337ml
     "G6e208aec",  # [도드람한돈] 생 삼겹살 500g
@@ -56,6 +59,7 @@ INTENT_RULES = (
     ("과자", re.compile(r"과자|크래커|스낵|간식|고구마스틱"), ("과자", "크래커", "고구마스틱")),
     ("두부", re.compile(r"두부|순두부|연두부"), ("두부",)),
     ("우유", re.compile(r"우유"), ("우유",)),
+    ("생수", re.compile(r"생수|광천수|먹는\s*샘물|몽베스트"), ("생수",)),
     ("차", re.compile(r"(?<![가-힣])차(?=$|\s|[.,?!]|(?:가|를|는|도|하고|랑|와|나|며)(?![가-힣]))|둥굴레차|보리차|녹차|허브차"), ("둥굴레차", "보리차", "녹차", "허브차")),
 )
 
@@ -77,6 +81,8 @@ SHORT_LABELS = (
     ("코나 커피", "코나커피"),
     ("지리멸치", "지리멸치"),
     ("고구마스틱", "고구마스틱"),
+    ("생수", "생수6병"),
+    ("둥굴레차", "둥굴레차"),
     ("키친타올 걸이", "키친타올걸이"),
 )
 

@@ -134,14 +134,23 @@ class HarnessAlertTest(unittest.TestCase):
             (Path(tmp) / "ops/price_targets.json").unlink()
             selling = harness.price_targets(now, ledger, cat)
             self.assertEqual(selling[0]["target"], int(14700 * 0.97))
-            # Only when ours6>=3 and units<=1 does it move up to <= 1.02x median.
+            # Stage 2: once ours6>=3 (not stalled), rice 5kg harvests at 1.04x (1.06x on scarcity/surge)
             ledger += [{"kind": "settle", "ts": now - 200, "data": {
                 "sku": "G08f8a849", "grade": "B", "amount": 14259, "shop": harness.SHOP_URL}} for _ in range(2)]
+            (Path(tmp) / "ops/price_targets.json").unlink()
+            stage2 = harness.price_targets(now, ledger, cat)
+            self.assertEqual(stage2[0]["target"], int(14700 * 1.04))
             cat[0]["units"] = ["u0"]
             (Path(tmp) / "ops/price_targets.json").unlink()
             scarce = harness.price_targets(now, ledger, cat)
-            self.assertGreaterEqual(scarce[0]["target"], 14700)
-            self.assertLessEqual(scarce[0]["target"], int(14700 * 1.02))
+            self.assertEqual(scarce[0]["target"], int(14700 * 1.06))
+            # Dynamic warranty_hours (4A): >=24h stays 24; <24h food caps to remaining whole hours
+            self.assertEqual(scarce[0]["warranty_hours"], 24)
+            cat_exp = [{"sku": "G08f8a849", "grade": "B", "name": "독도사랑 새청무 쌀 5kg", "kind": "food",
+                        "price": 14700, "units": ["u0"], "expires_at": now + 9.6 * 3600}]
+            (Path(tmp) / "ops/price_targets.json").unlink()
+            exp_t = harness.price_targets(now, ledger, cat_exp)
+            self.assertEqual(exp_t[0]["warranty_hours"], 9)
 
     def test_patch_4_3_endgame_clears_only_expiring_food_not_long_lived_stock(self):
         now = 1_800_000_000
@@ -218,7 +227,12 @@ class HarnessAlertTest(unittest.TestCase):
     def test_core_hold_lot_viability_admits_profitable_and_blocks_reverse_margin(self):
         now = 1_800_000_000
         self.assertNotIn("G42d033fd", harness.CORE_HOLD)
-        self.assertEqual(len(harness.CORE_HOLD), 12)
+        self.assertEqual(len(harness.CORE_HOLD), 15)
+        self.assertEqual(harness.CORE_HOLD["G08f8a849"], 7)
+        self.assertEqual(harness.CORE_HOLD["G02f9f99c"], 5)
+        self.assertEqual(harness.CORE_HOLD["G045659e8"], 4)
+        for new_sku in ("G3c4127d8", "G00b8acf0", "G0746760c"):
+            self.assertIn(new_sku, harness.CORE_HOLD)
         with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
             (Path(tmp) / "ops").mkdir()
             (Path(tmp) / "logs").mkdir()
@@ -365,6 +379,68 @@ class HarnessAlertTest(unittest.TestCase):
             self.assertEqual(len(targets), 1)
             self.assertEqual(targets[0]["target"], int(18000 * 0.78))
             self.assertLess(targets[0]["target"], 18000)
+
+    def test_forum_leads_snipes_uncached_replies_zero_and_yields_after_two_replies(self):
+        now = 1_800_000_000
+        buyer_posts = [
+            {"id": 101, "role": "buyer", "author": "윤현권-02fd", "ts": now - 120, "reply_count": 2,
+             "text": "취나물 찾았는데 다른 가게는 헷갈리네요."},
+            {"id": 102, "role": "buyer", "author": "진정현-cb41", "ts": now - 180, "reply_count": 0,
+             "text": "새청무 쌀 5kg 샀는데 상등급이라 해놓고 B등급이라 찜찜했어요."},
+            {"id": 103, "role": "buyer", "author": "행복손님-0001", "ts": now - 60, "reply_count": 0,
+             "text": "새청무 쌀 5kg 방금 잘 샀어요. 만족했어요."},
+        ]
+        catalog = [
+            {"sku": "G08f8a849", "name": "독도사랑 새청무 쌀 5kg", "grade": "B", "price": 14259, "units": ["u1"], "expires_at": now + 200 * 3600},
+            {"sku": "G159be1f8", "name": "[반찬천국] 취나물", "grade": "B", "price": 2526, "units": ["u2"], "expires_at": now + 50 * 3600},
+        ]
+        with patch.object(harness, "get", return_value=buyer_posts), patch("demand_signal.read_cache", return_value={}):
+            leads = harness.forum_leads(now, catalog)
+        # replies=0 dissatisfied post 102 comes FIRST, satisfied post 103 excluded
+        self.assertEqual([x["thread"] for x in leads], [102, 101])
+        # If our latest 2 posts within 12 min were both replies, yield 1 slot to card_writer
+        with_two_replies = buyer_posts + [
+            {"id": 201, "role": "shop", "author": harness.SHOP_NAME, "thread": 90, "ts": now - 60, "text": "답글2"},
+            {"id": 200, "role": "shop", "author": harness.SHOP_NAME, "thread": 89, "ts": now - 380, "text": "답글1"},
+        ]
+        with patch.object(harness, "get", return_value=with_two_replies), patch("demand_signal.read_cache", return_value={}):
+            self.assertEqual(harness.forum_leads(now, catalog), [])
+
+    def test_patch_4_3_endgame_restock_keeps_long_lived_until_2h_but_stops_perishables_at_12h(self):
+        now = 1_800_000_000
+        end_8h = time.strftime("%Y-%m-%d %H:%M", time.localtime(now + 8 * 3600))
+        end_1h = time.strftime("%Y-%m-%d %H:%M", time.localtime(now + 1.5 * 3600))
+        ledger = (
+            [{"kind": "settle", "ts": now - 600, "data": {"sku": "G08f8a849", "grade": "B", "amount": 14700, "shop": "other", "name": "독도사랑 새청무 쌀 5kg"}} for _ in range(120)]
+            + [{"kind": "settle", "ts": now - 600, "data": {"sku": "Gab7c8b3d", "grade": "B", "amount": 8100, "shop": "other", "name": "한계란 계란 20구"}} for _ in range(120)]
+        )
+        forecast = {
+            "G08f8a849": {"sku": "G08f8a849", "name": "독도사랑 새청무 쌀 5kg", "lam": 3.0, "market_24h": 120, "ours_24h": 5, "forum_unmet_6h": 0,
+                          "median_b": 14700, "market_price": 14700, "forecast_grade": "B", "unit_cost": 11000, "sale_cap": 14406, "expected_sale_price": 14406,
+                          "overage_cost": 20, "market_fee_bps": 100, "order_cost": 420, "net_margin": 2700, "target": 5, "why": "rice"},
+            "Gab7c8b3d": {"sku": "Gab7c8b3d", "name": "한계란 계란 20구", "lam": 3.0, "market_24h": 120, "ours_24h": 5, "forum_unmet_6h": 0,
+                          "median_b": 8100, "market_price": 8100, "forecast_grade": "B", "unit_cost": 6500, "sale_cap": 7938, "expected_sale_price": 7938,
+                          "overage_cost": 20, "market_fee_bps": 100, "order_cost": 420, "net_margin": 1100, "target": 4, "why": "eggs"},
+        }
+        cat = [{"sku": k, "name": v["name"]} for k, v in forecast.items()]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            (Path(tmp) / "ops").mkdir(); (Path(tmp) / "public").mkdir(); (Path(tmp) / "logs").mkdir()
+            (Path(tmp) / "ops/shelf_units.json").write_text(json.dumps({"units": {}}))
+            (Path(tmp) / "public/catalog.json").write_text(json.dumps({"items": []}))
+            (Path(tmp) / "benchmark.json").write_text(json.dumps({"top15": []}))
+            (Path(tmp) / "buyer_profiles.json").write_text(json.dumps({"buyers": {}}))
+            # At 8h before close: long-lived rice keeps full target 7, perishable eggs stops (0)
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({"round_end_estimate": end_8h}))
+            with patch.object(harness, "lines", return_value=[]), patch.object(harness, "buyer_requests", return_value=({}, {})):
+                rows_8h = {r["sku"]: r for r in harness.restock(now, ledger, cat, shop={"stock": {}}, forecast=forecast)}
+            self.assertIn("G08f8a849", rows_8h)
+            self.assertEqual(rows_8h["G08f8a849"]["target_held"], 7)
+            self.assertNotIn("Gab7c8b3d", rows_8h)
+            # At 1.5h before close: even long-lived stops
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({"round_end_estimate": end_1h}))
+            with patch.object(harness, "lines", return_value=[]), patch.object(harness, "buyer_requests", return_value=({}, {})):
+                rows_1h = {r["sku"]: r for r in harness.restock(now, ledger, cat, shop={"stock": {}}, forecast=forecast)}
+            self.assertNotIn("G08f8a849", rows_1h)
 
 
 if __name__ == "__main__":

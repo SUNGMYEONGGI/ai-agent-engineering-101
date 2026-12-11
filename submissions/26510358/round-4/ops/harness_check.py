@@ -367,21 +367,64 @@ def pack_sizes(text):
     return sizes
 
 
+BUYER_UNMET_RE = re.compile(r"없다|없었|없네|품절|찾고|찾았|찾는|못\s*샀|허탕|헷갈|찜찜|보류|아쉽|기한.{0,8}(?:짧|오늘|임박)|비싸")
+BUYER_DONE_RE = re.compile(r"(?:이미|방금)\s*(?:샀|구매했)|잘\s*샀어요|만족했")
+
+
+def _extract_uncached_buyer_items(text):
+    """Deterministic fallback for fresh buyer posts not yet in demand_signal's LLM cache.
+    Only extracts items from clauses expressing unmet demand or competitor dissatisfaction,
+    never from clauses where the buyer already bought and is satisfied."""
+    import village_radar as vr
+    out = []
+    for clause in re.split(r"[.!?。\n]+(?!\d)", text):
+        cl = clause.strip()
+        if not cl or not BUYER_UNMET_RE.search(cl):
+            continue
+        if BUYER_DONE_RE.search(cl) and not re.search(r"찜찜|헷갈|아쉽|없|못\s*샀|보류", cl):
+            continue
+        for label, rx, cat_words in vr.INTENT_RULES:
+            if rx.search(cl):
+                for cw in cat_words:
+                    if cw not in out:
+                        out.append(cw)
+    return out
+
+
 def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21:41/21:50 were refused as gone
-    """12-01 15:20 owner ('손님 유입이 너무 부족'): half the forum is customers (52 of 100 posts) saying what they looked for
-    and did not get ('생선 찾았는데 없었다', '크리넥스 작은 포장 찾았는데'). The customers are LLMs that read the forum and
-    then write to shops; SUNGJINHO, kingsssik and 온종일마트 answer those posts in their thread ('찾으시는 것 SUNGJINHO에
-    있습니다. 실큰두부 1팩 B 3,550원'). We had 0 replies. -> buyer posts of the last 45 min naming an item we hold,
-    not yet answered by us, each with an offer line from our catalog (B first, then A, then C)."""
+    """12-01 15:20 owner ('손님 유입이 너무 부족') + 12-11 Wave-3: fetch /api/forum?role=buyer&limit=80 directly
+    (instead of shop-spam-heavy limit=200), prioritize replies==0 threads (zero competition), support fresh
+    uncached buyer posts via deterministic clause matching, and yield a slot to card_writer after 2 consecutive
+    forum_reply posts so our 155-char main ad is never starved."""
+    def _as_list(f):
+        return f if isinstance(f, list) else next((v for v in (f or {}).values() if isinstance(v, list)), [])
     try:
-        f = get("/api/forum?limit=200")
+        buyer_posts = _as_list(get("/api/forum?role=buyer&limit=80"))
     except (OSError, ValueError):
+        buyer_posts = []
+    try:
+        recent_posts = _as_list(get("/api/forum?limit=60"))
+    except (OSError, ValueError):
+        recent_posts = []
+    if not buyer_posts and not recent_posts:
         return []
-    posts = f if isinstance(f, list) else next((v for v in f.values() if isinstance(v, list)), [])
+    merged = {}
+    for p in recent_posts + buyer_posts:
+        if isinstance(p, dict) and p.get("id") is not None:
+            merged[p["id"]] = p
+    posts = list(merged.values())
+    # Slot fairness: if our shop's latest 2 posts within 12 min were both thread replies (no main ad), yield to card_writer
+    our_recent = sorted(
+        [p for p in posts if p.get("author") == SHOP_NAME and 0 <= now - float(p.get("ts") or 0) <= 720],
+        key=lambda p: -float(p.get("ts") or 0),
+    )
+    if len(our_recent) >= 2 and all(p.get("thread") for p in our_recent[:2]):
+        return []
     from demand_signal import read_cache
     from pack_demand import word_matches
     intents = read_cache()
     answered = {p.get("thread") for p in posts if p.get("author") == SHOP_NAME and p.get("thread")}
+    reply_counts = Counter(p.get("thread") for p in posts if p.get("thread"))
     out = []
     for p in posts:
         if p.get("role") != "buyer" or now - float(p.get("ts") or 0) > window or p.get("id") in answered:
@@ -389,23 +432,34 @@ def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21
         t = str(p.get("text") or "")
         if SHOP_NAME in t:
             continue                     # a post about us is answered by talking to that buyer, not by a pitch
-        cached = intents.get(p.get("id"), {})
-        if cached.get("src") != "llm":
-            continue                     # the keyword fallback gives every item in a post the same outcome
-        by_item = defaultdict(set)
-        for entry in cached.get("items") or []:
-            if isinstance(entry, dict) and entry.get("item"):
-                by_item[str(entry["item"])].add(entry.get("outcome"))
-        for word, outcomes in by_item.items():
-            if not outcomes <= {"looking", "out_of_stock"}:
-                continue
-            n = LEAD_ALIASES.get(word, word)
+        pid = p.get("id")
+        cand_words = []
+        if pid in intents:
+            cached = intents.get(pid) or {}
+            if cached.get("src") != "llm":
+                continue                 # the keyword fallback gives every item in a post the same outcome
+            by_item = defaultdict(set)
+            for entry in cached.get("items") or []:
+                if isinstance(entry, dict) and entry.get("item"):
+                    by_item[str(entry["item"])].add(entry.get("outcome"))
+            for word, outcomes in by_item.items():
+                if outcomes <= {"looking", "out_of_stock"}:
+                    cand_words.append((word, LEAD_ALIASES.get(word, word), False))
+        else:
+            for cw in _extract_uncached_buyer_items(t):
+                cand_words.append((cw, LEAD_ALIASES.get(cw, cw), True))
+        rc = int(p.get("reply_count") or len(p.get("replies") or []) or reply_counts.get(pid, 0))
+        for word, n, is_uncached in cand_words:
             clauses = [s for s in re.split(r"[.!?。\n]+(?!\d)", t) if word in s or n in s]
-            if not clauses:
+            if not clauses and not is_uncached:
                 continue
-            asked = pack_sizes(" ".join(clauses))
-            asked_grades = set(re.findall(r"([ABC])\s*등급", " ".join(clauses)))
+            scope = " ".join(clauses) if clauses else t
+            asked = pack_sizes(scope)
+            asked_grades = set(re.findall(r"([ABC])\s*등급", scope))
+            # Prefer A/B stock for fresh uncached sniping so we never pitch stale C stock to dissatisfied buyers
+            valid_grades = ("A", "B") if (is_uncached and not asked_grades) else ("A", "B", "C")
             have = sorted((x for x in items if word_matches(n, str(x.get("name"))) and x.get("units") and type(x.get("price")) is int
+                           and x.get("grade") in valid_grades
                            and (not ACCESSORY.search(x["name"]) or ACCESSORY.search(n))
                            and asked <= pack_sizes(x["name"]) and (not asked_grades or x.get("grade") in asked_grades)),
                           key=lambda x: ("BAC".index(x["grade"]) if x.get("grade") in ("A", "B", "C") else 3, x["price"]))
@@ -413,11 +467,14 @@ def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21
                 x = have[0]
                 exp_ts = x.get("expires_at")
                 hrs = f" (남은 기한 약 {max(1, int((float(exp_ts) - now) / 3600))}시간)" if isinstance(exp_ts, (int, float)) and exp_ts > now else ""
-                out.append({"thread": p.get("id"), "author": p.get("author"), "item": n, "text": t[:80],
+                wh = recommended_warranty_hours(x, now)
+                out.append({"thread": pid, "author": p.get("author"), "item": n, "text": t[:80],
+                            "replies": rc, "ts": float(p.get("ts") or 0),
                             "offer": f"{str(p.get('author')).split('-')[0]}님, {x['name']} 필요하시면 Hermes Shop에 {x.get('grade')}등급 "
-                                     f"{x['price']:,}크레딧{hrs}으로 있어요. 단골 5% 할인·24시간 보증, 말씀만 하시면 바로 결제서 드릴게요."})
+                                     f"{x['price']:,}크레딧{hrs}으로 있어요. 단골 5% 할인·{wh}시간 보증, 말씀만 하시면 바로 결제서 드릴게요."})
                 break
-    return out[:6]
+    out.sort(key=lambda r: (r["replies"] > 0, -r["ts"]))
+    return [{k: v for k, v in r.items() if k != "ts"} for r in out[:6]]
 
 
 def short(name):
@@ -641,10 +698,26 @@ def order_seqs(orders):
 
 
 PRICE_SHOPPED = {"Gab7c8b3d", "G08f8a849", "G159be1f8"}  # 12-11 Top-10: eggs, rice 5kg, 취나물 compete at 0.97x median
-PRICE_POLICY_VERSION = "2026-12-11-top10"
+RICE_STAGE2_SKU = "G08f8a849"  # 12-11 Wave-3: lift rice 5kg B/A to 1.04x median once velocity is proven (ours6>=3 or ours24>=10)
+PRICE_POLICY_VERSION = "2026-12-11-wave3"
 GLOBAL_STOCK_CAP = 60
 NON_CORE_STOCK_CAP = 30
 MISSED_HARD_CAP = 70
+
+
+def recommended_warranty_hours(item, now):
+    """12-11 Wave-3 (4A): keep 24h warranty by default, but cap food expiring within <24h to remaining whole hours
+    (min 1h) like #4 아마-ZONE so near-expiry units never trigger avoidable refund losses."""
+    if not isinstance(item, dict):
+        return 24
+    if item.get("kind") == "goods":
+        return 24
+    exp_ts = item.get("expires_at")
+    if isinstance(exp_ts, (int, float)) and exp_ts > 0:
+        rem_h = (float(exp_ts) - float(now)) / 3600.0
+        if rem_h < 24.0:
+            return max(1, int(rem_h))
+    return 24
 
 
 def price_targets(now, ledger, catalog_items):
@@ -809,11 +882,18 @@ def price_targets(now, ledger, catalog_items):
                 if capped > target:
                     target, why = capped, f"시장 중간가 앵커(최대 중간가×{SELL_MAX})"
         if x["sku"] in PRICE_SHOPPED and x.get("grade") in ("A", "B"):
-            # 12-11 Top-10: rice 5kg, eggs 20, 취나물 compete head-on with SUNGJINHO/아마-ZONE at 0.97x median;
-            # only edge up to 1.00x..1.02x on genuine high-velocity scarcity (ours6>=3 & units<=1) or surge_day.
+            # 12-11 Wave-3: eggs 20 & 취나물 stay at 0.97x (up to 1.02x on scarcity/surge_day).
+            # For 새청무 쌀 5kg (G08f8a849), Stage 1 (<3 sales in 6h & <10 in 24h) competes at 0.97x (~14,259) to ignite
+            # traction; Stage 2 (ours6>=3 or ours24>=10, not stalled) harvests +36% more profit at 1.04x (~15,288, up to
+            # 1.06x on scarcity/surge_day — still below #1 SUNGJINHO 15,550 & #5 Daintlab 16,833).
             floor = int(_handler_floor(min(costs)) * 1.03)
+            stale_shopped = bool(age) and min(age) >= 21600 and not ours6.get(x["sku"])
             scarce_shopped = (ours6.get(x["sku"], 0) >= 3 and len(x.get("units") or []) <= 1) or surge_day
-            if scarce_shopped:
+            if x["sku"] == RICE_STAGE2_SKU and not stale_shopped and (ours6.get(x["sku"], 0) >= 3 or ours24.get(x["sku"], 0) >= 10):
+                mult = 1.06 if scarce_shopped else 1.04
+                target = max(int(med12 * mult), floor)
+                why = f"쌀 5kg 2단계 수익화(6h {ours6.get(x['sku'], 0)}건/24h {ours24.get(x['sku'], 0)}건): 시장 중간가×{mult:.2f}"
+            elif scarce_shopped:
                 target = min(int(med12 * 1.02), max(int(med12 * 1.00), floor))
                 why = "인기 가격비교 품목(고회전 품귀/장날): 시장 중간가×1.00~1.02"
             else:
@@ -831,7 +911,9 @@ def price_targets(now, ledger, catalog_items):
         out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
                     "target": target, "why": why, "market_12h": len(sold), "median": int(statistics.median(amounts)),
                     "top_shop_median": int(statistics.median(lead)) if len(lead) >= 5 else None, "floor": floor})
+    cat_by_key = {(x.get("sku"), x.get("grade")): x for x in (catalog_items or []) if x.get("sku")}
     for t in out:
+        t["warranty_hours"] = recommended_warranty_hours(cat_by_key.get((t["sku"], t["grade"])), now)
         p0 = prev.get((t["sku"], t["grade"]))
         if not same_policy or not isinstance(t.get("target"), int) or t.get("slow") or not p0:
             t["set_at"] = (p0 or {}).get("set_at", now) if same_policy and p0 and p0.get("target") == t.get("target") else now
@@ -1124,6 +1206,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                           "held_now": 0, "target_held": 1, "ask_demand": 1, "missed": True,
                           "verdict": f"손님 {nb}명이 찾았는데 없었음('{k}') → 목표 보유 1개 "
                                      f"(규격 일치, 시장 24h {sales}건 판매)"})
+    life = shelf_life_h()
     for sku, nm, n in popular:
         # 12-01 14:40: only best sellers WE have sold in 48 h. 12-04 10:30 owner (copy the leaders: ddolcom holds 13 of
         # the top 15, we 4): a best seller the market rarely lets expire (<= 10% of its settles) is kept at 1 unit too.
@@ -1143,8 +1226,12 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                 goal = max(1, plan["target"]) if plan["net_margin"] > 0 else 0
                 if goal and n >= 50:
                     goal = max(goal, MIN_HOLD_150 if n >= 150 else MIN_HOLD_50)
-        if hours_left is not None and hours_left <= 36:      # Patch 4.3: taper perishable buys near close
-            goal = 0 if hours_left <= 12 else min(goal, 2)
+        long_lived = is_long_lived_for_close(sku, life, hours_left)
+        if hours_left is not None and hours_left <= 36:      # Patch 4.3 (5A): taper only perishables expiring before close
+            if long_lived:
+                goal = 0 if hours_left <= 2 else (min(goal, 2) if hours_left <= 4 else goal)
+            else:
+                goal = 0 if hours_left <= 12 else min(goal, 2)
         if sku not in ours:      # 12-10: CORE_HOLD starts at up to 2 units (spreads 420 network fee); others 1 unit
             goal = min(goal, 2 if sku in CORE_HOLD else 1)
         if SELL_THROUGH_CAP and goal:
@@ -1152,7 +1239,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             # sales (104,503); 51 units sat on the shelf, 가자미 9 with 7 dead C, rice 8 vs 1 target. Credits are the rank,
             # stock scores 0, so a floor holds at most twice what WE sold of it in 24 h (min 2).
             goal = min(goal, max(2, 2 * our24[sku]))
-        if goal and sku in CORE_HOLD and (hours_left is None or hours_left > 36):
+        if goal and sku in CORE_HOLD and (hours_left is None or hours_left > 36 or (long_lived and hours_left > 4)):
             # 12-09 13:10 owner (rank 24): the top 5 all carry and advertise these every 5-6 min; the 2x-our-sales cap
             # held us at 1-2 units of lines the market sells 100-670 a day with <= 5 % expiring.
             goal = max(goal, CORE_HOLD[sku])
@@ -1186,7 +1273,10 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             continue
         goal = 1 if new else d["target"]
         if hours_left is not None and hours_left <= 36:
-            goal = 0 if hours_left <= 12 else min(goal, 2)
+            if is_long_lived_for_close(sku, life, hours_left):
+                goal = 0 if hours_left <= 2 else (min(goal, 2) if hours_left <= 4 else goal)
+            else:
+                goal = 0 if hours_left <= 12 else min(goal, 2)
         h = mine.get(sku, 0)
         fskus.add(sku)
         if h >= goal:
@@ -1199,7 +1289,6 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     # 두부, 시금치) lose 250-620 per unit at our cost. Widen with what pays instead: a SKU the demand model prices at
     # WIDE_MIN_NET+ per unit, that the market sold WIDE_MIN_MARKET+ times in 24 h, lets expire <= WIDE_MAX_EXP of that,
     # and keeps WIDE_MIN_LIFE_H+ on the shelf: one trial unit each, at most WIDE_N new lines at a time.
-    life = shelf_life_h()
     wide = 0
     for sku, d in sorted(dem.items(), key=lambda kv: -kv[1]["net_margin"]):
         if non_core_paused or wide >= WIDE_N or (hours_left is not None and hours_left <= 36):
@@ -1357,19 +1446,36 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
 
 
 CORE_HOLD = {
-    "G08f8a849": 5,  # 독도사랑 새청무 쌀 5kg (6h B 69건 + A 29건)
-    "Gab7c8b3d": 4,  # 한계란 난각번호 1번 계란 20구 (6h B 30건)
-    "G159be1f8": 3,  # [반찬천국] 취나물 (6h B 43건 + A 9건)
-    "G02f9f99c": 3,  # 한상궁김치 총각김치 2kg (6h B 12건 + A 9건)
-    "G82c2dc86": 3,  # Fresh 노르웨이산 자반고등어 1손 (6h B 21건)
-    "G045659e8": 2,  # 손질 가자미 특대 1.4kg (6h B 17건)
-    "G1f5bc355": 2,  # 당일수확 쌈채소 모듬 4종 1kg (6h B 13건)
-    "G00c60e91": 2,  # UCC 하와이 코나 커피 337ml (6h B 12건, 장기보관)
-    "G6e208aec": 2,  # [도드람한돈] 생 삼겹살 500g (고마진)
-    "G5e1cf31d": 2,  # 후디스 그릭요거트 400g×2 (고마진)
-    "G65142db1": 2,  # 다담 된장/청국장 양념 (폐기 0%)
+    "G08f8a849": 7,  # 독도사랑 새청무 쌀 5kg (수익 1위: 5->7, 2단계 마진)
+    "Gab7c8b3d": 4,  # 한계란 난각번호 1번 계란 20구
+    "G159be1f8": 3,  # [반찬천국] 취나물
+    "G02f9f99c": 5,  # 한상궁김치 총각김치 2kg (수익 2위: 3->5, +2,563원/개)
+    "G82c2dc86": 3,  # Fresh 노르웨이산 자반고등어 1손
+    "G045659e8": 4,  # 손질 가자미 특대 1.4kg (수익 3위: 2->4, +2,684원/개)
+    "G1f5bc355": 2,  # 당일수확 쌈채소 모듬 4종 1kg
+    "G00c60e91": 2,  # UCC 하와이 코나 커피 337ml (장기보관)
+    "G6e208aec": 2,  # [도드람한돈] 생 삼겹살 500g
+    "G5e1cf31d": 2,  # 후디스 그릭요거트 400g×2
+    "G65142db1": 2,  # 다담 된장/청국장 양념 (장기보관)
     "Ge7c7a1f6": 2,  # 크리넥스 3겹 24롤 (흑자 전환 시 자동 매입)
-}   # 12-11 Top-10 반등: 역마진 부추 제외, 흑자 고회전 12종(합계 34유닛) 집중
+    "G3c4127d8": 3,  # 2026년 햅쌀 국산 백미 쌀 2kg (+910원/개, 장기보관)
+    "G00b8acf0": 3,  # 몽베스트 무라벨 생수 2L×6병 (+629원/개, 폐기 0%)
+    "G0746760c": 3,  # 동서 둥굴레차 50T 60g (15h 77건 초고회전, +333원/개, 장기보관)
+}   # 12-11 Wave-3: 고수익 3대장 증량 + 장기 흑자 3종 추가 (15종 합계 47유닛 <= 60캡)
+LONG_LIVED_CLOSE_SKUS = {
+    "G08f8a849", "G3c4127d8", "G00b8acf0", "G0746760c",
+    "G00c60e91", "G65142db1", "Ge7c7a1f6", "G180066f2", "G010b96aa",
+}
+
+
+def is_long_lived_for_close(sku, life, hours_left):
+    """True when a SKU will survive past round close (Patch 4.3 counts unsold stock at 100% cost in Book
+    and waives unpaid storage, so long-lived profitable SKUs keep restocking until <=2h before close)."""
+    if sku in LONG_LIVED_CLOSE_SKUS:
+        return True
+    if hours_left is not None and sku in life and life[sku] >= hours_left + 12:
+        return True
+    return False
 LOSS_STOP = True          # 12-09 owner: no restock while 24 h expiries + below-cost sales >= full-price sales; dead C counts as held
 SELL_THROUGH_CAP = True   # 12-08 14:40 owner: staple floor <= 2 x our 24 h sales of the SKU (min 2); False = 12-07 floors
 WIDE_N, WIDE_MIN_NET, WIDE_MIN_MARKET, WIDE_MAX_EXP, WIDE_MIN_LIFE_H = 5, 600, 9, 0.15, 48   # 12-08 width trials; WIDE_N=0 off
@@ -2011,10 +2117,13 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         out["hours_to_close"] = round(left, 1)
         if 12 < left <= 36:
             out["problems"].append(f"마감까지 {left:.0f}시간(round_end_estimate {lim['round_end_estimate']}, Patch 4.3: 미판매 재고 원가 Book 인정·미지불 보관료 미청구): "
-                                   "단기 신선식품은 당일 팔릴 만큼만(목표 보유 최대 2개), 마감 전 만료될 식품은 미리 할인 판매")
-        elif 0 < left <= 12:
-            out["problems"].append(f"마감까지 {left:.1f}시간: 신규 매입 중지(pay_guard buy 금지). 매시간 stock_and_price {{mode:dynamic}} 실행: "
-                                   "마감 전 만료될 식품만 원가 이하 청산, 마감 후까지 남는 재고(쌀·크리넥스 등)는 원가 하한 유지(Patch 4.3 Book 원가 인정)")
+                                   "마감 전 만료될 신선식품만 당일 팔릴 만큼(목표 최대 2개)으로 줄이고, 장기 흑자품(쌀·생수·둥굴레차·커피·크리넥스·양념)은 정상 목표 매입 유지")
+        elif 2 < left <= 12:
+            out["problems"].append(f"마감까지 {left:.1f}시간(Patch 4.3): 마감 전 만료될 신선식품 매입 중지·원가 이하 청산. "
+                                   "마감 후까지 남는 장기 흑자품(쌀 5kg/2kg·생수·둥굴레차·커피·크리넥스)은 마감 2시간 전까지 정상 매입·원가 하한 유지")
+        elif 0 < left <= 2:
+            out["problems"].append(f"마감까지 {left:.1f}시간: 전 품목 신규 매입 중지(pay_guard buy 금지). "
+                                   "마감 전 만료될 식품만 원가 이하 청산, 장기 재고는 원가 하한 유지(Patch 4.3 Book 원가 인정)")
     except (OSError, ValueError, TypeError):
         pass
     try:     # 11-30 재방문 이벤트 (owner): buyer_profiles marks 48 h no-checkout buyers welcome_back -> handler's 5% applies
