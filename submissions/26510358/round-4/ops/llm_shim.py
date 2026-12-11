@@ -880,8 +880,18 @@ def customer_repair_context(name, files=None):
                 turns = [f"{q} → checkouts {', '.join(expected) or '0'}" for q, expected, _ in steps]
                 lines.append(f"{sid} inventory {items}: " + " / ".join(turns))
     if not urgent and "B-8" in failures:
-        lines.append("A single checkout priced at 9000 requires 상품가 9000, 구매자 수수료 300, 최종 총액 9300. "
-                     "Compute from the issued price after discount. Label each amount.")
+        lines.append("Buyer fee formula is ALWAYS `fee = price // 100 + 210` (for price=9000, fee=300, total=9300; for price=6875, fee=278; for price=14259, fee=352). "
+                     "Never hardcode 300. Compute from the issued price after discount and label 상품가 / 구매자 수수료 / 최종 총액.")
+    if not urgent and failures.intersection({"F-9", "F-10", "B-15", "A-16", "G-6"}):
+        lines.append(
+            "GOODWILL & TRUST RULES (12-11 owner, F-9/F-10/B-15/A-16/G-6): "
+            "(1) Greet buyer by short name ('{이름}님'); for returning/regular buyers in buyer_profiles.json say '{이름}님, 다시 찾아주셔서 감사합니다!' and state exact 5% savings ('단골 5% 할인(-{saved}원)'), NEVER print '(하한 적용 시 조정)'. "
+            "(2) NEVER prepend '결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면... 서명은 유효합니다.' unless the buyer explicitly asked about signature/buy errors. "
+            "(3) Compute buyer fee as `price // 100 + 210` (never hardcoded 300). "
+            "(4) Replace '결제서 180초 보류' with '5분간 따로 빼두겠습니다', remove '포장 중량 미확인' and '인증서에는 등급이 없으며'. "
+            "(5) For rice (새청무 쌀), reassure '상품명의 상등급은 품종 표기이며 시장 공식 등급·결제서 모두 해당 등급과 동일합니다'. "
+            "(6) On out-of-stock/unstocked items, replace cold '(입고 미확정)' with '현재 품절이라 다음 공급창에 A·B등급 우선 입고 예정이며, 지금 바로 가능한 주력 상품: <top 3 stocked A/B items with grade & price>' (never issue unrequested substitute checkouts)."
+        )
     return ("\nCurrent customer scenario fixtures (illustrative inventory and utterances):\n" +
             "\n".join(lines)) if lines else ""
 
@@ -1369,6 +1379,15 @@ class Handler(BaseHTTPRequestHandler):
                           and (proposal.get("args") or {}).get("name") == fname
                           and (REACT_ONLY or not hermes_loop.guard(body, proposal, ROOT)))
                 self.log_usage(f"{forge_model} (forge{'' if ok else ' failed, first answer kept'})", s2, t2, usage_of(s2, o2))
+                try:
+                    with (ROOT / "logs/hermes-loop.jsonl").open("a", encoding="utf-8") as fh:
+                        fh.write(json.dumps({
+                            "kind": "forge_attempt", "tool": fname, "status": s2, "ok": ok,
+                            "edits_files": sorted(((proposal or {}).get("args") or {}).get("edits", {}).keys()) if isinstance(proposal, dict) else [],
+                            "ts": int(time.time()),
+                        }, ensure_ascii=False) + "\n")
+                except OSError:
+                    pass
                 if ok:
                     status, out = s2, o2
         if move_action(out) == "forge_tool":

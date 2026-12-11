@@ -1448,6 +1448,67 @@ def i13_forge_thrash_or_restock_drought(ctx):
         return _fail(len(issues), f"[S I-13 harness] 루프 정체/매입 공백 경보: {issues[0]}", " | ".join(issues))
 
 
+@check("F-9", "audit", "a2a_handler", 2)
+def f9_regular_goodwill_greeting(ctx):
+    """12-11: regular/returning buyers must be greeted by name ('{이름}님') and shown clear friendly 5% savings,
+    never cold internal jargon like '재방문 5% 할인 적용(하한 적용 시 조정)'."""
+    bp = _load("buyer_profiles.json", {}).get("buyers") or {}
+    hits = []
+    for r in ctx["cust"](6):
+        buyer = str(r.get("buyer") or r.get("claimed_from") or "")
+        reply = str(r.get("reply") or "")
+        if not reply:
+            continue
+        prof = bp.get(buyer) if isinstance(bp, dict) else None
+        is_reg = isinstance(prof, dict) and (prof.get("bought_before") or prof.get("tier") in ("regular", "returning"))
+        short = buyer.split("-")[0]
+        if is_reg and re.fullmatch(r"[가-힣]{2,4}", short) and f"{short}님" not in reply:
+            hits.append(f"{short} 이름 인사 누락")
+        elif "하한 적용 시 조정" in reply:
+            hits.append(f"{short or buyer} 내부 할인 문구 노출")
+    if hits:
+        return _fail(
+            len(hits),
+            f"[S F-9 a2a_handler] 단골 호감 인사·할인 안내 미흡 {len(hits)}건",
+            "buyer_profiles.json의 재방문/단골 손님엔 '{이름}님, 다시 찾아주셔서 감사합니다!' 인사 + "
+            "'단골 5% 할인(-{절약액}원)'처럼 손님 이익으로 안내('하한 적용 시 조정' 금지). "
+            "46KB 파일이므로 recall로 멈추지 말고 바로 forge_tool {name:'a2a_handler', edits:{'logic.py':[],'test.py':[]}} 호출. "
+            + " | ".join(hits[:4]),
+        )
+
+
+@check("F-10", "audit", "a2a_handler", 2)
+def f10_trust_fee_and_kind_oos(ctx):
+    """12-11: remove unsolicited signature boilerplate, fix buyer fee formula (floor(P*0.01)+210, not hardcoded 300),
+    and replace cold '(입고 미확정)' out-of-stock replies with warm restock/top-3 guidance."""
+    hits = []
+    for r in ctx["cust"](6):
+        text = str(r.get("text") or "")
+        reply = str(r.get("reply") or "")
+        if not reply:
+            continue
+        if "서명은 유효합니다" in reply and not any(w in text for w in ("서명", "오류", "안 맞", "유효")):
+            hits.append("묻지 않은 서명 방어 문구")
+        co = r.get("co") or []
+        if len(co) == 1 and isinstance(co[0].get("price"), int):
+            p = co[0]["price"]
+            want_fee = p // 100 + 210
+            m = re.search(r"구매자\s*수수료\s*([\d,]+)", reply)
+            if m and int(m.group(1).replace(",", "")) != want_fee:
+                hits.append(f"수수료 오차(상품가 {p} → 표시 {m.group(1)}, 실제 {want_fee})")
+        if "요청 조건에 맞는 재고가 없습니다" in reply and "(입고 미확정)" in reply and not any(w in reply for w in ("주력", "우선 입고", "대신", "추천")):
+            hits.append("품절 찬물 응대(입고 미확정)")
+    if hits:
+        return _fail(
+            len(hits),
+            f"[S F-10 a2a_handler] 신뢰 저해 문구·수수료 오차·품절 응대 {len(hits)}건",
+            "① 묻지 않은 '결제할 때 buy에는… 서명은 유효합니다' 제거 ② 구매자 수수료는 300 고정 대신 price//100+210으로 계산 "
+            "③ '180초 보류'→'5분간 따로 빼두겠습니다' ④ 품절 시 '(입고 미확정)' 대신 '다음 공급창에 A·B등급 우선 입고 예정 + 현재 주력 3종' 안내 "
+            "(46KB 파일은 forge_tool {name:'a2a_handler', edits:{'logic.py':[],'test.py':[]}} 바로 호출). "
+            + " | ".join(hits[:4]),
+        )
+
+
 def run_all(now=None, ledger=(), report=None):
     now = now or time.time()
     report = report or {}
