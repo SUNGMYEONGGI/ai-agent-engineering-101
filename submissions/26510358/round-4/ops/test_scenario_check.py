@@ -406,6 +406,16 @@ class ScenarioEvidenceTest(unittest.TestCase):
         mv = llm_shim.move_of(expanded)
         self.assertEqual(mv["action"], "sleep")
         self.assertIn("empty", mv["args"]["why"])
+        # customer_repair_context must inject GOODWILL & TRUST RULES when audit F-12/F-13 fail
+        with tempfile.TemporaryDirectory() as tmp, patch.object(llm_shim, "ROOT", Path(tmp)):
+            (Path(tmp) / "ops").mkdir()
+            (Path(tmp) / "ops/scenario_check.json").write_text(json.dumps({"results": [
+                {"id": "F-12", "kind": "audit", "status": "fail"},
+                {"id": "F-13", "kind": "audit", "status": "fail"},
+            ]}))
+            rep = llm_shim.customer_repair_context("a2a_handler", files)
+            self.assertIn("GOODWILL & TRUST RULES", rep)
+            self.assertIn("price // 100 + 210", rep)
 
 
 if __name__ == "__main__":

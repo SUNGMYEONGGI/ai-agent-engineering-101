@@ -847,6 +847,7 @@ def customer_repair_context(name, files=None):
     except (ImportError, OSError, KeyError, ValueError):
         return ""
     failures = {r["id"] for r in rows if r.get("kind") == "conversation" and r.get("status") == "fail"}
+    audit_failures = {r["id"] for r in rows if r.get("kind") == "audit" and r.get("status") == "fail"}
     target = active_handler_repair()
     urgent = target == "B-19" and any(r.get("id") == "B-19" and r.get("sev") == 1 and r.get("status") == "fail"
                                          and (r.get("metrics") or {}).get("payable_selected_units") == 0 for r in rows)
@@ -916,7 +917,7 @@ def customer_repair_context(name, files=None):
     if not urgent and "B-8" in failures:
         lines.append("Buyer fee formula is ALWAYS `fee = price // 100 + 210` (for price=9000, fee=300, total=9300; for price=6875, fee=278; for price=14259, fee=352). "
                      "Never hardcode 300. Compute from the issued price after discount and label 상품가 / 구매자 수수료 / 최종 총액.")
-    if not urgent and failures.intersection({"F-12", "F-13", "B-15", "A-16", "G-6"}):
+    if not urgent and (failures | audit_failures).intersection({"F-12", "F-13", "B-15", "A-16", "G-6"}):
         lines.append(
             "GOODWILL & TRUST RULES (12-11 owner, F-12/F-13/B-15/A-16/G-6): "
             "(1) Greet buyer by short name ('{이름}님'); for returning/regular buyers in buyer_profiles.json say '{이름}님, 다시 찾아주셔서 감사합니다!' and state exact 5% savings ('단골 5% 할인(-{saved}원)'), NEVER print '(하한 적용 시 조정)'. "
