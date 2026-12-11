@@ -115,7 +115,7 @@ class HarnessAlertTest(unittest.TestCase):
         with patch.object(harness, "get", return_value=posts), patch("demand_signal.read_cache", return_value=cache):
             self.assertEqual(harness.forum_leads(now, catalog), [])
 
-    def test_stalled_rice_5kg_b_undercuts_to_97_pct_until_sold(self):
+    def test_stalled_rice_5kg_b_undercuts_to_97_pct_until_high_velocity_scarcity(self):
         now = 1_800_000_000
         with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
             (Path(tmp) / "ops").mkdir()
@@ -123,16 +123,25 @@ class HarnessAlertTest(unittest.TestCase):
                 f"u{i}": {"cost": 11000, "supplied_at": now - 7200} for i in range(4)}}))
             (Path(tmp) / "owner_limits.json").write_text(json.dumps({}))
             cat = [{"sku": "G08f8a849", "grade": "B", "name": "독도사랑 새청무 쌀 5kg",
-                    "price": 14747, "units": ["u0", "u1", "u2", "u3"], "expires_at": now + 300 * 3600}]
+                    "price": 16464, "units": ["u0", "u1", "u2", "u3"], "expires_at": now + 300 * 3600}]
             ledger = [{"kind": "settle", "ts": now - 600, "data": {
                 "sku": "G08f8a849", "grade": "B", "amount": 14700, "shop": "other"}} for _ in range(10)]
             stalled = harness.price_targets(now, ledger, cat)
             self.assertEqual(stalled[0]["target"], int(14700 * 0.97))
+            # Even after 1 sale in 6h, rice stays at 0.97x median (no +12% spike to 16,464).
             ledger.append({"kind": "settle", "ts": now - 300, "data": {
-                "sku": "G08f8a849", "grade": "B", "amount": 14700, "shop": harness.SHOP_URL}})
+                "sku": "G08f8a849", "grade": "B", "amount": 14259, "shop": harness.SHOP_URL}})
             (Path(tmp) / "ops/price_targets.json").unlink()
             selling = harness.price_targets(now, ledger, cat)
-            self.assertEqual(selling[0]["target"], 14700)
+            self.assertEqual(selling[0]["target"], int(14700 * 0.97))
+            # Only when ours6>=3 and units<=1 does it move up to <= 1.02x median.
+            ledger += [{"kind": "settle", "ts": now - 200, "data": {
+                "sku": "G08f8a849", "grade": "B", "amount": 14259, "shop": harness.SHOP_URL}} for _ in range(2)]
+            cat[0]["units"] = ["u0"]
+            (Path(tmp) / "ops/price_targets.json").unlink()
+            scarce = harness.price_targets(now, ledger, cat)
+            self.assertGreaterEqual(scarce[0]["target"], 14700)
+            self.assertLessEqual(scarce[0]["target"], int(14700 * 1.02))
 
     def test_patch_4_3_endgame_clears_only_expiring_food_not_long_lived_stock(self):
         now = 1_800_000_000
@@ -155,33 +164,133 @@ class HarnessAlertTest(unittest.TestCase):
             self.assertFalse(targets["G08f8a849"]["clearance"])
             self.assertGreaterEqual(targets["G08f8a849"]["target"], targets["G08f8a849"]["floor"])
 
-    def test_three_tier_elastic_pricing_velocity_scarcity_and_market_day(self):
+    def test_competitive_core_pricing_median_surge_cap_and_stale_markdown(self):
         now = 1_800_000_000
         with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
             (Path(tmp) / "ops").mkdir()
             (Path(tmp) / "ops/shelf_units.json").write_text(json.dumps({"units": {
                 "u1": {"cost": 7000, "supplied_at": now - 3600},
                 "u2": {"cost": 7000, "supplied_at": now - 3600},
-                "u3": {"cost": 15000, "supplied_at": now - 3600}}}))
+                "u_old": {"cost": 7000, "supplied_at": now - 8 * 3600}}}))
             (Path(tmp) / "owner_limits.json").write_text(json.dumps({}))
             cat = [
                 {"sku": "G02f9f99c", "grade": "B", "name": "총각김치 2kg", "price": 9400, "units": ["u1", "u2"], "expires_at": now + 100 * 3600},
-                {"sku": "Ge7c7a1f6", "grade": "A", "name": "크리넥스 24롤", "price": 17500, "units": ["u3"], "warranty_hours": 72},
+                {"sku": "G6e208aec", "grade": "B", "name": "삼겹살 500g", "price": 10375, "units": ["u_old"], "expires_at": now + 100 * 3600},
             ]
             ledger = (
                 [{"kind": "settle", "ts": now - 600, "data": {"sku": "G02f9f99c", "grade": "B", "amount": 9500, "shop": "other"}} for _ in range(8)]
                 + [{"kind": "settle", "ts": now - 500, "data": {"sku": "G02f9f99c", "grade": "B", "amount": 9500, "shop": harness.SHOP_URL}}]
-                + [{"kind": "settle", "ts": now - 600, "data": {"sku": "Ge7c7a1f6", "grade": "A", "amount": 18000, "shop": "other"}} for _ in range(8)]
+                + [{"kind": "settle", "ts": now - 600, "data": {"sku": "G6e208aec", "grade": "B", "amount": 9400, "shop": "other"}} for _ in range(8)]
             )
-            # Tier 2 normal velocity (ours6=1, units=2) -> >= 1.03x median; 크리넥스 72h -> >= 1.05x
+            # Normal CORE_HOLD stays at 1.00x median; stalled 6h+ drops to 0.97x median
             t2 = {t["sku"]: t for t in harness.price_targets(now, ledger, cat)}
-            self.assertGreaterEqual(t2["G02f9f99c"]["target"], int(9500 * 1.03))
-            self.assertGreaterEqual(t2["Ge7c7a1f6"]["target"], int(18000 * 1.05))
-            # Tier 3 market_day surge -> >= 1.08x median
+            self.assertEqual(t2["G02f9f99c"]["target"], 9500)
+            self.assertEqual(t2["G6e208aec"]["target"], int(9400 * 0.97))
+            # Market day surge is capped at 1.03x..1.05x median (never 1.08x..1.14x)
             (Path(tmp) / "ops/price_targets.json").unlink()
             (Path(tmp) / "ops/village_radar.json").write_text(json.dumps({"ts": now, "market_day": True, "payday": False}))
             t3 = {t["sku"]: t for t in harness.price_targets(now, ledger, cat)}
-            self.assertGreaterEqual(t3["G02f9f99c"]["target"], int(9500 * 1.08))
+            self.assertGreaterEqual(t3["G02f9f99c"]["target"], int(9500 * 1.03))
+            self.assertLessEqual(t3["G02f9f99c"]["target"], int(9500 * 1.05))
+
+    def test_price_targets_policy_version_bypasses_buffer_once_then_restores_buffer(self):
+        now = 1_800_000_000
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            (Path(tmp) / "ops").mkdir()
+            (Path(tmp) / "ops/shelf_units.json").write_text(json.dumps({"units": {
+                "u1": {"cost": 11000, "supplied_at": now - 3600}}}))
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({}))
+            (Path(tmp) / "ops/price_targets.json").write_text(json.dumps({
+                "policy_version": "old-policy",
+                "targets": [{"sku": "G08f8a849", "grade": "B", "target": 16464, "set_at": now - 300}],
+            }))
+            cat = [{"sku": "G08f8a849", "grade": "B", "name": "독도사랑 새청무 쌀 5kg", "price": 16464, "units": ["u1"], "expires_at": now + 200 * 3600}]
+            ledger = [{"kind": "settle", "ts": now - 600, "data": {"sku": "G08f8a849", "grade": "B", "amount": 14700, "shop": "other"}} for _ in range(10)]
+            first = harness.price_targets(now, ledger, cat)
+            self.assertEqual(first[0]["target"], int(14700 * 0.97))
+            saved = json.loads((Path(tmp) / "ops/price_targets.json").read_text())
+            self.assertEqual(saved.get("policy_version"), harness.PRICE_POLICY_VERSION)
+            # 5 min later with same policy_version and shifted median -> 60m buffer keeps 14259
+            ledger2 = [{"kind": "settle", "ts": now - 300, "data": {"sku": "G08f8a849", "grade": "B", "amount": 15200, "shop": "other"}} for _ in range(10)]
+            second = harness.price_targets(now + 300, ledger2, cat)
+            self.assertEqual(second[0]["target"], int(14700 * 0.97))
+
+    def test_core_hold_lot_viability_admits_profitable_and_blocks_reverse_margin(self):
+        now = 1_800_000_000
+        self.assertNotIn("G42d033fd", harness.CORE_HOLD)
+        self.assertEqual(len(harness.CORE_HOLD), 12)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            (Path(tmp) / "ops").mkdir()
+            (Path(tmp) / "logs").mkdir()
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({}))
+            (Path(tmp) / "benchmark.json").write_text(json.dumps({"top15": []}))
+            (Path(tmp) / "buyer_profiles.json").write_text(json.dumps({"buyers": {}}))
+            # G82c2dc86 (자반고등어): gone24 = 17% (>15%), qty=1 margin negative (-5), qty=3 lot margin positive
+            # Ge7c7a1f6 (크리넥스): unit_cost 15618 > median 15200 (negative unit margin -> must stay blocked)
+            ledger = (
+                [{"kind": "settle", "ts": now - 600, "data": {"sku": "G82c2dc86", "grade": "B", "amount": 6300, "shop": "other", "name": "자반고등어"}} for _ in range(20)]
+                + [{"kind": "expire", "ts": now - 500, "data": {"skus": ["G82c2dc86"], "shop": "other"}} for _ in range(4)]
+                + [{"kind": "settle", "ts": now - 600, "data": {"sku": "Ge7c7a1f6", "grade": "B", "amount": 15200, "shop": "other", "name": "크리넥스 24롤"}} for _ in range(20)]
+            )
+            forecast = {
+                "G82c2dc86": {"sku": "G82c2dc86", "name": "자반고등어", "lam": 0.75, "market_24h": 20, "ours_24h": 0, "forum_unmet_6h": 0,
+                              "median_b": 6300, "market_price": 6300, "forecast_grade": "B", "unit_cost": 5700, "sale_cap": 6174, "expected_sale_price": 6174,
+                              "overage_cost": 30, "market_fee_bps": 100, "order_cost": 420, "target": 0, "net_margin": -5, "why": "lot3 ok"},
+                "Ge7c7a1f6": {"sku": "Ge7c7a1f6", "name": "크리넥스 24롤", "lam": 0.3, "market_24h": 20, "ours_24h": 0, "forum_unmet_6h": 0,
+                              "median_b": 15200, "market_price": 15200, "forecast_grade": "B", "unit_cost": 15618, "sale_cap": 14896, "expected_sale_price": 14896,
+                              "overage_cost": 200, "market_fee_bps": 100, "order_cost": 420, "target": 0, "net_margin": -1200, "why": "reverse"},
+            }
+            cat = [{"sku": "G82c2dc86", "name": "자반고등어"}, {"sku": "Ge7c7a1f6", "name": "크리넥스 24롤"}]
+            with patch.object(harness, "lines", return_value=[]):
+                rows = harness.restock(now, ledger, cat, shop={"stock": {}}, forecast=forecast)
+            by_sku = {r.get("sku") or r.get("item"): r for r in rows}
+            self.assertIn("G82c2dc86", by_sku)
+            self.assertEqual(by_sku["G82c2dc86"]["target_held"], harness.CORE_HOLD["G82c2dc86"])
+            self.assertTrue("Ge7c7a1f6" not in by_sku or by_sku["Ge7c7a1f6"].get("target_held", 0) == 0)
+
+    def test_global_stock_cap_blocks_non_core_but_keeps_core_and_missed_under_70(self):
+        now = 1_800_000_000
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            (Path(tmp) / "ops").mkdir()
+            (Path(tmp) / "logs").mkdir()
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({}))
+            (Path(tmp) / "benchmark.json").write_text(json.dumps({"top15": [{"sku": "Gnoncore", "name": "비핵심 간식", "median_b": 5000}]}))
+            (Path(tmp) / "buyer_profiles.json").write_text(json.dumps({"buyers": {
+                "b1": {"tier": "regular", "skus": ["Gnoncore"]},
+                "b2": {"tier": "regular", "skus": ["Gnoncore"]},
+            }}))
+            ledger = (
+                [{"kind": "settle", "ts": now - 600, "data": {"sku": "G08f8a849", "grade": "B", "amount": 14700, "shop": "other", "name": "새청무 쌀 5kg"}} for _ in range(100)]
+                + [{"kind": "settle", "ts": now - 600, "data": {"sku": "Gnoncore", "grade": "B", "amount": 5000, "shop": "other", "name": "비핵심 간식"}} for _ in range(150)]
+                + [{"kind": "settle", "ts": now - 600, "data": {"sku": "Gmissed", "grade": "B", "amount": 6000, "shop": "other", "name": "단팥빵 6개입"}} for _ in range(20)]
+            )
+            forecast = {
+                "G08f8a849": {"sku": "G08f8a849", "name": "새청무 쌀 5kg", "lam": 2.0, "market_24h": 100, "ours_24h": 0, "forum_unmet_6h": 0,
+                              "median_b": 14700, "market_price": 14700, "forecast_grade": "B", "unit_cost": 11000, "sale_cap": 14406, "expected_sale_price": 14406,
+                              "overage_cost": 20, "market_fee_bps": 100, "order_cost": 420, "target": 3, "net_margin": 2500, "why": "core"},
+                "Gnoncore": {"sku": "Gnoncore", "name": "비핵심 간식", "lam": 2.0, "market_24h": 150, "ours_24h": 0, "forum_unmet_6h": 5,
+                             "median_b": 5000, "market_price": 5000, "forecast_grade": "B", "unit_cost": 3000, "sale_cap": 4900, "expected_sale_price": 4900,
+                             "overage_cost": 20, "market_fee_bps": 100, "order_cost": 420, "target": 2, "net_margin": 1200, "why": "wide"},
+                "Gmissed": {"sku": "Gmissed", "name": "단팥빵 6개입", "lam": 1.0, "market_24h": 20, "ours_24h": 0, "forum_unmet_6h": 0,
+                            "median_b": 6000, "market_price": 6000, "forecast_grade": "B", "unit_cost": 4000, "sale_cap": 5880, "expected_sale_price": 5880,
+                            "overage_cost": 20, "market_fee_bps": 100, "order_cost": 420, "target": 1, "net_margin": 1200, "why": "missed"},
+            }
+            cat = [{"sku": k, "name": v["name"]} for k, v in forecast.items()]
+            missed_req = ({}, {"빵": {f"u{i}": "단팥빵 6개입" for i in range(4)}})
+            # At non_core_held=30 (total=30 < 70): non-core blocked, CORE_HOLD & missed still allowed
+            with patch.object(harness, "lines", return_value=[]), patch.object(harness, "buyer_requests", return_value=missed_req):
+                rows_30 = harness.restock(now, ledger, cat, shop={"stock": {"Glegacy": 30}}, forecast=forecast)
+            skus_30 = {r.get("sku") or r.get("item") for r in rows_30 if (r.get("target_held") or 0) > (r.get("held_now") or 0)}
+            self.assertIn("G08f8a849", skus_30)
+            self.assertIn("Gmissed", skus_30)
+            self.assertNotIn("Gnoncore", skus_30)
+            # At total_held=70: even missed is paused, CORE_HOLD still allowed
+            with patch.object(harness, "lines", return_value=[]), patch.object(harness, "buyer_requests", return_value=missed_req):
+                rows_70 = harness.restock(now, ledger, cat, shop={"stock": {"Glegacy": 70}}, forecast=forecast)
+            skus_70 = {r.get("sku") or r.get("item") for r in rows_70 if (r.get("target_held") or 0) > (r.get("held_now") or 0)}
+            self.assertIn("G08f8a849", skus_70)
+            self.assertNotIn("Gmissed", skus_70)
+            self.assertNotIn("Gnoncore", skus_70)
 
     def test_c_grade_without_same_grade_samples_anchors_below_ab_median(self):
         now = 1_800_000_000

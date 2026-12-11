@@ -637,7 +637,11 @@ def order_seqs(orders):
     return {o: cache[o] for o in orders if cache.get(o)}
 
 
-PRICE_SHOPPED = {"Gab7c8b3d"}     # 12-08: eggs (most asked item); buyers took our quote to other shops
+PRICE_SHOPPED = {"Gab7c8b3d", "G08f8a849", "G159be1f8"}  # 12-11 Top-10: eggs, rice 5kg, 취나물 compete at 0.97x median
+PRICE_POLICY_VERSION = "2026-12-11-top10"
+GLOBAL_STOCK_CAP = 60
+NON_CORE_STOCK_CAP = 30
+MISSED_HARD_CAP = 70
 
 
 def price_targets(now, ledger, catalog_items):
@@ -679,11 +683,14 @@ def price_targets(now, ledger, catalog_items):
     except (OSError, ValueError, TypeError):
         pass
     out = []
+    prev_doc = {}
     try:     # 12-02 16:50 change control: a target moves at most once an hour and by 2% or more (buyers saw re-quotes)
-        prev = {(t["sku"], t["grade"]): t for t in json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8")).get("targets", [])
+        prev_doc = json.loads((R / "ops" / "price_targets.json").read_text(encoding="utf-8"))
+        prev = {(t["sku"], t["grade"]): t for t in prev_doc.get("targets", [])
                 if isinstance(t.get("target"), int)}
     except (OSError, ValueError):
         prev = {}
+    same_policy = prev_doc.get("policy_version") == PRICE_POLICY_VERSION
     for x in catalog_items or []:
         if not isinstance(x.get("price"), int) or x.get("time_sale") or not x.get("units"):
             continue
@@ -776,40 +783,39 @@ def price_targets(now, ledger, catalog_items):
         floor = int(_handler_floor(max(costs)) * 1.03)
         med12 = statistics.median(amounts)
         if x["sku"] in upl or x["sku"] in CORE_HOLD:
-            # 12-10 3-tier elastic pricing (아마-ZONE inflow + SUNGJINHO/Daintlab margin):
-            #   Tier 1 (stalled): handled below (0.97x median for stalled rice/eggs)
-            #   Tier 2 (normal velocity, ours6>=1): >= 1.03x median (regulars get 5% off -> ~0.98x + strong joy)
-            #   Tier 3 (scarcity ours6>=2 & units<=2, OR 장날/월급날): 1.08x~1.14x median (Daintlab harvest)
-            target, why = max(target, int(med12 * UPLIFT_SELL)), f"저폐기 인기상품: 매입 상한 1.03 → 판매 중간가×{UPLIFT_SELL:.2f}"
+            # 12-11 Top-10 competitive pricing:
+            #   Normal CORE_HOLD: 1.00x median (no aggressive +12% jump that freezes turnover)
+            #   Stalled 6h+ with 0 sales: drop to 0.97x median
+            #   Scarcity (ours6>=2 & units<=2) or village 장날/월급날: capped at 1.03x..1.05x median
+            target, why = max(target, int(med12 * UPLIFT_SELL)), f"핵심 고회전 품목: 시장 중간가×{UPLIFT_SELL:.2f}"
             ranked = sorted(amounts)
-            p75 = ranked[int(SELL_Q * (len(ranked) - 1))]
-            premium = min(p75, int(med12 * SELL_MAX))
+            p_anchor = ranked[int(SELL_Q * (len(ranked) - 1))]
             stale = bool(age) and min(age) >= 21600 and not ours6.get(x["sku"])
             over_cap = len(x.get("units") or []) > max(2, 2 * ours24.get(x["sku"], 0))
             scarcity = ours6.get(x["sku"], 0) >= 2 and len(x.get("units") or []) <= 2
-            if (scarcity or (surge_day and not stale)) and not over_cap:
-                surge_target = min(int(med12 * 1.14), max(p75, int(med12 * 1.08)))
+            if stale:
+                target = max(int(med12 * 0.97), floor)
+                why = "핵심 품목 6시간+ 미판매 정체: 시장 중간가×0.97로 회전 재개"
+            elif (scarcity or surge_day) and not over_cap:
+                surge_target = min(int(med12 * 1.05), max(p_anchor, int(med12 * 1.03)))
                 if surge_target > target:
                     tag = "장날/월급날" if surge_day and not scarcity else "품귀 고회전"
-                    target, why = surge_target, f"3단계 탄력가({tag}): 시장 중간가×1.08~1.14 (단골 5% 할인 시 시장가 수준)"
-            elif not stale and not over_cap:
-                tier2 = max(premium, int(med12 * 1.03)) if ours6.get(x["sku"], 0) >= 1 else premium
-                if tier2 > target:
-                    target, why = tier2, (f"2단계 탄력가(정상 회전): 손님 상위 {round((1 - SELL_Q) * 100)}%·최소 중간가×1.03"
-                                          f"(최대 중간가×{SELL_MAX})")
-            if x["sku"] == "Ge7c7a1f6" and x.get("grade") in ("A", "B") and (x.get("warranty_hours") or 0) >= 72:
-                w72 = int(med12 * 1.05)
-                if w72 > target:
-                    target, why = w72, "크리넥스 72시간 보증 프리미엄(시장 중간가×1.05, jiseokkk/ddolcom 벤치마크)"
-        stalled_rice = (x["sku"] == "G08f8a849" and x.get("grade") == "B"
-                        and len(x.get("units") or []) >= 3 and not ours6.get("G08f8a849", 0))
-        if (x["sku"] in PRICE_SHOPPED and x.get("grade") in ("A", "B")) or stalled_rice:
-            # 12-08/12-10: eggs & stalled rice 5kg B (held>=3, 0 sold in 6h) match #1 아마-ZONE at median x 0.97
-            # (~14,259, still +2,900+ net margin); once a bag sells (ours6>=1), rice automatically returns to median.
+                    target, why = surge_target, f"고회전 탄력가({tag}): 시장 중간가×1.03~1.05 상한"
+            elif not over_cap:
+                capped = min(p_anchor, int(med12 * SELL_MAX))
+                if capped > target:
+                    target, why = capped, f"시장 중간가 앵커(최대 중간가×{SELL_MAX})"
+        if x["sku"] in PRICE_SHOPPED and x.get("grade") in ("A", "B"):
+            # 12-11 Top-10: rice 5kg, eggs 20, 취나물 compete head-on with SUNGJINHO/아마-ZONE at 0.97x median;
+            # only edge up to 1.00x..1.02x on genuine high-velocity scarcity (ours6>=3 & units<=1) or surge_day.
             floor = int(_handler_floor(min(costs)) * 1.03)
-            target = max(int(med12 * 0.97), floor)
-            why = ("인기 가격비교 품목(쌀 5kg 재고 3+·6h 판매 0): 시장 중간가×0.97로 회전 개시" if stalled_rice
-                   else "인기 가격비교 품목: 시장 중간가×0.97 (손님이 다른 가게 견적과 비교함)")
+            scarce_shopped = (ours6.get(x["sku"], 0) >= 3 and len(x.get("units") or []) <= 1) or surge_day
+            if scarce_shopped:
+                target = min(int(med12 * 1.02), max(int(med12 * 1.00), floor))
+                why = "인기 가격비교 품목(고회전 품귀/장날): 시장 중간가×1.00~1.02"
+            else:
+                target = max(int(med12 * 0.97), floor)
+                why = "인기 가격비교 품목: 시장 중간가×0.97 (상위권 정면 경쟁가)"
         if target < floor:
             if floor > med12 * (1.08 if x["sku"] in upl else 1):      # bought dearer than the market sells it: raising will not sell
                 out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
@@ -824,8 +830,8 @@ def price_targets(now, ledger, catalog_items):
                     "top_shop_median": int(statistics.median(lead)) if len(lead) >= 5 else None, "floor": floor})
     for t in out:
         p0 = prev.get((t["sku"], t["grade"]))
-        if not isinstance(t.get("target"), int) or t.get("slow") or not p0:
-            t["set_at"] = (p0 or {}).get("set_at", now) if p0 and p0.get("target") == t.get("target") else now
+        if not same_policy or not isinstance(t.get("target"), int) or t.get("slow") or not p0:
+            t["set_at"] = (p0 or {}).get("set_at", now) if same_policy and p0 and p0.get("target") == t.get("target") else now
             continue
         age = now - float(p0.get("set_at") or 0)
         if age < 3600 or abs(t["target"] - p0["target"]) < 0.02 * p0["target"]:
@@ -834,7 +840,8 @@ def price_targets(now, ledger, catalog_items):
             t["target"], t["set_at"] = p0["target"], p0.get("set_at") or now
         else:
             t["set_at"] = now
-    doc = {"at": time.strftime("%F %H:%M", time.localtime(now)), "rule": price_targets.__doc__.strip().splitlines()[0], "targets": out}
+    doc = {"at": time.strftime("%F %H:%M", time.localtime(now)), "policy_version": PRICE_POLICY_VERSION,
+           "rule": price_targets.__doc__.strip().splitlines()[0], "targets": out}
     tmp = R / "ops" / "price_targets.json.tmp"
     tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(R / "ops" / "price_targets.json")
@@ -1053,6 +1060,9 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         if d.get("sku") and d.get("name"):
             ledger_name.setdefault(d["sku"], str(d["name"]))
     mine = me.get("stock") or {}
+    total_held = sum(int(v or 0) for v in mine.values())
+    non_core_held = sum(int(v or 0) for k, v in mine.items() if k not in CORE_HOLD)
+    non_core_paused = total_held >= GLOBAL_STOCK_CAP or non_core_held >= NON_CORE_STOCK_CAP
     dead_c = dead_c_units(ledger, now)
     ours = sold_recent(now, ledger)
     dem = demand_targets(now, ledger, catalog) if forecast is None else forecast
@@ -1060,12 +1070,11 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     gone24 = Counter(s for e in ledger if e.get("kind") == "expire" and now - e["ts"] <= 86400
                      for s in (e.get("data") or {}).get("skus") or [])
     popular = [(sku, nm, n) for sku, nm, n in staples(now, ledger)
-               if sku in ours or (n >= 100 and gone24[sku] <= 0.1 * n)]
+               if sku in CORE_HOLD or (not non_core_paused and (sku in ours or (n >= 100 and gone24[sku] <= 0.1 * n)))]
     seen_pop = {sku for sku, _, _ in popular}
     for sku in CORE_HOLD:
-        n = by_sku.get(sku, 0)
-        if sku not in seen_pop and n >= 15 and gone24[sku] <= 0.15 * n:
-            popular.append((sku, product_names.get(sku, sku), n))
+        if sku not in seen_pop and (sku in dem or by_sku.get(sku, 0) > 0):
+            popular.append((sku, product_names.get(sku, sku), by_sku.get(sku, 0)))
             seen_pop.add(sku)
     staple_skus = {sku for sku, _, _ in popular}
 
@@ -1096,7 +1105,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             uplift = uplift_ok({"staple": sku in staple_skus, "name": product_names[sku]})
             return (sku in priced and viable(sku, 1, uplift) and
                     (len(buyers) >= 4 or sku in ours or (specific and by_sku[sku] >= 3 and gone24[sku] <= by_sku[sku] * 0.1)))
-        while pending and len(front) < 5 and (hours_left is None or hours_left > 12):
+        while total_held < MISSED_HARD_CAP and pending and len(front) < 5 and (hours_left is None or hours_left > 12):
             matched, sales, sku = restock_candidate(k, pending, product_names, by_sku, stock=mine,
                                                    preferences=preferences, eligible=eligible)
             if not sku:
@@ -1119,16 +1128,18 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         goal = 5 if n >= 200 else 4 if n >= 100 else 3
         d = dem.get(sku)
         if d:
-            plan = d
-            if "order_cost" in d and d.get("median_b") and uplift_ok({"staple": True, "name": nm}):
-                plan = stock_plan(d, forecast_price(sku, True))
-            goal = max(1, plan["target"]) if plan["net_margin"] > 0 else 0
-            # 12-06 16:40 owner ("16~20위를 뚫어라"): the leaders sell the SAME SKUs at the same lot size, only 10-30x
-            # more often (48 h: lee-sungsoo 103 rice, 아마-ZONE 110, us 11). The newsvendor plan multiplies market demand
-            # by OUR share (1 %), so a low share kept us at 1 unit, out of stock after one sale, which kept the share low.
-            # A profitable best seller the market sells 50+/day keeps a floor on the shelf.
-            if goal and n >= 50:
-                goal = max(goal, MIN_HOLD_150 if n >= 150 else MIN_HOLD_50)
+            if sku in CORE_HOLD and "order_cost" in d and "unit_cost" in d:
+                lot_qty = min(3, CORE_HOLD[sku])
+                sale_p = forecast_price(sku, uplift_ok({"staple": True, "name": nm}))
+                unit_net = sale_p - sale_p * d.get("market_fee_bps", 100) // 10000 - 210 - d["unit_cost"]
+                goal = CORE_HOLD[sku] if (unit_net > 0 and lot_margin(d, lot_qty, sale_p) > 0) else 0
+            else:
+                plan = d
+                if "order_cost" in d and d.get("median_b") and uplift_ok({"staple": True, "name": nm}):
+                    plan = stock_plan(d, forecast_price(sku, True))
+                goal = max(1, plan["target"]) if plan["net_margin"] > 0 else 0
+                if goal and n >= 50:
+                    goal = max(goal, MIN_HOLD_150 if n >= 150 else MIN_HOLD_50)
         if hours_left is not None and hours_left <= 36:      # Patch 4.3: taper perishable buys near close
             goal = 0 if hours_left <= 12 else min(goal, 2)
         if sku not in ours:      # 12-10: CORE_HOLD starts at up to 2 units (spreads 420 network fee); others 1 unit
@@ -1165,7 +1176,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     for sku, d in dem.items():
         # 12-01 22:00: SKUs the demand model wants on the shelf that no staple/missed row covers. Only SKUs we sold in
         # 48 h (14:40 owner rule), or a new SKU that 3+ forum buyers could not find in 6 h and the market sells 20+/day: 1 unit.
-        if sku in fskus or d["target"] < 1 or d["net_margin"] <= 0:
+        if (non_core_paused and sku not in CORE_HOLD) or sku in fskus or d["target"] < 1 or d["net_margin"] <= 0:
             continue
         new = sku not in ours
         if new and not (d["forum_unmet_6h"] >= 3 and d["market_24h"] >= 20):
@@ -1188,7 +1199,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     life = shelf_life_h()
     wide = 0
     for sku, d in sorted(dem.items(), key=lambda kv: -kv[1]["net_margin"]):
-        if wide >= WIDE_N or (hours_left is not None and hours_left <= 36):
+        if non_core_paused or wide >= WIDE_N or (hours_left is not None and hours_left <= 36):
             break
         if (sku in fskus or sku in ours or mine.get(sku, 0) or d["net_margin"] < WIDE_MIN_NET
                 or by_sku[sku] < WIDE_MIN_MARKET or gone24[sku] > WIDE_MAX_EXP * by_sku[sku]
@@ -1210,6 +1221,8 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     regular = Counter(sku for b in prof.values() if isinstance(b, dict) and b.get("tier") in ("regular", "returning", "at_risk")
                       for sku in set(b.get("skus") or []))
     for sku, nb in regular.most_common(6):
+        if non_core_paused and sku not in CORE_HOLD:
+            continue
         uplift = uplift_ok({"regulars": nb, "name": product_names.get(sku, "")})
         if nb < 2 or sku in fskus or gone24[sku] or not viable(sku, 1, uplift):
             continue
@@ -1223,6 +1236,8 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                       "verdict": f"단골 재구매 진열 → 목표 보유 {goal}개: 다시 온 손님 {nb}명이 산 상품 (보유 {h}개)"})
     rows += front
     for k, n in asks.most_common(8):
+        if non_core_paused:
+            break
         p = int(statistics.median(price[k])) if price.get(k) else None
         c = int(statistics.median(cost[k])) if cost.get(k) else None
         net = p - p // 100 - 210 - c if p and c else None
@@ -1290,7 +1305,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     taken = {r.get("sku") for r in rows if r.get("ask_demand")} | fskus
     for t in top:
         sku = t.get("sku")
-        if not sku or exp_sku.get(sku) or sku in taken:      # one row per SKU, or pay_guard sees two and refuses
+        if (non_core_paused and sku not in CORE_HOLD) or not sku or exp_sku.get(sku) or sku in taken:      # one row per SKU, or pay_guard sees two and refuses
             continue
         h, sd = int(stock.get(sku, 0) or 0), sold_sku.get(sku, 0)
         if sku not in ours:      # 12-01 14:40 owner: no trial buys of items we have not sold in 48 h
@@ -1339,16 +1354,19 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
 
 
 CORE_HOLD = {
-    "G08f8a849": 6,  # 독도사랑 새청무 쌀 5kg (+5,163/개, 폐기 0.6%)
-    "G02f9f99c": 4,  # 한상궁김치 총각김치 2kg (+1,925/개)
-    "Gab7c8b3d": 4,  # 한계란 난각번호 1번 계란 20구 (+1,037/개)
-    "G045659e8": 2,  # 손질 가자미 특대 1.4kg (+2,175/개)
-    "G6e208aec": 2,  # 도드람한돈 생 삼겹살 500g (+1,759/개, 폐기 3.3%)
-    "G5e1cf31d": 2,  # 후디스 그릭요거트 400g×2 (+1,634/개)
-    "G65142db1": 2,  # 다담 된장/청국장 양념 (+1,988/개, 폐기 0%)
-    "G159be1f8": 3,  # [반찬천국] 취나물 (+477/개, 고회전 유입 미끼)
-    "Ge7c7a1f6": 2,  # 크리넥스 3겹 24롤 (+2,007/개, 폐기 0%, 72h 보증 타겟)
-}   # 12-10 단위경제학 재편: 저마진 둥굴레차(+97원) 제외, 고수익 핵심 9종 집중
+    "G08f8a849": 5,  # 독도사랑 새청무 쌀 5kg (6h B 69건 + A 29건)
+    "Gab7c8b3d": 4,  # 한계란 난각번호 1번 계란 20구 (6h B 30건)
+    "G159be1f8": 3,  # [반찬천국] 취나물 (6h B 43건 + A 9건)
+    "G02f9f99c": 3,  # 한상궁김치 총각김치 2kg (6h B 12건 + A 9건)
+    "G82c2dc86": 3,  # Fresh 노르웨이산 자반고등어 1손 (6h B 21건)
+    "G045659e8": 2,  # 손질 가자미 특대 1.4kg (6h B 17건)
+    "G1f5bc355": 2,  # 당일수확 쌈채소 모듬 4종 1kg (6h B 13건)
+    "G00c60e91": 2,  # UCC 하와이 코나 커피 337ml (6h B 12건, 장기보관)
+    "G6e208aec": 2,  # [도드람한돈] 생 삼겹살 500g (고마진)
+    "G5e1cf31d": 2,  # 후디스 그릭요거트 400g×2 (고마진)
+    "G65142db1": 2,  # 다담 된장/청국장 양념 (폐기 0%)
+    "Ge7c7a1f6": 2,  # 크리넥스 3겹 24롤 (흑자 전환 시 자동 매입)
+}   # 12-11 Top-10 반등: 역마진 부추 제외, 흑자 고회전 12종(합계 34유닛) 집중
 LOSS_STOP = True          # 12-09 owner: no restock while 24 h expiries + below-cost sales >= full-price sales; dead C counts as held
 SELL_THROUGH_CAP = True   # 12-08 14:40 owner: staple floor <= 2 x our 24 h sales of the SKU (min 2); False = 12-07 floors
 WIDE_N, WIDE_MIN_NET, WIDE_MIN_MARKET, WIDE_MAX_EXP, WIDE_MIN_LIFE_H = 5, 600, 9, 0.15, 48   # 12-08 width trials; WIDE_N=0 off
@@ -1381,8 +1399,8 @@ FRESH_UPLIFT_MIN = 50  # 12-07 owner: fresh staples selling 50+/24h on the marke
 # that SKU+grade in 12 h, never above SELL_MAX x median. 24 h evidence: 정직한 Daintlab마트 (#2) sold rice B 43 times at
 # a fixed 17,900 while our target was the 14,700 median; we sold rice C at 12,125 and eggs B at 7,095-7,510.
 # A line held 6 h+ with no sale of its SKU in 6 h goes back to the median. Kill switch: SELL_Q = 0.5.
-SELL_Q = 0.75
-SELL_MAX = 1.12
+SELL_Q = 0.50
+SELL_MAX = 1.03
 FRESH = ('계란', '달걀', '채소', '야채', '생선', '과일', '김치', '두부', '우유', '버섯', '나물', '부추', '감귤', '사과',
          '배추', '상추', '오이', '토마토', '고등어', '갈치', '취나물', '고기', '육', '회')
 
@@ -2002,7 +2020,7 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         has_dyn = "price_targets" in (R / "tools/stock_and_price/logic.py").read_text(encoding="utf-8")
         if off and not has_dyn:
             out["problems"].append(f"다이나믹 프라이싱: ops/price_targets.json(10분마다 하네스가 계산)에 목표가와 2% 넘게 다른 상품 {len(off)}개("
-                                   + ", ".join(f"{t['name'][:8]} {t['grade']} {t['price']}→{t['target']}" for t in off[:4])
+                                   + ", ".join(f"{t['name'][:8]} {t['grade']} {t['price']}→{t['target']}" for t in off[:8])
                                    + "). stock_and_price를 다시 forge할 것: mode=dynamic이 ops/price_targets.json의 targets를 읽어 time_sale이 아닌 "
                                    "같은 sku·grade 진열가를 target으로 바꾸고(target<floor면 건너뜀), 매 실행 첫 가격 점검에서 부를 것. test.py에 목표가 적용·floor 거부 사례")
         # 12-06 15:10 owner: the agent called stock_and_price 75 times in 3 h for targets the tool had already put in
@@ -2019,7 +2037,7 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         except (OSError, ValueError, TypeError, AttributeError, IndexError, KeyError):
             pass
         if off and has_dyn:
-            out["problems"].append(f"목표가와 2% 넘게 다른 상품 {len(off)}개: " + ", ".join(f"{t['name'][:8]} {t['grade']} {t['price']}→{t['target']}" for t in off[:4])
+            out["problems"].append(f"목표가와 2% 넘게 다른 상품 {len(off)}개: " + ", ".join(f"{t['name'][:8]} {t['grade']} {t['price']}→{t['target']}" for t in off[:8])
                                    + ". stock_and_price {mode:dynamic} 실행")
         card = json.loads((R / "card.json").read_text(encoding="utf-8"))
         bp = json.loads((R / "buyer_profiles.json").read_text(encoding="utf-8"))
