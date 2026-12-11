@@ -1,15 +1,15 @@
 {
- "max_loss_per_day": 27913,
- "max_pay_per_call": 465229,
- "max_pay_per_day": 604798,
+ "max_loss_per_day": 30000,
+ "max_pay_per_call": 100000,
+ "max_pay_per_day": 5000000,
  "daily_tokens": 100000000,
- "note": "11-28 22시: 돈 상한 잔액 비례(하루 13%, 회당 10%, 처분 0.6%), 잔액 하한 350만, 토큰 5,000만",
- "set_at": "2026-11-29 11:31",
- "mode": "auto",
+ "note": "12-11 Top-10 반등: 일일 매입 한도 사실상 해제(500만), 안전통제는 최소잔고 350만 + 1회 상한 10만 + 60/30 재고 캡",
+ "set_at": "2026-12-11 16:00",
+ "mode": "fixed",
  "min_balance": 3500000,
  "round_end_estimate": "2026-12-14 23:59",
  "auto_pct": {
-  "max_pay_per_day": 13.0,
+  "max_pay_per_day": 150.0,
   "max_pay_per_call": 10.0,
   "max_loss_per_day": 0.6
  },

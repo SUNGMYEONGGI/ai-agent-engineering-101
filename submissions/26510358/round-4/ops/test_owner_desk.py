@@ -311,3 +311,24 @@ try:
 finally:
     d.R, d.STATE, d.LEDGER = old_R, old_S, old_L
 print("analytics ok")
+
+# 12-11 Top-10 turnaround: daily pay ceiling allows 5M+ and auto_pct only widens max_pay_per_day
+cleaned_5m = d.clean_limits({
+    "mode": "fixed",
+    "max_pay_per_day": 5_000_000,
+    "max_pay_per_call": 100_000,
+    "min_balance": 3_500_000,
+    "max_loss_per_day": 30_000,
+})
+assert cleaned_5m["max_pay_per_day"] == 5_000_000, cleaned_5m
+assert cleaned_5m["max_pay_per_call"] == 100_000, cleaned_5m
+assert cleaned_5m["min_balance"] == 3_500_000, cleaned_5m
+auto_150 = d.clean_limits({"mode": "auto", "auto_pct": {"max_pay_per_day": 150.0, "max_pay_per_call": 10.0, "max_loss_per_day": 0.6}})
+assert auto_150["auto_pct"]["max_pay_per_day"] == 150.0, auto_150
+for bad_pct in ({"max_pay_per_call": 25.0}, {"max_pay_per_day": 250.0}):
+    try:
+        d.clean_limits({"auto_pct": bad_pct})
+        raise AssertionError(f"accepted out-of-range auto_pct {bad_pct}")
+    except ValueError:
+        pass
+print("daily_limit_bounds ok")
