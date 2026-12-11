@@ -1,13 +1,54 @@
 [
  {
-  "match": "포럼 미충족 수요와 현재 재고가 일치",
-  "rank": -1,
-  "label": "owner 12-06 15:15: last 9 h, a forum buyer asking for what we hold is the nearest sale"
+  "match": "E-15",
+  "rank": -4,
+  "label": "owner 12-11: unblock 5M daily limit & memory NoneType fix first"
  },
  {
-  "match": "포럼 광고가 인기 품목을 빠뜨림",
-  "rank": -1,
-  "label": "owner 12-06 21:30: inquiries us 4/h vs top 38/h; ads named only 둥굴레차 C while rice/eggs were held"
+  "match": "운영 한도 먼저 갱신",
+  "rank": -4,
+  "label": "owner: limits before buys",
+  "why": "agent_limits must be fresh and match 5M daily ceiling before restock"
+ },
+ {
+  "match": "[S1 a2a_handler]",
+  "rank": -3,
+  "label": "scenario sev1: a sale is lost now"
+ },
+ {
+  "match": "E-13",
+  "rank": -3,
+  "label": "owner 12-11: unblock pay_guard E-13 v2 lot_margin before restock"
+ },
+ {
+  "match": "pay_guard",
+  "rank": -3,
+  "label": "owner 12-11: restock money path above card polish"
+ },
+ {
+  "match": "[S2 card_writer]",
+  "rank": 0,
+  "label": "owner 12-11: card_writer never preempts memory, pay_guard, or a2a_handler"
+ },
+ {
+  "match": "[S1 card_writer]",
+  "rank": 0,
+  "label": "owner 12-11: card_writer never preempts memory, pay_guard, or a2a_handler"
+ },
+ {
+  "match": "G-10",
+  "rank": 0,
+  "label": "owner 12-11: card polish after core restock & checkout recovery"
+ },
+ {
+  "match": "G-14",
+  "rank": 0,
+  "label": "owner 12-11: card forum hygiene after core recovery"
+ },
+ {
+  "match": "[S2 a2a_handler]",
+  "rank": -2,
+  "label": "owner 12-11: fix checkout conversion leaks"
  },
  {
   "match": "warranty_refund 다시 forge",
@@ -15,50 +56,53 @@
   "label": "owner 12-05: refund tool reads only 8 h of ledger"
  },
  {
-  "match": "목표가와 2% 넘게 다른 상품",
-  "rank": -1,
-  "label": "owner 12-05: end-game sell-through prices"
- },
- {
-  "match": "운영 한도 먼저 갱신",
+  "match": "보증 blocker 해제",
   "rank": -2,
-  "label": "owner: limits before buys",
-  "why": "12-04 10:55: agent_limits.json set_at 07:27 > 3 h, so pay_guard refused every buy (stale_operating_limits); refresh limits before the next supply window"
+  "label": "owner: warranty 24h"
  },
  {
-  "match": "[S1 a2a_handler]",
-  "rank": -3,
-  "label": "scenario sev1: a sale is lost now",
-  "why": "12-02 16:40 scenarios.md: loss-priced units get no checkout (reservation rows lack grade/price); every hour loses sales. Above restock, whose buys pay_guard rejected 324 times"
+  "match": "공급창",
+  "rank": -2,
+  "label": "owner 12-11: refill 12 CORE_HOLD SKUs at every supply window"
+ },
+ {
+  "match": "늘 갖출 것",
+  "rank": -2,
+  "label": "owner 12-11: restock 12 CORE_HOLD SKUs"
  },
  {
   "match": "[S1 ",
   "rank": -3,
-  "label": "scenario sev1",
-  "why": "재현된 심각도 1 문제는 담당 도구에 관계없이 우선 처리"
+  "label": "scenario sev1"
  },
  {
   "match": "[S2 ",
   "rank": -2,
-  "label": "scenario sev2: money/trust",
-  "why": "12-02 16:40: failed scenarios (ops/scenario_check.py) name the exact tool and fix; work them before restock"
+  "label": "scenario sev2: money/trust"
  },
  {
-  "match": "보증 blocker 해제",
-  "rank": -2,
-  "label": "owner: warranty 24h",
-  "why": "12-02 10:55 owner: 12-01 20:20 order said warranty before every other problem; restock (-1) held [>] so the churn guard blocked stock_and_price forges (11:20)"
- },
- {
-  "match": "늘 갖출 것",
+  "match": "목표가와 2% 넘게 다른 상품",
   "rank": -1,
-  "label": "owner: restock",
-  "why": "staples sell 165-226 a day on the market, we hold 3 of a 4-5 target; pay_guard refused every refill with restock_verdict since 12:11"
+  "label": "owner 12-11: apply competitive 0.97-1.03x targets immediately"
+ },
+ {
+  "match": "P-1",
+  "rank": -1,
+  "label": "owner 12-11: stock_and_price <median support and cooldown hygiene"
+ },
+ {
+  "match": "포럼 미충족 수요와 현재 재고가 일치",
+  "rank": -1,
+  "label": "owner 12-06 15:15: forum buyer asking for what we hold is the nearest sale"
+ },
+ {
+  "match": "포럼 광고가 인기 품목을 빠뜨림",
+  "rank": 0,
+  "label": "owner: forum ad coverage"
  },
  {
   "match": "I-11 card_writer",
   "rank": 0,
-  "label": "owner: inflow (forum)",
-  "why": "12-04 11:00: 0 of 332 market inquiries in 1 h came to us; leaders post 16/h on the forum, we 4/h. Between supply windows, card_writer every 300 s"
+  "label": "owner: inflow (forum every 300s)"
  }
 ]
