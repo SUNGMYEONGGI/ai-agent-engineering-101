@@ -384,14 +384,19 @@ class ScenarioEvidenceTest(unittest.TestCase):
     def test_llm_shim_build_forge_messages_compact_and_rejects_empty_edits(self):
         import llm_shim
         files = llm_shim.current_tool_files("a2a_handler")
+        sys_prompt = "KIT_SYSTEM " + "S" * 24000
         body = {"model": "gpt-6.1-terra", "messages": [
-            {"role": "system", "content": "S" * 28000},
+            {"role": "system", "content": sys_prompt},
             {"role": "user", "content": "U" * 15000 + "\nAssertionError: G011 vs G017"},
         ]}
         msgs = llm_shim.build_forge_messages(body, {"thought": "fix F-12/F-13"}, "a2a_handler", files)
-        wire = json.dumps({"model": "gpt-6.1-terra", "messages": msgs}, ensure_ascii=False).encode("utf-8")
-        self.assertLess(len(wire), 135000)
+        # System prompt MUST stay verbatim so market desk never returns HTTP 403
+        self.assertEqual(msgs[0]["content"], sys_prompt)
+        # Oversized user message is tail-trimmed (keeping AssertionError) so UTF-8 wire size stays < 150 KB
+        self.assertLessEqual(len(msgs[1]["content"]), 3500)
         self.assertIn("AssertionError: G011 vs G017", msgs[1]["content"])
+        wire = json.dumps({"model": "gpt-6.1-terra", "messages": msgs}, ensure_ascii=False).encode("utf-8")
+        self.assertLess(len(wire), 150000)
         # Empty edits must turn into a sleep rather than submitting an unmodified no-op forge
         raw_out = json.dumps({"choices": [{"message": {"content": json.dumps({
             "thought": "trigger", "action": "forge_tool",

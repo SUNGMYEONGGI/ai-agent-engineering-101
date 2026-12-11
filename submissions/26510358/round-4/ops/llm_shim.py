@@ -1029,10 +1029,11 @@ def quote_only_change(source):
 
 
 def build_forge_messages(body, first, fname, files, push=False):
-    """12-11: build the secondary forge call's messages. For oversized tools (>40 KB combined, e.g. a2a_handler at
-    ~88 KB), drop the 29 KB general system prompt + 12 KB run-start prompt so the UTF-8 wire payload stays ~118 KB
-    (safely below market desk's ~150 KB HTTP 413 limit) while keeping the draft thought, any recent test error,
-    current harness_check problems for fname, full raw source files, and customer_repair_context."""
+    """12-11: build the secondary forge call's messages. ALWAYS keep body['messages'][0] (the kit's system
+    prompt) verbatim because market desk rejects replaced system prompts with HTTP 403. Keep only the last
+    two turns (trimming any oversized run-start user prompt >4,000 chars to its tail so test errors stay
+    intact) plus the full raw tool files; combined with UTF-8 ensure_ascii=False in upstream_post, a2a_handler
+    stays ~142 KB on the wire (safely below market desk's 413 limit, with zero 403s)."""
     prompt_tail = (
         f"HARNESS: the full current files of tool {fname} (the kit cut your read_tool view at 6,000 chars). "
         + ("Answer with forge_tool for this tool with args {name, edits}: edits = {\"logic.py\": [{\"old\": exact "
@@ -1049,37 +1050,19 @@ def build_forge_messages(body, first, fname, files, push=False):
            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
         + forge_source_context(fname, files) + customer_repair_context(fname, files)
     )
-    if sum(len(v) for v in files.values()) > 40000:
-        sys_msg = (
-            f"You are Hermes Shop's tool-forging model. Return ONLY one valid JSON object: "
-            f"{{\"thought\": \"...\", \"action\": \"forge_tool\", \"args\": {{\"name\": \"{fname}\", "
-            f"\"edits\": {{\"logic.py\": [{{\"old\": \"exact snippet\", \"new\": \"replacement\"}}], "
-            f"\"test.py\": [{{\"old\": \"exact snippet\", \"new\": \"replacement\"}}]}}}}}}. "
-            "Every old string must match the raw file below exactly once (or include \"all\": true). "
-            "Do not omit test updates when modifying logic."
-        )
-        parts = []
-        draft_thought = str((first or {}).get("thought") or "").strip()
-        if draft_thought:
-            parts.append("AGENT DRAFT THOUGHT:\n" + draft_thought[:1200])
-        for m in reversed(body.get("messages") or []):
-            if m.get("role") == "user":
-                txt = str(m.get("content") or "")
-                if any(k in txt for k in ("AssertionError", "Traceback", "test failed", "forge edit", "error:")):
-                    parts.append("RECENT TEST/FORGE ERROR:\n" + txt[-2500:])
-                break
-        try:
-            hc = json.loads((ROOT / "harness_check.json").read_text(encoding="utf-8"))
-            probs = [str(p)[:2500] for p in (hc.get("problems") or []) if fname in str(p)]
-            if probs:
-                parts.append(f"HARNESS PROBLEMS FOR {fname}:\n" + "\n".join(probs[:2])[:4500])
-        except (OSError, ValueError):
-            pass
-        parts.append(prompt_tail)
-        return [{"role": "system", "content": sys_msg}, {"role": "user", "content": "\n\n".join(parts)}]
     msgs = list(body.get("messages") or [])
-    msgs = [m for m in msgs[:1] if m.get("role") == "system"] + msgs[-2:] if len(msgs) > 3 else msgs
-    return msgs + [{"role": "user", "content": prompt_tail}]
+    sys_head = [m for m in msgs[:1] if m.get("role") == "system"]
+    rest = msgs[1:] if sys_head else msgs
+    tail = rest[-2:] if len(rest) > 2 else rest
+    if sum(len(v) for v in files.values()) > 40000:
+        trimmed_tail = []
+        for m in tail:
+            c = m.get("content")
+            if isinstance(c, str) and len(c) > 4000:
+                m = dict(m, content=c[-3500:])
+            trimmed_tail.append(m)
+        tail = trimmed_tail
+    return sys_head + tail + [{"role": "user", "content": prompt_tail}]
 
 
 def forge_source_context(name, files):
