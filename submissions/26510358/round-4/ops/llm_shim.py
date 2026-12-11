@@ -701,7 +701,7 @@ def budget_sleep():
 def openai_post(path, body, timeout):
     """(status, bytes) from OPENAI_BASE_URL + path with the key; never raises."""
     base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    req = urllib.request.Request(base + path, data=json.dumps(body).encode(),
+    req = urllib.request.Request(base + path, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
                                  headers={"authorization": "Bearer " + os.environ["OPENAI_API_KEY"],
                                           "content-type": "application/json"})
     try:
@@ -750,7 +750,7 @@ def upstream_post(path, body, timeout):
     auth = getattr(DESK, "auth", None)
     if not auth:
         return openai_post(path, body, timeout)
-    req = urllib.request.Request(MARKET_UPSTREAM + "/llm/v1" + path, data=json.dumps(desk_body(body)).encode(),
+    req = urllib.request.Request(MARKET_UPSTREAM + "/llm/v1" + path, data=json.dumps(desk_body(body), ensure_ascii=False).encode("utf-8"),
                                  headers={"authorization": auth, "content-type": "application/json",
                                           "user-agent": DESK.ua or "hermes-shim"})
     try:
@@ -1028,6 +1028,60 @@ def quote_only_change(source):
     return ast.dump(tree), covered
 
 
+def build_forge_messages(body, first, fname, files, push=False):
+    """12-11: build the secondary forge call's messages. For oversized tools (>40 KB combined, e.g. a2a_handler at
+    ~88 KB), drop the 29 KB general system prompt + 12 KB run-start prompt so the UTF-8 wire payload stays ~118 KB
+    (safely below market desk's ~150 KB HTTP 413 limit) while keeping the draft thought, any recent test error,
+    current harness_check problems for fname, full raw source files, and customer_repair_context."""
+    prompt_tail = (
+        f"HARNESS: the full current files of tool {fname} (the kit cut your read_tool view at 6,000 chars). "
+        + ("Answer with forge_tool for this tool with args {name, edits}: edits = {\"logic.py\": [{\"old\": exact "
+           "current text (copy from the raw file below, occurring exactly once), \"new\": replacement}] "
+           "(add \"all\": true to an edit to replace every occurrence of its old text), "
+           "\"test.py\": [...]}. Do NOT send whole files (they are too long to write within the time limit): "
+           "the harness applies edits in order, in memory, then submits the complete files. The file blocks "
+           "below are literal source. Encode backslashes, quotes and newlines only once to produce the JSON response. "
+           if fname == "pay_guard" or len(files.get("logic.py", "")) > EDIT_OVER else
+           "Answer with forge_tool for this tool whose logic and test are COMPLETE files: start from this code, ")
+        + "keep every behavior that works (signing, 180 s holds, settle forwarding, ledger checks), and change "
+        "only what your draft's thought and the harness_check problems ask for. Add a test case for each fix."
+        + (" You asked to read this tool because harness_check has asked for its re-forge for over an hour: "
+           "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
+        + forge_source_context(fname, files) + customer_repair_context(fname, files)
+    )
+    if sum(len(v) for v in files.values()) > 40000:
+        sys_msg = (
+            f"You are Hermes Shop's tool-forging model. Return ONLY one valid JSON object: "
+            f"{{\"thought\": \"...\", \"action\": \"forge_tool\", \"args\": {{\"name\": \"{fname}\", "
+            f"\"edits\": {{\"logic.py\": [{{\"old\": \"exact snippet\", \"new\": \"replacement\"}}], "
+            f"\"test.py\": [{{\"old\": \"exact snippet\", \"new\": \"replacement\"}}]}}}}}}. "
+            "Every old string must match the raw file below exactly once (or include \"all\": true). "
+            "Do not omit test updates when modifying logic."
+        )
+        parts = []
+        draft_thought = str((first or {}).get("thought") or "").strip()
+        if draft_thought:
+            parts.append("AGENT DRAFT THOUGHT:\n" + draft_thought[:1200])
+        for m in reversed(body.get("messages") or []):
+            if m.get("role") == "user":
+                txt = str(m.get("content") or "")
+                if any(k in txt for k in ("AssertionError", "Traceback", "test failed", "forge edit", "error:")):
+                    parts.append("RECENT TEST/FORGE ERROR:\n" + txt[-2500:])
+                break
+        try:
+            hc = json.loads((ROOT / "harness_check.json").read_text(encoding="utf-8"))
+            probs = [str(p)[:2500] for p in (hc.get("problems") or []) if fname in str(p)]
+            if probs:
+                parts.append(f"HARNESS PROBLEMS FOR {fname}:\n" + "\n".join(probs[:2])[:4500])
+        except (OSError, ValueError):
+            pass
+        parts.append(prompt_tail)
+        return [{"role": "system", "content": sys_msg}, {"role": "user", "content": "\n\n".join(parts)}]
+    msgs = list(body.get("messages") or [])
+    msgs = [m for m in msgs[:1] if m.get("role") == "system"] + msgs[-2:] if len(msgs) > 3 else msgs
+    return msgs + [{"role": "user", "content": prompt_tail}]
+
+
 def forge_source_context(name, files):
     blocks = [f"--- BEGIN CURRENT FILE {f} ---\n{source}\n--- END CURRENT FILE {f} ---" for f, source in files.items()]
     if name == "pay_guard" and margin_repair_pending():
@@ -1066,7 +1120,11 @@ def expand_edits(out, name, files):
     args = dict(mv["args"])
     edits = args.pop("edits")
     why = None
+    if not (edits.get("logic.py") or edits.get("test.py")):
+        why = f"forge edits empty for {name} (secondary forge call failed or produced no edits); skipped no-op forge"
     for f in ("logic.py", "test.py"):
+        if why:
+            break
         text = files.get(f, "")
         for i, e in enumerate(edits.get(f) or []):
             old, new = str((e or {}).get("old", "")), str((e or {}).get("new", ""))
@@ -1388,26 +1446,8 @@ class Handler(BaseHTTPRequestHandler):
                 fname = (first.get("args") or {}).get("name")
                 files = current_tool_files(fname)
                 if files:
-                    # 12-09 21:00: 31 of 41 forge calls since 14:00 got HTTP 413 (whole loop history + 81 KB of a2a_handler
-                    # source), so the agent could not fix the handler at all. The forge call keeps the system prompt and
-                    # the last two turns (the draft that asked for this forge) and drops the older history.
-                    msgs = list(body.get("messages") or [])
-                    msgs = [m for m in msgs[:1] if m.get("role") == "system"] + msgs[-2:] if len(msgs) > 3 else msgs
-                    b2["messages"] = msgs + [{"role": "user", "content": (
-                        f"HARNESS: the full current files of tool {fname} (the kit cut your read_tool view at 6,000 chars). "
-                        + ("Answer with forge_tool for this tool with args {name, edits}: edits = {\"logic.py\": [{\"old\": exact "
-                           "current text (copy from the raw file below, occurring exactly once), \"new\": replacement}] "
-                           "(add \"all\": true to an edit to replace every occurrence of its old text), "
-                           "\"test.py\": [...]}. Do NOT send whole files (they are too long to write within the time limit): "
-                           "the harness applies edits in order, in memory, then submits the complete files. The file blocks "
-                           "below are literal source. Encode backslashes, quotes and newlines only once to produce the JSON response. "
-                           if fname == "pay_guard" or len(files.get("logic.py", "")) > EDIT_OVER else
-                           "Answer with forge_tool for this tool whose logic and test are COMPLETE files: start from this code, ")
-                        + "keep every behavior that works (signing, 180 s holds, settle forwarding, ledger checks), and change "
-                        "only what your draft's thought and the harness_check problems ask for. Add a test case for each fix."
-                        + (" You asked to read this tool because harness_check has asked for its re-forge for over an hour: "
-                           "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
-                        + forge_source_context(fname, files) + customer_repair_context(fname, files))}]
+                    b2["messages"] = build_forge_messages(body, first, fname, files, push=push)
+                b2_bytes = len(json.dumps(desk_body(b2), ensure_ascii=False).encode("utf-8"))
                 s2, o2 = upstream_post("/chat/completions", b2, left)
                 proposal = move_of(o2) if s2 == 200 else None
                 ok = bool(proposal and proposal.get("action") == "forge_tool"
@@ -1417,7 +1457,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     with (ROOT / "logs/hermes-loop.jsonl").open("a", encoding="utf-8") as fh:
                         fh.write(json.dumps({
-                            "kind": "forge_attempt", "tool": fname, "status": s2, "ok": ok,
+                            "kind": "forge_attempt", "tool": fname, "status": s2, "ok": ok, "b2_bytes": b2_bytes,
                             "edits_files": sorted(((proposal or {}).get("args") or {}).get("edits", {}).keys()) if isinstance(proposal, dict) else [],
                             "ts": int(time.time()),
                         }, ensure_ascii=False) + "\n")

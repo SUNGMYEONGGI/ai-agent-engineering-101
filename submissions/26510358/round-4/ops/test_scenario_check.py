@@ -381,6 +381,27 @@ class ScenarioEvidenceTest(unittest.TestCase):
         self.assertIn("omitted 46000 chars", compacted["args"]["logic"])
         self.assertEqual(out["messages"][2]["content"], "error: AssertionError line 111")
 
+    def test_llm_shim_build_forge_messages_compact_and_rejects_empty_edits(self):
+        import llm_shim
+        files = llm_shim.current_tool_files("a2a_handler")
+        body = {"model": "gpt-6.1-terra", "messages": [
+            {"role": "system", "content": "S" * 28000},
+            {"role": "user", "content": "U" * 15000 + "\nAssertionError: G011 vs G017"},
+        ]}
+        msgs = llm_shim.build_forge_messages(body, {"thought": "fix F-12/F-13"}, "a2a_handler", files)
+        wire = json.dumps({"model": "gpt-6.1-terra", "messages": msgs}, ensure_ascii=False).encode("utf-8")
+        self.assertLess(len(wire), 135000)
+        self.assertIn("AssertionError: G011 vs G017", msgs[1]["content"])
+        # Empty edits must turn into a sleep rather than submitting an unmodified no-op forge
+        raw_out = json.dumps({"choices": [{"message": {"content": json.dumps({
+            "thought": "trigger", "action": "forge_tool",
+            "args": {"name": "a2a_handler", "edits": {"logic.py": [], "test.py": []}},
+        })}}]}).encode("utf-8")
+        expanded = llm_shim.expand_edits(raw_out, "a2a_handler", files)
+        mv = llm_shim.move_of(expanded)
+        self.assertEqual(mv["action"], "sleep")
+        self.assertIn("empty", mv["args"]["why"])
+
 
 if __name__ == "__main__":
     unittest.main()
