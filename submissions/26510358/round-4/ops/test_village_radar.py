@@ -64,6 +64,60 @@ class VillageRadarTest(unittest.TestCase):
         out = vr.compute(self.now, village, only_expiring, {})
         self.assertEqual(out["targets"], [])
 
+    def test_callout_never_mentions_item_missing_from_155_char_offers(self):
+        items = [
+            {"sku": "G08f8a849", "name": "독도사랑 새청무 쌀 5kg", "grade": "B", "price": 14259,
+             "units": ["u-r"], "expires_at": self.now + 440 * 3600},
+            {"sku": "G6e208aec", "name": "[도드람한돈] 생 삼겹살 구이용 500g", "grade": "B", "price": 9400,
+             "units": ["u-p"], "expires_at": self.now + 500 * 3600},
+            {"sku": "G65142db1", "name": "(냉장) 다담 된장/청국장 양념", "grade": "B", "price": 13438,
+             "units": ["u-d"], "expires_at": self.now + 400 * 3600},
+            {"sku": "G180066f2", "name": "군산 엄마손 칼국수 3인세트", "grade": "B", "price": 5904,
+             "units": ["u-n"], "expires_at": self.now + 360 * 3600},
+            {"sku": "G527d0404", "name": "[옛날과자 2팩] 왕소라/ 왕고구마/", "grade": "B", "price": 3837,
+             "units": ["u-s"], "expires_at": self.now + 320 * 3600},
+            {"sku": "Gab7c8b3d", "name": "한계란 난각번호 1번 계란 20구", "grade": "C", "price": 6875,
+             "units": ["u-e"], "expires_at": self.now + 12 * 3600},
+        ]
+        targets = [
+            {"short_name": "김진혁", "item_label": "쌀", "sku": "G08f8a849"},
+            {"short_name": "배진선", "item_label": "계란", "sku": "Gab7c8b3d"},
+        ]
+        ad = vr.build_forum_ad_155(items, targets, self.now)
+        self.assertLessEqual(len(ad), 155)
+        head, body = ad.split("!", 1) if "!" in ad else ("", ad)
+        if "계란" in head:
+            self.assertIn("계란", body)
+        self.assertLess(body.index("계란"), body.index("왕소라") if "왕소라" in body else len(body))
+        # C-grade egg with only 4h left (< 6h) must not be called out or prioritized ahead of core A/B
+        items_short = [dict(it) for it in items]
+        items_short[-1]["expires_at"] = self.now + 4 * 3600
+        ad_short = vr.build_forum_ad_155(items_short, targets, self.now)
+        self.assertLessEqual(len(ad_short), 155)
+        head_s, body_s = ad_short.split("!", 1) if "!" in ad_short else ("", ad_short)
+        self.assertNotIn("계란", head_s)
+
+    def test_core_hold_ranks_ahead_of_non_core_snacks(self):
+        self.assertEqual(len(vr.PRIORITY_SKUS), 12)
+        self.assertIn("G82c2dc86", vr.PRIORITY_SKUS)
+        self.assertIn("G1f5bc355", vr.PRIORITY_SKUS)
+        items = [
+            {"sku": "G527d0404", "name": "[옛날과자 2팩] 왕소라/ 왕고구마/", "grade": "B", "price": 3837,
+             "units": ["u-s"], "expires_at": self.now + 320 * 3600},
+            {"sku": "G82c2dc86", "name": "Fresh 노르웨이산 자반고등어 1손", "grade": "B", "price": 6336,
+             "units": ["u-m"], "expires_at": self.now + 100 * 3600},
+            {"sku": "G1f5bc355", "name": "당일수확 GAP인증 쌈채소 모듬 1kg", "grade": "B", "price": 5900,
+             "units": ["u-v"], "expires_at": self.now + 80 * 3600},
+            {"sku": "G08f8a849", "name": "독도사랑 새청무 쌀 5kg", "grade": "B", "price": 14259,
+             "units": ["u-r"], "expires_at": self.now + 300 * 3600},
+        ]
+        ad = vr.build_forum_ad_155(items, [], self.now)
+        self.assertLessEqual(len(ad), 155)
+        self.assertIn("새청무쌀5kg", ad)
+        self.assertIn("고등어", ad)
+        self.assertIn("쌈채소", ad)
+        self.assertLess(ad.index("고등어"), ad.index("왕소라") if "왕소라" in ad else len(ad))
+
 
 if __name__ == "__main__":
     unittest.main()

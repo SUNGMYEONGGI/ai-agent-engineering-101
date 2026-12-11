@@ -24,20 +24,20 @@ MAX_AD_CHARS = 155
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pack_demand import word_matches  # noqa: E402
 
-# Priority order for featuring our highest-margin / fastest-turning SKUs.
+# Priority order synced with harness_check.CORE_HOLD (12 profitable high-velocity SKUs).
 PRIORITY_SKUS = (
     "G08f8a849",  # 독도사랑 새청무 쌀 5kg
-    "G02f9f99c",  # 한상궁김치 총각김치 2kg
     "Gab7c8b3d",  # 한계란 난각번호 1번 계란 20구
+    "G159be1f8",  # [반찬천국] 취나물
+    "G02f9f99c",  # 한상궁김치 총각김치 2kg
+    "G82c2dc86",  # Fresh 노르웨이산 자반고등어 1손
     "G045659e8",  # 손질 가자미 특대 1.4kg
-    "G6e208aec",  # 도드람한돈 생 삼겹살 500g
-    "Ge7c7a1f6",  # 크리넥스 3겹 24롤
+    "G1f5bc355",  # 당일수확 쌈채소 모듬 4종 1kg
+    "G00c60e91",  # UCC 하와이 코나 커피 337ml
+    "G6e208aec",  # [도드람한돈] 생 삼겹살 500g
     "G5e1cf31d",  # 후디스 그릭요거트 400g×2
     "G65142db1",  # 다담 된장/청국장 양념
-    "G159be1f8",  # [반찬천국] 취나물
-    "G3c4127d8",  # 햅쌀 2kg
-    "G180066f2",  # 군산 칼국수 3인세트
-    "G00c60e91",  # UCC 코나 커피
+    "Ge7c7a1f6",  # 크리넥스 3겹 24롤
 )
 
 # (label shown to buyer, thinking regex, catalog word(s) to match via word_matches)
@@ -70,6 +70,7 @@ SHORT_LABELS = (
     ("크리넥스", "크리넥스24롤"),
     ("그릭요거트", "그릭요거트"),
     ("취나물", "취나물"),
+    ("쌈채소", "쌈채소"),
     ("청국장", "다담양념"),
     ("칼국수", "칼국수"),
     ("코나 커피", "코나커피"),
@@ -123,33 +124,32 @@ def _match_catalog(words, items, now):
     return hits[0]
 
 
+def _offer_matches_label(item, offer_text, label):
+    """Check whether a rendered offer corresponds to a called-out item label."""
+    if label in offer_text:
+        return True
+    name = str(item.get("name") or "")
+    for rule_label, _rx, words in INTENT_RULES:
+        if rule_label == label:
+            return any(word_matches(w, name) or w in offer_text for w in words)
+    return False
+
+
+def _is_c_eligible(item, now):
+    if item.get("grade") != "C":
+        return True
+    exp = item.get("expires_at")
+    return not isinstance(exp, (int, float)) or exp >= now + 6 * 3600
+
+
 def build_forum_ad_155(items, targets, now, *, market_day=False, payday=False, max_chars=MAX_AD_CHARS):
-    """Build a dense, zero-truncation <=155-char forum post for customer.py's 160-char window."""
+    """Build a dense, zero-truncation <=155-char forum post with callout-offer consistency."""
     tag = "장날" if market_day else ("월급날" if payday else "")
     prefix = f"[Hermes{' ' + tag if tag else ''}]"
     suffix = " | 단골5%·24h보증·5분보류"
+    priority_set = set(PRIORITY_SKUS)
 
-    # 1. Group top live in-town target buyers (up to 3 names, concise callout)
-    callout = ""
-    if targets:
-        by_lbl = []
-        seen_names = set()
-        for t in targets:
-            sn = t["short_name"]
-            if sn in seen_names or len(seen_names) >= 3:
-                continue
-            seen_names.add(sn)
-            lbl = t["item_label"]
-            grp = next((g for g in by_lbl if g[0] == lbl), None)
-            if grp:
-                grp[1].append(sn)
-            else:
-                by_lbl.append([lbl, [sn]])
-        parts = [f"{'·'.join(ns)}님 {lbl}" for lbl, ns in by_lbl[:2]]
-        if parts:
-            callout = " " + ",".join(parts) + "!"
-
-    # 2. Rank live stocked A/B items first (deduplicated by SKU), then key C items if needed
+    # 1. Rank live stocked items: CORE A/B -> CORE C (>=6h) -> non-core A/B -> other C (>=6h)
     live = []
     for it in items:
         if not isinstance(it, dict) or not it.get("units") or type(it.get("price")) is not int:
@@ -158,13 +158,25 @@ def build_forum_ad_155(items, targets, now, *, market_day=False, payday=False, m
         if isinstance(exp, (int, float)) and exp <= now + 3 * 3600:
             continue
         live.append(it)
+
+    def tier(x):
+        is_core = x.get("sku") in priority_set
+        is_ab = x.get("grade") in ("A", "B")
+        if is_core and is_ab:
+            return 0
+        if is_core and _is_c_eligible(x, now):
+            return 1
+        if is_ab:
+            return 2
+        return 3 if _is_c_eligible(x, now) else 4
+
     live.sort(key=lambda x: (
-        x.get("grade") not in ("A", "B"),
+        tier(x),
         _sku_rank(x.get("sku")),
         "BAC".index(x["grade"]) if x.get("grade") in ("A", "B", "C") else 3,
         x["price"],
     ))
-    offers, seen_skus = [], set()
+    offer_entries, seen_skus = [], set()
     for it in live:
         sku = it.get("sku")
         if not sku or sku in seen_skus:
@@ -172,21 +184,69 @@ def build_forum_ad_155(items, targets, now, *, market_day=False, payday=False, m
         seen_skus.add(sku)
         exp = it.get("expires_at")
         hrs = f"({max(1, int((float(exp) - now) / 3600))}h)" if isinstance(exp, (int, float)) and exp > now else ""
-        offers.append(f"{short_label(it.get('name'))} {it.get('grade')}{it['price']}{hrs}")
+        offer_entries.append((it, f"{short_label(it.get('name'))} {it.get('grade')}{it['price']}{hrs}"))
 
-    # 3. Greedily pack offers within max_chars (drop callout if even 1 offer wouldn't fit)
-    head = prefix + callout
-    chosen = []
-    for off in offers:
-        body = (" " + "·".join(chosen + [off])) if chosen else (" " + off)
-        if len(head + body + suffix) <= max_chars:
-            chosen.append(off)
-        elif not chosen and len(prefix + " " + off + suffix) <= max_chars:
-            head = prefix
-            chosen.append(off)
-    if not chosen:
-        return (prefix + suffix)[:max_chars]
-    ad = head + " " + "·".join(chosen) + suffix
+    # 2. Collect candidate buyer callout groups whose item is eligible (A/B or C >=6h) and exists in offer_entries
+    by_lbl = []
+    if targets:
+        seen_names = set()
+        for t in targets:
+            sn = t["short_name"]
+            if sn in seen_names or len(seen_names) >= 3:
+                continue
+            lbl = t["item_label"]
+            matched = next(
+                (e for e in offer_entries if _is_c_eligible(e[0], now) and _offer_matches_label(e[0], e[1], lbl)),
+                None,
+            )
+            if matched is None:
+                continue
+            seen_names.add(sn)
+            grp = next((g for g in by_lbl if g[0] == lbl), None)
+            if grp:
+                grp[1].append(sn)
+            else:
+                by_lbl.append([lbl, [sn]])
+
+    def pack(callout_groups):
+        callout = ""
+        if callout_groups:
+            parts = [f"{'·'.join(ns)}님 {lbl}" for lbl, ns in callout_groups[:2]]
+            if parts:
+                callout = " " + ",".join(parts) + "!"
+        head = prefix + callout
+        # Ensure offers for called-out labels are promoted ahead of lower-priority offers
+        ordered = list(offer_entries)
+        promoted = []
+        for lbl, _ in callout_groups[:2]:
+            for entry in ordered:
+                if entry not in promoted and _is_c_eligible(entry[0], now) and _offer_matches_label(entry[0], entry[1], lbl):
+                    promoted.append(entry)
+                    break
+        pool = promoted + [e for e in ordered if e not in promoted]
+        chosen = []
+        for entry in pool:
+            txt = entry[1]
+            body = " " + "·".join([c[1] for c in chosen] + [txt])
+            if len(head + body + suffix) <= max_chars:
+                chosen.append(entry)
+        return head, chosen
+
+    # 3. Iteratively keep only callout groups whose item actually fit into chosen offers
+    active_groups = by_lbl[:2]
+    while True:
+        head, chosen = pack(active_groups)
+        if not chosen:
+            if active_groups:
+                active_groups = active_groups[:-1]
+                continue
+            return (prefix + suffix)[:max_chars]
+        kept = [g for g in active_groups if any(_offer_matches_label(e[0], e[1], g[0]) for e in chosen)]
+        if len(kept) == len(active_groups):
+            break
+        active_groups = kept
+
+    ad = head + " " + "·".join(e[1] for e in chosen) + suffix
     return ad[:max_chars]
 
 
