@@ -393,7 +393,7 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
                "median_b": int(p) if grade == "B" else None, "forecast_grade": grade, "unit_cost": c,
                "market_price": market_price, "listed_target": (sale_targets or {}).get((sku, grade)),
                "sale_cap": caps[grade], "expiry_rate": round(exp_rate, 2), "overage_cost": o,
-               "market_fee_bps": market_fee_bps, "order_cost": network_fee + storage}
+               "market_fee_bps": market_fee_bps, "order_cost": network_fee}
         row.update(stock_plan(row, expected_price(row, caps[grade])))
         row["why"] = (f"H {H:.1f}h 동안 예상 수요 {lam:.1f}개(시장 {n_m}/24h x 우리 점유 {share:.1%}, 우리 {n_o}/24h, "
                       f"포럼 못 산 손님 {unmet}명, 단골 재구매 {due[sku]:.1f}) · {grade}등급 {row['order_qty']}개 주문 시 "

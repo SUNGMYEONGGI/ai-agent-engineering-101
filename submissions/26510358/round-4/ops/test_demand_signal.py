@@ -51,8 +51,20 @@ def test_receipt_goods_grade_cap_and_own_order_charges():
     row = ds.compute(NOW, ledger + [other, own], cache={}, visit_share=0.5)["rows"][0]
     cap = int(2901 * 0.98)
     assert row["unit_cost"] == 2563, row
-    assert row["single_unit_margin"] == cap - cap // 100 - 210 - 2563 - 420 - 35, row
+    assert row["single_unit_margin"] == cap - cap // 100 - 210 - 2563 - 420, row
     assert row["target"] == 0, row
+
+
+def test_sunk_storage_does_not_zero_out_profitable_targets():
+    ledger = [settle("G08f8a849", "other", h / 20, amount=14700, buyer=f"b{h}") for h in range(100)]
+    ledger += [supply("G08f8a849", 1, total=11039, qty=1)]
+    own = supply("Ge7c7a1f6", 2, total=15000, qty=1, shop=ds.SHOP_NAME)
+    own["data"]["storage"] = 25303
+    out = ds.compute(NOW, ledger + [own], cache={}, visit_share=0.05)
+    assert out["estimated_storage_per_order"] == 25303, out
+    row = next(r for r in out["rows"] if r["sku"] == "G08f8a849")
+    assert row["order_cost"] == 420, row
+    assert row["net_margin"] > 0 and row["target"] >= 1, row
 
 
 def test_a_viable_bundle_pays_one_network_fee_and_uses_the_chain_rate():
