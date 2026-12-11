@@ -383,7 +383,7 @@ class ScenarioEvidenceTest(unittest.TestCase):
 
     def test_llm_shim_build_forge_messages_compact_and_rejects_empty_edits(self):
         import llm_shim
-        files = llm_shim.current_tool_files("a2a_handler")
+        files = {"logic.py": "a" * 54000, "test.py": "b" * 54000, "permission.yml": "timeout: 120\n"}
         sys_prompt = "KIT_SYSTEM " + "S" * 24000
         body = {"model": "gpt-6.1-terra", "messages": [
             {"role": "system", "content": sys_prompt},
@@ -434,6 +434,33 @@ class ScenarioEvidenceTest(unittest.TestCase):
                  "expires_at": self.now + 5 * 3600, "warranty_hours": 24},
             ]}))
             self.assertIsNone(sc.p2_dynamic_expiring_warranty({"now": self.now}))
+
+    def test_llm_shim_forge_cooldown_blocks_thrash_and_allows_normal_retries(self):
+        import llm_shim
+        with tempfile.TemporaryDirectory() as tmp, patch.object(llm_shim, "ROOT", Path(tmp)):
+            (Path(tmp) / "logs").mkdir()
+            (Path(tmp) / "harness_check.json").write_text(json.dumps({"problems": []}))
+            # 2 passing forges in 3h + 2 failed retries -> still allowed
+            rows = [
+                {"ts": self.now - 1000, "tool": "a2a_handler", "passed": True},
+                {"ts": self.now - 600, "tool": "a2a_handler", "passed": True},
+                {"ts": self.now - 300, "tool": "a2a_handler", "passed": False},
+                {"ts": self.now - 200, "tool": "a2a_handler", "passed": False},
+            ]
+            (Path(tmp) / "logs/forge.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+            self.assertIsNone(llm_shim.forge_cooldown_block("a2a_handler", self.now))
+            # 3rd passing forge in 3h -> blocked unless S1
+            rows.append({"ts": self.now - 100, "tool": "a2a_handler", "passed": True})
+            (Path(tmp) / "logs/forge.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+            self.assertIn("cooldown", llm_shim.forge_cooldown_block("a2a_handler", self.now))
+            # S1 emergency raises cap to 5
+            (Path(tmp) / "harness_check.json").write_text(json.dumps({"problems": ["[S1 a2a_handler] urgent"]}))
+            self.assertIsNone(llm_shim.forge_cooldown_block("a2a_handler", self.now))
+            # 4 failed test runs in 30m -> blocked even on S1
+            rows += [{"ts": self.now - 90, "tool": "a2a_handler", "passed": False},
+                     {"ts": self.now - 60, "tool": "a2a_handler", "passed": False}]
+            (Path(tmp) / "logs/forge.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+            self.assertIn("failed 4", llm_shim.forge_cooldown_block("a2a_handler", self.now))
 
 
 if __name__ == "__main__":

@@ -926,10 +926,48 @@ def customer_repair_context(name, files=None):
             "(4) Replace '결제서 180초 보류' with '5분간 따로 빼두겠습니다', remove '포장 중량 미확인' and '인증서에는 등급이 없으며'. "
             "(5) For rice (새청무 쌀), reassure '상품명의 상등급은 품종 표기이며 시장 공식 등급·결제서 모두 해당 등급과 동일합니다'. "
             "(6) On out-of-stock/unstocked items, replace cold '(입고 미확정)' with '현재 품절이라 다음 공급창에 A·B등급 우선 입고 예정이며, 지금 바로 가능한 주력 상품: <top 3 stocked A/B items with grade & price>' (never issue unrequested substitute checkouts). "
-            "(7) IMPORTANT for test.py: whenever you remove old boilerplate ('서명은 유효합니다', '포장 중량 미확인', '인증서에는 등급이 없으며') or change multi-grade SKU selection in logic.py, update any existing assertions in test.py that hardcoded the old text/SKU so test.py passes!"
+            "(7) IMPORTANT for test.py: whenever you remove old boilerplate ('서명은 유효합니다', '포장 중량 미확인', '인증서에는 등급이 없으며') or change multi-grade SKU selection in logic.py, update any existing assertions in test.py that hardcoded the old text/SKU so test.py passes! "
+            "(8) Detergent filter: when a buyer asks for '세제' or '세탁세제', NEVER match breath candy containing '입냄세제거' (e.g. 이클립스)."
         )
     return ("\nCurrent customer scenario fixtures (illustrative inventory and utterances):\n" +
             "\n".join(lines)) if lines else ""
+
+
+def forge_cooldown_block(name, now=None):
+    """12-11: prevent runaway forge thrashing even when REACT_ONLY=1 (e.g. a2a_handler v179->v196: 17 forges in 90m).
+    Allows up to 3 passing forges per tool in 3h (5 if [S1 <name>] is open) and up to 4 failed test retries in 30m.
+    Returns a plain-text cooldown reason string when blocked, or None when allowed."""
+    if not name:
+        return None
+    now = float(now or time.time())
+    passed_3h, failed_30m = 0, 0
+    try:
+        rows = hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now - 3 * 3600, 600_000)
+    except Exception:
+        rows = []
+    for r in rows:
+        if r.get("tool") != name:
+            continue
+        ts = float(r.get("ts") or 0)
+        if r.get("passed"):
+            if now - ts <= 3 * 3600:
+                passed_3h += 1
+        elif now - ts <= 1800:
+            failed_30m += 1
+    sev1 = False
+    try:
+        probs = json.loads((ROOT / "harness_check.json").read_text(encoding="utf-8")).get("problems") or []
+        sev1 = any(f"[S1 {name}]" in str(p) for p in probs)
+    except (OSError, ValueError):
+        pass
+    pass_cap = 5 if sev1 else 3
+    if passed_3h >= pass_cap:
+        return (f"forge cooldown: {name} already passed {passed_3h} forges in the last 3h (cap {pass_cap}); "
+                "pause forging and focus on restock, pricing, and forum ads")
+    if failed_30m >= 4:
+        return (f"forge cooldown: {name} failed {failed_30m} test runs in 30m; "
+                "pause forging briefly and handle restock/forum first")
+    return None
 
 
 def overdue_forge(name):
@@ -1422,6 +1460,16 @@ class Handler(BaseHTTPRequestHandler):
         if push:
             first = {"action": "forge_tool", "args": {"name": rname}}
         # same model allowed (11-30): the second call still carries the full files / edit-forge instructions below
+        if status == 200 and (move_action(out) == "forge_tool" or push):
+            fname_cd = (first.get("args") or {}).get("name")
+            cd_why = forge_cooldown_block(fname_cd)
+            if cd_why:
+                hermes_loop.log(ROOT, {"kind": "forge_cooldown_blocked", "tool": fname_cd, "why": cd_why})
+                reply = json.loads(out)
+                reply["choices"][0]["message"]["content"] = json.dumps(
+                    {"thought": cd_why, "action": "sleep", "args": {"seconds": 90, "why": cd_why}}, ensure_ascii=False)
+                out = json.dumps(reply, ensure_ascii=False).encode("utf-8")
+                push = False
         if status == 200 and forge_model and (move_action(out) == "forge_tool" or push):
             left = float(os.environ.get("SHIM_FORGE_DEADLINE", "165")) - (time.time() - t)
             if left > 8:
