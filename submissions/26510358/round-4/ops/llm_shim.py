@@ -129,6 +129,10 @@ def goal_patch(body):
                 if pt.get("old") and pt["old"] in c and pt.get("new", "") not in c:   # 12-01: new may contain old
                     c = c.replace(pt["old"], pt.get("new", ""))
             m["content"] = c
+    first = next((m for m in body.get("messages") or [] if m.get("role") == "user"), None)
+    if first and isinstance(first.get("content"), str):
+        from supply_review import owner_goal
+        first["content"] = owner_goal(first["content"], ROOT, time.time())
     return body
 
 
@@ -1198,6 +1202,10 @@ def forge_source_context(name, files):
                       "Closest excerpt in the CURRENT installed file (location hint only):\n" + closest_source(files[f], old))
         if event.get("draft_excerpt"):
             blocks.append("Closest excerpt in the rejected intermediate draft, AFTER its earlier edits:\n" + event["draft_excerpt"])
+    if name == "pay_guard":
+        from supply_review import repair_context
+        if evidence := repair_context(ROOT, time.time(), files.get("logic.py", "")):
+            blocks.append(evidence)
     return "\n\n".join(blocks)
 
 
