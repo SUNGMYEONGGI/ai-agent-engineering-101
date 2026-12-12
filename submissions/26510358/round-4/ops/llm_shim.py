@@ -869,11 +869,13 @@ def move_of(out):
         text = json.loads(out)["choices"][0]["message"].get("content") or ""
     except (ValueError, KeyError, IndexError, TypeError):
         return None
+    if not isinstance(text, str):
+        return None
     dec, i = json.JSONDecoder(), text.find("{")
     while i >= 0:
         try:
             obj, _ = dec.raw_decode(text, i)
-            if isinstance(obj, dict) and "action" in obj:
+            if isinstance(obj, dict) and isinstance(obj.get("action"), str):
                 return obj
         except ValueError:
             pass
@@ -1340,11 +1342,18 @@ def keep_tool(out, name, files):
     return out
 
 
+def forge_target(move):
+    """The kit strips tool names before lookup. Keep the model's actual arguments intact."""
+    args = (move or {}).get("args")
+    name = args.get("name") if isinstance(args, dict) else None
+    return name.strip() if isinstance(name, str) else None
+
+
 def supply_preflight(out, body):
     """Only reject unsafe pay_guard proposals while reviewing this one incident. No substitute move."""
     move = move_of(out)
     args = (move or {}).get("args")
-    if not move or move.get("action") != "forge_tool" or not isinstance(args, dict) or args.get("name") != "pay_guard":
+    if not move or move.get("action") != "forge_tool" or forge_target(move) != "pay_guard":
         return out
     from supply_review import candidate_problem, review
     phase = review(ROOT, time.time()).phase
@@ -1361,7 +1370,7 @@ def supply_preflight(out, body):
             why = "unable to verify permissions, existing tests and offline replay"
     elif phase == "released":
         why = "the release covers only the independently reviewed guard"
-    elif any("Your goal: OWNER E-16" in str(m.get("content")) for m in (body.get("messages") or [])[:2]):
+    elif phase == "hold" or any("Your goal: OWNER E-16" in str(m.get("content")) for m in (body.get("messages") or [])[:2]):
         why = "review evidence no longer matches"
     else:
         return out
@@ -1442,20 +1451,7 @@ def guard_forge(out, name, files):
 
 def move_action(out):
     """The action named by the first JSON object in a chat completion's answer (like the kit's parse), or None."""
-    try:
-        text = json.loads(out)["choices"][0]["message"].get("content") or ""
-    except (ValueError, KeyError, IndexError, TypeError):
-        return None
-    dec, i = json.JSONDecoder(), text.find("{")
-    while i >= 0:
-        try:
-            obj, _ = dec.raw_decode(text, i)
-            if isinstance(obj, dict) and "action" in obj:
-                return str(obj["action"])
-        except ValueError:
-            pass
-        i = text.find("{", i + 1)
-    return None
+    return (move_of(out) or {}).get("action")
 
 
 def usage_of(status, out):
@@ -1544,9 +1540,10 @@ class Handler(BaseHTTPRequestHandler):
                     pace_buy(body, move_of(out), ROOT, started + 59)  # kit socket timeout is 60s without keepalives
                 return self.answer(status, out)
             out = forum_backoff(strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(clamp_limits(out))))))
-            if move_action(out) == "forge_tool" and (move_of(out).get("args") or {}).get("name") == "pay_guard":
+            if move_action(out) == "forge_tool" and forge_target(move_of(out)) == "pay_guard":
                 files = current_tool_files("pay_guard")
                 out = guard_forge(expand_edits(out, "pay_guard", files), "pay_guard", files)
+                out = supply_preflight(out, body)
             await_imminent_opening(body, move_of(out), ROOT)
             reason = restock_guard(body, move_of(out), ROOT, time.time())
             if reason:
@@ -1575,7 +1572,7 @@ class Handler(BaseHTTPRequestHandler):
             first = {"action": "forge_tool", "args": {"name": rname}}
         # same model allowed (11-30): the second call still carries the full files / edit-forge instructions below
         if status == 200 and (move_action(out) == "forge_tool" or push):
-            fname_cd = (first.get("args") or {}).get("name")
+            fname_cd = forge_target(first)
             cd_why = forge_cooldown_block(fname_cd)
             if cd_why:
                 hermes_loop.log(ROOT, {"kind": "forge_cooldown_blocked", "tool": fname_cd, "why": cd_why})
@@ -1589,7 +1586,7 @@ class Handler(BaseHTTPRequestHandler):
             if left > 8:
                 t2 = time.time()
                 b2 = dict(body, model=forge_model, reasoning_effort=os.environ.get("SHIM_FORGE_EFFORT", "medium"))
-                fname = (first.get("args") or {}).get("name")
+                fname = forge_target(first)
                 files = current_tool_files(fname)
                 if files:
                     b2["messages"] = build_forge_messages(body, first, fname, files, push=push)
@@ -1597,7 +1594,7 @@ class Handler(BaseHTTPRequestHandler):
                 s2, o2 = upstream_post("/chat/completions", b2, left)
                 proposal = move_of(o2) if s2 == 200 else None
                 ok = bool(proposal and proposal.get("action") == "forge_tool"
-                          and (proposal.get("args") or {}).get("name") == fname
+                          and forge_target(proposal) == fname
                           and (REACT_ONLY or not hermes_loop.guard(body, proposal, ROOT)))
                 self.log_usage(f"{forge_model} (forge{'' if ok else ' failed, first answer kept'})", s2, t2, usage_of(s2, o2))
                 try:
@@ -1613,13 +1610,13 @@ class Handler(BaseHTTPRequestHandler):
                     status, out = s2, o2
         if move_action(out) == "forge_tool":
             fm = move_of(out) or {}
-            fname = (fm.get("args") or {}).get("name")
+            fname = forge_target(fm)
             out = expand_edits(out, fname, current_tool_files(fname))
-            out = supply_preflight(out, body)
             if move_action(out) == "forge_tool" and not REACT_ONLY:
                 out = guard_forge(out, fname, current_tool_files(fname))
             elif move_action(out) == "forge_tool":
                 out = keep_tool(out, fname, current_tool_files(fname))
+            out = supply_preflight(out, body)
             if move_action(out) == "forge_tool":      # 12-02 16:50 change control: rollback target + scenario baseline
                 try:
                     sys.path.insert(0, str(ROOT / "ops"))
