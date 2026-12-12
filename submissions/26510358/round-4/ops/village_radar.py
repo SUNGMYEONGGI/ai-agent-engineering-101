@@ -23,7 +23,7 @@ SHOP_NAME = "Hermes Shop"
 MAX_AD_CHARS = 155
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pack_demand import REJECT, item_phrases, pack_fits, requests_pack, word_matches  # noqa: E402
+from pack_demand import MULTIPLIER, REJECT, item_phrases, pack_fits, requests_pack, word_matches  # noqa: E402
 from time_sale_bridge import _handler_floor  # noqa: E402
 
 # Priority order synced with harness_check.CORE_HOLD (15 profitable high-velocity SKUs).
@@ -97,9 +97,9 @@ SHORT_LABELS = (
     ("둥굴레차", "둥굴레차"), ("키친타올 걸이", "키친타올걸이"),
 )
 
-PACK = re.compile(r"\d+(?:\.\d+)?\s*(?:kg|ml|g|l|t|개입|인세트|팩|병|봉|구|손|롤|개|매)"
-                  r"(?=$|[^a-z]|x\s*\d)(?:\s*내외)?", re.I)
-PACK_COUNT = re.compile(r"(\d+|한|두)\s*(병|팩|봉|손|인세트|T)", re.I)
+PACK = re.compile(r"\d+(?:\.\d+)?\s*(?:kg|ml|g|l|m|t|개입|인세트|팩|병|봉|구|손|롤|개|매)"
+                  r"(?![a-z])(?:\s*내외)?(?:\s*×\s*\d+(?:\s*(?:개입|팩|병|봉|구|롤|개|매))?)?", re.I)
+PACK_COUNT = re.compile(r"(\d+(?:\.\d+)?|한|두)\s*(병|팩|봉|손|인세트|T|m(?![a-z]))", re.I)
 
 ACCESSORY = re.compile(r"꽂이|거치대|걸이|홀더|케이스|정리대|보관함")
 
@@ -111,17 +111,22 @@ def get(path):
 
 def short_label(name):
     """Extract pack details from this SKU. A category alone does not identify a pack."""
+    name = _normalize_pack(name)
     stem = next((label for pat, label in SHORT_LABELS if pat in name), None)
     if not stem:
         clean = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", PACK.sub("", name)).strip()
         stem = "".join(clean.split()[:2])[:12].rstrip("/×x*")
+    return stem + _pack_label(name)
+
+
+def _pack_label(name):
     # Parentheses often describe the contents of a set, e.g. 3인세트(면3팩).
     outer = re.sub(r"\([^)]*\)", " ", name)
     parts = [re.sub(r"\s+", "", text) for text in (PACK.findall(outer) or PACK.findall(name))]
-    if (len(parts) == 2 and parts[0].lower().endswith(("g", "l"))
-            and re.fullmatch(r"(?!1\D)\d+(?:개입|팩|병|봉|개)", parts[1])):
-        return stem + "×".join(parts)
-    return stem + " ".join(parts)
+    if (len(parts) == 2 and parts[0].lower().endswith(("g", "l", "m"))
+            and re.fullmatch(r"(?!1\D)\d+(?:개입|팩|병|봉|개|롤)", parts[1])):
+        return "×".join(parts)
+    return " ".join(parts)
 
 
 def _checkout_total(price):
@@ -226,15 +231,22 @@ def _normalize_pack(text):
     text = re.sub(r"(?<=\d)\s*(?:킬로(?:그램)?|키로|㎏)", "kg", text)
     text = re.sub(r"(?<=\d)\s*그램", "g", text)
     text = re.sub(r"(?<=\d)\s*리터", "L", text)
-    return re.sub(r"(?<=[lg])x(?=\d)", "×", text, flags=re.I)
+    text = re.sub(r"(?<=\d)\s*미터", "m", text)
+    return re.sub(r"(?<=[lgm])\s*[x*×]\s*(?=\d)", "×", text, flags=re.I)
 
 
 def _pack_matches(phrase, name):
     # pack_fits treats bottles and packs as one count dimension. A six-bottle
     # pack labelled "6병(1팩)" must never satisfy a request for one bottle.
     name = _normalize_pack(name)
-    if not pack_fits(phrase, name):
+    pack = _pack_label(name)
+    if not pack_fits(phrase, name + " " + pack):
         return False
+    # A bare multiplier refers to units in the pack, never to an outer "(1팩)".
+    multiples = MULTIPLIER.findall(pack)
+    for m in MULTIPLIER.finditer(phrase):
+        if not REJECT.match(phrase[m.end():]) and m[1] not in multiples:
+            return False
     counts = {(n, unit.lower()) for n, unit in PACK_COUNT.findall(name)}
     for m in PACK_COUNT.finditer(phrase):
         n = {"한": "1", "두": "2"}.get(m[1], m[1])

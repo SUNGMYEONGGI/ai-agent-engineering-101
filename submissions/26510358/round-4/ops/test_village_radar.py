@@ -230,6 +230,34 @@ class VillageRadarTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self.demand(text, water)["matched_count"], 1)
 
+    def test_multiplier_and_roll_length_must_match_the_named_pack(self):
+        cases = [
+            ("몽베스트 생수 2L×6병(1팩)", "생수 2L×1 찾아요", "생수 2L×6 찾아요"),
+            ("몽베스트 생수 2Lx6병(1팩)", "생수 2L X 1 사자", "생수 2L X 6 사자"),
+            ("후디스 그릭요거트 400g 2개", "요거트 400g×1 살래", "요거트 400g×2 살래"),
+            ("크리넥스 35mX24롤", "휴지 30m 24롤 사야지", "휴지 35m 24롤 사야지"),
+            ("크리넥스 35mX24롤", "휴지 30m×24롤 사자", "휴지 35m×24롤 사자"),
+            ("크리넥스 24롤", "휴지 30m 24롤 찾아요", "휴지 24롤 찾아요"),
+        ]
+        for name, wrong, exact in cases:
+            with self.subTest(name=name, request=wrong):
+                items = [dict(self.catalog()[0], name=name)]
+                self.assertEqual(self.demand(exact, items)["matched_count"], 1)
+                out = self.demand(wrong, items)
+                self.assertEqual(out["targets"], [])
+                self.assertNotIn("최수민", out["forum_ad_155"])
+
+    def test_offer_and_callout_show_bare_multiplier_and_length(self):
+        for name, text, label in (
+            ("후디스 그릭요거트 400g×2", "요거트 필요해", "그릭요거트400g×2"),
+            ("후디스 그릭요거트 400g X 2", "요거트 필요해", "그릭요거트400g×2"),
+            ("크리넥스 35mX24롤", "휴지 사야지", "크리넥스35m×24롤"),
+        ):
+            with self.subTest(name=name):
+                out = self.demand(text, [dict(self.catalog()[0], name=name)])
+                self.assertIn("최수민님 " + label + "!", out["forum_ad_155"])
+                self.assertIn(label + " B14,259→14,611원", out["forum_ad_155"])
+
     def test_mislabelled_target_cannot_call_out_a_buyer_for_an_unrelated_sku(self):
         bad = {"short_name": "선우", "item_label": "생수", "sku": "G4896d826"}
         ad = vr.build_forum_ad_155(self.catalog(), [bad], self.now)
