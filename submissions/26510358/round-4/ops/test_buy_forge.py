@@ -1,13 +1,117 @@
-"""A candidate for an active, reproduced B-19 sale block must complete the buyer's choice."""
+"""Exercise model transport and the agent's own repair proposals without calling a service."""
+import io
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import llm_shim
 import scenario_check
 import shelf_probe
+
+
+class BuyTransportTest(unittest.TestCase):
+    buy = {"action": "pay_guard", "args": {"mode": "buy", "sku": "egg", "qty": 2}}
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (self.root / "ops").mkdir()
+        (self.root / "logs").mkdir()
+        self.clock = self.root / "ops/market_clock.json"
+        self.clock.write_text(json.dumps({"at": 1000, "opens_at_ts": 1000, "closes_at_ts": 1180}))
+        self.log = self.root / "logs/react.jsonl"
+        self.enterContext(patch.object(llm_shim, "ROOT", self.root))
+        self.enterContext(patch.object(llm_shim, "REACT_ONLY", True))
+        self.enterContext(patch.object(llm_shim, "over_budget", return_value=False))
+        self.enterContext(patch("urllib.request.urlopen", side_effect=AssertionError("network")))
+
+    def previous(self, ts=1030, sku="rice", **result):
+        return dict(self.buy, ts=ts, args=dict(self.buy["args"], sku=sku),
+                    observation=json.dumps({"ok": True, "result": result}))
+
+    def deliver(self, *history, move=None, now=1035, latency=0, backend="openai", messages=(), status=200):
+        self.log.write_text("\n".join(map(json.dumps, history)))
+        sent = json.dumps({"model": "test", "messages": messages}).encode()
+        answer = json.dumps({"choices": [{"message": {"content": json.dumps(move or self.buy)}}]}).encode()
+        handler = object.__new__(llm_shim.Handler)
+        handler.path = "/v1/chat/completions"
+        handler.headers = {"content-length": str(len(sent))}
+        handler.rfile, handler.wfile = io.BytesIO(sent), io.BytesIO()
+        handler.send_response = handler.send_header = handler.end_headers = handler.log_usage = lambda *args: None
+        handler.keepalive = threading.Event
+        handler._wlock = threading.Lock()
+        waits = []
+        def wait(seconds):
+            self.assertFalse(handler._wlock.locked())
+            self.assertEqual(handler.wfile.getvalue(), b"")
+            waits.append(seconds)
+        def complete(*args):
+            clock.now = now
+            return (status, answer, {}) if backend == "claude" else (status, answer)
+        clock = SimpleNamespace(now=now - latency, sleep=wait)
+        clock.time = clock.monotonic = lambda: clock.now
+        with (patch.dict("os.environ", SHIM_BACKEND=backend),
+              patch.object(llm_shim, "time", clock),
+              patch.object(llm_shim, "claude_complete", side_effect=complete) as claude,
+              patch.object(llm_shim, "upstream_post", side_effect=complete) as upstream):
+            handler.do_POST()
+        self.assertEqual(claude.call_count + upstream.call_count, 1)
+        self.assertEqual(handler.wfile.getvalue(), answer)
+        return waits
+
+    def test_both_backends_delay_the_chosen_buy_once_across_skus(self):
+        for backend in ("openai", "claude"):
+            with self.subTest(backend=backend):
+                refused = self.previous(ok=False, error="below_unit_floor")
+                scan = {"ts": 1034, "action": "status", "args": {}}
+                self.assertEqual(self.deliver(refused, scan, backend=backend), [6])
+                same = self.previous(sku="egg", ok=True, tx_hash="confirmed")
+                self.assertEqual(self.deliver(same, now=1040.75, backend=backend), [0.25])
+                self.assertEqual(self.deliver(same, now=1041, backend=backend), [])
+
+    def test_uncertain_result_never_generates_another_request(self):
+        uncertain = self.previous(ok=False, error="confirm_uncertain")
+        self.assertEqual(self.deliver(uncertain), [6])
+        for move in ({"action": "status"}, {"action": "pay_guard", "args": {"mode": "confirm"}},
+                     {"action": "reply"}, {"action": "market_call", "args": {"mode": "scan"}},
+                     {"action": "pay_guard", "args": ["buy"]}):
+            self.assertEqual(self.deliver(uncertain, move=move), [])
+        self.assertEqual(self.deliver(uncertain, status=429), [])
+
+    def test_late_rice_to_egg_switch_only_waits_when_five_seconds_will_remain(self):
+        # 17:10:35 rice refused, 17:10:41 egg requested, 17:10:51 host close.
+        rice = self.previous(1164, ok=False, error="below_unit_floor")
+        self.assertEqual(self.deliver(rice, now=1170), [5])
+        self.assertEqual(self.deliver(self.previous(1165), now=1171), [])
+        self.assertEqual(self.deliver(self.previous(1178), now=1180), [])
+
+    def test_only_a_fresh_local_opening_and_valid_timestamps_can_delay_transport(self):
+        self.assertEqual(self.deliver(self.previous(1040), self.previous("bad")), [])
+        self.assertEqual(self.deliver(self.previous(1030), self.previous(1040), self.previous("bad")), [6])
+        self.clock.write_text(json.dumps({"at": 990, "opens_at_ts": 1000, "closes_at_ts": 1180, "open_now": False}))
+        self.assertEqual(self.deliver(now=997), [4])
+        self.assertEqual(self.deliver(self.previous(996), now=997), [10])
+        self.assertEqual(self.deliver(self.previous(1000), now=1005), [6])
+        self.assertEqual(self.deliver(now=970), [])
+        for stale in ({}, [], {"at": 1036}, {"at": 854}, {"at": None}, {"closes_at_ts": "1180"},
+                      {"opens_at_ts": 1180}, {"opens_at_ts": 900}, {"opens_at_ts": 1251, "closes_at_ts": 1431}):
+            with self.subTest(clock=stale):
+                if stale:
+                    stale = {"at": 1000, "opens_at_ts": 1000, "closes_at_ts": 1180, **stale}
+                self.clock.write_text(json.dumps(stale))
+                self.assertEqual(self.deliver(self.previous()), [])
+
+    def test_pending_messages_and_model_deadlines_take_priority(self):
+        pending = {"role": "user", "content": 'New messages waiting for you (answer with reply):\n[{"id":"m1"}]'}
+        self.assertEqual(self.deliver(self.previous(), messages=[pending]), [])
+        answered = [pending, {"role": "assistant", "content": '{"action":"reply","args":{"to":"m1"}}'},
+                    {"role": "user", "content": "Observation: sent"}]
+        self.assertEqual(self.deliver(self.previous(), messages=answered), [6])
+        self.assertEqual(self.deliver(self.previous(), backend="claude", latency=55), [])
+        self.assertEqual(self.deliver(self.previous(), latency=175), [])
 
 
 class SelectedBuyForgeTest(unittest.TestCase):

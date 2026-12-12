@@ -101,7 +101,7 @@ def tail_jsonl(path, since, limit_bytes=3_000_000):
             r = json.loads(line)
         except ValueError:
             continue
-        if isinstance(r, dict) and (r.get("ts") or 0) >= since:
+        if isinstance(r, dict) and type(r.get("ts")) in (int, float) and r["ts"] >= since:
             out.append(r)
     return out
 

@@ -57,11 +57,12 @@ USAGE_LOG = ROOT / "logs" / "llm-shim.jsonl"
 
 
 # 12-09 13:40 owner: "rule-based인 것들은 전부 없애고 React-loop에서만 돌도록". With REACT_ONLY the shim only carries
-# the agent's model calls: no move is rewritten, held, redirected or replaced (forum slot/ad cadence, buy/limit clamps,
+# the agent's model calls: no move is rewritten, redirected or replaced (forum slot/ad cadence, buy/limit clamps,
 # refund seq fill, thread int, note heads, restock/loop guards and re-asks, forge push/stub guard/rollback, sleep
 # bending, supply-window dictation, task-list injection, local rule-based decisions). What stays: transport, the
 # token budget, goal_patch (the owner's goal text), and tool-quality help for a forge the agent chose (full source for
 # the forge model, edits expanded into whole files). SHIM_REACT_ONLY=0 restores the old harness.
+# 12-12: pace transport of an already chosen buy, with no change to the model's response or repeat submission.
 REACT_ONLY = os.environ.get("SHIM_REACT_ONLY", "1") == "1"
 
 
@@ -372,6 +373,55 @@ def await_imminent_opening(body, move, root):
     delay = clock.get("opens_at_ts", 0) - now
     if 0 < delay <= 12 and now - 180 <= clock.get("at", 0) <= now and clock.get("closes_at_ts", 0) > now + delay + 5:
         time.sleep(delay + 0.05)
+
+
+def reply_pending_in_run(messages):
+    """The kit keeps both new-message notices and completed replies in its transcript."""
+    pending = set()
+    for m in messages:
+        if m.get("role") != "user":
+            continue
+        text = str(m.get("content", ""))
+        marker = re.search(r"(?im)^(?:new )?messages waiting for you \(answer with reply\):", text)
+        if not marker:
+            continue
+        try:
+            events, _ = json.JSONDecoder().raw_decode(text[marker.end():].lstrip())
+            if not isinstance(events, list):
+                return True
+            pending.update(event["id"] for event in events)
+        except (ValueError, TypeError, KeyError):
+            return True  # a cut-off list might still contain a waiting customer
+    if pending:
+        for action, args, observation in hermes_loop.run_steps(messages):
+            if action == "reply" and observation and observation.splitlines()[0] == "sent":
+                pending.discard(str(args.get("to")))
+    return bool(pending)
+
+
+def pace_buy(body, move, root, deadline):
+    """Delay only delivery of a buy chosen by the sequential kit loop. Never call a tool or refresh the clock."""
+    if (not move or move.get("action") != "pay_guard" or not isinstance(move.get("args"), dict)
+            or move["args"].get("mode") != "buy" or reply_pending_in_run(body.get("messages") or [])):
+        return
+    clock = hermes_loop.load_clock(root)
+    if not isinstance(clock, dict):
+        return
+    at, start, close = (clock.get(k) for k in ("at", "opens_at_ts", "closes_at_ts"))
+    now = time.time()
+    if (not all(type(t) is int and t > 0 for t in (at, start, close))
+            or not 0 <= now - at <= 180 or close - start != 180 or not start - 11 <= now < close):
+        return
+    # The kit logs int(time.time()) after a buy finishes. One extra second covers truncation
+    # and a rounded local opening. Even an uncertain result counts, across all SKUs.
+    recent = hermes_loop.tail_jsonl(root / "logs/react.jsonl", now - 11, limit_bytes=256_000)
+    last = max((s["ts"] for s in recent if type(s["ts"]) is int and s["ts"] <= now
+                and s.get("action") == "pay_guard" and isinstance(s.get("args"), dict)
+                and s["args"].get("mode") == "buy"), default=0)
+    ready = max(start + 1, last + 11)
+    delay = ready - time.time()
+    if 0 < delay <= 12 and ready <= close - 5 and time.monotonic() + delay < deadline:
+        time.sleep(delay)
 
 
 def clock_note(body):
@@ -1391,6 +1441,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(out)
 
     def do_POST(self):
+        started = time.monotonic()
         DESK.auth = DESK.ua = None
         if self.path.startswith("/llm/v1/"):
             DESK.auth, DESK.ua = self.headers.get("authorization"), self.headers.get("user-agent")
@@ -1428,6 +1479,8 @@ class Handler(BaseHTTPRequestHandler):
             status, out, usage = got
             self.log_usage(os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"), status, t, usage)
             if REACT_ONLY:
+                if status == 200:
+                    pace_buy(body, move_of(out), ROOT, started + 59)  # kit socket timeout is 60s without keepalives
                 return self.answer(status, out)
             out = forum_backoff(strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(clamp_limits(out))))))
             if move_action(out) == "forge_tool" and (move_of(out).get("args") or {}).get("name") == "pay_guard":
@@ -1519,6 +1572,8 @@ class Handler(BaseHTTPRequestHandler):
             out = forum_backoff(out)
         if move_action(out) == "sleep" and not REACT_ONLY:
             out = bend_sleep(out)
+        if REACT_ONLY and status == 200:
+            pace_buy(body, first, ROOT, started + 179)  # keepalive runs until the kit's 180s whole-call timeout
         with self._wlock:
             beat.set()
             self.wfile.write(out)                              # status 200 was already sent; an error body makes the kit retry
