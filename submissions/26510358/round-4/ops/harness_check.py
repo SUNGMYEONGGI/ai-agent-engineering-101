@@ -741,6 +741,17 @@ def public_sales(now, ledger, window=86400):
             yield e
 
 
+def c_price(target, higher_prices, floor=1, *, endgame=False):
+    """Do not force an inferior grade above either the listed or the planned A/B price."""
+    if not higher_prices:
+        return target
+    upper = min(higher_prices)
+    discounted = int(upper * 0.92)
+    if target <= discounted or (not endgame and target < upper):
+        return target
+    return max(floor, discounted) if floor < upper else None
+
+
 def _planned_prices(now, ledger, catalog_items):
     """Compute buffered targets without publishing another document during the hero audit."""
     try:
@@ -814,11 +825,6 @@ def _planned_prices(now, ledger, catalog_items):
             ref = statistics.median(m6) if len(m6) >= 3 else statistics.median(d["amount"] for d in sold) if len(sold) >= 3 else None
             cut = 0.92 if hours_left <= 8 else 0.97
             tgt = int(ref * cut) if ref else int(x["price"] * (0.9 if hours_left <= 8 else 1))
-            if x.get("grade") == "C":
-                bp = [y["price"] for y in catalog_items if y.get("sku") == x["sku"] and y.get("grade") == "B"
-                      and isinstance(y.get("price"), int) and y.get("units")]
-                if bp:
-                    tgt = min(tgt, int(min(bp) * 0.92))
             # stock_and_price accepts a target only at its own 12 h same-grade median x0.97 (floor) when it has that median:
             # a slow line rejects anything above it, a fresh line anything below it (rice C / 가자미 B stuck 12-05 23:50).
             accept = math.floor(med * 0.97) if med else None
@@ -910,12 +916,15 @@ def _planned_prices(now, ledger, catalog_items):
     by_key = {(t["sku"], t["grade"]): t for t in out}
     for t in out:
         item = cat_by_key[t["sku"], t["grade"]]
-        if t["grade"] == "C" and t["target"] and not t.get("endgame"):
+        if t["grade"] == "C" and t["target"]:
             better = [p for g in ("A", "B") if (x := cat_by_key.get((t["sku"], g))) and x.get("units")
                       and not x.get("time_sale") and (not x.get("expires_at") or x["expires_at"] > now)
                       for p in (x.get("price"), by_key.get((t["sku"], g), {}).get("target")) if p]
-            if better and t["target"] >= min(better):
-                t["target"] = max(t["floor"], int(min(better) * 0.92)) if t["floor"] < min(better) else None
+            bounded = c_price(t["target"], better, t["floor"], endgame=t.get("endgame"))
+            if bounded != t["target"]:
+                t["target"] = bounded
+                if t.get("endgame"):
+                    t["loss"] = 0
                 t["why"] = "C등급은 전량 원가 하한을 지키며 상위 등급보다 낮게만 교정"
         if t["target"] and t["price"] != t["target"]:
             last = item.get("price_changed_at")

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -98,6 +99,25 @@ class MarketPriceTest(unittest.TestCase):
         rows = {r["grade"]: r for r in harness.price_targets(self.now, ledger, cat)}
         self.assertLess(rows["C"]["target"], rows["B"]["target"])
         self.assertGreaterEqual(rows["C"]["target"], rows["C"]["floor"])
+
+    def test_endgame_tea_c_respects_both_posted_and_planned_b_and_whole_lot_floor(self):
+        close = time.strftime("%Y-%m-%d %H:%M", time.localtime(self.now + 18 * 3600))
+        (self.root / "owner_limits.json").write_text(json.dumps({"round_end_estimate": close}))
+        for posted_b, costs, median_c in ((2987, [1547], 4225), (2500, [1547], 4225),
+                                          (2987, [1547], 2700), (2987, [1547, 3000], 4225)):
+            with self.subTest(posted_b=posted_b, costs=costs, median_c=median_c):
+                ledger = self.sales(self.tea, [2869] * 12) + self.sales(self.tea, [median_c] * 6, "C")
+                cat = [self.listing(self.tea, costs, 4500, grade="C"),
+                       self.listing(self.tea, [1900], posted_b)]
+                rows = {r["grade"]: r for r in harness.price_targets(self.now, ledger, cat)}
+                c = rows["C"]
+                reference = min(posted_b, rows["B"]["target"])
+                if c["floor"] >= reference:
+                    self.assertIsNone(c["target"])
+                    self.assertEqual(harness.price_changes([c]), [])
+                else:
+                    self.assertEqual(c["target"], int(reference * 0.92))
+                    self.assertGreaterEqual(c["target"], c["floor"])
 
     def test_hero_does_not_request_changes_the_applicator_will_defer(self):
         ledger = self.sales(self.rice, self.amounts)
