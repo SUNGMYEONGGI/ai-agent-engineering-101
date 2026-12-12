@@ -2020,6 +2020,11 @@ def memory_wipes(now):
     return n
 
 
+LIMITS_INPUT = ("memory mode=limits 검증한 주력 단가 restock_unit_cost 또는 실제 stop_reason. 기존 한도 인상 금지. "
+                "회당 단가×3, 일일 지출·손실 모두 주인과 현재 에이전트 중 낮은 상한 이내임을 확인한 경우만 1회 갱신. "
+                "확인 불가 시 중지, 추정 입력 금지.")
+
+
 def agent_limits_check(now):
     """The agent must keep agent_limits.json fresh (every REVIEW) and inside the owner's ceilings."""
     try:
@@ -2032,18 +2037,17 @@ def agent_limits_check(now):
         age = now - time.mktime(time.strptime(str(a.get("set_at"))[:16], "%Y-%m-%d %H:%M"))
         if age > 3 * 3600:
             # 12-04: pay_guard refuses every buy (stale_operating_limits) once set_at is 3 h old; action first (110-char cut)
-            out.append(f"운영 한도 먼저 갱신: memory {{mode:limits}} 실행. 안 하면 pay_guard 매입 전부 stale_operating_limits 거절 "
-                       f"(agent_limits.json {int(age // 3600)}시간째 미갱신)")
+            out.append(f"운영 한도 먼저 갱신 · {LIMITS_INPUT} stale_operating_limits, "
+                       f"agent_limits.json {int(age // 3600)}시간째 미갱신")
     except ValueError:
         out.append("agent_limits.json set_at 형식 오류")
     for k in ("max_loss_per_day", "max_pay_per_call", "max_pay_per_day"):
         try:
             if k == "max_pay_per_call" and int(a.get(k, 0)) == 0 and "중지" not in str(a.get("reason", "")):
-                out.append("에이전트 회당 매입 한도가 0: 모든 매입이 막힘 (의도라면 reason에 '매입 중지'라고 적기)")
+                out.append(f"에이전트 회당 매입 한도가 0 · 매입 중지 유지. {LIMITS_INPUT}")
             elif k == "max_pay_per_call" and 0 < int(a.get(k, 0)) < 30000 and "중지" not in str(a.get("reason", "")):
                 # 12-08 00:46: restock_unit_cost 402 -> cap 1,206, every rice/egg B lot refused with call_limit
-                out.append(f"운영 한도 먼저 갱신: memory {{mode:limits, restock_unit_cost:10000}} 실행. 회당 한도 "
-                           f"{int(a[k])}원이라 쌀·계란 B 매입이 call_limit로 막힘")
+                out.append(f"운영 한도 먼저 갱신 · 회당 {int(a[k])}원. {LIMITS_INPUT} call_limit 초과 매입 금지.")
             if int(a.get(k, 0)) > int(own.get(k, 0)):
                 out.append(f"에이전트 {k}가 주인 상한을 넘음")
         except (TypeError, ValueError):
