@@ -621,7 +621,8 @@ def forum_ad_gaps(now, ledger, posts=None, items=None):
     shown = sorted({w for w in AD_WORDS if w in text}) or ["인기 품목 없음"]
     return (f"포럼 광고가 인기 품목을 빠뜨림: 최근 1시간 글 {len(ours)}개가 {'·'.join(shown)}만, 보유 중인 "
             + ", ".join(f"{w} {g} {p}" for w, g, p in missing[:3])
-            + " 없음. card_writer가 ops/village_radar.json['forum_ad_155']를 게시하고, 폴백 시에도 판매 가능한 규격·등급·결제 총액·수량을 155자 이내로 노출하도록 확인")
+            + " 없음. card_writer에서 forum_ad_155의 각 행을 최신 진열·실재고·보류와 대조. "
+            "폴백도 규격·등급·판매가·한 개 결제 총액·수량을 155자 이내로 확인하고 불명확하면 게시 보류")
 
 
 def price_changes(targets):
@@ -2391,15 +2392,13 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                 and ("village_radar" not in cw or "AD='forum_ad_155'" in cw or 'AD="forum_ad_155"' in cw
                      or ("'skills'" not in cw and '"skills"' not in cw))):
             out["problems"].insert(0,
-                "[주인 최우선 12-10: 트래픽 0 복구 + 포럼 160자 황금창 — card_writer 즉시 forge] "
-                "현재 card_writer가 skills(G-12)·가게이름 안내(G-3)를 빠뜨리고 포럼에 문자열 '[forum_ad_155]'만 올려 트래픽이 0임. "
-                "card_writer를 한 번에 완전하게 forge할 것: "
+                "card_writer의 skills(G-12)·가게 이름 안내(G-3)와 포럼 광고 생성 방식을 점검. "
                 "① card.json에 skills 3개 dict 필수 포함([{'id':'ask','name':'말씀만 하세요','description':'품목·예산을 말하면 등급·남은기한·가격·서명 결제서를 한 번에 드림. buy에는 가게 이름(Hermes Shop)만','tags':['재고','결제서']},{'id':'warranty','name':'24시간 보증','description':'받은 물건이 24시간 안에 문제면 환불','tags':['보증']},{'id':'return','name':'다시 오시면 5% 할인','description':'재구매 손님 5% 할인','tags':['할인']}]) "
                 "② description 앞 200자에 '상품을 골라 결제서 한 장을 받으면 buy에 가게 이름(Hermes Shop)만 넣으세요' 포함, A/B 인기품 먼저 + C등급은 떨이·남은시간(Nh) 표시 "
-                "③ 포럼(/api/forum)은 Path('ops/village_radar.json')을 json.loads로 읽어 vr.get('forum_ad_155')가 신선(now-vr.get('ts',0)<=1800)하면 그 문자열을 그대로 게시(문자열 'forum_ad_155' 하드코딩 절대 금지!); 없을 때만 판매 가능한 인기품의 현재 규격·등급·결제 총액·수량 155자 이내 요약 게시 "
+                "③ forum_ad_155는 1800초 이내에도 모든 행을 진열 units·실재고·보류와 대조. 불일치하면 사유와 함께 보류하거나 "
+                "검증된 현행 정보로 재작성. 폴백도 상호·규격·등급·판매가 P·한 개 총액 P+P//100+210·판매 가능 수량 155자 이내. "
                 "④ forum_publish_state.json 305초 쿨다운 확인·갱신. "
-                "test.py에 '# scenario G-12' (len(skills)>=2), G-3 ('가게 이름' in description[:200]), village_radar_path fixture로 forum_ad_155 실제 내용 게시를 assert. "
-                "forge 직후 card_writer {} 1회 즉시 실행해 card.json과 포럼을 갱신할 것.")
+                "test.py에서 G-12·G-3와 village_radar_path fixture의 일치·가격 변경·보류를 각각 대조할 것.")
     except (OSError, ValueError):
         pass
     try:

@@ -204,11 +204,10 @@ class ScenarioEvidenceTest(unittest.TestCase):
             ]
             self.assertEqual(sc.g10_card_leads_with_best_sellers({"catalog": cat_b})["n"], 1)
 
-    def test_g14_sev2_ignores_pre_control_start_posts_and_catches_over_160(self):
+    def test_g14_sev2_ignores_pre_control_start_and_unpublished_drafts_and_catches_over_155(self):
         import change_control as cc
         g14_meta = next(x for x in sc.CHECKS if x[0] == "G-14")
         self.assertEqual(g14_meta[3], 2)
-        self.assertEqual(cc.CRITERIA_VERSIONS.get(("G-14", "contract")), 2)
         self.assertEqual(cc.CRITERIA_VERSIONS.get(("G-10", "contract")), 2)
         with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)), patch.object(cc, "CONTROL_START", self.now - 300):
             root = Path(tmp)
@@ -225,12 +224,18 @@ class ScenarioEvidenceTest(unittest.TestCase):
                 "observation": json.dumps({"ok": True, "result": {"ok": True, "forum": "posted", "text": "x" * 170}}),
             }) + "\n")
             self.assertIsNone(sc.g14_forum_radar_ad({"now": self.now}))
-            # Post-CONTROL_START >160 char post fails
+            # Post-CONTROL_START, the tighter shop limit applies only to actual posts.
+            (root / "logs/react.jsonl").write_text(json.dumps({
+                "ts": self.now - 80, "action": "card_writer",
+                "observation": json.dumps({"result": {"ok": True, "forum": "skipped: refresh", "text": "x" * 170}}),
+            }) + "\n")
+            self.assertIsNone(sc.g14_forum_radar_ad({"now": self.now}))
             (root / "logs/react.jsonl").write_text(json.dumps({
                 "ts": self.now - 60, "action": "card_writer",
-                "observation": json.dumps({"ok": True, "result": {"ok": True, "forum": "posted", "text": "x" * 170}}),
+                "observation": json.dumps({"ok": True, "result": {"ok": True, "forum": "posted", "text": "x" * 156}}),
             }) + "\n")
             self.assertEqual(sc.g14_forum_radar_ad({"now": self.now})["n"], 1)
+        self.assertEqual(cc.CRITERIA_VERSIONS.get(("G-14", "contract")), 3)
 
     def test_e14_detects_sunk_storage_order_cost_and_zero_core_targets(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):

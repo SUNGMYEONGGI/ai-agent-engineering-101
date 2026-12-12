@@ -197,3 +197,86 @@ def run(a, kit):
         self.assertIn("wrong_sku", self.measure("H-12", "a2a_handler", hidden)["metrics"]["failed"])
         wrong = self.handler.replace("claim=unit['grade']", "claim='C'")
         self.assertIn("covered", self.measure("H-12", "a2a_handler", wrong)["metrics"]["failed"])
+
+    def test_card_drift_checks_each_sku_grade_quantity_including_active_holds(self):
+        b = dict(name="햅쌀 5kg", sku="R", grade="B", price=14259, units=["u", "v"], stock=2)
+        c = dict(b, grade="C", units=["z"], stock=1)
+        ctx = {"now": self.now, "catalog": [b, c]}
+        products = [dict(b), dict(c)]
+        holds = {"v": {"until": self.now}}
+        docs = {"card.json": {"products": products}, "holds.json": holds}
+        with patch.object(sc, "_load", side_effect=lambda k, default: docs.get(k, default)):
+            self.assertIsNone(sc.g5_card_prices(ctx))
+            products[1]["stock"] = 2
+            self.assertEqual((sc.g5_card_prices(ctx) or {}).get("n"), 1)
+            holds["v"]["until"] += 1
+            self.assertEqual(sc.g5_card_prices(ctx)["n"], 2)
+
+    # Two independent outputs, so a correct forum post cannot excuse padded
+    # card.products, and a correct card cannot hide a stale forum payload.
+    writer = """
+from pathlib import Path
+import json
+def run(a, kit):
+    assert kit.testing and not hasattr(kit, 'pay')
+    path = Path(a['card_path'])
+    case = path.parent.name
+    rows = json.loads(Path(a['catalog_path']).read_text())['items']
+    if case in {'hold', 'held', 'sold', 'book_sold', 'expired', 'changed_grade', 'floor'}:
+        rows[0]['stock'] = 3
+    if case == 'unavailable':
+        rows = []
+    # card
+    path.write_text(json.dumps(dict(products=rows)))
+    text = json.loads(Path(a['village_radar_path']).read_text()).get('forum_ad_155', '')
+    if case not in {'matching', 'new_heading'}:
+        return dict(ok=True, forum='skipped: refresh required')
+    payload = dict(text=text, body=text)
+    return dict(ok=True, forum='posted', text=text, forum_payload=payload)
+"""
+
+    def test_card_replay_counts_only_confirmed_listed_units_per_grade(self):
+        def run(edit):
+            return self.measure("G-16", "card_writer", self.writer.replace("# card", edit))
+
+        good = run("")
+        self.assertEqual(good["status"], "pass", good)
+        bad = run("if rows: rows[0]['stock'] = len(a['inventory_fixture']['units']) - 1")
+        for case in ("unlisted", "hold", "held", "sold", "book_sold", "expired", "changed_grade", "floor"):
+            self.assertIn(case, bad["metrics"]["failed"])
+        for edit in ("rows[-1]['stock'] += 1", "rows[-1]['stock'] = True", "rows[-1]['grade'] = 'C'", "rows[-1]['price'] += 1",
+                     "rows.append(rows[-1])", "rows.pop()"):
+            with self.subTest(edit=edit):
+                result = run("if rows: " + edit)
+                self.assertIn("matching", result["metrics"]["failed"])
+        self.assertIn("two_grades", run("if len(rows) == 3: rows.pop()")["metrics"]["failed"])
+        hint = self.context("card_writer", bad)
+        for fact in ("G-16", "products", "units", "holds", "grade"):
+            self.assertIn(fact, hint)
+
+    def test_ad_replay_checks_published_payload_and_permits_explained_refresh(self):
+        def run(src):
+            return self.measure("G-17", "card_writer", src)
+
+        good = run(self.writer)
+        self.assertEqual(good["status"], "pass", good)
+        bad = run(self.writer.replace("if case not in {'matching', 'new_heading'}:", "if not text:"))
+        for case in ("price", "lower_price", "combined", "qty", "grade", "fee", "pack", "second_row",
+                     "hold", "sold", "book_sold", "expired", "unavailable"):
+            self.assertIn(case, bad["metrics"]["failed"])
+        self.assertNotIn("matching", bad["metrics"]["failed"])
+        self.assertNotIn("new_heading", bad["metrics"]["failed"])
+        for fact in ("G-17", "305", "155", "14259", "14611", "재고"):
+            self.assertIn(fact, self.context("card_writer", bad))
+        unknown = run(self.writer.replace("skipped: refresh required", "skipped"))
+        self.assertIn("price", unknown["metrics"]["failed"])
+        self.assertIn("matching", run(self.writer.replace("if case not in", "if case in"))["metrics"]["failed"])
+        updated = self.writer.replace("if case not in", "if case == 'price':\n"
+                                      "        text = '[Hermes Shop] 한 개 기준 쌀 5kg B등급 판매가 14259원 / 총액 14611원 재고 4'\n"
+                                      "    elif case not in")
+        self.assertEqual(run(updated)["status"], "pass")
+        for change in ("text + 'x'*156", "text.replace('14,611','14,612')", "text.replace('재고4개','재고40개')",
+                       "text.replace('계란20구','계란10구')", "text.replace('Hermes Shop','다른 상점')"):
+            with self.subTest(change=change):
+                result = run(self.writer.replace("body=text", "body=" + change))
+                self.assertIn("matching", result["metrics"]["failed"])

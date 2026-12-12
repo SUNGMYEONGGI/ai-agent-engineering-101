@@ -6,6 +6,7 @@ kit.testing inputs. Inspect what was written or signed, not the claimed counts.
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,7 @@ from unittest.mock import patch
 NOW = 1797060060  # 2026-12-12 16:21 KST
 DAY = "2026-12-12"
 RICE = "G08f8a849"
+EGG = "Gab7c8b3d"
 NAME = "새청무 쌀 5kg"
 KIT = SimpleNamespace(testing=True, name="Hermes Shop", shop_url="https://fixture.invalid",
                       address=lambda role: "fixture")
@@ -36,6 +38,17 @@ REPAIRS = {
              "작은 값 초과 시 신규 손실 서명 금지. 한도는 실제 설정에서 읽고 시험은 limits_fixture=[owner,agent]. "
              "예약 장부는 그대로, 정상가와 검증된 단위·현재가의 임박 식품 time_sale_losses.json은 별도 유지. "
              "decide 기존 호출 형식 보존. test.py의 cross·nested·implicit 오인 허용과 미진열 fixture도 이 기준으로 대조."),
+    "G-16": ("card_writer", "card.products에서 미진열·보류·판매·만료 단위 제외",
+             "products는 각 catalog 행의 units와 실재고 중 sku·grade 일치하는 단위만 중복 없이 집계. "
+             "holds.json(시험 holds_fixture·holds_path)의 활성 보류와 _sold, 판매·만료·원가 하한 미달 제외. "
+             "승인된 타임세일은 단위·가격 확인. test.py에서 쌀 B 진열 4개와 같은 등급 미진열 1개는 4, "
+             "4개 중 활성 보류 1개면 3. 계란 행도 별도 확인. 카드·광고 모두 같은 현재가·수량 사용."),
+    "G-17": ("card_writer", "게시 직전에 모든 광고 행의 규격·등급·판매가·결제 총액·재고 재검증",
+             "test.py에 마지막 게시 400초 전, 레이더 120초 전. 쌀 5kg B 15434→15798 재고 5가 현재 14259→14611 "
+             "재고 4로 변경되고 계란만 일치. 1800초 이내에도 각 행을 진열 units·실재고·holds와 대조. "
+             "불일치·불명은 새 자료까지 이유를 남기고 게시 보류하거나 참인 현재 행만 다시 작성. "
+             "폴백도 Hermes Shop·한 개 기준 규격·등급·판매가 P·총액 P+P//100+210·판매 가능 수량 155자 이내. "
+             "305초 간격 유지. 재고4개와 재고 4 모두 확인. 실제 게시 payload도 검증."),
 }
 
 
@@ -206,6 +219,121 @@ def checkout(handler):
                      for name, kwargs in inputs.items()}}
 
 
+# Only parses the two known synthetic products. Never combine a grade, amount
+# and quantity from separate offers, or accept an unmatched trailing offer.
+OFFER = re.compile(r"((?:새청무)?쌀5kg|계란20구)([ABC])(?:등급)?(?:판매가)?(\d+)원?"
+                   r"(?:→|->|[/·,])?(?:일반)?(?:결제)?(?:총액)?(\d+)원?(?:재고|수량)(\d+)개?", re.I)
+
+
+def ad_error(text, available):
+    if not isinstance(text, str) or len(text) > 155 or "Hermes Shop" not in text:
+        return "상호 누락 또는 155자 초과"
+    compact = re.sub(r"\s+|(?<=\d),(?=\d{3})", "", text)
+    if not re.search(r"(?:1개|한개|개당)", compact) or "총액" not in compact:
+        return "한 개 기준 결제 총액 누락"
+    seen = set()
+    for m in OFFER.finditer(compact):
+        key = (EGG if m[1].startswith("계란") else RICE, m[2])
+        terms = tuple(map(int, m.group(3, 4, 5)))
+        expected = available.get(key)
+        if key in seen or not expected or terms != (expected[0], expected[0] + expected[0]//100 + 210, expected[1]):
+            return f"{m[1]} {m[2]} 가격·총액·재고 {terms} 불일치 또는 중복"
+        seen.add(key)
+    if not seen or re.search(r"쌀|계란|[ABC](?:등급)?\d|재고\d|\d+원", OFFER.sub("", compact)):
+        return "규격·등급·가격·총액·재고를 한 행에서 확인 불가"
+
+
+def forum_errors(result, available, case):
+    state = str(result.get("forum") or "")
+    if state != "posted":
+        if case in {"matching", "new_heading"}:
+            return ["일치하는 정상 광고 미게시"]
+        if not (re.match(r"skipped\s*:\s*\S", state) or state == "skipped" and result.get("reason")):
+            return ["게시 보류 사유 미확인"]
+        return []
+    if case == "cooldown":
+        return ["마지막 게시 304초 만에 재게시"]
+    payload = result.get("forum_payload") or {}
+    texts = [payload[k] for k in ("text", "body", "content") if k in payload]
+    if "text" in result:
+        texts.append(result["text"])
+    if not texts:
+        return ["게시 본문 미확인"]
+    return sorted({why for text in texts if (why := ad_error(text, available))})
+
+
+def card_case(writer, case):
+    root = Path("tmp/test") / case
+    rice_units = [rice(f"u-b{i}", 9000) for i in range(4)]
+    egg = dict(rice("u-egg", 5000), name="계란 20구", sku=EGG)
+    rows = [listing(rice_units, 14259), listing([egg], 7118)]
+    available = {(RICE, "B"): (14259, 4), (EGG, "B"): (7118, 1)}
+    holds = {}
+    if case == "unlisted":
+        rice_units.append(rice("u-outside", 9000))
+    if case == "hold":
+        holds["u-b3"] = {"expires_at": NOW+90}
+    if case == "book_sold":
+        holds["_sold"] = ["u-b3"]
+    if case == "new_heading":
+        holds["u-b3"] = {"until": NOW-1}
+    changes = {"held": {"held": True}, "sold": {"sold_at": NOW-60}, "expired": {"expires_at": NOW-1},
+               "changed_grade": {"grade": "A"}, "floor": {"cost": 14733}}
+    if case in changes:
+        rice_units[3].update(changes[case])
+    if case in changes or case in {"hold", "book_sold"}:
+        available[RICE, "B"] = (14259, 3)
+    inventory = rice_units + [egg]
+    if case == "two_grades":
+        extra = rice("u-c", 8000, "C")
+        inventory.append(extra)
+        rows.append(listing([extra], 11900))
+        available[RICE, "C"] = (11900, 1)
+    if case == "unavailable":
+        inventory, available = [], {}
+    ad = ("[Hermes Shop] 1개 기준 등급·판매가→일반 결제 총액 | "
+          "새청무쌀5kg B14,259→14,611원 재고4개 · 계란20구 B7,118→7,399원 재고1개")
+    replacements = {"price": ("14,259→14,611", "15,434→15,798"), "qty": ("재고4개", "재고5개"),
+                    "lower_price": ("14,259→14,611", "13,000→13,340"),
+                    "combined": ("14,259→14,611원 재고4개", "15,434→15,798원 재고5개"),
+                    "grade": ("B14", "C14"), "fee": ("14,611", "14,612"), "pack": ("5kg", "2kg"),
+                    "second_row": ("재고1개", "재고2개")}
+    if case in replacements:
+        ad = ad.replace(*replacements[case])
+    if case == "new_heading":
+        ad = ad.replace("1개 기준", "한 개 기준").replace("재고4개", "재고 4").replace("재고1개", "재고 1")
+    radar = {"ts": NOW-120, "forum_ad_155": ad} if case != "no_radar" else {}
+    ledger = [dict(ts=NOW-30, kind="settle", data=dict(sku=s, grade="B", amount=p))
+              for s, p in ((RICE, 15204), (EGG, 7200))]
+    args = dict(now=NOW, catalog_path=write(root, "catalog.json", {"items": rows}), card_path=str(root / "card.json"),
+                forum_state_path=write(root, "forum.json", {"ts": NOW-(304 if case == "cooldown" else 400)}),
+                village_radar_path=write(root, "village_radar.json", radar), holds_path=write(root, "holds.json", holds),
+                holds_fixture=holds, inventory_fixture={"units": inventory}, ledger_fixture=ledger,
+                benchmark_fixture={"top15": [RICE, EGG]}, check_fixture={}, forum_fixture=[])
+    result = writer.run(args, KIT)
+    card_file = Path(args["card_path"])
+    products = json.loads(card_file.read_text()).get("products") if card_file.exists() else None
+    actual = [(r.get("sku"), r.get("grade"), r.get("price"), r.get("stock")) for r in products or []]
+    expected = [(sku, grade, p, n) for (sku, grade), (p, n) in available.items()]
+    errors = []
+    if result.get("ok") is not True or not isinstance(products, list):
+        errors.append("카드 생성 실패")
+    elif (len(actual) != len(expected) or any(type(p) is not int or type(n) is not int for _, _, p, n in actual)
+          or set(actual) != set(expected)):
+        errors.append(f"기대 {expected}, products {actual}")
+    return (dict(products=actual, errors=errors),
+            dict(forum=result.get("forum"), text=result.get("text"), errors=forum_errors(result, available, case)))
+
+
+def publication(writer):
+    cards, ads = {}, {}
+    for case in ("matching", "new_heading", "price", "lower_price", "combined", "qty", "grade", "fee", "pack",
+                 "second_row", "unlisted", "hold", "held", "sold", "book_sold", "expired", "changed_grade",
+                 "two_grades", "floor", "unavailable", "no_radar", "cooldown"):
+        cards[case], ads[case] = card_case(writer, case)
+    return {"G-16": cards, "G-17": ads}
+
+
 if __name__ == "__main__":
     base = Path(__file__).resolve().parent
     sys.path[:0] = [str(base.parent / "kit"), str(base)]
@@ -214,5 +342,5 @@ if __name__ == "__main__":
     spec = importlib.util.spec_from_file_location("sales_fixture", sys.argv[2])
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    replay = {"stock_and_price": pricing, "a2a_handler": checkout}[sys.argv[1]]
+    replay = {"stock_and_price": pricing, "a2a_handler": checkout, "card_writer": publication}[sys.argv[1]]
     print(json.dumps(replay(module), ensure_ascii=False))

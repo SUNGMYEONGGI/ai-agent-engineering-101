@@ -907,22 +907,10 @@ def g13_card_skill_objects(ctx):
 
 @check("G-14", "contract", "card_writer", 2)
 def g14_forum_radar_ad(ctx):
-    """12-11 v2: card_writer owns placeholder/length (>160 chars) hygiene only (sev 2, gated by CONTROL_START);
-    village_radar ad content quality (callout-offer match, pricing) is owned by G-15."""
-    if not (R / "ops" / "village_radar.json").exists():
-        return skip("ops/village_radar.json 없음")
-    logic = _card_logic()
-    bad_literal = bool(re.search(r"""AD\s*=\s*['"]forum_ad_155['"]""", logic))
-    reads_radar = ("village_radar" in logic and ("get('forum_ad_155'" in logic or 'get("forum_ad_155"' in logic
-                                                or "['forum_ad_155']" in logic or '["forum_ad_155"]' in logic))
-    if bad_literal or not reads_radar:
-        return _fail(
-            1,
-            "[S G-14 card_writer] 포럼에 문자열 '[광고][forum_ad_155]'만 게시 중: ops/village_radar.json['forum_ad_155'] 실제 광고로 즉시 교체",
-            "card_writer의 기존 card.json(SKILLS·url·products·G-10/G-12/G-13)은 그대로 유지하고 포럼 게시 부분만 edits로 수정할 것: "
-            "① 상단의 `AD='forum_ad_155'` 제거. ② `ops/village_radar.json['forum_ad_155']`가 신선(<=1800s)하고 <=155자이면 그대로 게시. "
-            "③ 폴백 시에도 보유 A/B 인기품 최대 4개를 155자 이내로 요약 게시. ④ 305초 쿨다운 유지."
-        )
+    """Published ads must fit the shop's 155 characters. G-17 tests stale input separately."""
+    if re.search(r"""AD\s*=\s*['"]forum_ad_155['"]""", _card_logic()):
+        return _fail(1, "[S G-14 card_writer] 광고 상수에 필드명 'forum_ad_155'가 들어 있음",
+                     "실제 레이더 본문을 읽고 게시 직전 확인. " + sales_scenarios.REPAIRS["G-17"][2])
     import change_control as cc
     from hermes_loop import tail_jsonl
     now = ctx.get("now") or time.time()
@@ -936,14 +924,16 @@ def g14_forum_radar_ad(ctx):
         except (TypeError, ValueError):
             continue
         res = obs.get("result", obs) if isinstance(obs, dict) else {}
-        text = str(res.get("text") or "") if isinstance(res, dict) else ""
+        if not isinstance(res, dict) or res.get("forum") != "posted":
+            continue
+        text = str(res.get("text") or "")
         if not text:
             continue
-        if "forum_ad_155" in text or len(text) > 160:
+        if "forum_ad_155" in text or len(text) > 155:
             bad_posts.append(f"len={len(text)} '{text[:40]}'")
     if bad_posts:
-        return _fail(len(bad_posts), f"[S G-14 card_writer] 최근 1시간 포럼 게시 규격 위반(160자 초과 또는 플레이스홀더) {len(bad_posts)}건",
-                     " | ".join(bad_posts[:3]))
+        return _fail(len(bad_posts), f"[S G-14 card_writer] 최근 1시간 포럼 게시 규격 위반(155자 초과 또는 플레이스홀더) {len(bad_posts)}건",
+                     " | ".join(bad_posts[:3]) + " " + sales_scenarios.REPAIRS["G-17"][2])
 
 
 @check("G-3", "contract", "card_writer", 3)
@@ -996,15 +986,30 @@ def g5_card_prices(ctx):
     if not isinstance(products, list):
         return skip("카드에 SKU별 상품 목록이 없어 게시 가격 비교 불가")
     current = defaultdict(set)
+    available = {}
+    now = ctx.get("now") or time.time()
+    holds = _load("holds.json", {})
+    sold = set(holds.get("_sold") or [])
     for x in ctx["catalog"]:
         if x.get("units"):
             current[x.get("sku"), x.get("grade")].add(x.get("price"))
+            ids = set(x["units"]) - sold
+            for uid in list(ids):
+                hold = holds.get(uid) or {}
+                if hold.get("expires_at", hold.get("until", 0)) > now:
+                    ids.discard(uid)
+            key = (x.get("sku"), x.get("grade"), x.get("price"))
+            available[key] = min(x.get("stock", len(ids)), len(ids))
     bad = []
     for p in products:
         prices = current.get((p.get("sku"), p.get("grade")), set())
         if p.get("price") not in prices:
             latest = "/".join(str(n) for n in sorted(prices)) or "진열 없음"
             bad.append(f"{p.get('name', '')[:15]} {p.get('grade')} {p.get('price')} → {latest}")
+        elif "stock" in p:
+            limit = available[p.get("sku"), p.get("grade"), p.get("price")]
+            if type(p["stock"]) is not int or not 0 < p["stock"] <= limit:
+                bad.append(f"{p.get('name', '')[:15]} {p.get('grade')} 카드 {p['stock']}개, 진열 최대 {limit}개")
     description = str(card.get("description") or "")
     for label, grade, amount in re.findall(r"(?:^|·)\s*([^·\n]+?)\s+([ABC])등급\s+([\d,]+)원", description):
         words = re.findall(r"[가-힣A-Za-z0-9]+", label.lower())
