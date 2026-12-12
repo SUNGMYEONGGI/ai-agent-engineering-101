@@ -8,6 +8,7 @@ regulars, and pre-builds a <=155-character forum super-ad that fits 100% inside
 customer.py's 160-character forum_text() window without truncation.
 """
 import json
+import math
 import re
 import sys
 import time
@@ -23,6 +24,7 @@ MAX_AD_CHARS = 155
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pack_demand import word_matches  # noqa: E402
+from time_sale_bridge import _handler_floor  # noqa: E402
 
 # Priority order synced with harness_check.CORE_HOLD (15 profitable high-velocity SKUs).
 PRIORITY_SKUS = (
@@ -64,27 +66,16 @@ INTENT_RULES = (
 )
 
 SHORT_LABELS = (
-    ("새청무 쌀 5kg", "새청무쌀5kg"),
-    ("백미 쌀 2kg", "쌀2kg"),
-    ("계란", "계란20구"),
-    ("총각김치", "총각김치2kg"),
-    ("가자미", "가자미"),
-    ("고등어", "고등어"),
-    ("삼겹살", "삼겹살500g"),
-    ("크리넥스", "크리넥스24롤"),
-    ("그릭요거트", "그릭요거트"),
-    ("취나물", "취나물"),
-    ("쌈채소", "쌈채소"),
-    ("청국장", "다담된장양념"),
-    ("옛날과자", "옛날과자"),
-    ("칼국수", "칼국수"),
-    ("코나 커피", "코나커피"),
-    ("지리멸치", "지리멸치"),
-    ("고구마스틱", "고구마스틱"),
-    ("생수", "생수6병"),
-    ("둥굴레차", "둥굴레차"),
-    ("키친타올 걸이", "키친타올걸이"),
+    ("새청무", "새청무쌀"), ("백미", "백미쌀"), ("계란", "계란"),
+    ("총각김치", "총각김치"), ("가자미", "가자미"), ("고등어", "고등어"),
+    ("삼겹살", "삼겹살"), ("크리넥스", "크리넥스"), ("그릭요거트", "그릭요거트"),
+    ("취나물", "취나물"), ("쌈채소", "쌈채소"), ("다담 된장", "다담된장양념"),
+    ("옛날과자", "옛날과자"), ("칼국수", "칼국수"), ("코나 커피", "코나커피"),
+    ("지리멸치", "지리멸치"), ("고구마스틱", "고구마스틱"), ("생수", "생수"),
+    ("둥굴레차", "둥굴레차"), ("키친타올 걸이", "키친타올걸이"),
 )
+
+PACK = re.compile(r"\d+(?:\.\d+)?\s*(?:kg|ml|g|l|t|개입|인세트|팩|병|봉|구|손|롤|개|매)(?![a-wy-z])", re.I)
 
 ACCESSORY = re.compile(r"꽂이|거치대|걸이|홀더|케이스|정리대|보관함")
 
@@ -95,12 +86,99 @@ def get(path):
 
 
 def short_label(name):
-    s = str(name or "")
-    for pat, label in SHORT_LABELS:
-        if pat in s:
-            return label
-    clean = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", s).strip()
-    return "".join(clean.split()[:2])[:10]
+    """Extract pack details from this SKU. A category alone does not identify a pack."""
+    stem = next((label for pat, label in SHORT_LABELS if pat in name), None)
+    if not stem:
+        clean = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", PACK.sub("", name)).strip()
+        stem = "".join(clean.split()[:2])[:12].rstrip("/×x*")
+    parts = [re.sub(r"\s+", "", m[0]) for m in PACK.finditer(name)]
+    if not parts:
+        return stem
+    separator = " " if parts[0].lower().endswith("t") else "×"
+    return stem + separator.join(parts)
+
+
+def _checkout_total(price):
+    return price + price // 100 + 210
+
+
+def _valid_expiry(expiry, now, grade):
+    return (type(expiry) in (int, float) and math.isfinite(expiry)
+            and expiry > now + 3 * 3600 and (grade != "C" or expiry >= now + 6 * 3600))
+
+
+def _catalog_rows(items):
+    """A catalog unit ID must identify just one SKU and grade."""
+    rows = []
+    for item in items or []:
+        if (not isinstance(item, dict) or not isinstance(item.get("sku"), str) or not item["sku"]
+                or not isinstance(item.get("name"), str) or not item["name"].strip()
+                or item.get("grade") not in ("A", "B", "C")
+                or type(item.get("price")) is not int or item["price"] <= 0
+                or not isinstance(item.get("units"), list)):
+            continue
+        units = list(dict.fromkeys(u for u in item["units"] if isinstance(u, str) and u))
+        stock = item.get("stock", len(units))
+        if type(stock) is int and stock > 0:
+            rows.append(dict(item, units=units, stock=stock))
+    occurrences = Counter(u for item in rows for u in item["units"])
+    keys = Counter((item["sku"], item["grade"]) for item in rows)
+    for item in rows:
+        if keys[item["sku"], item["grade"]] != 1:
+            continue
+        item["units"] = [u for u in item["units"] if occurrences[u] == 1]
+        if item["units"]:
+            yield item
+
+
+def _verified_items(items, shelf, holds, now):
+    """Intersect catalog grade membership with the shelf and the checkout hold book.
+
+    The shelf cache has unit cost and expiry but usually omits grade. Do not rely
+    on a time-sale exception or a possible discount to make an offer sellable.
+    """
+    if not isinstance(shelf, dict) or not isinstance(holds, dict):
+        return []
+    sold = holds.get("_sold", [])
+    if not isinstance(sold, list) or not all(isinstance(u, str) for u in sold):
+        return []
+    sold = set(sold)
+    verified = []
+    for item in _catalog_rows(items):
+        floor = item.get("floor_price", item.get("floor", 0))
+        if type(floor) is not int or item["price"] < floor:
+            continue
+        available = []
+        for uid in item["units"]:
+            u = shelf.get(uid)
+            if (uid in sold or not isinstance(u, dict) or u.get("unit") != uid
+                    or u.get("sku") != item["sku"] or u.get("grade", item["grade"]) != item["grade"]
+                    or u.get("sold") or u.get("sold_at") or u.get("held")
+                    or str(u.get("status", "")).lower() in ("held", "sold", "settled", "expired")):
+                continue
+            if uid in holds:
+                hold = holds[uid]
+                if not isinstance(hold, dict):
+                    continue
+                until = hold.get("expires_at", hold.get("until"))
+                if type(until) not in (int, float) or not math.isfinite(until) or until > now:
+                    continue
+            if not _valid_expiry(u.get("expires_at"), now, item["grade"]):
+                continue
+            cost = u.get("cost")
+            if type(cost) is not int or cost <= 0 or item["price"] < _handler_floor(cost):
+                continue
+            available.append(uid)
+        if available:
+            verified.append(dict(item, units=available, expires_at=min(shelf[u]["expires_at"] for u in available)))
+    return verified
+
+
+def _stocked(items, now):
+    """Public pure functions accept already verified catalog rows."""
+    for item in _catalog_rows(items):
+        if _valid_expiry(item.get("expires_at"), now, item["grade"]):
+            yield dict(item, available=min(item["stock"], len(item["units"])))
 
 
 def _sku_rank(sku):
@@ -110,154 +188,72 @@ def _sku_rank(sku):
         return len(PRIORITY_SKUS)
 
 
-def _match_catalog(words, items, now):
-    hits = []
-    for it in items:
-        if not isinstance(it, dict) or not it.get("units") or type(it.get("price")) is not int:
-            continue
-        name = str(it.get("name") or "")
-        exp = it.get("expires_at")
-        if isinstance(exp, (int, float)) and exp <= now + 3 * 3600:
-            continue  # never pitch items expiring within 3h
-        if any(word_matches(w, name) and (not ACCESSORY.search(name) or ACCESSORY.search(w)) for w in words):
-            hits.append(it)
-    if not hits:
-        return None
-    hits.sort(key=lambda x: (
-        _sku_rank(x.get("sku")),
-        "BAC".index(x["grade"]) if x.get("grade") in ("A", "B", "C") else 3,
-        x["price"],
-    ))
-    return hits[0]
+def _offer_order(item):
+    core = item["sku"] in PRIORITY_SKUS
+    return (not core, item["grade"] == "C", _sku_rank(item["sku"]),
+            "BAC".index(item["grade"]), item["price"])
 
 
-def _offer_matches_label(item, offer_text, label):
-    """Check whether a rendered offer corresponds to a called-out item label."""
-    if label in offer_text:
-        return True
-    name = str(item.get("name") or "")
-    for rule_label, _rx, words in INTENT_RULES:
-        if rule_label == label:
-            return any(word_matches(w, name) or w in offer_text for w in words)
-    return False
+def _match_catalog(words, items):
+    return min((item for item in items if not ACCESSORY.search(item["name"])
+                and any(word_matches(w, item["name"]) for w in words)), key=_offer_order, default=None)
 
 
-def _is_c_eligible(item, now):
-    if item.get("grade") != "C":
-        return True
-    exp = item.get("expires_at")
-    return not isinstance(exp, (int, float)) or exp >= now + 6 * 3600
+def _offer_text(item):
+    price = item["price"]
+    return (f"{short_label(item['name'])} {item['grade']}{price:,}→{_checkout_total(price):,}원 "
+            f"재고{item['available']}개")
 
 
 def build_forum_ad_155(items, targets, now, *, market_day=False, payday=False, max_chars=MAX_AD_CHARS):
-    """Build a dense, zero-truncation <=155-char forum post with callout-offer consistency."""
-    tag = "장날" if market_day else ("월급날" if payday else "")
-    prefix = f"[Hermes{' ' + tag if tag else ''}]"
-    suffix = " | 단골5%·24h보증·5분보류"
-    priority_set = set(PRIORITY_SKUS)
-
-    # 1. Rank live stocked items: CORE A/B -> CORE C (>=6h) -> non-core A/B -> other C (>=6h)
-    live = []
-    for it in items:
-        if not isinstance(it, dict) or not it.get("units") or type(it.get("price")) is not int:
+    """Fit complete offers and callouts together. Never truncate a price or a name."""
+    max_chars = min(max_chars, MAX_AD_CHARS)
+    tag = " 장날" if market_day else (" 월급날" if payday else "")
+    prefix = f"[{SHOP_NAME}]{tag}"
+    live = sorted(_stocked(items, now), key=_offer_order)
+    groups = {}
+    names = set()
+    for target in targets or []:
+        name = str(target.get("short_name") or "").split("-")[0]
+        if name in names or not re.fullmatch(r"[가-힣A-Za-z0-9]{1,12}", name):
             continue
-        exp = it.get("expires_at")
-        if isinstance(exp, (int, float)) and exp <= now + 3 * 3600:
+        sku = target.get("sku")
+        item = next((row for row in live if row["sku"] == sku
+                     and row["grade"] == target.get("grade", row["grade"])), None)
+        if not item or (sku in groups and groups[sku][0] != item):
             continue
-        live.append(it)
-
-    def tier(x):
-        is_core = x.get("sku") in priority_set
-        is_ab = x.get("grade") in ("A", "B")
-        if is_core and is_ab:
-            return 0
-        if is_core and _is_c_eligible(x, now):
-            return 1
-        if is_ab:
-            return 2
-        return 3 if _is_c_eligible(x, now) else 4
-
-    live.sort(key=lambda x: (
-        tier(x),
-        _sku_rank(x.get("sku")),
-        "BAC".index(x["grade"]) if x.get("grade") in ("A", "B", "C") else 3,
-        x["price"],
-    ))
-    offer_entries, seen_skus = [], set()
-    for it in live:
-        sku = it.get("sku")
-        if not sku or sku in seen_skus:
+        if sku not in groups and len(groups) >= 2:
             continue
-        seen_skus.add(sku)
-        exp = it.get("expires_at")
-        hrs = f"({max(1, int((float(exp) - now) / 3600))}h)" if isinstance(exp, (int, float)) and exp > now else ""
-        offer_entries.append((it, f"{short_label(it.get('name'))} {it.get('grade')}{it['price']}{hrs}"))
-
-    # 2. Collect candidate buyer callout groups whose item is eligible (A/B or C >=6h) and exists in offer_entries
-    by_lbl = []
-    if targets:
-        seen_names = set()
-        for t in targets:
-            sn = t["short_name"]
-            if sn in seen_names or len(seen_names) >= 3:
-                continue
-            lbl = t["item_label"]
-            matched = next(
-                (e for e in offer_entries if _is_c_eligible(e[0], now) and _offer_matches_label(e[0], e[1], lbl)),
-                None,
-            )
-            if matched is None:
-                continue
-            seen_names.add(sn)
-            grp = next((g for g in by_lbl if g[0] == lbl), None)
-            if grp:
-                grp[1].append(sn)
-            else:
-                by_lbl.append([lbl, [sn]])
-
-    def pack(callout_groups):
-        callout = ""
-        if callout_groups:
-            parts = [f"{'·'.join(ns)}님 {lbl}" for lbl, ns in callout_groups[:2]]
-            if parts:
-                callout = " " + ",".join(parts) + "!"
-        head = prefix + callout
-        # Ensure offers for called-out labels are promoted ahead of lower-priority offers
-        ordered = list(offer_entries)
-        promoted = []
-        for lbl, _ in callout_groups[:2]:
-            for entry in ordered:
-                if entry not in promoted and _is_c_eligible(entry[0], now) and _offer_matches_label(entry[0], entry[1], lbl):
-                    promoted.append(entry)
-                    break
-        pool = promoted + [e for e in ordered if e not in promoted]
-        chosen = []
-        for entry in pool:
-            txt = entry[1]
-            body = " " + "·".join([c[1] for c in chosen] + [txt])
-            if len(head + body + suffix) <= max_chars:
-                chosen.append(entry)
-        return head, chosen
-
-    # 3. Iteratively keep only callout groups whose item actually fit into chosen offers
-    active_groups = by_lbl[:2]
-    while True:
-        head, chosen = pack(active_groups)
-        if not chosen:
-            if active_groups:
-                active_groups = active_groups[:-1]
-                continue
-            return (prefix + suffix)[:max_chars]
-        kept = [g for g in active_groups if any(_offer_matches_label(e[0], e[1], g[0]) for e in chosen)]
-        if len(kept) == len(active_groups):
+        groups.setdefault(sku, (item, []))[1].append(name)
+        names.add(name)
+        if len(names) >= 3:
             break
-        active_groups = kept
 
-    ad = head + " " + "·".join(e[1] for e in chosen) + suffix
-    return ad[:max_chars]
+    while True:
+        called = [f"{'·'.join(ns)}님 {short_label(it['name'])}" for it, ns in groups.values()]
+        ad = prefix + (" " + ",".join(called) + "!" if called else "") + " 1개 판매가→일반 결제 총액 | "
+        offers = [_offer_text(it) for it, _ in groups.values()]
+        if not groups or len(ad + " · ".join(offers)) <= max_chars:
+            break
+        groups.popitem()
+
+    seen = set(groups)
+    for item in live:
+        if item["sku"] in seen:
+            continue
+        entry = _offer_text(item)
+        if len(ad + " · ".join(offers + [entry])) <= max_chars:
+            seen.add(item["sku"])
+            offers.append(entry)
+    if offers:
+        return ad + " · ".join(offers)
+    # An empty field would trigger card_writer's catalog-only fallback.
+    neutral = f"[{SHOP_NAME}] 판매 가능 수량은 매장에 문의해 주세요."
+    return neutral if len(neutral) <= max_chars else ""
 
 
 def compute(now, village, catalog_items, profiles=None):
+    stocked = list(_stocked(catalog_items, now))
     buyers_map = (profiles or {}).get("buyers") if isinstance(profiles, dict) else {}
     if not isinstance(buyers_map, dict):
         buyers_map = {}
@@ -288,7 +284,7 @@ def compute(now, village, catalog_items, profiles=None):
         for label, rx, cat_words in INTENT_RULES:
             if not rx.search(thinking):
                 continue
-            item = _match_catalog(cat_words, catalog_items or [], now)
+            item = _match_catalog(cat_words, stocked)
             if item is None:
                 unmet[label] += 1
                 continue
@@ -312,6 +308,8 @@ def compute(now, village, catalog_items, profiles=None):
                 "product": str(item.get("name") or "")[:40],
                 "grade": item.get("grade"),
                 "price": item.get("price"),
+                "checkout_total": _checkout_total(item["price"]),
+                "available": item["available"],
                 "hours_left": hours_left,
                 "score": score,
                 "competitor_unhappy": comp_unhappy,
@@ -327,7 +325,7 @@ def compute(now, village, catalog_items, profiles=None):
     targets.sort(key=lambda x: (-x["score"], _sku_rank(x["sku"]), x["name"]))
     market_day = bool(village.get("market_day")) if isinstance(village, dict) else False
     payday = bool(village.get("payday")) if isinstance(village, dict) else False
-    ad = build_forum_ad_155(catalog_items or [], targets, now, market_day=market_day, payday=payday)
+    ad = build_forum_ad_155(stocked, targets, now, market_day=market_day, payday=payday)
 
     return {
         "at": time.strftime("%F %H:%M", time.localtime(now)),
@@ -346,19 +344,21 @@ def compute(now, village, catalog_items, profiles=None):
     }
 
 
+def _load(path):
+    try:
+        data = json.loads((R / path).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
 def write(now=None, fetch=None):
     now = now or time.time()
-    fetch = fetch or get
-    village = fetch("/api/village")
-    try:
-        items = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
-    except (OSError, ValueError):
-        items = []
-    try:
-        profiles = json.loads((R / "buyer_profiles.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        profiles = {}
-    out = compute(now, village, items, profiles)
+    village = (fetch or get)("/api/village")
+    catalog = _load("public/catalog.json") or {}
+    shelf = _load("ops/shelf_units.json") or {}
+    items = _verified_items(catalog.get("items"), shelf.get("units"), _load("holds.json"), now)
+    out = compute(now, village, items, _load("buyer_profiles.json"))
     tmp = OUT.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(OUT)

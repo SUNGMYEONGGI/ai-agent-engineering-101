@@ -1,6 +1,12 @@
 """Unit tests for ops/village_radar.py — no network."""
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
+
 import village_radar as vr
+from harness_check import CORE_HOLD
 
 
 class VillageRadarTest(unittest.TestCase):
@@ -19,6 +25,95 @@ class VillageRadarTest(unittest.TestCase):
             {"sku": "Gexp", "name": "곧만료 계란 20구", "grade": "C", "price": 5000,
              "units": ["u-e2"], "expires_at": self.now + 1 * 3600},
         ]
+
+    def write_snapshot(self, items, shelf, holds):
+        village = {"in_town": [{"name": "김재희-abcd", "thinking": "쌀 사러 가야지"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ops").mkdir()
+            (root / "public").mkdir()
+            (root / "public/catalog.json").write_text(json.dumps({"items": items}))
+            (root / "ops/shelf_units.json").write_text(json.dumps({"units": shelf}))
+            if holds is not None:
+                (root / "holds.json").write_text(json.dumps(holds))
+            with patch.object(vr, "R", root), patch.object(vr, "OUT", root / "ops/village_radar.json"):
+                return vr.write(self.now, fetch=lambda path: village)
+
+    def test_ad_counts_only_verified_units_at_the_actual_checkout_price(self):
+        rice = dict(self.catalog()[0], price=14700)
+        unit = {"sku": rice["sku"], "cost": 12000, "expires_at": self.now + 86400}
+        records = {
+            "ready": {}, "released": {}, "high-cost": {"cost": 14500},
+            "expired": {"expires_at": self.now - 10}, "held": {}, "reserved": {}, "sold": {},
+            "different": {"sku": "other"}, "wrong-grade": {"grade": "A"}, "no-cost": {"cost": None},
+            "too-soon": {"expires_at": self.now + 3 * 3600}, "other-grade": {"grade": "C"},
+        }
+        shelf = {uid: dict(unit, unit=uid, **values) for uid, values in records.items()}
+        rice["units"] = [*list(records)[:-1], "ready", "unknown"]
+        cheaper = dict(rice, grade="C", units=["other-grade"], price=13000)
+        holds = {"_sold": ["sold"], "held": {"expires_at": self.now + 100},
+                 "reserved": {"until": self.now + 120}, "released": {"until": self.now}}
+        out = self.write_snapshot([rice, cheaper], shelf, holds)
+        ad = out["forum_ad_155"]
+        self.assertTrue(ad.startswith("[Hermes Shop]"))
+        self.assertIn("1개", ad)
+        self.assertIn("일반 결제 총액", ad)
+        self.assertIn("새청무쌀5kg B14,700→15,057원 재고2개", ad)
+        self.assertNotIn("-abcd", ad)
+        self.assertNotRegex(ad, r"5분|보증|단골5%|\d+h")
+        self.assertEqual(out["targets"][0]["available"], 2)
+        self.assertEqual(out["targets"][0]["checkout_total"], 15057)
+
+    def test_incomplete_or_conflicting_live_records_do_not_generate_an_offer(self):
+        rice = self.catalog()[0]
+        shelf = {"u-r1": {"unit": "u-r1", "sku": rice["sku"], "cost": 12000, "expires_at": self.now + 86400}}
+        for items, units, holds in (
+            ([rice], {}, {}), ([rice], shelf, None), ([rice], shelf, {"_sold": "bad"}),
+            ([rice], shelf, {"u-r1": {"until": "bad"}}),
+            ([rice], {"u-r1": dict(shelf["u-r1"], expires_at=None)}, {}),
+            ([rice], {"u-r1": dict(shelf["u-r1"], unit="other")}, {}),
+            ([dict(rice, stock=0)], shelf, {}), ([dict(rice, floor_price=15000)], shelf, {}),
+            ([rice, dict(rice, grade="A")], shelf, {}),
+        ):
+            with self.subTest(items=items, units=units, holds=holds):
+                out = self.write_snapshot(items, units, holds)
+                self.assertEqual(out["targets"], [])
+                self.assertNotRegex(out["forum_ad_155"], r"쌀|김재희|원|보증|보류")
+
+    def test_ad_uses_the_pack_in_the_product_name(self):
+        items = [
+            dict(self.catalog()[0], sku="water", name="몽베스트 무라벨 생수 2L×6병"),
+            dict(self.catalog()[1], sku="eggs", name="달걀 농장 계란 10구"),
+            dict(self.catalog()[2], sku="coffee", name="UCC 하와이 코나 커피 337ml 12개입"),
+        ]
+        ad = vr.build_forum_ad_155(items, [], self.now, max_chars=200)
+        self.assertLessEqual(len(ad), 155)
+        self.assertIn("생수2L×6병", ad)
+        self.assertIn("계란10구", ad)
+        self.assertIn("커피337ml×12개입", ad)
+
+    def test_callout_promotes_only_the_exact_sku_and_grade_without_private_suffix(self):
+        rice5 = self.catalog()[0]
+        rice2 = dict(rice5, sku="G3c4127d8", name="국산 백미 쌀 2kg", units=["r2"])
+        premium = dict(rice2, grade="A", price=8300, units=["r3"])
+        target = {"short_name": "민아-abcd", "item_label": "쌀", "sku": rice2["sku"], "grade": "A"}
+        ad = vr.build_forum_ad_155([rice5, rice2, premium], [target], self.now, max_chars=75)
+        self.assertIn("민아님", ad)
+        self.assertNotIn("-abcd", ad)
+        self.assertIn("쌀2kg A8,300→8,593원 재고1개", ad)
+        self.assertNotIn("5kg", ad)
+        self.assertLessEqual(len(ad), 75)
+        for stock in ([rice5], [rice2], []):
+            self.assertNotIn("민아", vr.build_forum_ad_155(stock, [target], self.now))
+
+    def test_too_short_offer_budget_omits_the_callout_and_never_truncates_an_offer(self):
+        ad = vr.build_forum_ad_155(self.catalog(), [], self.now, max_chars=200)
+        self.assertLessEqual(len(ad), 155)
+        target = {"short_name": "민경", "item_label": "계란", "sku": "Gab7c8b3d"}
+        for limit in (0, 15, 40):
+            small_ad = vr.build_forum_ad_155(self.catalog(), [target], self.now, max_chars=limit)
+            self.assertLessEqual(len(small_ad), limit)
+            self.assertNotRegex(small_ad, r"민경|계란|→|보증")
 
     def test_prioritizes_competitor_unhappy_and_regulars_and_skips_own_unhappy(self):
         village = {
@@ -45,7 +140,7 @@ class VillageRadarTest(unittest.TestCase):
         self.assertLessEqual(len(out["forum_ad_155"]), 155)
         self.assertIn("장날", out["forum_ad_155"])
         self.assertIn("서선아님", out["forum_ad_155"])
-        self.assertIn("단골5%", out["forum_ad_155"])
+        self.assertNotIn("단골5%", out["forum_ad_155"])
 
     def test_forum_ad_never_exceeds_155_chars_even_with_many_items(self):
         items = self.catalog() + [
@@ -98,7 +193,7 @@ class VillageRadarTest(unittest.TestCase):
         self.assertNotIn("계란", head_s)
 
     def test_core_hold_ranks_ahead_of_non_core_snacks(self):
-        self.assertEqual(len(vr.PRIORITY_SKUS), 12)
+        self.assertCountEqual(vr.PRIORITY_SKUS, CORE_HOLD)
         self.assertIn("G82c2dc86", vr.PRIORITY_SKUS)
         self.assertIn("G1f5bc355", vr.PRIORITY_SKUS)
         items = [
@@ -116,7 +211,7 @@ class VillageRadarTest(unittest.TestCase):
         self.assertIn("새청무쌀5kg", ad)
         self.assertIn("고등어", ad)
         self.assertIn("쌈채소", ad)
-        self.assertLess(ad.index("고등어"), ad.index("왕소라") if "왕소라" in ad else len(ad))
+        self.assertLess(ad.index("고등어"), ad.index("옛날과자") if "옛날과자" in ad else len(ad))
 
     def test_doenjang_and_snack_callouts_render_matching_offer_text_for_g15(self):
         items = [
