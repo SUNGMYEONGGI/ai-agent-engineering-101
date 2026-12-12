@@ -23,7 +23,7 @@ SHOP_NAME = "Hermes Shop"
 MAX_AD_CHARS = 155
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pack_demand import item_phrases, pack_fits, requests_pack, word_matches  # noqa: E402
+from pack_demand import REJECT, item_phrases, pack_fits, requests_pack, word_matches  # noqa: E402
 from time_sale_bridge import _handler_floor  # noqa: E402
 
 # Priority order synced with harness_check.CORE_HOLD (15 profitable high-velocity SKUs).
@@ -80,8 +80,9 @@ INTENT_RULES = (
 )
 CATALOG_WORDS = {label: words for label, _, words in INTENT_RULES}
 DECLINED = re.compile(r"안\s*(?:사|살|필요|구매)|사지\s*않|필요\s*없|(?:원|필요|구매)하지\s*않"
-                      r"|(?:충분히|아직|많이)\s*남|구매\s*취소|살\s*생각\s*없")
-COMPLETED = re.compile(r"(?<!못 )(?<!못)(?:샀|구매했|구입했|결제했|사\s*(?:왔|뒀|놨)|(?:결제|구매|구입)\s*완료)")
+                      r"|(?:충분히|아직|많이)\s*남|구매\s*(?:취소|안\s*[해하])|살\s*생각\s*없|충분[해하합]")
+COMPLETED = re.compile(r"(?<!못 )(?<!못)(?:샀|구매했|구입했|결제했|사\s*(?:왔|뒀|놨)|(?:결제|구매|구입)\s*완료"
+                       r"|이미\s*(?:사서|해결))")
 REFILL = re.compile(r"떨어|다\s*먹|보충|채워|다시\s*사|바닥")
 
 SHORT_LABELS = (
@@ -97,6 +98,7 @@ SHORT_LABELS = (
 
 PACK = re.compile(r"\d+(?:\.\d+)?\s*(?:kg|ml|g|l|t|개입|인세트|팩|병|봉|구|손|롤|개|매)"
                   r"(?=$|[^a-z]|x\s*\d)(?:\s*내외)?", re.I)
+PACK_COUNT = re.compile(r"(\d+|한|두)\s*(병|팩|봉|손|인세트|T)", re.I)
 
 ACCESSORY = re.compile(r"꽂이|거치대|걸이|홀더|케이스|정리대|보관함")
 
@@ -219,11 +221,30 @@ def _offer_order(item):
             "BAC".index(item["grade"]), item["price"])
 
 
-def _requests(text):
-    """Keep the buyer's pack, grade and decision attached to the same noun."""
+def _normalize_pack(text):
     text = re.sub(r"(?<=\d)\s*(?:킬로(?:그램)?|키로|㎏)", "kg", text)
     text = re.sub(r"(?<=\d)\s*그램", "g", text)
     text = re.sub(r"(?<=\d)\s*리터", "L", text)
+    return re.sub(r"(?<=[lg])x(?=\d)", "×", text, flags=re.I)
+
+
+def _pack_matches(phrase, name):
+    # pack_fits treats bottles and packs as one count dimension. A six-bottle
+    # pack labelled "6병(1팩)" must never satisfy a request for one bottle.
+    name = _normalize_pack(name)
+    if not pack_fits(phrase, name):
+        return False
+    counts = {(n, unit.lower()) for n, unit in PACK_COUNT.findall(name)}
+    for m in PACK_COUNT.finditer(phrase):
+        n = {"한": "1", "두": "2"}.get(m[1], m[1])
+        if not REJECT.match(phrase[m.end():]) and (n, m[2].lower()) not in counts:
+            return False
+    return True
+
+
+def _requests(text):
+    """Keep the buyer's pack, grade and decision attached to the same noun."""
+    text = _normalize_pack(text)
     mentions = {label: m[0] for label, rx, _ in INTENT_RULES if (m := rx.search(text))}
     # A specific fish or grain is never a request for its entire category.
     words = {label: word for label, word in mentions.items()
@@ -273,15 +294,14 @@ def _match_catalog(label, phrase, items, profile, paid):
     for item in items:
         if not _matches(label, item):
             continue
-        if grade and item["grade"] != grade[1].upper():
+        if grade and (item["grade"] != grade[1].upper() or REJECT.match(phrase[grade.end():])):
             continue
         if floor in ("A", "B") and item["grade"] > floor:
             continue
         if any(isinstance(w, str) and w and (w in item["name"] or re.fullmatch(
                 re.escape(label) + r"(?:은|는|을|를|이|가|랑|와|과)?", w)) for w in refused):
             continue
-        pack = re.sub(r"(?<=[lg])x(?=\d)", "×", item["name"], flags=re.I)
-        if pack_fits(phrase, pack):
+        if _pack_matches(phrase, item["name"]):
             candidates.append(item)
     # A previous purchase may break a tie only after the current request fits.
     return min(candidates, key=lambda it: (it["sku"] not in paid, _offer_order(it)), default=None)
@@ -319,7 +339,7 @@ def build_forum_ad_155(items, targets, now, *, market_day=False, payday=False, m
 
     while True:
         called = [f"{'·'.join(ns)}님 {short_label(it['name'])}" for it, ns in groups.values()]
-        ad = prefix + (" " + ",".join(called) + "!" if called else "") + " 1개 판매가→일반 결제 총액 | "
+        ad = prefix + (" " + ",".join(called) + "!" if called else "") + " 1개 기준 등급·판매가→일반 결제 총액 | "
         offers = [_offer_text(it) for it, _ in groups.values()]
         if not groups or len(ad + " · ".join(offers)) <= max_chars:
             break

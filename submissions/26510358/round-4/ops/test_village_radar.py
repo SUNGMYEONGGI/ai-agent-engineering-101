@@ -56,7 +56,8 @@ class VillageRadarTest(unittest.TestCase):
         out = self.write_snapshot([rice, cheaper], shelf, holds)
         ad = out["forum_ad_155"]
         self.assertTrue(ad.startswith("[Hermes Shop]"))
-        self.assertIn("1개", ad)
+        self.assertIn("1개 기준", ad)
+        self.assertIn("등급", ad)
         self.assertIn("일반 결제 총액", ad)
         self.assertIn("새청무쌀5kg B14,700→15,057원 재고2개", ad)
         self.assertNotIn("-abcd", ad)
@@ -178,6 +179,7 @@ class VillageRadarTest(unittest.TestCase):
             "쌀은 이미 샀어요", "계란을 방금 구매했어요", "김치는 결제 완료했어",
             "쌀 사 왔으니 됐어", "계란 필요 없어요", "김치는 안 살래", "쌀은 사지 않을 거야",
             "계란은 충분히 남아 있어요", "쌀은 오늘 안 사도 돼", "계란은 원하지 않아",
+            "쌀은 이미 해결했어요", "쌀은 구매 안 해요", "쌀이 집에 충분해요", "쌀은 이미 사서 됐어요",
         ):
             with self.subTest(text=text):
                 self.assertEqual(self.demand(text, items)["targets"], [])
@@ -198,11 +200,21 @@ class VillageRadarTest(unittest.TestCase):
                 out = self.demand(text, items)
                 self.assertEqual([(t["sku"], t["grade"]) for t in out["targets"]], [("G3c4127d8", "A")])
                 self.assertIn("최수민님 백미쌀2kg!", out["forum_ad_155"])
-        for text in ("계란 10구 찾아요", "쌀 10kg 사자", "쌀 5kg A등급 필요해", "쌀 3킬로 살 거야"):
+        for text in ("계란 10구 찾아요", "쌀 10kg 사자", "쌀 5kg A등급 필요해", "쌀 3킬로 살 거야",
+                     "쌀 5kg B등급 말고"):
             with self.subTest(text=text):
                 self.assertEqual(self.demand(text, items)["targets"], [])
         out = self.demand("쌀 3kg이랑 계란 20구 사자", items)
         self.assertEqual([t["item_label"] for t in out["targets"]], ["계란"])
+
+    def test_water_bottle_count_does_not_match_the_number_of_packs(self):
+        water = [dict(self.catalog()[0], name="몽베스트 무라벨 생수 2Lx6병(1팩)")]
+        for text in ("생수 500mlx6병 필요해", "생수 1병 필요해", "생수 한 병 찾아요", "생수 6팩 사자"):
+            with self.subTest(text=text):
+                self.assertEqual(self.demand(text, water)["targets"], [])
+        for text in ("생수 2Lx6병 필요해", "생수 한 팩 사자", "생수 6병 찾아요"):
+            with self.subTest(text=text):
+                self.assertEqual(self.demand(text, water)["matched_count"], 1)
 
     def test_mislabelled_target_cannot_call_out_a_buyer_for_an_unrelated_sku(self):
         bad = {"short_name": "선우", "item_label": "생수", "sku": "G4896d826"}
