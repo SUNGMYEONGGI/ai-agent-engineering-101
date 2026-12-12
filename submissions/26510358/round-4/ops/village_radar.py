@@ -72,10 +72,12 @@ SHORT_LABELS = (
     ("취나물", "취나물"), ("쌈채소", "쌈채소"), ("다담 된장", "다담된장양념"),
     ("옛날과자", "옛날과자"), ("칼국수", "칼국수"), ("코나 커피", "코나커피"),
     ("지리멸치", "지리멸치"), ("고구마스틱", "고구마스틱"), ("생수", "생수"),
+    ("실큰두부", "실큰두부"), ("두부과자", "두부과자"), ("두부", "두부"),
     ("둥굴레차", "둥굴레차"), ("키친타올 걸이", "키친타올걸이"),
 )
 
-PACK = re.compile(r"\d+(?:\.\d+)?\s*(?:kg|ml|g|l|t|개입|인세트|팩|병|봉|구|손|롤|개|매)(?![a-wy-z])", re.I)
+PACK = re.compile(r"\d+(?:\.\d+)?\s*(?:kg|ml|g|l|t|개입|인세트|팩|병|봉|구|손|롤|개|매)"
+                  r"(?=$|[^a-z]|x\s*\d)(?:\s*내외)?", re.I)
 
 ACCESSORY = re.compile(r"꽂이|거치대|걸이|홀더|케이스|정리대|보관함")
 
@@ -91,11 +93,13 @@ def short_label(name):
     if not stem:
         clean = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", PACK.sub("", name)).strip()
         stem = "".join(clean.split()[:2])[:12].rstrip("/×x*")
-    parts = [re.sub(r"\s+", "", m[0]) for m in PACK.finditer(name)]
-    if not parts:
-        return stem
-    separator = " " if parts[0].lower().endswith("t") else "×"
-    return stem + separator.join(parts)
+    # Parentheses often describe the contents of a set, e.g. 3인세트(면3팩).
+    outer = re.sub(r"\([^)]*\)", " ", name)
+    parts = [re.sub(r"\s+", "", text) for text in (PACK.findall(outer) or PACK.findall(name))]
+    if (len(parts) == 2 and parts[0].lower().endswith(("g", "l"))
+            and re.fullmatch(r"(?!1\D)\d+(?:개입|팩|병|봉|개)", parts[1])):
+        return stem + "×".join(parts)
+    return stem + " ".join(parts)
 
 
 def _checkout_total(price):
@@ -109,8 +113,10 @@ def _valid_expiry(expiry, now, grade):
 
 def _catalog_rows(items):
     """A catalog unit ID must identify just one SKU and grade."""
+    if not isinstance(items, (list, tuple)):
+        return
     rows = []
-    for item in items or []:
+    for item in items:
         if (not isinstance(item, dict) or not isinstance(item.get("sku"), str) or not item["sku"]
                 or not isinstance(item.get("name"), str) or not item["name"].strip()
                 or item.get("grade") not in ("A", "B", "C")

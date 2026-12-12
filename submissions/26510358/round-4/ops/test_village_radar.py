@@ -106,6 +106,25 @@ class VillageRadarTest(unittest.TestCase):
         for stock in ([rice5], [rice2], []):
             self.assertNotIn("민아", vr.build_forum_ad_155(stock, [target], self.now))
 
+    def test_pack_descriptions_do_not_multiply_servings_by_contents(self):
+        cases = [
+            ("군산 엄마손 칼국수 3인세트(면3팩+소스동봉)", "칼국수3인세트", "×3팩"),
+            ("자반고등어 /1손 (2미) / 대 / 800g 내외", "고등어1손 800g내외", "×800g"),
+            ("몽베스트 무라벨 생수 2Lx6병(1팩)", "생수2L×6병", "×1팩"),
+            ("정식수입 사토노유키 실큰두부 300g 1팩 상온보관", "실큰두부300g", "×1팩"),
+        ]
+        for name, expected, misleading in cases:
+            with self.subTest(name=name):
+                item = dict(self.catalog()[0], name=name)
+                ad = vr.build_forum_ad_155([item], [], self.now)
+                self.assertIn(expected, ad)
+                self.assertNotIn(misleading, ad)
+
+    def test_invalid_catalog_shape_is_not_treated_as_stock(self):
+        out = self.write_snapshot(17, {}, {})
+        self.assertEqual(out["targets"], [])
+        self.assertNotIn("→", out["forum_ad_155"])
+
     def test_too_short_offer_budget_omits_the_callout_and_never_truncates_an_offer(self):
         ad = vr.build_forum_ad_155(self.catalog(), [], self.now, max_chars=200)
         self.assertLessEqual(len(ad), 155)
