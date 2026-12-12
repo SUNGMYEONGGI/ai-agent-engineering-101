@@ -901,21 +901,25 @@ def active_handler_repair():
 
 def customer_repair_context(name, files=None):
     """Give the shop its reproducible buyer journeys when it is already repairing the sales tool."""
-    if name != "a2a_handler":
-        return ""
     try:
-        import followup_scenarios
-        import pack_scenarios
-        from customer_scenarios import GOODS
+        from sales_scenarios import REPAIRS
         rows = json.loads((ROOT / "ops/scenario_check.json").read_text())["results"]
     except (ImportError, OSError, KeyError, ValueError):
         return ""
+    repairs = [f"{r['id']} 모의 재생 실패. {REPAIRS[r['id']][2]}" for r in rows
+               if r.get("kind") == "replay" and r.get("status") == "fail" and r.get("id") in REPAIRS
+               and r.get("tool") == name == REPAIRS[r["id"]][0]]
+    if name != "a2a_handler":
+        return "\n" + "\n".join(repairs) if repairs else ""
+    import followup_scenarios
+    import pack_scenarios
+    from customer_scenarios import GOODS
     failures = {r["id"] for r in rows if r.get("kind") == "conversation" and r.get("status") == "fail"}
     audit_failures = {r["id"] for r in rows if r.get("kind") == "audit" and r.get("status") == "fail"}
     target = active_handler_repair()
     urgent = target == "B-19" and any(r.get("id") == "B-19" and r.get("sev") == 1 and r.get("status") == "fail"
                                          and (r.get("metrics") or {}).get("payable_selected_units") == 0 for r in rows)
-    lines = []
+    lines = repairs
     if target == "A-31" and any(r.get("id") == "B-19" and r.get("status") == "pass" for r in rows):
         lines.append("This ordinary S2 repair must pass all three customer follow-ups. Handle every question in the "
                      "newest message and require current consent before reusing a held checkout.")

@@ -24,6 +24,7 @@ R = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(R / "ops"))
 from time_sale_bridge import _handler_floor  # noqa: E402
 from visit_outcomes import KST, visit_metrics  # noqa: E402
+import sales_scenarios  # noqa: E402
 
 SHOP_URL = "https://shop.hermes-market.shop"
 WARRANTY_ON = 1796178420          # 12-02 11:27 KST: warranty ranked above restock, every listed item 24 h
@@ -284,6 +285,31 @@ def _jsonl(rel, now, hours):
 
 def _fail(n, action, detail):
     return {"n": n, "action": action, "detail": detail}
+
+
+def _sales_check(sid):
+    tool, action, repair = sales_scenarios.REPAIRS[sid]
+
+    @check(sid, "replay", tool, 2)
+    def measure(ctx):
+        # One guarded subprocess per tool, even when it supplies multiple checks.
+        cache = ctx.setdefault("sales_replays", {})
+        if tool not in cache:
+            cache[tool] = sales_scenarios.check_file(tool, R / "tools" / tool / "logic.py")
+        cases = cache[tool][sid]
+        if not cases:
+            raise ValueError(f"{sid} 재생 결과 없음")
+        failed = {name: data["errors"] for name, data in cases.items() if data["errors"]}
+        metrics = {"tested": len(cases), "failed": failed}
+        if not failed:
+            return {"status": "pass", "problem": False, "metrics": metrics}
+        evidence = " / ".join(f"{name} {', '.join(errors)}" for name, errors in failed.items())
+        return {**_fail(len(failed), f"모의 재생 {len(failed)}건 실패. {action}", repair + " 실측 " + evidence),
+                "metrics": metrics}
+
+
+for _sid in sales_scenarios.REPAIRS:
+    _sales_check(_sid)
 
 
 def _ex(rows, f, k=3):
@@ -792,7 +818,9 @@ def underpriced_staples(targets, items, now):
     out = []
     for it in items:
         t = tmap.get((it.get("sku"), it.get("grade")))
-        if not t or it.get("time_sale") or not isinstance(it.get("price"), (int, float)) or not isinstance(t.get("target"), (int, float)):
+        if (not t or it.get("time_sale") or type(it.get("price")) is not int or type(t.get("target")) is not int
+                or t.get("price", it["price"]) != it["price"] or t["target"] < t.get("floor", 0)
+                or it.get("price_changed_at") and now - it["price_changed_at"] < 3600):
             continue
         if float(it.get("expires_at") or 0) - now > 72 * 3600 and it["price"] < 0.95 * t["target"]:
             out.append((it["sku"], it["grade"], int(it["price"]), int(t["target"])))
@@ -805,20 +833,33 @@ def g11_staples_sell_at_target(ctx):
     then rejects the harness target (15,403) for med x 0.97, so rice B sits at 13,139 while rank 1 sells 67/day at 17,900.
     Customers do not pick shops by price (we are -6.6 % vs market with the fewest sales); the target already falls to
     the median after 6 h unsold, so the tool's own slow cut only gives margin away."""
-    try:
-        cat = _load("public/catalog.json", {})
-    except Exception:
-        cat = {}
-    items = (cat.get("items") if isinstance(cat, dict) else cat) or []
-    targets = _load("ops/price_targets.json", {}).get("targets") or []
-    low = underpriced_staples(targets, items, time.time())
+    now = ctx.get("now") or time.time()
+    doc = _load("ops/price_targets.json", {})
+    if not fresh_probe(doc, now):
+        return None
+    items = _load("public/catalog.json", {}).get("items") or []
+    shelf = _load("ops/shelf_units.json", {}).get("units") or {}
+    targets = [t for t in doc.get("targets") or [] if type(t.get("floor")) is int and type(t.get("price")) is int]
+    low = []
+    for item in items:
+        matches = underpriced_staples(targets, [item], now)
+        if not matches:
+            continue
+        sku, grade, price, target = matches[0]
+        ids = item.get("units") or []
+        if not ids or len(set(ids)) != len(ids) or len(ids) != item.get("stock", len(ids)):
+            continue
+        units = [shelf.get(uid) or {} for uid in ids]
+        if all(type(u.get("cost")) is int and u["cost"] > 0 and target >= _handler_floor(u["cost"])
+               and u.get("sku") == sku and u.get("grade", grade) == grade and u.get("unit", uid) == uid
+               for uid, u in zip(ids, units)):
+            low.append((sku, grade, price, target))
     if not low:
         return None
     s = ", ".join(f"{k} {g} {p}<{t}" for k, g, p, t in low[:4])
-    return _fail(1, "[S G-11 stock_and_price] 다시 forge: 인기 상시품을 목표가보다 싸게 진열(" + s + "). slow 컷 제외",
-                 "slow(24h 보유·overstock) 판정은 남은 기한 72시간 이하 상품에만 적용할 것. price_targets why에 '인기'가 있는 "
-                 "상품은 target을 그대로 적용(targets_below_floor로 거절 금지, med×0.97로 내리지 말 것). 안 팔릴 때 내리는 건 "
-                 "하네스 target이 이미 함(6시간 안 팔리면 중간가).")
+    return _fail(len(low), "[S G-11 stock_and_price] 인기 상시품 목표가와 차이. 최신 진열·단위별 원가 확인",
+                 "72시간 넘게 남은 인기품은 slow 인하 제외. 최신 SKU·등급·게시가와 전량 원가 하한, 60분·2%를 모두 확인한 "
+                 "경우에만 교정. target=None·재고 변경·하한 미달 시 강제 적용과 손실 예약 금지. " + s)
 
 
 @check("G-12", "contract", "card_writer", 1)
@@ -1591,7 +1632,8 @@ def problems(results):
     selection_works = any(r["id"] == "B-19" and r["status"] == "pass" for r in results)
     for tool, rs in sorted(by.items(), key=lambda kv: min(r["sev"] for r in kv[1])):
         followups = selection_works and tool == "a2a_handler" and any(r["id"] in {"A-29", "A-30"} for r in rs)
-        rs.sort(key=lambda r: (r["sev"], not (followups and r["id"] == "A-31"), r.get("kind") != "conversation", r["id"]))
+        rs.sort(key=lambda r: (r["sev"], r["id"] not in sales_scenarios.REPAIRS,
+                              not (followups and r["id"] == "A-31"), r.get("kind") != "conversation", r["id"]))
         head = rs[0]
         txt = f"[S{head['sev']} {tool}] {head['id']} {head['action']}"
         if tool == "a2a_handler":
