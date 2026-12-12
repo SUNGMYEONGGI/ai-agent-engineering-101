@@ -813,6 +813,22 @@ class HarnessAlertTest(unittest.TestCase):
             (Path(tmp) / "agent_limits.json").write_text(json.dumps({"max_pay_per_call": 30000, "max_pay_per_day": 1, "max_loss_per_day": 1, "set_at": stamp}))
             self.assertEqual(harness.agent_limits_check(now), [])
 
+    def test_stale_and_low_limits_require_real_inputs_with_no_increases(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            now = time.time()
+            limits = dict(max_pay_per_call=1206, max_pay_per_day=100000, max_loss_per_day=10,
+                          set_at=time.strftime("%Y-%m-%d %H:%M", time.localtime(now - 12000)))
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps(dict(limits, max_loss_per_day=5)))
+            (Path(tmp) / "agent_limits.json").write_text(json.dumps(limits))
+            warnings = harness.agent_limits_check(now)
+            self.assertTrue(any("max_loss_per_day" in text for text in warnings))
+            for kind in ("stale_operating_limits", "1206원"):
+                line = next(w for w in warnings if kind in w)
+                self.assertIn("restock_unit_cost", line[:110])
+                self.assertIn("stop_reason", line[:110])
+                self.assertIn("인상 금지", line[:110])
+                self.assertNotRegex(line, r"restock_unit_cost:\d+|\{mode:limits\}")
+
     def test_detergent_does_not_match_breath_candy_in_restock_or_forum(self):
         names = {"G656204bf": "이클립스 페퍼민트향 금연사탕 입냄세제거 캔디", "Gdet": "퍼실 파워젤 액체 세탁세제 2.7L"}
         buyers, _, sku = harness.restock_candidate("세제", {"b1": "세탁세제 있나요?"}, names, {"G656204bf": 10})

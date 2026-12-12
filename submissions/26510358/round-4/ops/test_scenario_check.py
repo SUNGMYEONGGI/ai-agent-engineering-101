@@ -280,6 +280,25 @@ class ScenarioEvidenceTest(unittest.TestCase):
             )
             self.assertIsNone(sc.e15_memory_daily_limit({"now": self.now}))
 
+    def test_e15_missing_cost_reports_input_error_without_a_forge_or_increase(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
+            root = Path(tmp)
+            (root / "logs").mkdir()
+            error = "provide positive unit cost or stop_reason"
+            (root / "logs/react.jsonl").write_text(json.dumps({
+                "ts": self.now - 120, "action": "memory", "args": {"mode": "limits"},
+                "observation": json.dumps({"ok": True, "result": {"ok": False, "error": error}}),
+            }))
+            failure = sc.e15_memory_daily_limit({"now": self.now})
+            self.assertIn(error, failure["detail"])
+            line = sc.problems([dict(failure, id="E-15", kind="contract", tool="memory",
+                                     status="fail", sev=2, problem=True)])[0]
+            self.assertIn("입력", line[:110])
+            self.assertIn("restock_unit_cost", line[:110])
+            self.assertIn("stop_reason", line[:110])
+            self.assertIn("인상 금지", line[:110])
+            self.assertNotRegex(line, r"forge|restock_unit_cost:\d+|100000|TOP15_ALLOWANCE")
+
     def test_g15_detects_callout_offer_mismatch_and_overpriced_staple_ad(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
             root = Path(tmp)
