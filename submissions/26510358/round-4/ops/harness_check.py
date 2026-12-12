@@ -1384,7 +1384,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                                  + (f"예측 수요 {d['lam']}개" if d else "폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)")})
     for sku, d in dem.items():
         # A matching pack may have positive one-unit profit even when the forecast rounds to zero.
-        trial = (not mine.get(sku) and d.get("forum_unmet_6h", 0) > 0 and by_sku[sku] >= 3
+        trial = (not mine.get(sku) and d.get("forum_pack_unmet_6h", 0) > 0 and by_sku[sku] >= 3
                  and sku in life and life[sku] <= PERISHABLE_TRIAL_H and viable(sku, 1))
         if ((non_core_paused and sku not in CORE_HOLD) or sku in fskus
                 or (not trial and (d["target"] < 1 or d["net_margin"] <= 0))):
@@ -1623,7 +1623,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         if risky and (gone24[sku] > WIDE_MAX_EXP * by_sku[sku] or (hours is not None and hours * 3600 <= SHORT_LIFE)):
             continue
         if (risky and not our24[sku] and not row.get("missed") and not row.get("direct_asks_24h")
-                and not d.get("forum_unmet_6h") and by_sku[sku] < WIDE_MIN_MARKET):
+                and not d.get("forum_pack_unmet_6h") and by_sku[sku] < WIDE_MIN_MARKET):
             continue
         grade = d.get("forecast_grade")
         sale_price = expected_receipt(row, sku)

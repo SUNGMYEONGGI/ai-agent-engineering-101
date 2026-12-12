@@ -325,9 +325,10 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
     storage = math.ceil(statistics.median(own_storage)) if own_storage else 0
 
     # Reattach the per-item outcome to its original pack terms before attributing it to a SKU.
-    from pack_demand import item_phrases, pack_fits, word_matches
+    from pack_demand import item_phrases, pack_fits, requests_pack, word_matches
     cache = read_cache() if cache is None else cache
     forum = defaultdict(lambda: defaultdict(set))
+    pack_unmet = defaultdict(set)
     for r in cache.values():
         if not r.get("author") or not 0 <= now - float(r.get("ts") or 0) <= FORUM_H * 3600:
             continue
@@ -338,12 +339,18 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
         for x in items:
             word = word_of(x["item"])
             phrase = phrases.get(x["item"])
+            matches = []
             for sku, name in names.items():
                 if not word_matches(word, name):
                     continue
                 # Unrecoverable old records may identify an exact SKU name, never an arbitrary pack.
                 if (phrase is None and name == x["item"]) or (phrase and pack_fits(phrase, name)):
                     forum[sku][x.get("outcome")].add(r["author"])
+                    matches.append(sku)
+            # General interest still informs the forecast. A trial requires a positive, unambiguous pack.
+            if (len(matches) == 1 and phrase and requests_pack(phrase)
+                    and x.get("outcome") in ("out_of_stock", "looking")):
+                pack_unmet[matches[0]].add(r["author"])
 
     # regulars: our regular/returning cards whose repurchase of a SKU falls inside H
     gap = {}
@@ -389,6 +396,7 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
         o = c * (carry_h * H + exp_rate * H / 24)     # food pays no 0.5%/h storage fee; goods do
         row = {"sku": sku, "name": names.get(sku, "")[:60], "kind": kinds.get(sku), "lam": round(lam, 2),
                "rate_h": round(rate, 3), "market_24h": n_m, "ours_24h": n_o, "forum_unmet_6h": unmet,
+               "forum_pack_unmet_6h": len(pack_unmet[sku]),
                "forum_bought_6h": bought_f, "regulars_due": round(due[sku], 2), "median_price": int(p),
                "median_b": int(p) if grade == "B" else None, "forecast_grade": grade, "unit_cost": c,
                "market_price": market_price, "listed_target": (sale_targets or {}).get((sku, grade)),

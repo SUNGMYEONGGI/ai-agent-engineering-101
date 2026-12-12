@@ -107,10 +107,28 @@ class RestockSafetyTest(unittest.TestCase):
 
     def test_small_sku_specific_forum_signal_supports_one_trial_even_if_forecast_rounds_to_zero(self):
         self.product(self.yogurt, "후디스 그릭요거트 450g 2개", 96, 7, 9000, 5800, 1)
-        self.forecast[self.yogurt].update(target=0, forum_unmet_6h=1)
+        self.forecast[self.yogurt].update(target=0, forum_unmet_6h=1, forum_pack_unmet_6h=1)
         self.assertEqual(list(self.orders()), [self.yogurt])
-        self.forecast[self.yogurt].update(forum_unmet_6h=0)
+        self.forecast[self.yogurt].update(forum_pack_unmet_6h=0)
         self.assertEqual(self.orders(), {})
+
+    def test_generic_forum_demand_cannot_authorize_two_profitable_yogurt_packs(self):
+        import demand_signal
+        for sku, grams in ((self.large, 400), (self.yogurt, 450)):
+            self.product(sku, f"후디스 그릭요거트 {grams}g 2개", 96, 7, 9000, 5800, 1)
+            self.ledger.append({"kind": "supply", "ts": self.now - 800,
+                                "data": {"sku": sku, "qty": 1, "total": 5800}})
+        for text, expected in (("요거트 찾아요", []), ("요거트 2개 찾아요", []),
+                               ("요거트 400g 말고 찾아요", []), ("요거트 450g 2개 찾아요", [self.yogurt])):
+            with self.subTest(text=text):
+                post = {"author": "buyer", "ts": self.now - 40, "text": text,
+                        "items": [{"item": "요거트", "outcome": "looking"}]}
+                forecast = demand_signal.compute(self.now, self.ledger, self.catalog, cache={1: post})
+                self.forecast = {r["sku"]: r for r in forecast["rows"]}
+                self.assertEqual(len(self.forecast), 2)
+                self.assertTrue(all(r["single_unit_margin"] > 0 and r["target"] == 0 for r in self.forecast.values()))
+                self.assertEqual(list(self.orders()), expected)
+                self.assertEqual([k for k, r in self.forecast.items() if r["forum_pack_unmet_6h"]], expected)
 
     def test_unverified_shops_and_future_sales_do_not_create_demand(self):
         self.product(self.water, "생수", 720, 30, 5000, 3000)
