@@ -908,9 +908,6 @@ def g13_card_skill_objects(ctx):
 @check("G-14", "contract", "card_writer", 2)
 def g14_forum_radar_ad(ctx):
     """Published ads must fit the shop's 155 characters. G-17 tests stale input separately."""
-    if re.search(r"""AD\s*=\s*['"]forum_ad_155['"]""", _card_logic()):
-        return _fail(1, "[S G-14 card_writer] 광고 상수에 필드명 'forum_ad_155'가 들어 있음",
-                     "실제 레이더 본문을 읽고 게시 직전 확인. " + sales_scenarios.REPAIRS["G-17"][2])
     import change_control as cc
     from hermes_loop import tail_jsonl
     now = ctx.get("now") or time.time()

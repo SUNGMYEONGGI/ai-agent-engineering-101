@@ -22,6 +22,55 @@ class RestockSafetyTest(unittest.TestCase):
         (self.root / "logs").mkdir()
         self.catalog, self.ledger, self.forecast = [], [], {}
 
+    def test_g14_radar_key_constant_does_not_create_a_second_harness_repair(self):
+        import change_control as cc
+        import scenario_check as sc
+        import sys
+        # Restrict the desk to synthetic files and the actual card/post checks.
+        self.enterContext(patch("sys.path", list(sys.path)))
+        self.enterContext(patch("importlib.reload", side_effect=lambda module: module))
+        self.enterContext(patch.object(cc, "R", self.root))
+        self.enterContext(patch.object(sc, "R", self.root))
+        checks = [row for row in sc.CHECKS if row[0] in {"G-3", "G-12", "G-14"}]
+        self.enterContext(patch.object(sc, "CHECKS", checks))
+        self.enterContext(patch.object(sc, "replay_checks", return_value=[]))
+        self.enterContext(patch.object(harness, "get", side_effect=OSError("offline")))
+        self.enterContext(patch("urllib.request.urlopen", side_effect=AssertionError("offline")))
+        for name, value in dict(clock_skew=0, registered_shop={}, demand_targets={}, restock=[],
+                                forum_leads=[], forum_ad_gaps=None, update_supply_guidance=None, high_ticket=[]).items():
+            self.enterContext(patch.object(harness, name, return_value=value))
+        card = {"description": "buy에는 가게 이름(Hermes Shop)만",
+                "skills": [{"name": name, "description": name} for name in ("문의", "보증", "재구매")]}
+        for name, body in {
+                "public/catalog.json": "{}", "buyer_profiles.json": "{}", "ops/village_radar.json": "{}",
+                "card.json": json.dumps(card), "tools/a2a_handler/logic.py": "'claim'",
+                "tools/stock_and_price/logic.py": "'price_targets'",
+                "tools/card_writer/logic.py": "'skills'\nAD='forum_ad_155'\ntext=village_radar.get(AD)"}.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body)
+
+        def alerts(text):
+            obs = json.dumps({"result": {"forum": "posted", "text": text}})
+            (self.root / "logs/react.jsonl").write_text(json.dumps({
+                "ts": self.now - 30, "action": "card_writer", "observation": obs}) + "\n")
+            report = harness.run(self.now, ledger=[], catalog=[])
+            self.assertIn("scenarios", report)
+            return [p for p in report["problems"] if "card_writer" in p]
+
+        ad = "Hermes Shop 새청무쌀5kg B14,259→14,611원 재고 4"
+        self.assertEqual(alerts(ad), [])
+        (self.root / "tools/card_writer/logic.py").write_text("text=radar.get(AD)")
+        self.assertEqual(alerts(ad), [])
+        bad = alerts("forum_ad_155")
+        self.assertEqual(len(bad), 1)
+        self.assertTrue(bad[0].startswith("[S2 card_writer] G-14"))
+        (self.root / "card.json").write_text("{}")
+        bad_card = alerts(ad)
+        self.assertEqual(len(bad_card), 1)
+        self.assertIn("G-12", bad_card[0])
+        self.assertIn("G-3", bad_card[0])
+
     def product(self, sku, name, hours, sales, price, cost, expired=0):
         self.catalog.append({"sku": sku, "name": name, "kind": "food", "shelf_hours": hours})
         self.ledger.extend({"ts": self.now - 500, "kind": "settle", "data": {

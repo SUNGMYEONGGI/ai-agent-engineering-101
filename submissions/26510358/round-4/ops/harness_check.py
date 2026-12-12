@@ -2386,19 +2386,8 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                                    "EVENT 상수와 event 분기(카드 headline, 포럼 text 앞)를 지우고 '오류'·'사과'·'결제서 문제' 같은 말을 카드와 포럼에 쓰지 말 것. "
                                    "카드와 포럼은 실제 판매 가능한 상품의 상호·규격·등급·한 개 결제 총액·수량을 먼저 보여 줄 것. test.py에 카드·포럼 텍스트에 "
                                    "'오류'와 '사과'가 없고 첫 40자 안에 숫자 가격이 있음을 assert")
-        # 12-10 Wave 2 priority #2: upgrade card_writer to read ops/village_radar.json['forum_ad_155']
-        # while strictly preserving G-12 (skills), G-3 (buy line), G-4 (C-grade hours), and elastic-priced items.
-        if ((R / "ops" / "village_radar.json").exists()
-                and ("village_radar" not in cw or "AD='forum_ad_155'" in cw or 'AD="forum_ad_155"' in cw
-                     or ("'skills'" not in cw and '"skills"' not in cw))):
-            out["problems"].insert(0,
-                "card_writer의 skills(G-12)·가게 이름 안내(G-3)와 포럼 광고 생성 방식을 점검. "
-                "① card.json에 skills 3개 dict 필수 포함([{'id':'ask','name':'말씀만 하세요','description':'품목·예산을 말하면 등급·남은기한·가격·서명 결제서를 한 번에 드림. buy에는 가게 이름(Hermes Shop)만','tags':['재고','결제서']},{'id':'warranty','name':'24시간 보증','description':'받은 물건이 24시간 안에 문제면 환불','tags':['보증']},{'id':'return','name':'다시 오시면 5% 할인','description':'재구매 손님 5% 할인','tags':['할인']}]) "
-                "② description 앞 200자에 '상품을 골라 결제서 한 장을 받으면 buy에 가게 이름(Hermes Shop)만 넣으세요' 포함, A/B 인기품 먼저 + C등급은 떨이·남은시간(Nh) 표시 "
-                "③ forum_ad_155는 1800초 이내에도 모든 행을 진열 units·실재고·보류와 대조. 불일치하면 사유와 함께 보류하거나 "
-                "검증된 현행 정보로 재작성. 폴백도 상호·규격·등급·판매가 P·한 개 총액 P+P//100+210·판매 가능 수량 155자 이내. "
-                "④ forum_publish_state.json 305초 쿨다운 확인·갱신. "
-                "test.py에서 G-12·G-3와 village_radar_path fixture의 일치·가격 변경·보류를 각각 대조할 것.")
+        # G-3/G-12 inspect the card, G-14 inspects posts and G-17 replays changed offers below.
+        # A local variable holding a radar field name gives no evidence of a bad publication.
     except (OSError, ValueError):
         pass
     try:

@@ -78,18 +78,23 @@ class ScenarioEvidenceTest(unittest.TestCase):
         self.assertEqual(sc.i11_traffic({"report": {"traffic": t}, "now": now})["n"], 1)
         self.assertEqual(sc.i11_traffic({"report": {"traffic": t}, "now": now + 1300})["status"], "skip")
 
-    def test_g14_requires_village_radar_ad_and_forbids_literal_tag(self):
+    def test_g14_judges_posted_text_even_when_the_radar_key_is_a_constant(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
             root = Path(tmp)
-            (root / "ops").mkdir()
+            (root / "logs").mkdir()
             (root / "tools/card_writer").mkdir(parents=True)
-            (root / "ops/village_radar.json").write_text('{"ts": 100, "forum_ad_155": "[Hermes] ad"}')
-            (root / "tools/card_writer/logic.py").write_text("AD='forum_ad_155'\ntext='[광고]['+AD+']'")
-            self.assertEqual(sc.g14_forum_radar_ad({})["n"], 1)
-            (root / "tools/card_writer/logic.py").write_text(
-                "vr=json.loads(Path('ops/village_radar.json').read_text())\ntext=vr.get('forum_ad_155','')"
-            )
-            self.assertIsNone(sc.g14_forum_radar_ad({}))
+            source = root / "tools/card_writer/logic.py"
+            source.write_text("AD='forum_ad_155'\ntext=radar.get(AD)")
+
+            def posted(text):
+                obs = json.dumps({"result": {"ok": True, "forum": "posted", "text": text}})
+                (root / "logs/react.jsonl").write_text(json.dumps({
+                    "ts": self.now - 30, "action": "card_writer", "observation": obs}) + "\n")
+                return sc.g14_forum_radar_ad({"now": self.now})
+
+            self.assertIsNone(posted("Hermes Shop 새청무쌀5kg B14,259→14,611원 재고 4"))
+            source.write_text("text=radar.get('forum_ad_155')")
+            self.assertEqual(posted("[광고][forum_ad_155]")["n"], 1)
 
     def test_returns_count_dates_in_korea_and_load_legacy_rows(self):
         midnight = sc.datetime(2026, 12, 2, tzinfo=sc.KST).timestamp()
@@ -235,7 +240,7 @@ class ScenarioEvidenceTest(unittest.TestCase):
                 "observation": json.dumps({"ok": True, "result": {"ok": True, "forum": "posted", "text": "x" * 156}}),
             }) + "\n")
             self.assertEqual(sc.g14_forum_radar_ad({"now": self.now})["n"], 1)
-        self.assertEqual(cc.CRITERIA_VERSIONS.get(("G-14", "contract")), 3)
+        self.assertEqual(cc.CRITERIA_VERSIONS.get(("G-14", "contract")), 4)
 
     def test_e14_detects_sunk_storage_order_cost_and_zero_core_targets(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
