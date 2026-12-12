@@ -154,6 +154,25 @@ class GuardedReplay(IncidentFixture):
         self.put("pay_log.json", [self.pending, self.pending])
         self.assertEqual(self.measure()["status"], "skip")
 
+    def test_replay_covers_exact_field_checks_and_recent_non_quote_spend(self):
+        self.put(REQUEST, self.review)
+        cases = self.measure()["metrics"]["cases"]
+        required = {"legacy_limit", "legacy_duplicate", "agent_daily", "legacy_pending", "unreleased_transfer",
+                    "unreleased_old_confirm", "changed_confirm", "changed_state", "rebound_amount", "rebound_ts",
+                    "rebound_sku", "rebound_qty", "rebound_data", "rebound_tx", "rebound_extra", "rebound_to",
+                    "unknown_field", "future_review", "old_chain", "other_chain", "old_ledger", "stock_present",
+                    "matched_supply", "duplicate_new_quote", "alias_in_row_item", "alias_english", "sku_name_only",
+                    "blocked_second_row", "missing_sku", "stopped", "ambiguous_sku"}
+        self.assertFalse(required.difference(cases), sorted(required.difference(cases)))
+        self.assertEqual(cases["unreleased_old_confirm"]["error"], "no_recorded_transfer")
+        self.assertEqual(cases["legacy_limit"]["expected"], "daily_limit")
+        self.assertEqual(cases["legacy_duplicate"]["expected"], "duplicate_transfer")
+        self.assertEqual(cases["legacy_pending"]["expected"], "success")
+        self.assertEqual(cases["changed_confirm"]["expected"], "refuse")
+        for name in ("rebound_amount", "rebound_ts", "rebound_sku", "rebound_qty", "rebound_data",
+                     "rebound_tx", "rebound_extra", "rebound_to", "no_release", "missing_sku", "stopped"):
+            self.assertEqual(cases[name]["expected"], "prior_supply_unresolved")
+
     def test_real_guard_observations_decide_s2_without_exposing_payment_values(self):
         self.put(REQUEST, self.review)
         original = (self.root / "pay_log.json").read_bytes()
