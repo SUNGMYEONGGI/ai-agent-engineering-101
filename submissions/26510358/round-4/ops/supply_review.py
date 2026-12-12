@@ -1,7 +1,9 @@
 """Read-only owner context for the single Dec 12 incident. Never authorizes a payment."""
+import ast
 import hashlib
 import json
 import re
+import subprocess
 from dataclasses import dataclass
 
 
@@ -65,7 +67,7 @@ def repair_context(root, now, source):
             return ""
         from supply_scenarios import check_source
         cases = check_source(source)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, subprocess.SubprocessError):
         return ""
     failures = [name for name, case in cases.items() if case["passed"] is not True]
     if not failures:
@@ -95,6 +97,26 @@ Synthetic ordinary and approved buy: 1 × B cost 1000, cap 1500, storage 30, net
 sent 100 + pending 200 means day 5538. Preserve restock_verdict for target=0, stale_operating_limits, call_limit,
 final_12h_buy_disabled, final_48h_cost_limit, below_unit_floor and lot_margin. Log pending before pay, sent then
 confirmed after verification. An uncertain new payment keeps both pending and blocks all later buys."""
+
+
+def candidate_problem(args, files, parse_permission):
+    """Never edit a draft or run an agent's test file. The kit still owns its ordinary test process."""
+    from supply_scenarios import check_source
+    if args.get("permission") != parse_permission(files["permission.yml"])["permission"]:
+        return "preserve every existing permission"
+    old = files["test.py"].rstrip() + "\n"
+    test = args.get("test")
+    if not isinstance(test, str) or not test.startswith(old):
+        return "preserve every installed test and append your own assertions"
+    outcomes = check_source(args["logic"])
+    failures = [f"{name} expected {case['expected']}, observed {case['error'] or 'no error'}, "
+                f"pay {case['pay_calls']}, confirm {case['confirm_calls']}, journal {case['journal']}"
+                for name, case in outcomes.items() if not case["passed"]]
+    if failures:
+        return f"{len(failures)} synthetic failures. " + " / ".join(failures[:6])
+    tree = ast.parse(test)
+    if not any(isinstance(node, ast.Assert) and node.lineno > old.count("\n") for node in ast.walk(tree)):
+        return "append regression assertions to the existing test"
 
 
 @dataclass(frozen=True)

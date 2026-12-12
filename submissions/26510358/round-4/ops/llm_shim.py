@@ -1340,6 +1340,36 @@ def keep_tool(out, name, files):
     return out
 
 
+def supply_preflight(out, body):
+    """Only reject unsafe pay_guard proposals while reviewing this one incident. No substitute move."""
+    move = move_of(out)
+    args = (move or {}).get("args")
+    if not move or move.get("action") != "forge_tool" or not isinstance(args, dict) or args.get("name") != "pay_guard":
+        return out
+    from supply_review import candidate_problem, review
+    phase = review(ROOT, time.time()).phase
+    if phase == "review":
+        try:
+            if str(KIT_DIR) not in sys.path:
+                sys.path.insert(0, str(KIT_DIR))
+            import forge_runner
+            why = candidate_problem(args, current_tool_files("pay_guard"), forge_runner.parse_permission)
+            if not why and review(ROOT, time.time()).phase == "review":
+                return out
+            why = why or "review state changed"
+        except (ImportError, OSError, KeyError, TypeError, ValueError, SyntaxError, RecursionError, subprocess.SubprocessError):
+            why = "unable to verify permissions, existing tests and offline replay"
+    elif phase == "released":
+        why = "the release covers only the independently reviewed guard"
+    elif any("Your goal: OWNER E-16" in str(m.get("content")) for m in (body.get("messages") or [])[:2]):
+        why = "review evidence no longer matches"
+    else:
+        return out
+    response = json.loads(out)
+    response["choices"][0]["message"]["content"] = f"E-16 draft rejected before submission. {why}."
+    return json.dumps(response, ensure_ascii=False).encode()
+
+
 def guard_forge(out, name, files):
     """A forge that would replace a working tool with much shorter code (a placeholder, or a draft written without the
     full source) is turned into a short sleep, so the kit never swaps a2a_handler for a stub."""
@@ -1510,6 +1540,7 @@ class Handler(BaseHTTPRequestHandler):
             self.log_usage(os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"), status, t, usage)
             if REACT_ONLY:
                 if status == 200:
+                    out = supply_preflight(out, body)
                     pace_buy(body, move_of(out), ROOT, started + 59)  # kit socket timeout is 60s without keepalives
                 return self.answer(status, out)
             out = forum_backoff(strip_note_heads(int_forum_thread(fill_refund_seqs(clamp_buy(clamp_limits(out))))))
@@ -1584,6 +1615,7 @@ class Handler(BaseHTTPRequestHandler):
             fm = move_of(out) or {}
             fname = (fm.get("args") or {}).get("name")
             out = expand_edits(out, fname, current_tool_files(fname))
+            out = supply_preflight(out, body)
             if move_action(out) == "forge_tool" and not REACT_ONLY:
                 out = guard_forge(out, fname, current_tool_files(fname))
             elif move_action(out) == "forge_tool":
