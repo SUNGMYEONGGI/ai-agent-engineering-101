@@ -565,12 +565,31 @@ class RestockGuidanceTest(unittest.TestCase):
                        if p.startswith(harness.BUY_CANDIDATES))
         self.assertIn("Gother", current)
         self.assertNotIn("Gactive", current)
+        # A complete desk run starts a new report between short refreshes.
+        rebuilt = {"restock": self.rows}
+        harness.update_supply_guidance(rebuilt, self.now + 46, [], 36)
+        with self.subTest(stage="rebuilt"):
+            self.assertEqual(rebuilt["problems"], [current])
         self.clock.update(at=self.now + 215, opens_at_ts=self.now + 480, closes_at_ts=self.now + 660)
         (self.root / "ops/market_clock.json").write_text(json.dumps(self.clock))
         harness.refresh_restock(self.cache, self.now + 215)
         later = next(p for p in json.loads(self.report.read_text())["problems"]
                      if p.startswith(harness.BUY_CANDIDATES))
         self.assertIn("Gactive", later)
+
+    def test_invalid_prior_clock_never_suppresses_a_new_candidate(self):
+        self.clock.update(at=self.now - 5, opens_at_ts=self.now - 20, closes_at_ts=self.now + 160)
+        (self.root / "ops/market_clock.json").write_text(json.dumps(self.clock))
+        event = self.attempt("Gactive", 50, "quote_unavailable", status=429)
+        (self.root / "logs/react.jsonl").write_text(json.dumps(event))
+        for prior in (None, [], {"at": self.now - 70}, dict(self.clock, at=self.now + 60,
+                                                             first_observed_at=self.now - 70)):
+            with self.subTest(prior=prior):
+                self.report.write_text(json.dumps({"supply_window": prior}))
+                rebuilt = {"restock": self.rows}
+                harness.update_supply_guidance(rebuilt, self.now, [], 36)
+                self.assertEqual(len(rebuilt["problems"]), 1)
+                self.assertIn("Gactive", rebuilt["problems"][0])
 
     def test_unrelated_429_or_lot_from_before_the_announcement_is_not_a_retry(self):
         self.clock.update(at=self.now - 60, opens_at_ts=self.now - 20, closes_at_ts=self.now + 160)

@@ -1093,12 +1093,21 @@ def stop_new_buys(report):
 
 def update_supply_guidance(report, now, ledger, hours_left):
     previous = report.get("supply_window")
+    if "supply_window" not in report:  # A full run starts a new report.
+        try:
+            saved = json.loads((R / "harness_check.json").read_text(encoding="utf-8"))
+            if isinstance(saved, dict):
+                previous = saved.get("supply_window")
+        except (OSError, ValueError):
+            pass
     window = report["supply_window"] = supply_window(now, ledger)
     if (fresh_supply_window(now, window) and isinstance(previous, dict)
             and all(previous.get(k) == window[k] for k in ("opens_at_ts", "closes_at_ts"))):
         # Preserve attribution only. The current sample alone controls freshness.
-        first = previous.get("first_observed_at", previous.get("at"))
-        if type(first) in (int, float) and 0 < first < min(window["at"], window["opens_at_ts"]):
+        sample = previous.get("at")
+        first = previous.get("first_observed_at", sample)
+        if (type(first) in (int, float) and type(sample) in (int, float) and 0 < first <= sample <= window["at"]
+                and first < min(window["at"], window["opens_at_ts"])):
             window["first_observed_at"] = first
     problems = report.get("problems", [])
     fresh = [p for p in problems if not p.startswith(BUY_CANDIDATES)]
