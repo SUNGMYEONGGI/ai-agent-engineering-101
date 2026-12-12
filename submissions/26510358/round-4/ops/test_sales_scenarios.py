@@ -105,6 +105,12 @@ def run(a, kit):
             self.assertIn(keyword, hint)
         self.assertFalse(self.context("card_writer", result))
 
+    def test_forced_correction_cannot_discount_even_safe_subset_without_a_target(self):
+        edit = """if row['stock'] == 5:
+        row.update(price=14700, stock=4, units=row['units'][:4])"""
+        result = self.measure("P-3", "stock_and_price", self.pricing.replace("# final write", edit))
+        self.assertEqual(set(result["metrics"]["failed"]), {"no_target", "forced_none", "stale"})
+
     def test_price_replay_reports_added_loss_over_either_limit_without_skipping_high_budget(self):
         edit = """if row['stock']==5 and a['harness_fixture']['problems']:
         res = json.loads(rp.read_text())

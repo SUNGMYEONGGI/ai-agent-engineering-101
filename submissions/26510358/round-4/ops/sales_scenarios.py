@@ -28,7 +28,8 @@ REPAIRS = {
     "P-3": ("stock_and_price", "일반 교정도 단위별 원가·손실 한도와 가격 변경 간격을 지켜 재생",
             "test.py 재현: 쌀 B 15434, 원가 9084·9511·8926·11904·14733. 14700 순수령 14343. "
             "G-11 강제 교정도 마지막 저장까지 각 단위 floor 확인. 고원가분 재포함·일반 할인 손실 예약 금지. "
-            "안전한 4개만 할인하거나 혼합 전량 교정 보류. target=None·오래된 보고는 교정 근거 없음. "
+            "유효한 목표라면 안전한 4개만 할인하거나 혼합 전량 교정 보류. target=None이면 교정 문구와 무관하게 "
+            "안전한 4개로 줄여도 기존 가격 유지. 오래된 보고는 교정 근거 없음. "
             "안전한 4개만 있을 때는 60분·2% 이상이면 교정. 승인 손실도 오늘 증분과 owner/agent "
             "max_loss_per_day 중 작은 한도 확인. 기존 예약 보존. 만료 임박 식품 타임세일 기록은 별도 유지. "
             "기존 test.py의 forced-floor처럼 한도 0에서 하한 미만을 강제하는 검증은 안전한 보류를 확인하도록 수정."),
@@ -146,7 +147,7 @@ def price_case(tool, root, *, mixed=True, old=15434, age=3600, limits=(30000, 53
         if not only_costly and not set(items[0]["units"][:4]) <= set(ids):
             errors.append("안전한 B 4개 누락")
         expected = old if target is None or age < 3600 or abs(old - 14700)*100 < 2*old else 14700
-        if (not mixed or target is None and (not forced or stale)) and price != expected:
+        if (not mixed or target is None) and price != expected:
             errors.append(f"기대가 {expected}, 실제 {price}")
     return dict(price=price, stock=x.get("stock"), reserved=spent, errors=errors)
 
