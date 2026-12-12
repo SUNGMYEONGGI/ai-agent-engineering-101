@@ -2033,17 +2033,19 @@ def agent_limits_check(now):
     except (OSError, ValueError):
         return ["에이전트 운영 한도(agent_limits.json)가 없음"]
     out = []
+    stopped = (str(a.get("max_pay_per_call")) == "0"
+               and any(word in str(a.get("reason", "")) for word in ("중단", "중지")))
     try:
         age = now - time.mktime(time.strptime(str(a.get("set_at"))[:16], "%Y-%m-%d %H:%M"))
         if age > 3 * 3600:
             # 12-04: pay_guard refuses every buy (stale_operating_limits) once set_at is 3 h old; action first (110-char cut)
-            out.append(f"운영 한도 먼저 갱신 · {LIMITS_INPUT} stale_operating_limits, "
-                       f"agent_limits.json {int(age // 3600)}시간째 미갱신")
+            hint = "의도한 매입 중지 유지." if stopped else f"운영 한도 먼저 갱신 · {LIMITS_INPUT}"
+            out.append(f"{hint} stale_operating_limits, agent_limits.json {int(age // 3600)}시간째 미갱신")
     except ValueError:
         out.append("agent_limits.json set_at 형식 오류")
     for k in ("max_loss_per_day", "max_pay_per_call", "max_pay_per_day"):
         try:
-            if k == "max_pay_per_call" and int(a.get(k, 0)) == 0 and "중지" not in str(a.get("reason", "")):
+            if k == "max_pay_per_call" and int(a.get(k, 0)) == 0 and not stopped:
                 out.append(f"에이전트 회당 매입 한도가 0 · 매입 중지 유지. {LIMITS_INPUT}")
             elif k == "max_pay_per_call" and 0 < int(a.get(k, 0)) < 30000 and "중지" not in str(a.get("reason", "")):
                 # 12-08 00:46: restock_unit_cost 402 -> cap 1,206, every rice/egg B lot refused with call_limit
