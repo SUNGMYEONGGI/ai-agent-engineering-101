@@ -829,6 +829,21 @@ class HarnessAlertTest(unittest.TestCase):
                 self.assertIn("인상 금지", line[:110])
                 self.assertNotRegex(line, r"restock_unit_cost:\d+|\{mode:limits\}")
 
+    def test_intentional_zero_retains_the_stop_even_when_limits_age(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
+            now = time.time()
+            stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
+            (Path(tmp) / "owner_limits.json").write_text(json.dumps({"max_pay_per_call": 100000}))
+            for word in ("중단", "중지"):
+                with self.subTest(word=word):
+                    (Path(tmp) / "agent_limits.json").write_text(json.dumps(
+                        dict(max_pay_per_call=0, reason="공급 매입과 이체 " + word, set_at=stamp)))
+                    self.assertEqual(harness.agent_limits_check(now), [])
+                    late = " ".join(harness.agent_limits_check(now + 11000))
+                    self.assertIn("stale_operating_limits", late)
+                    self.assertNotIn("운영 한도 먼저 갱신", late)
+                    self.assertNotIn("mode=limits", late)
+
     def test_detergent_does_not_match_breath_candy_in_restock_or_forum(self):
         names = {"G656204bf": "이클립스 페퍼민트향 금연사탕 입냄세제거 캔디", "Gdet": "퍼실 파워젤 액체 세탁세제 2.7L"}
         buyers, _, sku = harness.restock_candidate("세제", {"b1": "세탁세제 있나요?"}, names, {"G656204bf": 10})

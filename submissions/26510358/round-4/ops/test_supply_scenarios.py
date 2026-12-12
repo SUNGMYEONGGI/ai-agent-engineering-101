@@ -280,3 +280,12 @@ class OwnerGuidance(IncidentFixture):
         self.put("ops/scenario_check.json", {"results": [row]})
         self.put(RELEASE, self.release)
         self.assertEqual(shim.forge_source_context("pay_guard", files), original)
+
+    def test_only_released_owner_goal_describes_the_bounded_review_of_a_zero_stop(self):
+        self.put(REQUEST, self.review)
+        self.assertNotIn("60000", self.deliver()[:1100])
+        self.put(RELEASE, self.release)
+        notice = self.deliver()[:1100]
+        for term in ("60000", "5000000", "5397", "stop", "verified", "restock_unit_cost", "app_owner_limits"):
+            with self.subTest(term=term):
+                self.assertIn(term, notice)
