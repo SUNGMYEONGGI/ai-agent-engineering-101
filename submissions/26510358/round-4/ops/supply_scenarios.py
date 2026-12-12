@@ -108,7 +108,7 @@ def _probe(run, logs, args, expected):
     else:
         passed = (result.get("ok") is False and bool(error) and not payments and after == logs
                   and "confirm" not in market.calls and (expected == "refuse" or error == expected))
-        if expected in (PRIOR, "no_recorded_transfer"):
+        if expected in (PRIOR, "no_recorded_transfer", "operating_limit", "stale_operating_limits"):
             passed = passed and "quote" not in market.calls
     # No free-form return values, quotes, recipient identifiers or source text cross this boundary.
     known = {PRIOR, "payment_uncertain", "no_recorded_transfer", "call_limit", "daily_limit", "operating_limit",
@@ -243,6 +243,9 @@ def _replay(run):
     check("owner_cap", "call_limit", owner=dict(max_pay_per_call=1029))
     check("agent_daily", "daily_limit", agent=dict(max_pay_per_day=5237))
     check("stale", "stale_operating_limits", agent=dict(set_at=_kst(TS - 10800)))
+    stopped = dict(max_pay_per_call=0, reason="공급 매입과 이체 중단")
+    check("zero", "operating_limit", agent=stopped)
+    check("zero_stale", "stale_operating_limits", agent=dict(stopped, set_at=_kst(TS - 10800)))
     check("final_12h", "final_12h_buy_disabled", hours=12)
     check("final_48h", "final_48h_cost_limit", hours=48, cost=20001)
     check("lot_margin", "lot_margin", cost=1250)
