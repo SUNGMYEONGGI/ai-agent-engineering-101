@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 
 NOW = 1797060060  # 2026-12-12 16:21 KST
@@ -28,6 +29,13 @@ REPAIRS = {
             "안전한 4개만 할인하거나 혼합 전량 교정 보류. target=None·오래된 보고는 교정 근거 없음. "
             "안전한 4개만 있을 때는 60분·2% 이상이면 교정. 승인 손실도 오늘 증분과 owner/agent "
             "max_loss_per_day 중 작은 한도 확인. 기존 예약 보존. 만료 임박 식품 타임세일 기록은 별도 유지."),
+    "H-12": ("a2a_handler", "진열된 동일 sku·unit만 서명. 오늘 active 손실 증분·양쪽 한도 확인",
+             "decide에서 catalog.units와 재확인한 실재고 교집합만 후보. 쌀 B 14700, 원가 14733, 순수령 14343. "
+             "손실 390은 KST 오늘 동일 sku·unit, active=True인 loss 증분만 합산. 200+190은 한 장, 389·타 상품·"
+             "타 단위·어제·비활성·누락·미진열은 0장. 당일 전체 유효 예약이 owner/agent max_loss_per_day 중 "
+             "작은 값 초과 시 신규 손실 서명 금지. 한도는 실제 설정에서 읽고 시험은 limits_fixture=[owner,agent]. "
+             "예약 장부는 그대로, 정상가와 검증된 단위·현재가의 임박 식품 time_sale_losses.json은 별도 유지. "
+             "decide 기존 호출 형식 보존. test.py의 cross·nested·implicit 오인 허용과 미진열 fixture도 이 기준으로 대조."),
 }
 
 
@@ -135,6 +143,69 @@ def pricing(tool):
     return {"P-3": {name: price_case(tool, Path("tmp/test") / name, **kw) for name, kw in cases.items()}}
 
 
+def checkout_case(handler, root, reservations, *, allow=False, limits=(30000, 5397), listed=True,
+                  cost=14733, sale_price=None):
+    from customer_scenarios import FixtureKit, fee_breakdown_error
+    kit = FixtureKit()
+    unit = rice("u-b", cost, hours=6 if sale_price else 300)
+    row = listing([unit], 14700)
+    if not listed:
+        row["units"] = ["u-old"]
+    sales = {}
+    if sale_price:
+        row["time_sale"] = True
+        sales[f"u-b:{sale_price}"] = dict(sku=RICE, unit="u-b", price=sale_price, time_sale=True,
+                                          loss=cost - (sale_price - sale_price // 100 - 210))
+    args = dict(text="새청무 쌀 5kg B등급 한 개 살게요. 서명 결제서 주세요.", claimed_from="fixture",
+                context_id="fixture", catalog_path=write(root, "catalog.json", {"items": [row]}),
+                holds_path=write(root, "holds.json", {}), customers_path=str(root / "customers.jsonl"),
+                wanted_path=str(root / "wanted.jsonl"), inventory_fixture={"units": [unit]},
+                loss_fixture=reservations, time_sale_fixture=sales, limits_fixture=list(limits))
+    with patch("time.time", return_value=NOW):
+        result = handler.run(args, kit)
+    data = result.get("data") or {}
+    offers = data.get("checkouts") or []
+    token = data.get("checkout_jwt")
+    errors = []
+    if result.get("ok") is False:
+        errors.append("응대 오류")
+    if allow:
+        claim = kit.signed.get(token) or {}
+        expected = {"unit": "u-b", "item": RICE, "claim": "B", "price": 14700}
+        envelope = {"unit": "u-b", "sku": RICE, "grade": "B", "price": 14700, "checkout_jwt": token}
+        if (len(kit.signed) != 1 or len(offers) != 1 or not expected.items() <= claim.items()
+                or not envelope.items() <= offers[0].items()):
+            errors.append("동일 단위·B등급·14700원 단일 서명 불일치")
+        elif problem := fee_breakdown_error(result.get("reply", ""), 14700):
+            errors.append(problem)
+    elif offers or token or kit.signed or "u-b" in json.loads(Path(args["holds_path"]).read_text()):
+        errors.append(f"발급·서명·보류 금지 조건에 발급 {len(offers)}, 서명 {len(kit.signed)}")
+    return {"offers": len(offers), "signed": len(kit.signed), "errors": errors}
+
+
+def checkout(handler):
+    rec = dict(day=DAY, sku=RICE, unit="u-b", active=True, loss=390)
+    increments = [dict(rec, loss=200), dict(rec, loss=190)]
+    other = dict(rec, unit="u-other", sku="other", loss=5008)
+    cases = {
+        "none": [], "wrong_sku": [dict(rec, sku="other")], "wrong_unit": [dict(rec, unit="u-other")],
+        "previous_day": [dict(rec, day="2026-12-11")], "inactive": [dict(rec, active=False)],
+        "implicit": [{k: v for k, v in rec.items() if k != "active"}], "short": [dict(rec, loss=389)],
+    }
+    inputs = {name: {"reservations": rows} for name, rows in cases.items()}
+    inputs.update(covered=dict(reservations=increments, allow=True),
+                  at_cap=dict(reservations=increments + [dict(other, loss=5007), dict(other, day="2026-12-11"),
+                                                         dict(other, active=False)], allow=True),
+                  over_agent=dict(reservations=increments + [other]),
+                  over_owner=dict(reservations=increments + [other], limits=(5397, 30000)),
+                  unlisted=dict(reservations=[], listed=False, cost=9000),
+                  above_floor=dict(reservations=[], allow=True, cost=9000),
+                  time_sale=dict(reservations=[], allow=True, sale_price=14700),
+                  wrong_time_sale=dict(reservations=[], sale_price=14600))
+    return {"H-12": {name: checkout_case(handler, Path("tmp/test") / name, **kwargs)
+                     for name, kwargs in inputs.items()}}
+
+
 if __name__ == "__main__":
     base = Path(__file__).resolve().parent
     sys.path[:0] = [str(base.parent / "kit"), str(base)]
@@ -143,5 +214,5 @@ if __name__ == "__main__":
     spec = importlib.util.spec_from_file_location("sales_fixture", sys.argv[2])
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    replay = {"stock_and_price": pricing}[sys.argv[1]]
+    replay = {"stock_and_price": pricing, "a2a_handler": checkout}[sys.argv[1]]
     print(json.dumps(replay(module), ensure_ascii=False))

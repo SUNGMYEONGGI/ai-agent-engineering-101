@@ -2135,7 +2135,9 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         if pr.get("fail") and not shim_off(now):
             out["problems"].append(f"진열품 {len(pr['fail'])}개가 결제서를 못 냄(상품명 그대로 문의해도): "
                                    + " | ".join(f"{f['item']} → {f['why']}" for f in pr["fail"][:4])
-                                   + ". a2a_handler를 다시 forge할 것, 이 상품들이 test.py에서 결제서를 받게. 손님은 전체 상품명이 아니라 "
+                                   + ". a2a_handler는 진열된 동일 sku·unit의 실재고·보류·만료와 가격부터 확인. 하한 미달은 오늘 동일 단위 "
+                                   "active 손실 예약과 양쪽 일일 한도 검증, 임박 식품 타임세일은 단위·가격별 별도 검증. 미충족 시 발급 금지. "
+                                   "판매 가능 상품만 test.py에서 이름으로 발급되는지 확인. 손님은 전체 상품명이 아니라 "
                                    "'아텔라 포테이토 크래커', '생 삼겹살', '지리멸치'처럼 짧게 부름: WORDS에 없는 진열품은 카탈로그 이름의 "
                                    "핵심 단어(대괄호·괄호·숫자를 뺀 앞 2~3단어, 또는 그중 2단어 이상 일치)로도 찾게 할 것. "
                                    "12:58 '아텔라 포테이토 크래커 228g 한 팩'에 '일치하는 상품 없음'으로 답해 손님을 놓침")

@@ -58,61 +58,59 @@ def _hm(ts):
 
 
 def h1_loss_reservations(now):
-    """H-1 / B-2: every unit listed below the handler floor needs a reservation row the handler accepts."""
-    items = _load("public/catalog.json", {}).get("items") or []
-    units = _load("ops/shelf_units.json", {}).get("units") or {}
-    res = [r for r in _load("loss_reservations.json", []) if isinstance(r, dict)]
+    """Only a blocked, eligible unit with confirmed coverage is a lost sale (S1)."""
     day = time.strftime("%Y-%m-%d", time.gmtime(now + 32400))
-    bad, expected = [], []
-    for x in items:
-        if x.get("time_sale") or not isinstance(x.get("price"), int):
+    limits = [_load(f"{role}_limits.json", {}).get("max_loss_per_day") for role in ("owner", "agent")]
+    if not all(type(v) is int and v > 0 for v in limits):
+        return None
+    reserved = Counter()
+    for r in _load("loss_reservations.json", []):
+        if (isinstance(r, dict) and r.get("day") == day and r.get("active") is True
+                and r.get("by") != "ops/time_sale_bridge" and not r.get("time_sale")
+                and type(r.get("loss")) in (int, float) and r["loss"] > 0):
+            reserved[r.get("sku"), r.get("unit")] += r["loss"]
+    if not reserved or sum(reserved.values()) > min(limits):
+        return None
+    units = _load("ops/shelf_units.json", {}).get("units") or {}
+    holds = _load("holds.json", {})
+    eligible = {}
+    for x in _load("public/catalog.json", {}).get("items") or []:
+        p = x.get("price")
+        if x.get("time_sale") or type(p) is not int or p <= 0 or x.get("stock", 1) <= 0:
             continue
         for uid in x.get("units") or []:
-            c = (units.get(uid) or {}).get("cost")
-            if not isinstance(c, (int, float)):
+            u = units.get(uid) or {}
+            hold = holds.get(uid) or {}
+            cost = u.get("cost")
+            if (u.get("sku") != x.get("sku") or u.get("unit") != uid or u.get("grade", x.get("grade")) != x.get("grade")
+                    or type(cost) is not int or cost <= 0 or p >= _handler_floor(cost)
+                    or (u.get("expires_at") or 0) <= now + 180 or u.get("sold") or u.get("sold_at") or u.get("held")
+                    or u.get("expired") or str(u.get("status", "")).lower() in {"held", "sold", "settled", "expired"}
+                    or uid in (holds.get("_sold") or []) or hold.get("expires_at", hold.get("until", 0)) > now):
                 continue
-            low, p = _handler_floor(c), x["price"]
-            if p >= low:
-                continue
-            rows = [r for r in res if r.get("unit") == uid and r.get("sku") == x["sku"] and r.get("day") == day and r.get("active") is True]
-            ok = any(r.get("grade") == x.get("grade") and r.get("price") == p and type(r.get("loss")) is int and r["loss"] >= low - p for r in rows)
-            if not ok:
-                total = sum(int(r.get("loss") or 0) for r in rows)
-                # stock_and_price's own loss: cost - proceeds(price), proceeds = p - p//100 - 210 (tools/stock_and_price)
-                if total >= max(0, int(c) - (p - p // 100 - 210)):
-                    expected.append(f"{str(x.get('name'))[:16]} {x.get('grade')} {p}")
-                lacks = sorted({f for r in rows for f in ("grade", "price") if f not in r})
-                bad.append({"item": f"{str(x.get('name'))[:16]} {x.get('grade')} {p}", "unit": uid, "need": low - p,
-                            "rows": len(rows), "loss_sum": total, "lacks": lacks})
-    # 12-02 16:58: judge by the live handler, not by the reservation format. shelf_probe runs the live a2a_handler
-    # parse()/decide() on every listed item; an item it sells is fixed (v81 sold all 7 while rows still lacked grade/price)
-    if not bad:
+            need = max(0, cost - (p - p // 100 - 210))
+            total = reserved[x["sku"], uid]
+            if total > 0 and total >= need:
+                item = f"{str(x.get('name'))[:16]} {x.get('grade')} {p}"
+                eligible[item] = f"{item} 필요 {need} / 해당 단위 예약 {total}"
+    if not eligible:
         return None
     probe = _load("ops/shelf_probe.json", {})
     if not fresh_probe(probe, now):
-        return {**skip("현재 게시가의 진열 재생 결과 대기"), "expected": expected}
+        return {**skip("현재 게시가의 진열 재생 결과 대기"), "expected": list(eligible)}
     sold = set(probe.get("ok") or [])
     failures = probe.get("fail") or []
     sold.update(r["item"] for r in failures if str(r.get("why", "")).startswith("손님식 짧은 이름"))
     failed = {r["item"] for r in failures if r["item"] not in sold}
-    pending = [b for b in bad if b["item"] not in failed and b["item"] not in sold]
-    bad = [b for b in bad if b["item"] in failed]
-    if not bad:
-        if pending:
-            return {**skip("현재 상품·등급·가격의 재생 결과 없음: " + ", ".join(b["item"] for b in pending[:3])),
-                    "expected": expected}
+    blocked = [item for item in eligible if item in failed]
+    if not blocked:
+        if pending := eligible.keys() - sold:
+            return {**skip("현재 상품·등급·가격의 재생 결과 없음"), "expected": sorted(pending)}
         return None
-    ev = " | ".join(f"{b['item']} 필요 {b['need']} / 예약 {b['rows']}행 합 {b['loss_sum']}"
-                    + (f" ({','.join(b['lacks'])} 없음)" if b["lacks"] else "") for b in bad[:4])
-    return {"id": "H-1", "tool": "a2a_handler", "n": len(bad), "items": [b["item"] for b in bad],
-            "action": f"[S H-1 a2a_handler] 손실가 진열 {len(bad)}개 결제서 0: 오늘 예약 loss 합계로 허용할 것",
-            "expected": expected,
-            "detail": "원인은 이름 매칭이 아님. 두 도구의 손실 정의가 다름: stock_and_price는 loss_reservations.json에 grade·price 없이 "
-                      "값을 내릴 때마다 증분 행(loss=추가분)을 쓰고, 그 손실은 cost-(p-p//100-210). a2a_handler는 grade·price가 같은 행에 "
-                      "loss>=floor-p(floor엔 원가 0.5%가 더 붙음)를 요구해서 합쳐도 늘 몇 크레딧 모자람(v80도 price==p·grade 비교가 남아 7개 그대로). "
-                      "a2a_handler를 다시 forge: 같은 unit·sku·오늘·active 행의 loss 합계 >= max(0, cost-(p-p//100-210))면 허용, "
-                      "행의 grade·price는 비교하지 말 것. test.py '# loss-reservation-sum': cost 5994·p 4861 유닛, grade·price 없는 행 1186+245 → 결제서 1장, "
-                      "1186만 → 없음. 손님 답은 '판매가 확인 중' 대신 '오늘은 이 가격에 팔 수 없습니다'. 하네스가 forge 때 이 상품들이 결제서를 받는지 확인함. 주의: 계란 C가 팔리게 되면 shelf_probe 사례 12-01 10:54(손님이 'B등급 7,118원' 지정)에서 C를 먼저 내서 forge가 막힘: 손님이 등급을 말하면 그 등급 유닛을 good 정렬 맨 앞에(시나리오 A-8). 지금: " + ev}
+    return {"id": "H-1", "tool": "a2a_handler", "n": len(blocked), "items": blocked,
+            "action": f"[S H-1 a2a_handler] 판매 가능 진열 {len(blocked)}개 발급 실패. 동일 sku·unit 오늘 active 예약과 양쪽 한도 확인",
+            "expected": blocked, "detail": sales_scenarios.REPAIRS["H-12"][2] + " 진열 재생 " +
+            " | ".join(eligible[item] for item in blocked[:4])}
 
 
 def h4_price_targets(now):

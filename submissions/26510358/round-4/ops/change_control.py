@@ -45,6 +45,7 @@ CRITERIA_VERSIONS = {
     ("G-4", "contract"): 2,
     ("G-5", "contract"): 2,
     ("G-7", "contract"): 2,
+    ("H-1", "contract"): 2,
     ("H-6", "contract"): 2,
     ("I-3", "loop"): 2,
     ("P-1", "contract"): 2,
