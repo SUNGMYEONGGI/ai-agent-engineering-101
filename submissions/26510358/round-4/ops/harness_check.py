@@ -1034,7 +1034,7 @@ BUY_CANDIDATES = "공급창 매입 후보"
 
 def restock_guidance(now, rows, window, hours_left):
     """An official opening and verified order are both required, even for advance notice."""
-    from hermes_loop import tail_jsonl, window_buy_results
+    from hermes_loop import tail_jsonl, verified_supply_result, window_buy_results
     if not fresh_supply_window(now, window) or type(hours_left) not in (int, float) or not math.isfinite(hours_left):
         return
     start, end = window["opens_at_ts"], window["closes_at_ts"]
@@ -1045,9 +1045,21 @@ def restock_guidance(now, rows, window, hours_left):
         opens, closes = (datetime.fromtimestamp(ts, KST).strftime("%H:%M:%S") for ts in (start, end))
     except (OSError, OverflowError, ValueError):
         return
+    # A quote sent before opening may already have received 429. Only
+    # attribute it to this opening if these exact bounds had been observed.
+    observed = window.get("first_observed_at", window["at"])
+    steps = tail_jsonl(R / "logs/react.jsonl", min(observed, start, now - 10))
+    early_429 = set()
+    for step in steps:
+        args = step.get("args")
+        if (observed <= step["ts"] < start and step["ts"] <= now and step.get("action") == "pay_guard"
+                and isinstance(args, dict) and args.get("mode") == "buy"):
+            result = verified_supply_result(step.get("observation"))
+            sku = args.get("sku") or args.get("item")
+            if isinstance(sku, str) and result and result.get("status") == 429:
+                early_429.add(sku)
     attempted, retry = set(), set()
     if now >= start:
-        steps = tail_jsonl(R / "logs/react.jsonl", min(start, now - 10))
         if any(now - step["ts"] < 10 and step.get("action") == "pay_guard"
                and isinstance(step.get("args"), dict) and step["args"].get("mode") == "buy" for step in steps):
             return  # One interval across every SKU, including refused quotes.
@@ -1058,7 +1070,7 @@ def restock_guidance(now, rows, window, hours_left):
     for row in rows:
         sku, qty = row.get("sku"), row.get("estimated_order_qty")
         single = row.get("estimated_single_margin") or 0
-        if (not sku or "중지" in row.get("verdict", "") or not row.get("price_caps")
+        if (not sku or sku in early_429 or "중지" in row.get("verdict", "") or not row.get("price_caps")
                 or type(qty) is not int or not 1 <= qty <= 3 or (row.get("estimated_lot_margin") or 0) <= 0
                 or qty != row.get("target_held", 0) - row.get("held_now", 0) or (qty == 1 and single <= 0)):
             continue
@@ -1087,7 +1099,14 @@ def stop_new_buys(report):
 
 
 def update_supply_guidance(report, now, ledger, hours_left):
+    previous = report.get("supply_window")
     window = report["supply_window"] = supply_window(now, ledger)
+    if (fresh_supply_window(now, window) and isinstance(previous, dict)
+            and all(previous.get(k) == window[k] for k in ("opens_at_ts", "closes_at_ts"))):
+        # Preserve attribution only. The current sample alone controls freshness.
+        first = previous.get("first_observed_at", previous.get("at"))
+        if type(first) in (int, float) and 0 < first < min(window["at"], window["opens_at_ts"]):
+            window["first_observed_at"] = first
     problems = report.get("problems", [])
     fresh = [p for p in problems if not p.startswith(BUY_CANDIDATES)]
     message = restock_guidance(now, report.get("restock", []), window, hours_left)

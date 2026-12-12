@@ -442,6 +442,39 @@ class RestockGuidanceTest(unittest.TestCase):
         self.assertEqual(report["problems"][:5], alerts)
         self.assertIn("Gactive", report["problems"][5][:110])
 
+    def test_early_429_applies_only_to_that_sku_and_the_already_announced_window(self):
+        self.clock.update(at=self.now - 60, opens_at_ts=self.now + 30, closes_at_ts=self.now + 210)
+        self.rows.append(dict(self.active, sku="Gother"))
+        refused = self.attempt("Gactive", 20, "quote_unavailable", status=429)
+        early, = self.refresh([refused])
+        self.assertIn("Gother", early)
+        self.assertNotIn("Gactive", early)
+        # Refresh the snapshot after opening. The earlier observation of these exact
+        # boundaries still identifies the 429, even when the latest sample is newer.
+        self.clock.update(at=self.now + 45)
+        (self.root / "ops/market_clock.json").write_text(json.dumps(self.clock))
+        harness.refresh_restock(self.cache, self.now + 45)
+        current = next(p for p in json.loads(self.report.read_text())["problems"]
+                       if p.startswith(harness.BUY_CANDIDATES))
+        self.assertIn("Gother", current)
+        self.assertNotIn("Gactive", current)
+        self.clock.update(at=self.now + 215, opens_at_ts=self.now + 480, closes_at_ts=self.now + 660)
+        (self.root / "ops/market_clock.json").write_text(json.dumps(self.clock))
+        harness.refresh_restock(self.cache, self.now + 215)
+        later = next(p for p in json.loads(self.report.read_text())["problems"]
+                     if p.startswith(harness.BUY_CANDIDATES))
+        self.assertIn("Gactive", later)
+
+    def test_unrelated_429_or_lot_from_before_the_announcement_is_not_a_retry(self):
+        self.clock.update(at=self.now - 60, opens_at_ts=self.now - 20, closes_at_ts=self.now + 160)
+        for event in (self.attempt("Gactive", 65, "quote_unavailable", status=429),
+                      self.attempt("Gactive", 45, "below_unit_floor"),
+                      dict(self.attempt("Gactive", 45, "quote_unavailable", status=429), action="card_writer")):
+            with self.subTest(event=event):
+                msg, = self.refresh([event])
+                self.assertIn("Gactive", msg)
+                self.assertNotIn("재검토", msg)
+
     def test_failed_or_ambiguous_transfers_suspend_all_buy_guidance_for_this_opening(self):
         refused = {"ok": False, "error": "below_unit_floor"}
         earlier = self.attempt("Gactive", 25, "below_unit_floor")
