@@ -252,12 +252,39 @@ def _matches(label, item):
     return any(word_matches(w, name) for w in CATALOG_WORDS.get(label, ()))
 
 
-def _match_catalog(label, phrase, items):
+def _paid_history(profile):
+    """A missed inquiry also sets bought_before in current buyer_profiles."""
+    skus = profile.get("skus")
+    paid = {s for s in skus if isinstance(s, str)} if isinstance(skus, list) else set()
+    count = profile.get("settles")
+    if "settles" not in profile:
+        # Older profiles had only bought_before.
+        count = len(paid) or int(bool(profile.get("bought_before") and not profile.get("welcome_back")))
+    if type(count) is not int or count <= 0:
+        return 0, set()
+    return count, paid
+
+
+def _match_catalog(label, phrase, items, profile, paid):
     grade = re.search(r"([ABC])\s*등급", phrase, re.I)
-    return min((item for item in items if _matches(label, item)
-                and (not grade or item["grade"] == grade[1].upper())
-                and pack_fits(phrase, re.sub(r"(?<=[lLgG])x(?=\d)", "×", item["name"], flags=re.I))),
-               key=_offer_order, default=None)
+    floor = profile.get("grade_floor")
+    refused = profile.get("refused") or []
+    candidates = []
+    for item in items:
+        if not _matches(label, item):
+            continue
+        if grade and item["grade"] != grade[1].upper():
+            continue
+        if floor in ("A", "B") and item["grade"] > floor:
+            continue
+        if any(isinstance(w, str) and w and (w in item["name"] or re.fullmatch(
+                re.escape(label) + r"(?:은|는|을|를|이|가|랑|와|과)?", w)) for w in refused):
+            continue
+        pack = re.sub(r"(?<=[lg])x(?=\d)", "×", item["name"], flags=re.I)
+        if pack_fits(phrase, pack):
+            candidates.append(item)
+    # A previous purchase may break a tie only after the current request fits.
+    return min(candidates, key=lambda it: (it["sku"] not in paid, _offer_order(it)), default=None)
 
 
 def _offer_text(item):
@@ -337,19 +364,26 @@ def compute(now, village, catalog_items, profiles=None):
             continue  # do not pitch an ad at a buyer currently upset with us
 
         short_name = name.split("-")[0]
-        prof = buyers_map.get(name) or {}
-        is_regular = bool(prof.get("bought_before"))
+        prof = buyers_map.get(name)
+        if not isinstance(prof, dict):
+            prof = {}
+        mood = prof.get("mood")
+        if prof.get("open_issue") or (isinstance(mood, dict) and mood.get("word") == "불만"):
+            continue
+        settles, paid = _paid_history(prof)
+        is_regular = settles > 0
         comp_unhappy = (feel_good is False and bool(feel_about) and feel_about != SHOP_NAME)
 
         best = None
         for label, phrase in _requests(thinking):
-            item = _match_catalog(label, phrase, stocked)
+            item = _match_catalog(label, phrase, stocked, prof, paid)
             if item is None:
                 unmet[label] += 1
                 continue
             sku = item.get("sku")
             sku_bonus = max(0, len(PRIORITY_SKUS) - _sku_rank(sku))
             score = (30 if comp_unhappy else 0) + (20 if is_regular else 0) + 10 + sku_bonus
+            score += (10 if settles >= 2 else 0) + (5 if sku in paid else 0)
             reasons = []
             if comp_unhappy:
                 reasons.append(f"타점불만({feel_about}:{feeling})")
@@ -373,6 +407,8 @@ def compute(now, village, catalog_items, profiles=None):
                 "score": score,
                 "competitor_unhappy": comp_unhappy,
                 "regular": is_regular,
+                "settles": settles,
+                "prior_sku": sku in paid,
                 "why": " + ".join(reasons),
                 "thinking": thinking[:70],
             }

@@ -209,6 +209,36 @@ class VillageRadarTest(unittest.TestCase):
         ad = vr.build_forum_ad_155(self.catalog(), [bad], self.now)
         self.assertNotIn("선우", ad)
 
+    def test_paid_history_precedes_welcome_back_and_never_overrides_an_explicit_pack(self):
+        rice = self.catalog()[0]
+        small = dict(rice, sku="G3c4127d8", name="백미 쌀 2kg", units=["small"])
+        items = [rice, small]
+        profiles = {
+            "가영-0001": {"settles": 0, "bought_before": True, "welcome_back": True, "skus": []},
+            "지호-0002": {"settles": 2, "tier": "lost", "skus": [small["sku"]]},
+            "민서-0003": {"settles": 1, "skus": [rice["sku"]]},
+        }
+        village = {"in_town": [{"name": name, "thinking": "쌀이 떨어졌네"} for name in profiles]}
+        out = vr.compute(self.now, village, items, {"buyers": profiles})
+        self.assertEqual([(t["short_name"], t["regular"]) for t in out["targets"]],
+                         [("지호", True), ("민서", True), ("가영", False)])
+        self.assertEqual(out["targets"][0]["sku"], small["sku"])
+        self.assertIn("지호님 백미쌀2kg", out["forum_ad_155"])
+        out = self.demand("쌀 5kg을 사자", items, profiles["지호-0002"])
+        self.assertEqual(out["targets"][0]["sku"], rice["sku"])
+
+    def test_recent_store_complaint_and_declared_preferences_are_respected(self):
+        for profile in (
+            {"settles": 4, "open_issue": {"kind": "complaint"}},
+            {"settles": 4, "mood": {"word": "불만"}}, {"refused": ["쌀은"]}, {"grade_floor": "A"},
+        ):
+            with self.subTest(profile=profile):
+                out = self.demand("쌀 떨어졌어", self.catalog(), profile)
+                self.assertEqual(out["targets"], [])
+                self.assertNotIn("최수민", out["forum_ad_155"])
+        out = self.demand("쌀이랑 계란이 필요해", self.catalog(), {"refused": ["쌀"]})
+        self.assertEqual([t["item_label"] for t in out["targets"]], ["계란"])
+
     def test_prioritizes_competitor_unhappy_and_regulars_and_skips_own_unhappy(self):
         village = {
             "weekday": "금요일", "part": "아침", "weather": "맑음",
