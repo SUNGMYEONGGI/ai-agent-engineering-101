@@ -189,6 +189,17 @@ class GuardedReplay(IncidentFixture):
                      "rebound_tx", "rebound_extra", "rebound_to", "no_release", "missing_sku", "stopped"):
             self.assertEqual(cases[name]["expected"], "prior_supply_unresolved")
 
+    def test_fresh_and_aged_zero_stops_refuse_before_a_quote_under_matching_release(self):
+        self.put(REQUEST, self.review)
+        cases = self.measure()["metrics"]["cases"]
+        for name, reason in (("zero", "operating_limit"), ("zero_stale", "stale_operating_limits")):
+            with self.subTest(name=name):
+                self.assertIn(name, cases.keys(), "missing intentional zero control")
+                case = cases[name]
+                self.assertEqual((case["expected"], case["error"], case["passed"]), (reason, reason, True))
+                self.assertEqual((case["pay_calls"], case["quote_calls"], case["confirm_calls"], case["journal"]),
+                                 (0, 0, 0, "unchanged"))
+
     def test_real_guard_observations_decide_s2_without_exposing_payment_values(self):
         self.put(REQUEST, self.review)
         original = (self.root / "pay_log.json").read_bytes()
