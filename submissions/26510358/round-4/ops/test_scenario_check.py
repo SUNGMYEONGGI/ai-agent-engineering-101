@@ -289,7 +289,12 @@ class ScenarioEvidenceTest(unittest.TestCase):
                 "ts": self.now - 120, "action": "memory", "args": {"mode": "limits"},
                 "observation": json.dumps({"ok": True, "result": {"ok": False, "error": error}}),
             }))
-            failure = sc.e15_memory_daily_limit({"now": self.now})
+            # The desk reloads scenario_check first. A cached older harness must not hide this finding.
+            with patch.dict("sys.modules", {"harness_check": object()}):
+                try:
+                    failure = sc.e15_memory_daily_limit({"now": self.now})
+                except ImportError as exc:
+                    self.fail(f"fresh E-15 cannot depend on new cached harness names: {exc}")
             self.assertIn(error, failure["detail"])
             line = sc.problems([dict(failure, id="E-15", kind="contract", tool="memory",
                                      status="fail", sev=2, problem=True)])[0]
