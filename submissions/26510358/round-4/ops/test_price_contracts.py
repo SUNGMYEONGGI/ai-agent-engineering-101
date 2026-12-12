@@ -127,6 +127,16 @@ class MarketPriceTest(unittest.TestCase):
         cat[0]["price"] = 14999
         self.assertEqual(harness.hero_prices(self.now + 1, ledger, cat), [])
 
+    def test_popular_price_audit_waits_until_the_applicator_can_change_the_price(self):
+        ledger = self.sales(self.rice, [15000] * 5)
+        cat = [self.listing(self.rice, [9000], 13000, price_changed_at=self.now - 3599)]
+        for at, expected in ((self.now, []), (self.now + 1, [(self.rice, "B", 13000, 14550)])):
+            with self.subTest(age=at - cat[0]["price_changed_at"]):
+                rows = harness.price_targets(at, ledger, cat)
+                self.assertIn("인기", rows[0]["why"])
+                self.assertEqual(rows[0]["target"], 14550)
+                self.assertEqual(sc.underpriced_staples(rows, cat, at), expected)
+
     def test_below_median_price_survives_the_next_refresh_without_another_change_request(self):
         ledger = self.sales(self.rice, self.amounts)
         cat = [self.listing(self.rice, [9000], 14700, price_changed_at=self.now - 3600)]

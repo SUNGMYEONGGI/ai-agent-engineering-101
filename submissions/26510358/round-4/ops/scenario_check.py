@@ -787,7 +787,8 @@ def g10_card_leads_with_best_sellers(ctx):
 
 def underpriced_staples(targets, items, now):
     """(sku, grade, listed, target) for popular staples listed under the harness target with >72 h shelf left."""
-    tmap = {(t.get("sku"), t.get("grade")): t for t in targets if isinstance(t, dict) and "인기" in str(t.get("why") or "")}
+    tmap = {(t.get("sku"), t.get("grade")): t for t in targets
+            if isinstance(t, dict) and not t.get("deferred") and "인기" in str(t.get("why") or "")}
     out = []
     for it in items:
         t = tmap.get((it.get("sku"), it.get("grade")))
