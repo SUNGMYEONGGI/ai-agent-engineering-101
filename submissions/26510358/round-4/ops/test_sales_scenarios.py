@@ -193,7 +193,7 @@ def run(a, kit):
         over = self.measure("H-12", "a2a_handler", self.handler.replace("# response", "issue = True"))
         self.assertEqual(set(over["metrics"]["failed"]),
                          {"none", "wrong_sku", "wrong_unit", "previous_day", "inactive", "implicit",
-                          "short", "over_owner", "over_agent", "unlisted", "wrong_time_sale"})
+                          "short", "over_owner", "over_agent", "unlisted", "delisted", "wrong_time_sale"})
         refused = self.measure("H-12", "a2a_handler", self.handler.replace("# response", "issue = False"))
         self.assertEqual(set(refused["metrics"]["failed"]), {"covered", "at_cap", "time_sale", "above_floor"})
         hint = self.context("a2a_handler", over)
@@ -209,6 +209,15 @@ def run(a, kit):
         self.assertIn("wrong_sku", self.measure("H-12", "a2a_handler", hidden)["metrics"]["failed"])
         wrong = self.handler.replace("claim=unit['grade']", "claim='C'")
         self.assertIn("covered", self.measure("H-12", "a2a_handler", wrong)["metrics"]["failed"])
+
+    def test_delisted_rice_cannot_be_signed_or_held_from_inventory_when_only_eggs_are_listed(self):
+        check = """rows = json.loads(Path(a['catalog_path']).read_text())['items']
+    if rows and all(x['sku'] != unit['sku'] for x in rows):
+        """
+        for edit in ("issue = True", "Path(a['holds_path']).write_text(json.dumps({unit['unit']: {'until': 1800000000}}))"):
+            with self.subTest(edit=edit):
+                bad = self.measure("H-12", "a2a_handler", self.handler.replace("# response", check + edit))
+                self.assertEqual(set(bad["metrics"]["failed"]), {"delisted"})
 
     def test_card_drift_checks_each_sku_grade_quantity_including_active_holds(self):
         b = dict(name="햅쌀 5kg", sku="R", grade="B", price=14259, units=["u", "v"], stock=2)
@@ -265,6 +274,23 @@ def run(a, kit):
         hint = self.context("card_writer", bad)
         for fact in ("G-16", "products", "units", "holds", "grade"):
             self.assertIn(fact, hint)
+
+    def test_delisted_rice_leaves_both_card_and_forum_even_with_inventory_and_a_recent_ad(self):
+        when_absent = """live = next(iter(a['inventory_fixture']['units']), None)
+    if live and rows and all(x['sku'] != live['sku'] for x in rows):
+        """
+        padded = self.writer.replace("# card", when_absent + "rows.append(dict(live, stock=4, price=14259))")
+        stale = self.writer.replace("dict(products=rows)", "dict(products=rows, description='쌀 5kg B등급 14259원')")
+        posted = self.writer.replace("if case not in {'matching', 'new_heading'}:",
+                                     "if case not in {'matching', 'new_heading', 'delisted'}:")
+        for part, sid, src in (("products", "G-16", padded), ("description", "G-16", stale), ("forum", "G-17", posted)):
+            with self.subTest(part=part):
+                self.assertEqual(set(self.measure(sid, "card_writer", src)["metrics"]["failed"]), {"delisted"})
+        updated = posted.replace("payload = dict", "if case == 'delisted':\n"
+                                 "        text = '[Hermes Shop] 한 개 기준 판매가→결제 총액 | 계란20구 B7,118→7,399원 재고 1'\n"
+                                 "    payload = dict")
+        self.assertEqual(self.measure("G-17", "card_writer", updated)["status"], "pass")
+        self.assertEqual(self.measure("G-17", "card_writer", self.writer)["status"], "pass")
 
     def test_ad_replay_checks_published_payload_and_permits_explained_refresh(self):
         def run(src):

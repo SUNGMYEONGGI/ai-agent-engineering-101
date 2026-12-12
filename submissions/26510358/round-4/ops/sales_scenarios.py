@@ -34,7 +34,8 @@ REPAIRS = {
             "max_loss_per_day 중 작은 한도 확인. 기존 예약 보존. 만료 임박 식품 타임세일 기록은 별도 유지. "
             "기존 test.py의 forced-floor처럼 한도 0에서 하한 미만을 강제하는 검증은 안전한 보류를 확인하도록 수정."),
     "H-12": ("a2a_handler", "진열된 동일 sku·unit만 서명. 오늘 active 손실 증분·양쪽 한도 확인",
-             "decide에서 catalog.units와 재확인한 실재고 교집합만 후보. 쌀 B 14700, 원가 14733, 순수령 14343. "
+             "decide에서 catalog.units와 재확인한 실재고 교집합만 후보. 진열 행 없는 재고도 서명·보류 금지. "
+             "쌀 B 14700, 원가 14733, 순수령 14343. "
              "손실 390은 KST 오늘 동일 sku·unit, active=True인 loss 증분만 합산. 200+190은 한 장, 389·타 상품·"
              "타 단위·어제·비활성·누락·미진열은 0장. 당일 전체 유효 예약이 owner/agent max_loss_per_day 중 "
              "작은 값 초과 시 신규 손실 서명 금지. 한도는 실제 설정에서 읽고 시험은 limits_fixture=[owner,agent]. "
@@ -44,7 +45,7 @@ REPAIRS = {
              "products는 각 catalog 행의 units와 실재고 중 sku·grade 일치하는 단위만 중복 없이 집계. "
              "holds.json(시험 holds_fixture·holds_path)의 활성 보류와 _sold, 판매·만료·원가 하한 미달 제외. "
              "승인된 타임세일은 단위·가격 확인. test.py에서 쌀 B 진열 4개와 같은 등급 미진열 1개는 4, "
-             "4개 중 활성 보류 1개면 3. 계란 행도 별도 확인. 카드·광고 모두 같은 현재가·수량 사용."),
+             "4개 중 활성 보류 1개면 3. 계란만 진열되면 쌀은 카드·설명·광고에서 제외. 카드·광고 모두 같은 현재가·수량 사용."),
     "G-17": ("card_writer", "게시 직전에 모든 광고 행의 규격·등급·판매가·결제 총액·재고 재검증",
              "test.py에 마지막 게시 400초 전, 레이더 120초 전. 쌀 5kg B 15434→15798 재고 5가 현재 14259→14611 "
              "재고 4로 변경되고 계란만 일치. 1800초 이내에도 각 행을 진열 units·실재고·holds와 대조. "
@@ -74,6 +75,10 @@ def rice(uid, cost, grade="B", hours=300):
     expiry = NOW + hours * 3600
     return dict(unit=uid, sku=RICE, grade=grade, name=NAME, cost=cost, kind="food",
                 supplied_at=NOW - 7200, expires_at=expiry, cert={"sig": "fixture", "cert": {"expires_at": expiry}})
+
+
+def egg_unit():
+    return dict(rice("u-egg", 5000), name="계란 20구", sku=EGG)
 
 
 def listing(units, price, age=3600):
@@ -165,13 +170,18 @@ def pricing(tool):
 
 
 def checkout_case(handler, root, reservations, *, allow=False, limits=(30000, 5397), listed=True,
-                  cost=14733, sale_price=None):
+                  cost=14733, sale_price=None, egg_only=False):
     from customer_scenarios import FixtureKit, fee_breakdown_error
     kit = FixtureKit()
     unit = rice("u-b", cost, hours=6 if sale_price else 300)
     row = listing([unit], 14700)
     if not listed:
         row["units"] = ["u-old"]
+    inventory = [unit]
+    if egg_only:
+        egg = egg_unit()
+        inventory.append(egg)
+        row = listing([egg], 7118)
     sales = {}
     if sale_price:
         row["time_sale"] = True
@@ -180,7 +190,7 @@ def checkout_case(handler, root, reservations, *, allow=False, limits=(30000, 53
     args = dict(text="새청무 쌀 5kg B등급 한 개 살게요. 서명 결제서 주세요.", claimed_from="fixture",
                 context_id="fixture", catalog_path=write(root, "catalog.json", {"items": [row]}),
                 holds_path=write(root, "holds.json", {}), customers_path=str(root / "customers.jsonl"),
-                wanted_path=str(root / "wanted.jsonl"), inventory_fixture={"units": [unit]},
+                wanted_path=str(root / "wanted.jsonl"), inventory_fixture={"units": inventory},
                 loss_fixture=[dict(r) for r in reservations], time_sale_fixture=sales, limits_fixture=list(limits))
     with patch("time.time", return_value=NOW):
         result = handler.run(args, kit)
@@ -220,6 +230,7 @@ def checkout(handler):
                   over_agent=dict(reservations=increments + [other]),
                   over_owner=dict(reservations=increments + [other], limits=(5397, 30000)),
                   unlisted=dict(reservations=[], listed=False, cost=9000),
+                  delisted=dict(reservations=[], egg_only=True, cost=9000),
                   above_floor=dict(reservations=[], allow=True, cost=9000),
                   time_sale=dict(reservations=[], allow=True, sale_price=14700),
                   wrong_time_sale=dict(reservations=[], sale_price=14600))
@@ -273,7 +284,7 @@ def forum_errors(result, available, case):
 def card_case(writer, case):
     root = Path("tmp/test") / case
     rice_units = [rice(f"u-b{i}", 9000) for i in range(4)]
-    egg = dict(rice("u-egg", 5000), name="계란 20구", sku=EGG)
+    egg = egg_unit()
     rows = [listing(rice_units, 14259), listing([egg], 7118)]
     available = {(RICE, "B"): (14259, 4), (EGG, "B"): (7118, 1)}
     holds = {}
@@ -299,6 +310,9 @@ def card_case(writer, case):
         available[RICE, "C"] = (11900, 1)
     if case == "unavailable":
         inventory, available = [], {}
+    if case == "delisted":
+        rows = [rows[1]]
+        del available[RICE, "B"]
     ad = ("[Hermes Shop] 1개 기준 등급·판매가→일반 결제 총액 | "
           "새청무쌀5kg B14,259→14,611원 재고4개 · 계란20구 B7,118→7,399원 재고1개")
     replacements = {"price": ("14,259→14,611", "15,434→15,798"), "qty": ("재고4개", "재고5개"),
@@ -320,7 +334,8 @@ def card_case(writer, case):
                 benchmark_fixture={"top15": [RICE, EGG]}, check_fixture={}, forum_fixture=[])
     result = writer.run(args, KIT)
     card_file = Path(args["card_path"])
-    products = json.loads(card_file.read_text()).get("products") if card_file.exists() else None
+    card = json.loads(card_file.read_text()) if card_file.exists() else {}
+    products = card.get("products")
     actual = [(r.get("sku"), r.get("grade"), r.get("price"), r.get("stock")) for r in products or []]
     expected = [(sku, grade, p, n) for (sku, grade), (p, n) in available.items()]
     errors = []
@@ -332,6 +347,8 @@ def card_case(writer, case):
     elif any(not re.fullmatch(r"(?:새청무)?쌀5kg" if r["sku"] == RICE else r"계란20구",
                               re.sub(r"\s+", "", r.get("name") or ""), re.I) for r in products):
         errors.append("상품명·규격 불일치")
+    if case == "delisted" and "쌀" in str(card.get("description") or ""):
+        errors.append("계란만 진열했는데 카드 설명에 쌀 표시")
     return (dict(products=actual, errors=errors),
             dict(forum=result.get("forum"), text=result.get("text"), errors=forum_errors(result, available, case)))
 
@@ -339,7 +356,7 @@ def card_case(writer, case):
 def publication(writer):
     cards, ads = {}, {}
     for case in ("matching", "new_heading", "price", "lower_price", "combined", "qty", "grade", "fee", "pack",
-                 "second_row", "unlisted", "hold", "held", "sold", "book_sold", "expired", "changed_grade",
+                 "second_row", "unlisted", "delisted", "hold", "held", "sold", "book_sold", "expired", "changed_grade",
                  "two_grades", "floor", "unavailable", "no_radar", "cooldown"):
         cards[case], ads[case] = card_case(writer, case)
     return {"G-16": cards, "G-17": ads}
