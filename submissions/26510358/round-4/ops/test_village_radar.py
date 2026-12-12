@@ -308,6 +308,118 @@ class VillageRadarTest(unittest.TestCase):
         out = self.demand("쌀이랑 계란이 필요해", self.catalog(), {"refused": ["쌀"]})
         self.assertEqual([t["item_label"] for t in out["targets"]], ["계란"])
 
+    def crowded_ad(self, profile, request="계란 20구 필요해", fallback=False):
+        rice, _, eggs = self.catalog()[:3]
+        rice = dict(rice, units=["r1", "r2", "r3", "r4"])
+        crowd = [{"name": f"가{i:02d}-x", "thinking": "쌀 사자", "feeling_good": False,
+                  "feeling_about": "타점"} for i in range(13)]
+        crowd.append({"name": "재방문-y", "thinking": request})
+        profiles = {"재방문-y": profile}
+        # Let even a legacy two-SKU profile compete from outside the head.
+        if "settles" not in profile:
+            profiles.update({h["name"]: {"bought_before": True} for h in crowd[:-1]})
+        if fallback:
+            crowd.append({"name": "누적-z", "thinking": "쌀 사자"})
+            profiles["누적-z"] = {"settles": 2, "skus": ["other"]}
+        return vr.compute(self.now, {"in_town": crowd}, [rice, eggs], {"buyers": profiles})
+
+    def test_reserves_one_callout_for_a_matching_paid_sku_beyond_the_top_twelve(self):
+        out = self.crowded_ad({"settles": 1, "skus": ["Gab7c8b3d"]}, fallback=True)
+        self.assertEqual(out["matched_count"], 15)
+        self.assertEqual([t["short_name"] for t in out["targets"]], [f"가{i:02d}" for i in range(12)])
+        ad = out["forum_ad_155"]
+        self.assertIn("재방문님 계란20구", ad)
+        self.assertIn("계란20구 B 7,145→7,426원 재고 1", ad)
+        self.assertIn("가00·가01님 새청무쌀5kg", ad)
+        self.assertNotRegex(ad, "가02|누적")
+
+    def test_reserves_a_fallback_only_for_two_actual_settlements(self):
+        for history in ({"bought_before": True, "skus": ["Gab7c8b3d", "other"]},
+                        {"settles": 0, "bought_before": True, "welcome_back": True},
+                        {"settles": 1, "skus": ["other"]}, {"settles": True, "skus": ["Gab7c8b3d"]},
+                        {"settles": "2", "skus": ["Gab7c8b3d"]}):
+            with self.subTest(history=history):
+                control = self.crowded_ad(history)["forum_ad_155"]
+                self.assertIn("가00·가01·가02님 새청무쌀5kg", control)
+                ad = self.crowded_ad(history, fallback=True)["forum_ad_155"]
+                self.assertIn("누적", ad)
+                self.assertIn("가00", ad)
+                self.assertIn("가01", ad)
+                self.assertNotRegex(ad, "재방문|가02")
+
+    def test_a_past_payment_cannot_revive_a_refusal_wrong_pack_or_missing_demand(self):
+        for request, extra in (("계란 안 사요", {}), ("계란 10구 사자", {}), ("계란 A등급 사자", {}),
+                               ("", {}), ("계란 사자", {"refused": ["계란"]}),
+                               ("계란 사자", {"open_issue": {"kind": "complaint"}})):
+            with self.subTest(request=request, extra=extra):
+                paid = dict(extra, settles=3, skus=["Gab7c8b3d"])
+                out = self.crowded_ad(paid, request)
+                self.assertEqual(out["matched_count"], 13)
+                self.assertNotIn("재방문", out["forum_ad_155"])
+
+    def test_already_selected_repeat_does_not_claim_another_slot_or_change_order(self):
+        rice = dict(self.catalog()[0], units=["r1", "r2", "r3"])
+        first = dict(short_name="가", sku=rice["sku"], grade="B", item_label="쌀")
+        paid = dict(first, short_name="나", verified=True, settles=1, prior_sku=True)
+        targets = [first, paid, dict(first, short_name="다"), dict(paid, short_name="라")]
+        ad = vr.build_forum_ad_155([rice], targets, self.now)
+        self.assertIn("가·나·다님 새청무쌀5kg!", ad)
+        self.assertNotIn("라", ad)
+
+    def test_one_verified_unit_cannot_cover_two_names_or_borrow_another_grade(self):
+        rice = dict(self.catalog()[0], units=["r1", "r2"])
+        namul = dict(self.catalog()[1], sku="G159be1f8", name="[반찬천국] 취나물", price=2555)
+        premium = dict(namul, grade="A", units=["a1", "a2"])
+        first = dict(short_name="앞순위", item_label="취나물", sku=namul["sku"], grade="B", available=20)
+        grain = dict(short_name="쌀일", item_label="쌀", sku=rice["sku"], grade="B")
+        targets = [first, dict(first, short_name="특등", grade="A"), grain,
+                   dict(first, short_name="재방문", verified=True, settles=1, prior_sku=True),
+                   dict(grain, short_name="쌀이")]
+        ad = vr.build_forum_ad_155([rice, namul, premium], targets, self.now)
+        self.assertIn("재방문님 취나물", ad)
+        self.assertNotRegex(ad, "앞순위|특등")
+        self.assertIn("취나물 B 2,555→2,790원 재고 1", ad)
+        self.assertIn("쌀일·쌀이님 새청무쌀5kg", ad)
+
+    def test_ambiguous_display_names_are_skipped_even_when_one_has_no_request(self):
+        village = {"in_town": [{"name": "동명-a", "thinking": "쌀 필요해"}, {"name": "동명-b"},
+                               {"name": "유일-c", "thinking": "계란 사자"}]}
+        out = vr.compute(self.now, village, self.catalog(), {"buyers": {
+            "동명-a": {"settles": 3, "skus": ["G08f8a849"]}}})
+        self.assertNotIn("동명", out["forum_ad_155"])
+        self.assertIn("유일님 계란20구", out["forum_ad_155"])
+        ambiguous = [dict(short_name="동명-" + suffix, item_label="쌀", sku="G08f8a849") for suffix in "ab"]
+        self.assertNotIn("동명", vr.build_forum_ad_155(self.catalog(), ambiguous, self.now))
+
+    def test_stale_pack_and_overlong_callout_cannot_displace_a_fitting_repeat(self):
+        rice = dict(self.catalog()[0], units=["r1", "r2"])
+        paid = dict(short_name="재방문", sku=rice["sku"], item_label="쌀", grade="B",
+                    product="새청무 쌀 5kg", verified=True, settles=1, prior_sku=True)
+        stale = dict(paid, short_name="옛규격", product="새청무 쌀 2kg")
+        extra = dict(paid, short_name="아주긴추가이름", settles=0)
+        ad = vr.build_forum_ad_155([rice], [stale, paid, extra], self.now, max_chars=84)
+        self.assertNotRegex(ad, "옛규격|아주긴")
+        self.assertIn("재방문님 새청무쌀5kg!", ad)
+        self.assertTrue(ad.endswith("새청무쌀5kg B 14,259→14,611원 재고 2"))
+        self.assertLessEqual(len(ad), 84)
+
+    def test_tight_ad_keeps_three_complete_offers_with_spaced_grade_and_pork_label(self):
+        rice = dict(self.catalog()[0], units=["r1", "r2", "r3", "r4"])
+        pork = dict(self.catalog()[1], sku="G6e208aec", name="[도드람한돈] 생 삼겹살 구이용 500g", price=9410)
+        namul = dict(self.catalog()[2], sku="G159be1f8", name="[반찬천국] 취나물", price=2555)
+        targets = [
+            dict(short_name="일순위", sku=rice["sku"], item_label="쌀", grade="B"),
+            dict(short_name="이순위", sku=pork["sku"], item_label="삼겹살", grade="B"),
+            dict(short_name="삼순위", sku=rice["sku"], item_label="쌀", grade="B"),
+        ]
+        ad = vr.build_forum_ad_155([rice, pork, namul], targets, self.now)
+        self.assertIn("일순위·삼순위님 새청무쌀5kg,이순위님 생 삼겹살500g!", ad)
+        self.assertIn("새청무쌀5kg B 14,259→14,611원 재고 4·생 삼겹살500g B 9,410→9,714원 재고 1·", ad)
+        self.assertTrue(ad.endswith("취나물 B 2,555→2,790원 재고 1"))
+        self.assertLessEqual(len(ad), 155)
+        roomy = vr.build_forum_ad_155([rice, pork, namul], [], self.now)
+        self.assertEqual(roomy.count(" · "), 2)
+
     def test_prioritizes_competitor_unhappy_and_regulars_and_skips_own_unhappy(self):
         village = {
             "weekday": "금요일", "part": "아침", "weather": "맑음",

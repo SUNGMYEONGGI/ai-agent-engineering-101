@@ -331,48 +331,86 @@ def _offer_text(item):
             f"재고 {item['available']}")
 
 
+def _ad_parts(prefix, groups):
+    called = [f"{'·'.join(ns)}님 {short_label(it['name'])}" for it, ns in groups.values()]
+    head = prefix + (" " + ",".join(called) + "!" if called else "") + " 한 개 기준 등급·판매가→일반 결제 총액 | "
+    return head, [_offer_text(it) for it, _ in groups.values()]
+
+
+def _callout_groups(prefix, live, targets, max_chars):
+    def fits(groups):
+        head, offers = _ad_parts(prefix, groups)
+        return len(head + "·".join(offers)) <= max_chars
+
+    entries = [(str(t.get("short_name") or "").split("-")[0], t) for t in targets or []]
+    counts = Counter(name for name, _ in entries)
+    candidates = []
+    for name, target in entries:
+        if counts[name] != 1 or not re.fullmatch(r"[가-힣A-Za-z0-9]{1,12}", name):
+            continue
+        sku = target.get("sku")
+        rows = [row for row in live if row["sku"] == sku and row["grade"] == target.get("grade", row["grade"])]
+        if len(rows) != 1 or not _matches(target.get("item_label"), rows[0]):
+            continue
+        item = rows[0]
+        product = target.get("product", item["name"])
+        if not isinstance(product, str) or short_label(product) != short_label(item["name"]):
+            continue
+        if not fits({sku: (item, [name])}):
+            continue
+        # Legacy profile hints can affect the existing score, never the reserved callout.
+        n = target.get("settles")
+        priority = 0
+        if target.get("verified") is True and type(n) is int and n > 0:
+            priority = 2 if target.get("prior_sku") is True else int(n >= 2)
+        candidates.append((name, item, priority))
+
+    def select(ordered):
+        groups = {}
+        chosen = []
+        for name, item, priority in ordered:
+            sku = item["sku"]
+            if sku not in groups and len(groups) >= 2:
+                continue
+            previous, names = groups.get(sku, (item, []))
+            if previous["grade"] != item["grade"] or len(names) >= item["available"]:
+                continue
+            proposed = {**groups, sku: (item, names + [name])}
+            if fits(proposed):
+                groups = proposed
+                chosen.append(priority)
+                if len(chosen) == 3:
+                    break
+        return groups, max(chosen, default=0)
+
+    groups, selected = select(candidates)
+    # Keep the score order intact if the best kind of repeat already has a slot.
+    repeat = max(candidates, key=lambda candidate: candidate[2], default=None)
+    if repeat and repeat[2] > selected:
+        groups, _ = select([repeat] + [c for c in candidates if c is not repeat])
+    return groups
+
+
 def build_forum_ad_155(items, targets, now, *, market_day=False, payday=False, max_chars=MAX_AD_CHARS):
     """Fit complete offers and callouts together. Never truncate a price or a name."""
     max_chars = min(max_chars, MAX_AD_CHARS)
     tag = " 장날" if market_day else (" 월급날" if payday else "")
     prefix = f"[{SHOP_NAME}]{tag}"
     live = sorted(_stocked(items, now), key=_offer_order)
-    groups = {}
-    names = set()
-    for target in targets or []:
-        name = str(target.get("short_name") or "").split("-")[0]
-        if name in names or not re.fullmatch(r"[가-힣A-Za-z0-9]{1,12}", name):
-            continue
-        sku = target.get("sku")
-        item = next((row for row in live if row["sku"] == sku
-                     and row["grade"] == target.get("grade", row["grade"])), None)
-        if not item or not _matches(target.get("item_label"), item) or (sku in groups and groups[sku][0] != item):
-            continue
-        if sku not in groups and len(groups) >= 2:
-            continue
-        groups.setdefault(sku, (item, []))[1].append(name)
-        names.add(name)
-        if len(names) >= 3:
-            break
-
-    while True:
-        called = [f"{'·'.join(ns)}님 {short_label(it['name'])}" for it, ns in groups.values()]
-        ad = prefix + (" " + ",".join(called) + "!" if called else "") + " 한 개 기준 등급·판매가→일반 결제 총액 | "
-        offers = [_offer_text(it) for it, _ in groups.values()]
-        if not groups or len(ad + " · ".join(offers)) <= max_chars:
-            break
-        groups.popitem()
+    groups = _callout_groups(prefix, live, targets, max_chars)
+    ad, offers = _ad_parts(prefix, groups)
 
     seen = set(groups)
     for item in live:
         if item["sku"] in seen:
             continue
         entry = _offer_text(item)
-        if len(ad + " · ".join(offers + [entry])) <= max_chars:
+        if len(ad + "·".join(offers + [entry])) <= max_chars:
             seen.add(item["sku"])
             offers.append(entry)
     if offers:
-        return ad + " · ".join(offers)
+        spaced = ad + " · ".join(offers)
+        return spaced if len(spaced) <= max_chars else ad + "·".join(offers)
     # An empty field would trigger card_writer's catalog-only fallback.
     neutral = f"[{SHOP_NAME}] 판매 가능 수량은 매장에 문의해 주세요."
     return neutral if len(neutral) <= max_chars else ""
@@ -385,6 +423,7 @@ def compute(now, village, catalog_items, profiles=None):
         buyers_map = {}
 
     in_town = village.get("in_town") or [] if isinstance(village, dict) else []
+    names = Counter(str(h.get("name") or "").split("-")[0] for h in in_town if isinstance(h, dict))
     targets = []
     unmet = Counter()
 
@@ -446,6 +485,7 @@ def compute(now, village, catalog_items, profiles=None):
                 "competitor_unhappy": comp_unhappy,
                 "regular": is_regular,
                 "settles": settles,
+                "verified": is_regular and "settles" in prof,
                 "prior_sku": sku in paid,
                 "why": " + ".join(reasons),
                 "thinking": thinking[:70],
@@ -458,7 +498,9 @@ def compute(now, village, catalog_items, profiles=None):
     targets.sort(key=lambda x: (-x["score"], _sku_rank(x["sku"]), x["name"]))
     market_day = bool(village.get("market_day")) if isinstance(village, dict) else False
     payday = bool(village.get("payday")) if isinstance(village, dict) else False
-    ad = build_forum_ad_155(stocked, targets, now, market_day=market_day, payday=payday)
+    # Include all matching requests before truncation, but no ambiguous public name.
+    eligible = [t for t in targets if names[t["short_name"]] == 1]
+    ad = build_forum_ad_155(stocked, eligible, now, market_day=market_day, payday=payday)
 
     return {
         "at": time.strftime("%F %H:%M", time.localtime(now)),
