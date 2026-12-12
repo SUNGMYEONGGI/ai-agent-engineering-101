@@ -45,6 +45,9 @@ PRIORITY_SKUS = (
     "Ge7c7a1f6",  # 크리넥스 3겹 24롤
 )
 
+# Eggs, kimchi, namul, water and tea may share a spare third line. Keep rice fixed.
+ROTATING_STAPLES = {"Gab7c8b3d", "G02f9f99c", "G159be1f8", "G00b8acf0", "G0746760c"}
+
 # harness_check also consumes these (label, expression, catalog words) triples.
 SPECIFIC = {
     "쌀": ("현미", "잡곡", "백미", "새청무"),
@@ -407,6 +410,7 @@ def build_forum_ad_155(items, targets, now, *, market_day=False, payday=False, m
     ad, offers = _ad_parts(prefix, groups)
 
     seen = set(groups)
+    last = None
     for item in live:
         if item["sku"] in seen:
             continue
@@ -414,6 +418,18 @@ def build_forum_ad_155(items, targets, now, *, market_day=False, payday=False, m
         if len(ad + "·".join(offers + [entry])) <= max_chars:
             seen.add(item["sku"])
             offers.append(entry)
+            last = item
+    # At most two rows have callouts. Only vary a spare third row after the
+    # normal fit, never displacing a fourth offer or shortening a pack.
+    if len(offers) == 3 and last and last["grade"] == "B" and last["sku"] in ROTATING_STAPLES:
+        choices = [offers[-1]]
+        for item in live:
+            if item["sku"] in seen or item["grade"] != "B" or item["sku"] not in ROTATING_STAPLES:
+                continue
+            entry = _offer_text(item)
+            if len(ad + "·".join(offers[:2] + [entry])) <= max_chars:
+                choices.append(entry)
+        offers[-1] = choices[int(now // 180) % len(choices)]  # existing owner_desk radar period
     if offers:
         spaced = ad + " · ".join(offers)
         return spaced if len(spaced) <= max_chars else ad + "·".join(offers)

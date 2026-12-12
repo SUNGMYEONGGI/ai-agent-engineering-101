@@ -431,6 +431,50 @@ class VillageRadarTest(unittest.TestCase):
         changed = vr.build_forum_ad_155([dict(rice, name=prefix + "2kg")], out["targets"], self.now)
         self.assertNotIn("님", changed)
 
+    def rotation_catalog(self):
+        rice, kimchi, eggs = self.catalog()[:3]
+        return [rice, eggs, kimchi,
+                dict(rice, sku="G159be1f8", name="[반찬천국] 취나물", price=2555, units=["n"]),
+                dict(rice, sku="G00b8acf0", name="몽베스트 생수 2Lx6병(1팩)", price=5864, units=["w"]),
+                dict(rice, sku="G0746760c", name="동서 둥굴레차 50T 60g", price=2907, units=["t"])]
+
+    def test_one_unnamed_staple_varies_across_radar_periods_with_two_fixed_callouts(self):
+        items = self.rotation_catalog()
+        targets = [dict(short_name="가", sku="G08f8a849", grade="B", item_label="쌀",
+                        verified=True, settles=1, prior_sku=True),
+                   dict(short_name="나", sku="Gab7c8b3d", grade="B", item_label="계란")]
+        tails = set()
+        for period in range(4):
+            now = self.now + period * 180
+            ad = vr.build_forum_ad_155(items, targets, now)
+            self.assertEqual(ad, vr.build_forum_ad_155(items[::-1], targets, now + 179))
+            self.assertLessEqual(len(ad), 155)
+            self.assertIn("가님 새청무쌀5kg,나님 계란20구!", ad)
+            self.assertIn("새청무쌀5kg B 14,259→14,611원 재고 1 · 계란20구 B 7,145→7,426원 재고 1 · ", ad)
+            tails.add(ad.rsplit(" · ", 1)[1])
+        self.assertEqual(tails, {"총각김치2kg B 10,200→10,512원 재고 1", "취나물 B 2,555→2,790원 재고 1",
+                                 "생수2L×6병 B 5,864→6,132원 재고 1", "둥굴레차50T 60g B 2,907→3,146원 재고 1"})
+
+    def test_rotation_preserves_fit_rice_and_fourth_offer_and_skips_unavailable_or_other_grades(self):
+        items = self.rotation_catalog()
+        eggs = dict(short_name="나", sku="Gab7c8b3d", grade="B", item_label="계란")
+        rice = dict(short_name="가", sku="G08f8a849", grade="B", item_label="쌀")
+        namul = dict(short_name="다", sku="G159be1f8", grade="B", item_label="취나물")
+        limited = items[:3] + [dict(items[3], stock=0), dict(items[4], grade="C"),
+                               dict(items[5], expires_at=self.now + 3600), self.catalog()[3]]
+        for period in range(5):
+            now = self.now + period * 180
+            wide = vr.build_forum_ad_155(items, [], now)
+            self.assertEqual(wide.count("원 재고 "), 4)
+            pinned = vr.build_forum_ad_155(items, [eggs, namul], now)
+            self.assertTrue(pinned.endswith("새청무쌀5kg B 14,259→14,611원 재고 1"))
+            tight = vr.build_forum_ad_155(items, [rice, eggs], now, max_chars=139)
+            self.assertLessEqual(len(tight), 139)
+            self.assertEqual(tight.count("원 재고 "), 3)
+            self.assertTrue(tight.endswith("취나물 B 2,555→2,790원 재고 1"))
+            stock = vr.build_forum_ad_155(limited, [rice, eggs], now)
+            self.assertTrue(stock.endswith("총각김치2kg B 10,200→10,512원 재고 1"))
+
     def test_prioritizes_competitor_unhappy_and_regulars_and_skips_own_unhappy(self):
         village = {
             "weekday": "금요일", "part": "아침", "weather": "맑음",
