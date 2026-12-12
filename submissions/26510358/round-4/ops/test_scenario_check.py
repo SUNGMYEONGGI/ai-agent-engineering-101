@@ -306,6 +306,32 @@ class ScenarioEvidenceTest(unittest.TestCase):
             }))
             self.assertIsNone(sc.g15_village_radar_ad_quality({"now": self.now}))
 
+    def test_g15_checks_the_sale_price_after_a_spaced_grade(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
+            root = Path(tmp)
+            (root / "ops").mkdir()
+            (root / "benchmark.json").write_text(json.dumps({"top15": [
+                {"sku": sku, "median_b": 10000} for sku in ("G08f8a849", "Gab7c8b3d", "G159be1f8")
+            ]}))
+            for product in ("새청무쌀5kg", "계란20구", "취나물"):
+                for row, over in (("B 10,501→10,816원", True), ("B10,501→10,816원", True),
+                                  ("B 10,500→10,815원", False), ("A 10,501→10,816원", False)):
+                    with self.subTest(product=product, row=row):
+                        ad = f"[Hermes Shop] 한 개 기준 등급·판매가→일반 결제 총액 | {product} {row} 재고 1"
+                        (root / "ops/village_radar.json").write_text(json.dumps({"forum_ad_155": ad}))
+                        self.assertEqual(bool(sc.g15_village_radar_ad_quality({"now": self.now})), over)
+
+    def test_g15_checks_the_full_spaced_callout_including_pack(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
+            root = Path(tmp)
+            (root / "ops").mkdir()
+            for label, missing in (("생수2L×6병", True), ("생 삼겹살300g", True), ("생 삼겹살500g", False)):
+                with self.subTest(label=label):
+                    ad = ("[Hermes Shop] 손님님 생 삼겹살500g! 한 개 기준 등급·판매가→일반 결제 총액 | "
+                          f"{label} B 9,410→9,714원 재고 1")
+                    (root / "ops/village_radar.json").write_text(json.dumps({"forum_ad_155": ad}))
+                    self.assertEqual(bool(sc.g15_village_radar_ad_quality({"now": self.now})), missing)
+
     def test_i13_detects_forge_thrash_and_restock_drought(self):
         import change_control as cc
         with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)), patch.object(cc, "CONTROL_START", self.now - 3600):

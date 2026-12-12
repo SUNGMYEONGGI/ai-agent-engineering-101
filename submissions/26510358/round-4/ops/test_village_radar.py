@@ -56,10 +56,8 @@ class VillageRadarTest(unittest.TestCase):
         out = self.write_snapshot([rice, cheaper], shelf, holds)
         ad = out["forum_ad_155"]
         self.assertTrue(ad.startswith("[Hermes Shop]"))
-        self.assertIn("1개 기준", ad)
-        self.assertIn("등급", ad)
-        self.assertIn("일반 결제 총액", ad)
-        self.assertIn("새청무쌀5kg B14,700→15,057원 재고2개", ad)
+        self.assertIn("한 개 기준 등급·판매가→일반 결제 총액 | ", ad)
+        self.assertTrue(ad.endswith("새청무쌀5kg B 14,700→15,057원 재고 2"))
         self.assertNotIn("-abcd", ad)
         self.assertNotRegex(ad, r"5분|보증|단골5%|\d+h")
         self.assertEqual(out["targets"][0]["available"], 2)
@@ -98,12 +96,15 @@ class VillageRadarTest(unittest.TestCase):
         rice2 = dict(rice5, sku="G3c4127d8", name="국산 백미 쌀 2kg", units=["r2"])
         premium = dict(rice2, grade="A", price=8300, units=["r3"])
         target = {"short_name": "민아-abcd", "item_label": "쌀", "sku": rice2["sku"], "grade": "A"}
-        ad = vr.build_forum_ad_155([rice5, rice2, premium], [target], self.now, max_chars=75)
+        ad = vr.build_forum_ad_155([rice5, rice2, premium], [target], self.now, max_chars=77)
         self.assertIn("민아님", ad)
         self.assertNotIn("-abcd", ad)
-        self.assertIn("쌀2kg A8,300→8,593원 재고1개", ad)
+        self.assertIn("쌀2kg A 8,300→8,593원 재고 1", ad)
         self.assertNotIn("5kg", ad)
-        self.assertLessEqual(len(ad), 75)
+        self.assertLessEqual(len(ad), 77)
+        tight = vr.build_forum_ad_155([rice5, rice2, premium], [target], self.now, max_chars=76)
+        self.assertNotIn("민아", tight)
+        self.assertLessEqual(len(tight), 76)
         for stock in ([rice5], [rice2], []):
             self.assertNotIn("민아", vr.build_forum_ad_155(stock, [target], self.now))
 
@@ -256,7 +257,21 @@ class VillageRadarTest(unittest.TestCase):
             with self.subTest(name=name):
                 out = self.demand(text, [dict(self.catalog()[0], name=name)])
                 self.assertIn("최수민님 " + label + "!", out["forum_ad_155"])
-                self.assertIn(label + " B14,259→14,611원", out["forum_ad_155"])
+                self.assertIn(label + " B 14,259→14,611원 재고 1", out["forum_ad_155"])
+
+    def test_quoted_ad_separates_grade_and_stock_from_the_real_pack(self):
+        for name, text, label in (
+            ("[도드람한돈] 생 삼겹살 구이용 500g", "삼겹살 사자", "생 삼겹살500g"),
+            ("냉동 삼겹살 구이용 500g", "삼겹살 사자", "삼겹살500g"),
+            ("몽베스트 생수 2Lx6병(1팩)", "생수 사자", "생수2L×6병"),
+            ("동서 둥굴레차 50T 60g", "둥굴레차 사자", "둥굴레차50T 60g"),
+        ):
+            with self.subTest(product=name):
+                item = dict(self.catalog()[0], name=name, price=9410, units=["u1", "u2", "u3", "u4"])
+                ad = self.demand(text, [item])["forum_ad_155"]
+                self.assertIn(f"님 {label}! 한 개 기준 등급·판매가→일반 결제 총액 | ", ad)
+                self.assertTrue(ad.endswith(f"| {label} B 9,410→9,714원 재고 4"))
+                self.assertNotRegex(ad, r"\d+개")
 
     def test_mislabelled_target_cannot_call_out_a_buyer_for_an_unrelated_sku(self):
         bad = {"short_name": "선우", "item_label": "생수", "sku": "G4896d826"}

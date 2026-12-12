@@ -89,7 +89,7 @@ REFILL = re.compile(r"떨어|다\s*먹|보충|채워|다시\s*사|바닥")
 SHORT_LABELS = (
     ("새청무", "새청무쌀"), ("백미", "백미쌀"), ("계란", "계란"),
     ("총각김치", "총각김치"), ("가자미", "가자미"), ("고등어", "고등어"),
-    ("삼겹살", "삼겹살"), ("크리넥스", "크리넥스"), ("그릭요거트", "그릭요거트"),
+    ("생 삼겹살", "생 삼겹살"), ("삼겹살", "삼겹살"), ("크리넥스", "크리넥스"), ("그릭요거트", "그릭요거트"),
     ("취나물", "취나물"), ("쌈채소", "쌈채소"), ("다담 된장", "다담된장양념"),
     ("옛날과자", "옛날과자"), ("칼국수", "칼국수"), ("코나 커피", "코나커피"),
     ("지리멸치", "지리멸치"), ("고구마스틱", "고구마스틱"), ("생수", "생수"),
@@ -326,8 +326,9 @@ def _match_catalog(label, phrase, items, profile, paid):
 
 def _offer_text(item):
     price = item["price"]
-    return (f"{short_label(item['name'])} {item['grade']}{price:,}→{_checkout_total(price):,}원 "
-            f"재고{item['available']}개")
+    # A pasted offer must not read as a different pack (e.g. 재고4개).
+    return (f"{short_label(item['name'])} {item['grade']} {price:,}→{_checkout_total(price):,}원 "
+            f"재고 {item['available']}")
 
 
 def build_forum_ad_155(items, targets, now, *, market_day=False, payday=False, max_chars=MAX_AD_CHARS):
@@ -356,7 +357,7 @@ def build_forum_ad_155(items, targets, now, *, market_day=False, payday=False, m
 
     while True:
         called = [f"{'·'.join(ns)}님 {short_label(it['name'])}" for it, ns in groups.values()]
-        ad = prefix + (" " + ",".join(called) + "!" if called else "") + " 1개 기준 등급·판매가→일반 결제 총액 | "
+        ad = prefix + (" " + ",".join(called) + "!" if called else "") + " 한 개 기준 등급·판매가→일반 결제 총액 | "
         offers = [_offer_text(it) for it, _ in groups.values()]
         if not groups or len(ad + " · ".join(offers)) <= max_chars:
             break

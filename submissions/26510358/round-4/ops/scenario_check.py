@@ -1445,7 +1445,7 @@ def g15_village_radar_ad_quality(ctx):
         issues.append(f"길이 초과({len(ad)}자 > 155자)")
     if "!" in ad:
         head, body = ad.split("!", 1)
-        called = re.findall(r"님\s+([가-힣A-Za-z0-9]+)", head)
+        called = re.findall(r"님\s+([^,]+)", head)
         for lbl in called:
             words = next((ws for rlbl, _rx, ws in vr.INTENT_RULES if rlbl == lbl), (lbl,))
             if lbl not in body and not any(w in body for w in words):
@@ -1455,9 +1455,9 @@ def g15_village_radar_ad_quality(ctx):
     bench = _load("benchmark.json", {}).get("top15") or []
     med_by_sku = {e.get("sku"): e.get("median_b") for e in bench if isinstance(e, dict) and e.get("sku") and e.get("median_b")}
     shopped_pats = {
-        "G08f8a849": r"새청무쌀5kg\s+B([\d,]+)",
-        "Gab7c8b3d": r"계란20구\s+B([\d,]+)",
-        "G159be1f8": r"취나물\s+B([\d,]+)",
+        "G08f8a849": r"새청무쌀5kg\s+B ?(\d[\d,]*)",
+        "Gab7c8b3d": r"계란20구\s+B ?(\d[\d,]*)",
+        "G159be1f8": r"취나물\s+B ?(\d[\d,]*)",
     }
     for sku in PRICE_SHOPPED:
         pat, med = shopped_pats.get(sku), med_by_sku.get(sku)
