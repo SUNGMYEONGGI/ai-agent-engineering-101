@@ -184,21 +184,28 @@ def buy_args(row, sku, single=False, cap=None):
     return {"mode": "buy", "sku": sku, "item": sku, "qty": min(qty, 1) if single else qty}
 
 
+def profitable_single(row):
+    margin = (row or {}).get("estimated_single_margin")
+    return type(margin) in (int, float) and 0 < margin < float("inf")
+
+
 def window_order_state(root, clock, start):
     try:
         rows = json.loads((root / "harness_check.json").read_text())["restock"]
     except (KeyError, OSError, ValueError):
         rows = []
     recent = hermes_loop.tail_jsonl(root / "logs/react.jsonl", start - hermes_loop.HISTORY_WINDOW)
-    tried, throttles = hermes_loop.tried_in_window(recent, start)
+    tried, throttles, refused, unresolved = hermes_loop.window_buy_results(recent, start)
+    if unresolved:
+        rows = []
     prefs = hermes_loop.buy_history_preferences(recent, start, clock.get("period_s", 1200))
-    single = hermes_loop.single_retry(recent, start)   # 12-07: one qty-1 retry after a mixed-grade lot refusal
+    single = {sku for sku in refused if profitable_single(restock_row(rows, sku))}
     return rows, tried - single, throttles, prefs, single
 
 
 def ranked_orders(rows, tried, throttles, prefs, single=frozenset()):
     picks = []
-    seen = set(tried)
+    seen = set(tried) | set(throttles)
     for row in rows:
         sku = row.get("sku") or (row.get("item") if str(row.get("item", "")).startswith("G") else None)
         target, held = row.get("target_held"), row.get("held_now")
@@ -206,10 +213,13 @@ def ranked_orders(rows, tried, throttles, prefs, single=frozenset()):
             continue
         if "중지" in str(row.get("verdict")) or not (row.get("median_b") or row.get("price_caps")):
             continue
+        args = buy_args(row, sku, sku in single, per_call_cap())
+        if args["qty"] == 1 and (sku in single or "estimated_single_margin" in row) and not profitable_single(row):
+            continue
         demand = row.get("missed_buyers_24h", 0)
         delay, received = prefs.get(sku, (0, False))
-        priority = (throttles.get(sku, 0), delay, -demand, not received)
-        suggestion = f"{str(row.get('name') or '')[:16]} → pay_guard {json.dumps(buy_args(row, sku, sku in single, per_call_cap()), ensure_ascii=False)}"
+        priority = (delay, -demand, not received)
+        suggestion = f"{str(row.get('name') or '')[:16]} → pay_guard {json.dumps(args, ensure_ascii=False)}"
         picks.append((priority, sku, suggestion))
         seen.add(sku)
     picks.sort(key=lambda entry: entry[0])  # keep the harness order when priorities match
@@ -337,7 +347,11 @@ def restock_guard(body, move, root, now):
         return None
     if buying:
         rows, tried, throttles, prefs, single = window_order_state(root, clock, start)
-        sku = args.get("sku")
+        sku = args.get("sku") or args.get("item")
+        if sku in throttles:
+            return f"이번 공급창에서 {sku}에 429가 발생했습니다. 이 품목은 다음 공급창까지 보류하세요."
+        if sku in single and (type(args.get("qty")) is not int or args["qty"] != 1):
+            return "결제 전 묶음 원가 거절 뒤에는 흑자로 검증한 1개만 한 번 재검토하세요."
         if sku in tried:
             alternatives = ranked_orders(rows, tried, throttles, prefs, single)
             return ("이번 창에서 이미 처리한 상품입니다. 다음 부족분을 주문하세요. " + alternatives[0][1] if alternatives
@@ -435,7 +449,7 @@ def clock_note(body):
     start = hermes_loop.supply_start(c, now) or now
     note = (f"공급창 열린 지 {int(now - start)}초, 약 {max(0, int(c.get('closes_at_ts', start + WINDOW_LATE) - now))}초 뒤 닫힘. 지금 바로 이 순서로 "
             "인자 그대로(price_caps 넣지 말 것) " + " / ".join(picks) +
-            ". status·재고 확인 없이 먼저 호출. 거절한 후보는 건너뛰고 429만 창 안에서 재시도."
+            ". 최신 재고와 공식 개장 여부를 확인하세요. 전 품목 견적 간격은 10초 이상이며 429를 받은 품목은 다음 공급창까지 보류하세요."
             if picks else "이번 공급창에 새로 검토할 검증된 부족분이 없습니다. 매입 호출을 반복하지 말고 다음 고객·진열 작업을 진행하세요.")
     first = dict(messages[0], content=messages[0]["content"] + "\n\nMARKET CLOCK: " + note)
     return dict(body, messages=[first, *messages[1:]])

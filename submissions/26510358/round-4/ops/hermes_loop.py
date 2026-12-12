@@ -136,36 +136,51 @@ def supply_start(clock, t):
     return starts[-1] + clock.get("skew_s", 0)
 
 
-def tried_in_window(steps, start):
-    refused, throttles = set(), {}
+def window_buy_results(steps, start):
+    """One attempt per SKU, including a 429. Only a single clean lot refusal can merit reconsideration."""
+    tried, throttles, single = set(), {}, set()
+    unresolved = False
     for step in steps:
         args = step.get("args") or {}
-        if step.get("ts", 0) < start or step.get("action") != "pay_guard" or args.get("mode") != "buy":
+        if (step.get("ts", 0) < start or step.get("action") != "pay_guard"
+                or not isinstance(args, dict) or args.get("mode") != "buy"):
             continue
-        sku = args.get("sku")
-        failed, _, throttled = classify(step.get("observation"))
-        if throttled:
+        sku = args.get("sku") or args.get("item")
+        if not isinstance(sku, str) or not sku:
+            unresolved = True
+            continue
+        first = sku not in tried
+        tried.add(sku)
+        single.discard(sku)
+        obs = step.get("observation")
+        if classify(json.dumps(obs) if isinstance(obs, dict) else obs)[2]:
             throttles[sku] = throttles.get(sku, 0) + 1
-            if throttles[sku] >= 4:  # first request plus the owner's three retries for this supply window
-                refused.add(sku)
-        elif failed or '"tx_hash"' in str(step.get("observation")):
-            refused.add(sku)
-    return refused, throttles
+            continue
+        try:
+            envelope = json.loads(obs) if isinstance(obs, str) else obs
+        except ValueError:
+            envelope = None
+        result = envelope.get("result", envelope) if isinstance(envelope, dict) else None
+        if not isinstance(result, dict) or result.get("error") in (
+                "payment_uncertain", "confirm_uncertain", "confirm_not_verified", "prior_supply_unresolved"):
+            unresolved = True
+            continue
+        qty = args.get("qty")
+        if (first and type(qty) is int and qty in (2, 3)
+                and result.get("ok") is False and result.get("error") == "below_unit_floor"
+                and ("result" not in envelope or envelope.get("ok", True) is True)
+                and not any(k in result or k in envelope for k in ("tx_hash", "quote", "units", "credits", "state"))):
+            single.add(sku)
+    return tried, throttles, set() if unresolved else single, unresolved
+
+
+def tried_in_window(steps, start):
+    return window_buy_results(steps, start)[:2]
 
 
 def single_retry(steps, start):
-    """12-07 owner: SKUs whose 2-3 unit quote in this window was refused with below_unit_floor and that were not yet
-    asked at qty 1. A quote mixes grades and one dear unit refuses the whole lot (eggs 10:06 qty 3, 총각김치 qty 2)."""
-    multi, single = set(), set()
-    for step in steps:
-        args = step.get("args") or {}
-        if step.get("ts", 0) < start or step.get("action") != "pay_guard" or args.get("mode") != "buy":
-            continue
-        if args.get("qty") == 1:
-            single.add(args.get("sku"))
-        elif '"below_unit_floor"' in str(step.get("observation")):
-            multi.add(args.get("sku"))
-    return multi - single
+    """History alone never proves that a single unit is profitable. Check the current restock row too."""
+    return window_buy_results(steps, start)[2]
 
 
 def buy_history_preferences(steps, at, period_s=1200):
@@ -718,9 +733,9 @@ def guard(body, move, root, t=None):
                     msg = reminder
             if action == "status" or not observation or '"guardrail": "hermes_loop"' not in observation:
                 break
-    if (not msg and start and clock.get("open_now") and move["action"] == "pay_guard" and args.get("mode") == "buy"
-            and tried_in_window(steps, start)[1].get(args.get("sku"), 0) >= 4):
-        msg = f"이번 공급창에서 {args['sku']}에 첫 요청과 재시도 3회가 모두 429였습니다. 다른 부족분 또는 고객 작업을 진행하세요."
+    if (not msg and start and move["action"] == "pay_guard" and args.get("mode") == "buy"
+            and args.get("sku") in tried_in_window(steps, start)[1]):
+        msg = f"이번 공급창에서 {args['sku']}에 429가 발생했습니다. 이 품목은 다음 공급창까지 보류하세요."
     if msg and move["action"] in ("read_tool", "forge_tool") and top and str(args.get("name")) not in top[:60]:
         # 12-04: 82 halts in 3 h came from re-asking the same blocked read; name the executable [>] task instead
         msg += " 지금 [>] 할 일: " + re.sub(r"\s+", " ", top)[:160]

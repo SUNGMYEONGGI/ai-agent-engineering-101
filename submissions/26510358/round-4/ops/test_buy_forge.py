@@ -114,6 +114,84 @@ class BuyTransportTest(unittest.TestCase):
         self.assertEqual(self.deliver(self.previous(), latency=175), [])
 
 
+class LegacyBuySuggestionTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(llm_shim, "ROOT", self.root))
+        (self.root / "logs").mkdir()
+        (self.root / "ops").mkdir()
+        self.clock = {"at": 1000, "opens_at_ts": 1000, "closes_at_ts": 1180, "open_now": True}
+        (self.root / "ops/market_clock.json").write_text(json.dumps(self.clock))
+        self.row = {"sku": "egg", "held_now": 0, "target_held": 2, "price_caps": {"B": 1000}}
+        self.order = {"action": "pay_guard", "args": {"mode": "buy", "sku": "egg", "qty": 2}}
+        self.refusal = {"ok": False, "error": "below_unit_floor"}
+
+    def suggest(self, rows, *history):
+        (self.root / "harness_check.json").write_text(json.dumps({"restock": rows}))
+        (self.root / "logs/react.jsonl").write_text("\n".join(map(json.dumps, history)))
+        candidates = llm_shim.window_candidates(self.root, self.clock, 1100)
+        return [(order["sku"], order["qty"]) for order in
+                (json.loads(c.split("pay_guard ")[1]) for c in candidates)]
+
+    def attempt(self, result, qty=2, **wrapper):
+        return dict(self.order, ts=1050, args=dict(self.order["args"], qty=qty),
+                    observation=json.dumps({"ok": True, "result": result, **wrapper}))
+
+    def test_cap_reduction_preserves_legacy_initial_orders_but_skips_known_losing_singles(self):
+        loss = dict(self.row, estimated_single_margin=-1)
+        self.assertEqual(self.suggest([loss]), [("egg", 2)])
+        (self.root / "agent_limits.json").write_text(json.dumps({"max_pay_per_call": 1500}))
+        self.assertEqual(self.suggest([self.row]), [("egg", 1)])
+        self.assertEqual(self.suggest([dict(self.row, estimated_single_margin=1)]), [("egg", 1)])
+        for margin in (-1, 0, None, True, "unknown"):
+            with self.subTest(margin=margin):
+                self.assertEqual(self.suggest([dict(self.row, estimated_single_margin=margin)]), [])
+
+    def test_single_retry_requires_profit_and_an_unambiguous_pre_payment_refusal(self):
+        profitable = dict(self.row, estimated_single_margin=1)
+        for qty in (2, 3):
+            self.assertEqual(self.suggest([profitable], self.attempt(self.refusal, qty)), [("egg", 1)])
+        for row in (self.row, dict(self.row, estimated_single_margin=0), dict(self.row, estimated_single_margin=-1)):
+            with self.subTest(row=row):
+                self.assertEqual(self.suggest([row], self.attempt(self.refusal)), [])
+        for qty in (1, 4, None, "2", 2.0):
+            with self.subTest(qty=qty):
+                self.assertEqual(self.suggest([profitable], self.attempt(self.refusal, qty)), [])
+        for field in ("tx_hash", "quote", "units", "credits", "state", "status"):
+            with self.subTest(field=field):
+                evidence = {field: 429 if field == "status" else "present"}
+                self.assertEqual(self.suggest([profitable], self.attempt(dict(self.refusal, **evidence))), [])
+                self.assertEqual(self.suggest([profitable], self.attempt(self.refusal, **evidence)), [])
+        for invalid in ({"error": "below_unit_floor"}, {"ok": True, "error": "below_unit_floor"},
+                        {"ok": False, "error": "other", "detail": "below_unit_floor"}):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(self.suggest([profitable], self.attempt(invalid)), [])
+
+    def test_a_second_attempt_or_uncertainty_never_revives_an_earlier_refusal(self):
+        rows = [dict(self.row, estimated_single_margin=1)]
+        refused = self.attempt(self.refusal)
+        for event in (refused, self.attempt({"ok": True, "tx_hash": "confirmed"}),
+                      self.attempt({"ok": False, "error": "payment_uncertain"}),
+                      self.attempt({"ok": False, "error": "quote_unavailable", "status": 429}),
+                      dict(refused, observation="truncated")):
+            with self.subTest(observation=event["observation"]):
+                self.assertEqual(self.suggest(rows, refused, event), [])
+                self.assertEqual(self.suggest(rows, event, refused), [])
+        uncertain = self.attempt({"ok": False, "error": "confirm_uncertain"})
+        self.assertEqual(self.suggest(rows + [dict(self.row, sku="rice")], uncertain), [])
+
+    def test_throttle_defers_sku_to_next_opening_and_guard_does_not_repeat_the_lot(self):
+        rows = [dict(self.row, estimated_single_margin=1)]
+        busy = self.attempt({"ok": False, "error": "quote_unavailable", "status": 429})
+        self.assertEqual(self.suggest(rows, busy), [])
+        self.assertIn("429", llm_shim.restock_guard({}, self.order, self.root, 1100))
+        self.assertEqual(self.suggest(rows, dict(busy, ts=900)), [("egg", 2)])
+        self.assertEqual(self.suggest(rows, self.attempt(self.refusal)), [("egg", 1)])
+        self.assertIsNotNone(llm_shim.restock_guard({}, self.order, self.root, 1100))
+        single = dict(self.order, args=dict(self.order["args"], qty=1))
+        self.assertIsNone(llm_shim.restock_guard({}, single, self.root, 1100))
+
+
 class SelectedBuyForgeTest(unittest.TestCase):
     def test_margin_diagnostics_preserve_existing_payment_checks(self):
         original = ("def decide():\n if repeated: return fail('duplicate_transfer')\n"

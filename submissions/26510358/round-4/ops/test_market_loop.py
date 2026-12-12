@@ -83,7 +83,7 @@ class MarketLoopTest(unittest.TestCase):
             future = {"opens_at_ts": 2700, "closes_at_ts": 2880, "at": 2700}
             self.assertIn("rice", shim.window_candidates(root, future, 2705)[0])
             log.write_text("\n".join(map(json.dumps, [loss, busy])))
-            self.assertEqual(order(), ["tea", "rice", "egg"])
+            self.assertEqual(order(), ["tea", "rice"])
             log.write_text("\n".join(map(json.dumps, [loss, busy, dict(loss, ts=1502)])))
             self.assertIn("tea", shim.restock_guard({}, buy("rice"), root, 1505))
             self.assertIsNotNone(shim.restock_guard({}, buy("full"), root, 1505))
@@ -153,7 +153,7 @@ class MarketLoopTest(unittest.TestCase):
         sig = loop.signature("pay_guard", args)
         self.assertEqual(loop.counts(before, [], 101, 100)[0][sig], 1)
         throttles = [dict(step(101, "quote_unavailable"), observation='{"ok":false,"status":429}') for _ in range(4)]
-        self.assertNotIn("egg", loop.tried_in_window(throttles[:3], 100)[0])
+        self.assertIn("egg", loop.tried_in_window(throttles[:1], 100)[0])
         self.assertIn("egg", loop.tried_in_window(throttles, 100)[0])
         self.assertNotIn("egg", loop.tried_in_window(throttles, 150)[0])
         self.assertFalse(loop.classify('{"ok":true,"price":429}')[2])
@@ -214,7 +214,8 @@ class MarketLoopTest(unittest.TestCase):
                  {"ts": 90, "action": "pay_guard", "args": {"mode": "buy", "sku": "R", "qty": 3}, "observation": bad}]
         self.assertEqual(loop.single_retry(steps, 100), {"E"})
         tried, _ = loop.tried_in_window(steps, 100)
-        rows = [{"sku": "E", "name": "계란", "target_held": 3, "held_now": 0, "price_caps": {"B": 1}},
+        rows = [{"sku": "E", "name": "계란", "target_held": 3, "held_now": 0,
+                 "price_caps": {"B": 1}, "estimated_single_margin": 1},
                 {"sku": "K", "name": "김치", "target_held": 2, "held_now": 0, "price_caps": {"B": 1}}]
         out = shim.ranked_orders(rows, tried - {"E"}, {}, {}, {"E"})
         self.assertEqual([sku for sku, _ in out], ["E"])
