@@ -346,6 +346,27 @@ class OwnerGuidance(IncidentFixture):
         self.put("pay_log.json", [self.pending])
         self.assertEqual(self.deliver(), self.start + "Older strategy")
 
+    def test_revocation_strips_prior_release_even_when_owner_goal_changes_or_disappears(self):
+        owner = json.loads((self.root / "agent.json").read_text())
+        for phase, missing in (("hold", False), ("review", True)):
+            with self.subTest(phase=phase):
+                self.put("agent.json", owner)
+                self.put(REQUEST, self.review)
+                self.put(RELEASE, self.release)
+                self.assertIn("OWNER E-16 RELEASED", self.deliver()[:160])
+                if phase == "hold":
+                    self.put(REQUEST, dict(self.review, no_matching_transfer=False))
+                else:
+                    (self.root / RELEASE).rename(self.root / "withdrawn-fixture.json")
+                if missing:
+                    (self.root / "agent.json").rename(self.root / "previous-goal.json")
+                else:
+                    self.put("agent.json", {"goal": "updated owner instructions"})
+                restored = self.deliver()
+                self.assertNotIn("RELEASED", restored[:160])
+                self.assertIn("prior_supply_unresolved or any uncertain payment, stop ALL supply buys", restored)
+                self.assertEqual(restored, self.current)
+
     def test_current_failure_supplies_precise_contract_to_the_chosen_tool_only(self):
         files = {"logic.py": (ROOT / "tools/pay_guard/logic.py").read_text()}
         def context():
