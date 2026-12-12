@@ -50,15 +50,17 @@ def owner_goal(message, root, now):
     for notice in NOTICES.values():
         goal = goal.removeprefix(notice + "\n\n")
     goal = goal.replace(CONDITIONAL, STOP, 1)
+    # A reused body may still carry the previous release. Revoke it before any early exit.
+    restored = lead + marker + goal
     if not goal.startswith(STRATEGY) or STOP not in goal:
-        return message
+        return restored
     phase = review(root, now).phase
     if phase in NOTICES:
         try:
             if goal.partition("\n\nYour personality: ")[0] != _read(root / "agent.json")["goal"]:
-                return message
+                return restored
         except (KeyError, OSError, TypeError, ValueError, RecursionError):
-            return message
+            return restored
     if phase == "released":
         goal = goal.replace(STOP, CONDITIONAL, 1)
     if phase in NOTICES:
