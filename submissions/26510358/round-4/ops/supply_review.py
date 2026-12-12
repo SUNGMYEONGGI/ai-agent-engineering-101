@@ -97,8 +97,9 @@ Reserve 4208 exactly once in rolling daily spend, add it back to spend when age 
 Synthetic ordinary and approved buy: 1 × B cost 1000, cap 1500, storage 30, network fee 100, bps 100. At 1800s and
 86401s age, day 5238 and balance 3505338 just pass. One less gives daily_limit or balance_floor. Legacy non-quote
 sent 100 + pending 200 means day 5538. Preserve restock_verdict for target=0, stale_operating_limits, call_limit,
-final_12h_buy_disabled, final_48h_cost_limit, below_unit_floor and lot_margin. Log pending before pay, sent then
-confirmed after verification. An uncertain new payment keeps both pending and blocks all later buys."""
+final_12h_buy_disabled, final_48h_cost_limit, below_unit_floor and lot_margin. A fresh zero cap must give operating_limit,
+an aged one stale_operating_limits. Save pending before pay, sent with tx_hash BEFORE confirmation, confirmed after
+verification. payment_uncertain keeps pending, confirm_uncertain keeps sent. Both immediately block any next quote."""
 
 
 def candidate_problem(args, files, parse_permission):

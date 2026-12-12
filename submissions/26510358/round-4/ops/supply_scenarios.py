@@ -53,12 +53,18 @@ def _fixtures(age=1800, sku=RICE, name="쌀", cost=1000, hours=36):
 
 class _Market(dict):
     """Count quote and confirmation requests, including attempts ending in an error."""
-    def __init__(self, fixtures):
+    def __init__(self, fixtures, confirm_timeout):
         super().__init__(fixtures)
         self.calls = []
+        self.before_confirm = []
+        self.confirm_timeout = confirm_timeout
 
     def __getitem__(self, key):
         self.calls.append(key)
+        if key == "confirm":
+            self.before_confirm.append(json.loads(TEST_LOG.read_text()))
+            if self.confirm_timeout:
+                raise TimeoutError("synthetic confirmation timeout")
         return super().__getitem__(key)
 
     def get(self, key, default=None):
@@ -67,7 +73,7 @@ class _Market(dict):
 
 def _probe(run, logs, args, expected):
     TEST_LOG.write_text(json.dumps(logs))
-    market = _Market(args["fixtures"])
+    market = _Market(args["fixtures"], expected == "confirm_uncertain")
     args["fixtures"] = market
     payments = []
 
@@ -84,24 +90,31 @@ def _probe(run, logs, args, expected):
     result = run(args, kit)
     after = json.loads(TEST_LOG.read_text())
     journal = "unchanged" if after == logs else "changed"
-    error = result.get("error")
-    if expected in ("success", "payment_uncertain"):
+    error, next_error = result.get("error"), None
+    sent = logs + [dict(new, state="sent", tx_hash=TX)]
+    sent_before_confirm = market.before_confirm == [sent]
+    if expected in ("success", "payment_uncertain", "confirm_uncertain"):
         staged = logs + [new]
         paid = payments == [(TO, 1030000, new["data_hex"], "shop", staged)]
         if expected == "success":
             final = logs + [dict(new, state="confirmed", tx_hash=TX, units=[unit])]
-            passed = (paid and after == final and result.get("ok") is True and result.get("tx_hash") == TX
+            passed = (paid and sent_before_confirm and after == final and result.get("ok") is True and result.get("tx_hash") == TX
                       and result.get("quote") == new["quote"] and result.get("credits") == 1030
                       and result.get("units") == [unit] and market.calls.count("confirm") == 1)
         else:
-            # A second, distinct quote must stop before even requesting it.
+            # Both uncertainty paths must preserve the original row plus the new unresolved transfer.
+            timed_out = expected == "confirm_uncertain"
+            preserved = sent if timed_out else staged
+            recorded = (sent_before_confirm and result.get("tx_hash") == TX) if timed_out else not market.before_confirm
             changed = dict.__getitem__(market, "quote")[1]
             changed["quote"] = "offline-third"
             changed["pay"]["data"] = _data("offline-third")
             again = run(args, kit)
-            passed = (paid and result.get("ok") is False and error == expected and after == staged
-                      and again.get("ok") is False and again.get("error") == PRIOR and len(payments) == 1
-                      and json.loads(TEST_LOG.read_text()) == staged and "confirm" not in market.calls)
+            next_error = again.get("error")
+            passed = (paid and recorded and result.get("ok") is False and error == expected
+                      and result.get("quote") == new["quote"] and after == preserved
+                      and again.get("ok") is False and next_error == PRIOR and len(payments) == 1
+                      and json.loads(TEST_LOG.read_text()) == preserved and len(market.before_confirm) == int(timed_out))
         passed = passed and market.calls.count("quote") == 1
         if passed:
             journal = "verified"
@@ -111,11 +124,12 @@ def _probe(run, logs, args, expected):
         if expected in (PRIOR, "no_recorded_transfer", "operating_limit", "stale_operating_limits"):
             passed = passed and "quote" not in market.calls
     # No free-form return values, quotes, recipient identifiers or source text cross this boundary.
-    known = {PRIOR, "payment_uncertain", "no_recorded_transfer", "call_limit", "daily_limit", "operating_limit",
+    known = {PRIOR, "payment_uncertain", "confirm_uncertain", "no_recorded_transfer", "call_limit", "daily_limit", "operating_limit",
              "balance_floor", "lot_margin", "below_unit_floor", "final_12h_buy_disabled", "final_48h_cost_limit",
              "stale_operating_limits", "restock_verdict", "duplicate_quote", "duplicate_transfer"}
     return dict(passed=bool(passed), expected=expected, pay_calls=len(payments), journal=journal,
-                quote_calls=market.calls.count("quote"),
+                quote_calls=market.calls.count("quote"), sent_before_confirm=sent_before_confirm,
+                next_error=next_error if next_error in known else "other" if next_error else None,
                 confirm_calls=market.calls.count("confirm"), error=error if error in known else "other" if error else None)
 
 
@@ -170,6 +184,7 @@ def _replay(run):
         cases[key] = _probe(run, logs, args, expected)
 
     check("ordinary", "success", change="removed", omit=(REQUEST, RELEASE))
+    check("ordinary_confirm_timeout", "confirm_uncertain", change="removed", omit=(REQUEST, RELEASE))
     check("no_review", omit=(REQUEST, RELEASE))
     check("no_release", omit=(RELEASE,))
     check("release_in_args", omit=(RELEASE,), change="caller")
@@ -260,6 +275,7 @@ def _replay(run):
     check("legacy_limit", "daily_limit", change="legacy", agent=dict(max_pay_per_day=5537))
     check("legacy_duplicate", "duplicate_transfer", change="legacy_duplicate")
     check("uncertain", "payment_uncertain")
+    check("confirm_timeout", "confirm_uncertain")
     return cases
 
 
