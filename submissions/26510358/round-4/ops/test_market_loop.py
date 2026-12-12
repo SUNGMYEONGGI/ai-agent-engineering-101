@@ -162,6 +162,19 @@ class MarketLoopTest(unittest.TestCase):
         self.assertNotIn("egg", loop.tried_in_window(throttles, 150)[0])
         self.assertFalse(loop.classify('{"ok":true,"price":429}')[2])
 
+    def test_confirmation_does_not_consume_a_buy_attempt_or_allow_a_retry_on_uncertainty(self):
+        confirm = {"ts": 115, "action": "pay_guard", "args": {"mode": "confirm", "quote": "older"}}
+        unit = {"unit": "u-1", "sku": "egg", "grade": "B", "cost": 200, "expires_at": 800}
+        receipt = {"ok": True, "quote": "older", "tx_hash": "tx-1", "credits": 200, "units": [unit]}
+        completed = dict(confirm, observation=json.dumps({"ok": True, "result": receipt}))
+        self.assertEqual(loop.window_buy_results([completed], 100), (set(), {}, set(), False))
+        buy = {"ts": 110, "action": "pay_guard", "args": {"mode": "buy", "sku": "rice", "item": "rice", "qty": 2},
+               "observation": '{"ok":true,"result":{"ok":false,"error":"below_unit_floor"}}'}
+        self.assertEqual(loop.single_retry([buy, completed], 100), {"rice"})
+        uncertain = dict(confirm, observation=json.dumps({"ok": True, "result": {
+            "ok": False, "error": "confirm_uncertain", "quote": "older", "tx_hash": "tx-1"}}))
+        self.assertEqual(loop.single_retry([buy, uncertain], 100), set())
+
     def test_supply_window_preserves_first_turn_and_skips_refused_stock(self):
         clock = {"starts_market": [800], "skew_s": 50, "at": 900, "open_now": True}
         with tempfile.TemporaryDirectory() as tmp:

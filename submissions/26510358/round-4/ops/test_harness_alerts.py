@@ -320,6 +320,23 @@ class RestockGuidanceTest(unittest.TestCase):
         throttled = self.attempt("Gother", 10, "quote_unavailable", status=429)
         self.assertIn("Gactive", self.refresh([throttled])[0])
 
+    def test_unresolved_confirmation_holds_guidance_but_receipt_alone_is_not_a_new_quote(self):
+        confirm = {"action": "pay_guard", "args": {"mode": "confirm", "quote": "q-previous"}, "ts": self.now - 1}
+        unit = {"unit": "u-saved", "sku": "Gactive", "grade": "A", "cost": 800, "expires_at": self.now + 7200}
+        receipt = {"ok": True, "quote": "q-previous", "tx_hash": "tx-previous", "credits": 800, "units": [unit]}
+        event = dict(confirm, observation=json.dumps({"ok": True, "result": receipt}))
+        msg, = self.refresh([event])
+        self.assertIn("Gactive", msg)
+        self.assertNotIn("재검토", msg)
+        for result in ({"ok": False, "error": "confirm_uncertain", "quote": "q-previous", "tx_hash": "tx-previous"},
+                       {"ok": False, "error": "confirm_not_verified", "quote": "q-previous",
+                        "tx_hash": "tx-previous", "status": 200},
+                       dict(receipt, quote="wrong"), dict(receipt, units=[{"sku": "Gactive"}])):
+            with self.subTest(result=result):
+                event = dict(confirm, observation=json.dumps({"ok": True, "result": result}))
+                self.assertEqual(self.refresh([event]), [])
+                self.assertIn("Gactive", self.refresh([dict(event, ts=self.now - 60)])[0])
+
     def test_incomplete_or_stale_lots_do_not_authorize_guesses(self):
         for changes in ({"estimated_order_qty": 1}, {"estimated_order_qty": 4, "target_held": 4},
                         {"price_caps": {}}, {"target_held": 1, "estimated_order_qty": 1, "estimated_single_margin": -1}):

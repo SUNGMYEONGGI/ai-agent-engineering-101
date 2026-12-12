@@ -81,11 +81,19 @@ class BuyTransportTest(unittest.TestCase):
     def test_uncertain_result_never_generates_another_request(self):
         uncertain = self.previous(ok=False, error="confirm_uncertain")
         self.assertEqual(self.deliver(uncertain), [6])
-        for move in ({"action": "status"}, {"action": "pay_guard", "args": {"mode": "confirm"}},
-                     {"action": "reply"}, {"action": "market_call", "args": {"mode": "scan"}},
+        for move in ({"action": "status"}, {"action": "reply"}, {"action": "market_call", "args": {"mode": "scan"}},
                      {"action": "pay_guard", "args": ["buy"]}):
             self.assertEqual(self.deliver(uncertain, move=move), [])
         self.assertEqual(self.deliver(uncertain, status=429), [])
+
+    def test_confirmation_passes_immediately_and_does_not_start_a_quote_interval(self):
+        confirm = {"action": "pay_guard", "args": {"mode": "confirm", "quote": "q-example"}}
+        completed = dict(confirm, ts=1034, observation=json.dumps({"ok": True, "result": supply_receipt("egg")}))
+        recent_buy = self.previous(error="below_unit_floor", ok=False)
+        for backend in ("openai", "claude"):
+            self.assertEqual(self.deliver(recent_buy, move=confirm, backend=backend), [])
+            self.assertEqual(self.deliver(completed, backend=backend), [])
+            self.assertEqual(self.deliver(recent_buy, completed, backend=backend), [6])
 
     def test_late_rice_to_egg_switch_only_waits_when_five_seconds_will_remain(self):
         # 17:10:35 rice refused, 17:10:41 egg requested, 17:10:51 host close.
@@ -224,6 +232,20 @@ class LegacyBuySuggestionTest(unittest.TestCase):
                         {"credits": None}, {"credits": True}):
             with self.subTest(changes=changes):
                 self.assertEqual(self.suggest(rows, self.attempt(dict(receipt, **changes))), [])
+
+    def test_confirming_an_older_transfer_requires_a_matching_verified_quote(self):
+        confirm = {"action": "pay_guard", "args": {"mode": "confirm", "quote": "q-example"}, "ts": 1099}
+        receipt = supply_receipt("egg")
+        completed = dict(confirm, observation=json.dumps({"ok": True, "result": receipt}))
+        self.assertEqual(self.suggest([self.row], completed), [("egg", 2)])
+        for result in ({"ok": False, "error": "confirm_uncertain", "quote": "q-example", "tx_hash": "tx-example"},
+                       {"ok": False, "error": "confirm_not_verified", "quote": "q-example",
+                        "tx_hash": "tx-example", "status": 429},
+                       dict(receipt, quote="different"), dict(receipt, state="pending"), dict(receipt, units=[])):
+            with self.subTest(result=result):
+                event = dict(confirm, observation=json.dumps({"ok": True, "result": result}))
+                self.assertEqual(self.suggest([self.row], event), [])
+                self.assertEqual(self.suggest([self.row], dict(event, ts=990)), [("egg", 2)])
 
 
 class SelectedBuyForgeTest(unittest.TestCase):

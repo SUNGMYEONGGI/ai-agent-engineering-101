@@ -136,7 +136,7 @@ def supply_start(clock, t):
     return starts[-1] + clock.get("skew_s", 0)
 
 
-def verified_buy_result(obs, sku, qty):
+def verified_supply_result(obs):
     """Return a known outcome only. A failed kit call can have sent money (agent_kit.py, Toolbox.run)."""
     try:
         envelope = json.loads(obs) if isinstance(obs, str) else obs
@@ -155,15 +155,16 @@ def verified_buy_result(obs, sku, qty):
         if (result.keys() != {"ok", "quote", "tx_hash", "credits", "units"}
                 or not all(isinstance(result[k], str) and result[k].strip() for k in ("quote", "tx_hash"))
                 or type(result["credits"]) is not int or result["credits"] <= 0
-                or type(qty) is not int or qty < 1 or not isinstance(result["units"], list)
-                or len(result["units"]) != qty):
+                or not isinstance(result["units"], list) or not result["units"]):
             return None
+        sku = None
         seen = set()
         for unit in result["units"]:
-            if not isinstance(unit, dict) or unit.get("sku") != sku:
+            if not isinstance(unit, dict) or not isinstance(unit.get("sku"), str) or not unit["sku"].strip():
                 return None
+            sku = sku or unit["sku"]
             uid = unit.get("unit")
-            if not isinstance(uid, str) or not uid.strip() or uid in seen:
+            if unit["sku"] != sku or not isinstance(uid, str) or not uid.strip() or uid in seen:
                 return None
             seen.add(uid)
         return result
@@ -183,14 +184,31 @@ def verified_buy_result(obs, sku, qty):
     return result
 
 
+def verified_buy_result(obs, sku, qty):
+    result = verified_supply_result(obs)
+    if result and result["ok"] and (type(qty) is not int or len(result["units"]) != qty
+                                    or result["units"][0]["sku"] != sku):
+        return None
+    return result
+
+
 def window_buy_results(steps, start):
     """One attempt per SKU, including a 429. Only a single clean lot refusal can merit reconsideration."""
     tried, throttles, single = set(), {}, set()
     unresolved = False
     for step in steps:
         args = step.get("args") or {}
-        if (step.get("ts", 0) < start or step.get("action") != "pay_guard"
-                or not isinstance(args, dict) or args.get("mode") != "buy"):
+        if step.get("ts", 0) < start or step.get("action") != "pay_guard" or not isinstance(args, dict):
+            continue
+        obs = step.get("observation")
+        if args.get("mode") == "confirm":
+            # A prior transfer is looked up by quote alone. The tool checks its saved SKU and quantity.
+            # A confirmation never counts as a new quote or a second purchase attempt.
+            result = verified_supply_result(obs)
+            if not result or not result["ok"] or result["quote"] != args.get("quote"):
+                unresolved = True
+            continue
+        if args.get("mode") != "buy":
             continue
         sku = args.get("sku") or args.get("item")
         if not isinstance(sku, str) or not sku:
@@ -199,7 +217,6 @@ def window_buy_results(steps, start):
         first = sku not in tried
         tried.add(sku)
         single.discard(sku)
-        obs = step.get("observation")
         throttled = classify(json.dumps(obs) if isinstance(obs, dict) else obs)[2]
         if throttled:
             throttles[sku] = throttles.get(sku, 0) + 1
