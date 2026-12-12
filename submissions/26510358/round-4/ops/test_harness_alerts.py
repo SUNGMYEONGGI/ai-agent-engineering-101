@@ -178,6 +178,31 @@ class RestockSafetyTest(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
         self.assertIn("P-2", warnings[0])
 
+    def test_buy_cutoff_preserves_missing_refund_warning_on_full_and_short_refresh(self):
+        self.offline_desk()
+        end = time.strftime("%F %H:%M", time.localtime(self.now + 12 * 3600))
+        (self.root / "owner_limits.json").write_text(json.dumps({"round_end_estimate": end}))
+        cache = {}
+        before = harness.run(self.now - 60, ledger=[], catalog=[], stock_cache=cache)
+        self.assertGreater(before["hours_to_close"], 12)
+        self.assertFalse(before["warranty"]["pay_guard_refund"])
+        notice, = (p for p in before["problems"] if "warranty_refund" in p)
+        with self.subTest(refresh="full"):
+            at_cutoff = harness.run(self.now, ledger=[], catalog=[])
+            self.assertEqual(at_cutoff["hours_to_close"], 12)
+            self.assertIn(notice, at_cutoff["problems"])
+
+        with self.subTest(refresh="short"):
+            buyer = "[S1 a2a_handler] B-19 선택 결제서"
+            buys = ["공급창 매입 후보 · Gactive", "[S3 pay_guard] E-13 마진 거절", "[S2 memory] E-15 일일 한도"]
+            before["problems"] = [notice, buyer] + buys
+            before["restock"] = [{"sku": "Gactive", "target_held": 2, "held_now": 0}]
+            harness.publish_report(before)
+            harness.refresh_restock(cache, self.now)
+            refreshed = json.loads((self.root / "harness_check.json").read_text())
+            self.assertEqual(refreshed["problems"], [notice, buyer])
+            self.assertEqual(refreshed["restock"][0]["target_held"], 0)
+
     def product(self, sku, name, hours, sales, price, cost, expired=0):
         self.catalog.append({"sku": sku, "name": name, "kind": "food", "shelf_hours": hours})
         self.ledger.extend({"ts": self.now - 500, "kind": "settle", "data": {

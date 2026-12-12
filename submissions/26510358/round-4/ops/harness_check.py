@@ -1081,12 +1081,12 @@ def restock_guidance(now, rows, window, hours_left):
 
 
 def stop_new_buys(report):
-    """Retain wallet and loss warnings while buying is disabled."""
+    """Retain customer, warranty, wallet and loss warnings while buying is disabled."""
     report["restock"] = [
         dict(r, target_held=r.get("held_now", 0), ask_demand=0, verdict="매입 중지, 마감 12시간 이내")
         if r.get("target_held", 0) > r.get("held_now", 0) else r for r in report.get("restock", [])]
     disabled = (BUY_CANDIDATES, "운영 한도 먼저 갱신", "에이전트 회당 매입 한도가 0", "E-13", "E-15",
-                "재매입", "매입 상한", "[주인 최우선 12-01 20:20")
+                "재매입", "매입 상한")
     report["problems"] = [p for p in report.get("problems", [])
                           if not any(s in p for s in disabled) and not re.match(r"^\[S\d+ pay_guard\]", p)]
 
