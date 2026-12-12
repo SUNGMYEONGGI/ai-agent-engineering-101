@@ -41,6 +41,11 @@ class IncidentFixture(unittest.TestCase):
                            no_matching_transfer=True, no_matching_supply=True)
         self.release = dict(row_sha256=digest(self.pending), allowed_skus=[RICE, MILK])
         self.put("pay_log.json", [self.pending])
+        self.owner = dict(max_pay_per_call=100000, max_pay_per_day=5000000, max_loss_per_day=30000,
+                          min_balance=3500000, round_end_estimate="2026-12-14 23:59")
+        self.operating = dict(max_pay_per_call=45000, max_pay_per_day=5000000, max_loss_per_day=5397,
+                              set_at="2026-12-12 18:33")
+        self.put("owner_limits.json", self.owner)
 
     def put(self, name, value):
         (self.root / name).write_text(json.dumps(value))
@@ -75,6 +80,7 @@ class OwnerPreview(IncidentFixture):
         self.put(REQUEST, self.review)
         for short in (False, True):
             self.assertEqual(self.preview(short=short), "")
+        self.put("agent_limits.json", self.operating)
         self.put(RELEASE, self.release)
         for short in (False, True):
             text = self.preview(short=short)
@@ -89,6 +95,7 @@ class OwnerPreview(IncidentFixture):
                 self.assertEqual(self.preview(), "")
 
     def test_missing_malformed_or_unmatched_approval_has_no_candidates(self):
+        self.put("agent_limits.json", self.operating)
         self.put(RELEASE, self.release)
         self.assertEqual(self.preview(), "")
         for field, value in (("verified_at", self.now + 1), ("verified_at", 0), ("chain_id", 1),
@@ -109,6 +116,7 @@ class OwnerPreview(IncidentFixture):
         self.assertEqual(self.preview(), "")
 
     def test_approved_code_needs_one_unambiguous_product_on_either_refresh(self):
+        self.put("agent_limits.json", self.operating)
         self.put(REQUEST, self.review)
         self.put(RELEASE, self.release)
         first = self.rows[0]
@@ -121,6 +129,7 @@ class OwnerPreview(IncidentFixture):
                 self.assertEqual(self.preview(short=True), "")
 
     def test_approval_dies_with_evidence_change_or_another_unresolved_supply(self):
+        self.put("agent_limits.json", self.operating)
         self.put(REQUEST, self.review)
         self.put(RELEASE, self.release)
         other = dict(self.pending, ts=self.now - 10, sku=RICE, quote="other", data_hex="0x12")
@@ -142,6 +151,30 @@ class OwnerPreview(IncidentFixture):
                 self.put(REQUEST, dict(self.review, row_sha256=digest(row)))
                 self.put(RELEASE, dict(self.release, row_sha256=digest(row)))
                 self.assertEqual(self.preview(), "")
+
+    def test_release_waits_for_a_fresh_positive_agent_limit_on_both_refreshes(self):
+        self.put(REQUEST, self.review)
+        self.put(RELEASE, self.release)
+        for short in (False, True):
+            self.assertEqual(self.preview(short=short), "")
+        stopped = dict(max_pay_per_call=0, reason="공급 매입과 이체 중단")
+        for changes in (stopped, dict(stopped, set_at="2026-12-12 15:33"), dict(set_at="2026-12-12 15:33"),
+                        dict(set_at="2026-12-12 18:35"), dict(set_at=None), dict(max_pay_per_call=60001),
+                        dict(max_pay_per_day=5000001), dict(max_pay_per_day=0), dict(max_pay_per_call=True),
+                        dict(max_loss_per_day=5398)):
+            self.put("agent_limits.json", dict(self.operating, **changes))
+            for short in (False, True):
+                with self.subTest(changes=changes, short=short):
+                    self.assertEqual(self.preview(short=short), "")
+        self.put("agent_limits.json", self.operating)
+        for short in (False, True):
+            self.assertIn(RICE, self.preview(short=short))
+        for owner in (None, {}, dict(self.owner, max_pay_per_call=10000), dict(self.owner, min_balance=1),
+                      dict(self.owner, round_end_estimate="2026-12-13 06:33")):
+            self.put("owner_limits.json", owner)
+            for short in (False, True):
+                with self.subTest(owner=owner, short=short):
+                    self.assertEqual(self.preview(short=short), "")
 
 
 class GuardedReplay(IncidentFixture):
