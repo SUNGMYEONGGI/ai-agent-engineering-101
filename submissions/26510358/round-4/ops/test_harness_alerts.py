@@ -383,6 +383,65 @@ class RestockGuidanceTest(unittest.TestCase):
                 self.assertIsNone(harness.restock_guidance(self.now, self.rows, dict(window, **change), 36))
         self.assertIsNone(harness.restock_guidance(self.now, self.rows, window, float("nan")))
 
+    def test_full_and_short_refresh_keep_candidate_after_urgent_work_and_before_locks(self):
+        import change_control
+        import hermes_loop
+        import sys
+        self.enterContext(patch("sys.path", list(sys.path)))
+        self.enterContext(patch.object(change_control, "R", self.root))
+        source = Path(__file__).with_name("task_priority.json")
+        (self.root / "ops/task_priority.json").write_bytes(source.read_bytes())
+        (self.root / "ops/market_clock.json").write_text(json.dumps(self.clock))
+        (self.root / "logs/forge.jsonl").write_text("\n".join(
+            json.dumps({"tool": tool, "ts": self.now - ago})
+            for tool in ("pay_guard", "stock_and_price") for ago in (300, 60)))
+        urgent = ["[S2 memory] E-15 일일 한도", "[S1 a2a_handler] B-19 결제",
+                  "[S1 card_writer] forge 뒤 시나리오 G-14 깨짐", "[S2 a2a_handler] H-12 결제"]
+        routine = "[S2 card_writer] G-17 재검증"
+        repairs = ["[S3 pay_guard] E-13 원가", "[S2 stock_and_price] P-3 원가"]
+        report = {"at": time.strftime("%F %H:%M", time.localtime(self.now)), "hours_to_close": 36,
+                  "restock": self.rows, "problems": urgent + [routine] + repairs}
+        harness.update_supply_guidance(report, self.now, [], 36)
+        report["problems"] = harness.locked_last(report["problems"], self.now)
+        candidate, = (p for p in report["problems"] if p.startswith(harness.BUY_CANDIDATES))
+        tail = report["problems"][-2:]
+        self.assertTrue(all("forge 잠금" in p for p in tail))
+        expected = urgent + [candidate, routine] + tail
+        with self.subTest(stage="full"):
+            self.assertEqual(report["problems"], expected)
+            self.assertEqual(hermes_loop.rank(candidate, hermes_loop.load_overrides(self.root))[0], -2)
+
+        # A short refresh must restore the same position after a spacing hold,
+        # even with no previous notice or a duplicate left behind the locked tail.
+        for prior in ([], [candidate], ["공급창 매입 후보 · old", candidate]):
+            with self.subTest(prior=len(prior)):
+                report["problems"] = urgent + [routine] + tail + prior
+                self.report.write_text(json.dumps(report))
+                harness.refresh_restock(self.cache, self.now)
+                current = json.loads(self.report.read_text())["problems"]
+                self.assertEqual(current, expected)
+                self.assertIn("Gactive", current[:5][-1][:110])
+                harness.refresh_restock(self.cache, self.now)
+                self.assertEqual(json.loads(self.report.read_text())["problems"], expected)
+
+        for delta in (9, 10, 130, 131):
+            event = self.attempt("Gother", 0, "quote_unavailable", status=429)
+            (self.root / "logs/react.jsonl").write_text(json.dumps(event))
+            harness.refresh_restock(self.cache, self.now + delta)
+            current = json.loads(self.report.read_text())["problems"]
+            with self.subTest(elapsed=delta):
+                self.assertEqual(current, expected if delta == 10 else urgent + [routine] + tail)
+
+    def test_five_urgent_alerts_keep_their_status_slots_when_a_candidate_returns(self):
+        alerts = [f"[S1 a2a_handler] B-{n} 결제" for n in range(1, 6)]
+        source = Path(__file__).with_name("task_priority.json")
+        (self.root / "ops/task_priority.json").write_bytes(source.read_bytes())
+        (self.root / "ops/market_clock.json").write_text(json.dumps(self.clock))
+        report = {"restock": self.rows, "problems": ["공급창 매입 후보 · expired"] + alerts}
+        harness.update_supply_guidance(report, self.now, [], 36)
+        self.assertEqual(report["problems"][:5], alerts)
+        self.assertIn("Gactive", report["problems"][5][:110])
+
     def test_failed_or_ambiguous_transfers_suspend_all_buy_guidance_for_this_opening(self):
         refused = {"ok": False, "error": "below_unit_floor"}
         earlier = self.attempt("Gactive", 25, "below_unit_floor")

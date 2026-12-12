@@ -1089,10 +1089,20 @@ def stop_new_buys(report):
 def update_supply_guidance(report, now, ledger, hours_left):
     window = report["supply_window"] = supply_window(now, ledger)
     problems = report.get("problems", [])
-    pos = next((i for i, p in enumerate(problems) if p.startswith(BUY_CANDIDATES)), len(problems))
     fresh = [p for p in problems if not p.startswith(BUY_CANDIDATES)]
     message = restock_guidance(now, report.get("restock", []), window, hours_left)
     if message:
+        from hermes_loop import load_overrides, rank
+        # Short refreshes reuse an ordered report. Never move existing work or
+        # decorate locks a second time when a quote interval ends.
+        overrides = load_overrides(R)
+        priority = rank(message, overrides)[0]
+        pos = 0
+        for i, problem in enumerate(fresh):
+            if re.match(r"^\[S[2-9] \w+\] \(forge 잠금", problem):
+                break
+            if problem.startswith("[S1 ") or rank(problem, overrides)[0] <= priority:
+                pos = i + 1
         fresh.insert(pos, message)
     report["problems"] = fresh
 
