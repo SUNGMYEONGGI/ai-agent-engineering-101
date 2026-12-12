@@ -36,7 +36,7 @@ class IncidentFixture(unittest.TestCase):
         self.pending = dict(ts=1797066365.399955, quote=quote, sku=SOY, credits=4208, qty=1,
                             to="0x" + "a" * 40, state="pending",
                             data_hex="0x" + hashlib.sha256(quote.encode()).hexdigest())
-        self.review = dict(row_sha256=digest(self.pending), verified_at=self.now - 30, chain_id=450815,
+        self.review = dict(row_sha256=digest(self.pending), verified_at=self.now - 5, chain_id=450815,
                            chain_through=25638495, ledger_through=153236, soy_stock=0,
                            no_matching_transfer=True, no_matching_supply=True)
         self.release = dict(row_sha256=digest(self.pending), allowed_skus=[RICE, MILK])
@@ -49,6 +49,24 @@ class IncidentFixture(unittest.TestCase):
 
     def put(self, name, value):
         (self.root / name).write_text(json.dumps(value))
+
+    def current_goal(self):
+        self.put("ops/goal_patches.json", [])
+        goal = json.loads((ROOT / "agent.json").read_text())["goal"]
+        self.put("agent.json", {"goal": goal})
+        self.start = "Market: fixture\n\nYour goal: "
+        self.current = self.start + goal + "\n\nYour personality: fixture"
+        logic = self.root / "tools/pay_guard/logic.py"
+        logic.parent.mkdir(parents=True)
+        logic.symlink_to(ROOT / "tools/pay_guard/logic.py")
+
+    def measure_document(self):
+        active = [s for s in scenarios.CHECKS if s[0] == "E-16"]
+        with (patch.object(scenarios, "R", self.root), patch.object(scenarios, "CHECKS", active),
+              patch.object(scenarios, "replay_checks", return_value=[])):
+            rows = scenarios.run_all(now=self.now, report={"hours_to_close": 30})
+            scenarios.write([row for row in rows if row["id"] == "E-16"], self.now)
+        return json.loads((self.root / "ops/scenario_check.json").read_text())
 
 
 class OwnerPreview(IncidentFixture):
@@ -288,10 +306,7 @@ class OwnerGuidance(IncidentFixture):
         super().setUp()
         self.enterContext(patch.object(shim, "ROOT", self.root))
         self.enterContext(patch.object(shim.time, "time", return_value=self.now))
-        self.put("ops/goal_patches.json", [])
-        goal = json.loads((ROOT / "agent.json").read_text())["goal"]
-        self.start = "Market: fixture\n\nYour goal: "
-        self.current = self.start + goal + "\n\nYour personality: fixture"
+        self.current_goal()
         self.buyer = {"role": "user", "content": "Observation: " + self.current}
         self.body = {"messages": [{"role": "system", "content": "unchanged"},
                                   {"role": "user", "content": self.current}, dict(self.buyer)]}
@@ -333,15 +348,18 @@ class OwnerGuidance(IncidentFixture):
 
     def test_current_failure_supplies_precise_contract_to_the_chosen_tool_only(self):
         files = {"logic.py": (ROOT / "tools/pay_guard/logic.py").read_text()}
-        original = shim.forge_source_context("pay_guard", files)
+        def context():
+            self.deliver()
+            return shim.build_forge_messages(self.body, {}, "pay_guard", files)[-1]["content"]
+
+        original = context()
         self.put(REQUEST, self.review)
-        self.assertEqual(shim.forge_source_context("pay_guard", files), original)
-        row = dict(id="E-16", tool="pay_guard", kind="replay", status="fail", problem=True, sev=2)
-        self.put("ops/scenario_check.json", {"results": [row]})
-        self.assertNotIn(REQUEST, shim.forge_source_context("memory", files))
-        supplied = shim.forge_source_context("pay_guard", files)
-        from supply_scenarios import check_source
-        failed = any(not c["passed"] for c in check_source(files["logic.py"]).values())
+        self.assertEqual(context(), original)
+        document = self.measure_document()
+        row = document["results"][0]
+        self.assertNotIn("E-16 S2 owner review", shim.forge_source_context("memory", files))
+        supplied = context()
+        failed = any(not c["passed"] for c in row["metrics"]["cases"].values())
         self.assertEqual(REQUEST in supplied[len(original):], failed)
         if failed:
             for key in (RELEASE, "allowed_skus", "1797066365.399955", "4208", "G53c53244", "no_recorded_transfer",
@@ -350,11 +368,17 @@ class OwnerGuidance(IncidentFixture):
                 self.assertIn(key, supplied[len(original):])
         for secret in (self.pending["quote"], self.pending["to"], self.review["row_sha256"]):
             self.assertNotIn(secret, supplied)
-        self.put("ops/scenario_check.json", {"results": [dict(row, status="pass", problem=False)]})
-        self.assertEqual(shim.forge_source_context("pay_guard", files), original)
-        self.put("ops/scenario_check.json", {"results": [row]})
+        self.assertNotIn("E-16 S2 owner review", shim.forge_source_context("pay_guard", files))
+        for invalid in (dict(document, results=[dict(row, status="pass", problem=False)]),
+                        dict(document, at="2026-12-12 18:00"), dict(document, results=[row, row])):
+            self.put("ops/scenario_check.json", invalid)
+            self.assertEqual(context(), original)
+        self.put("ops/scenario_check.json", document)
+        self.put("owner_limits.json", dict(self.owner, round_end_estimate="2026-12-13 06:33"))
+        self.assertEqual(context(), original)
+        self.put("owner_limits.json", self.owner)
         self.put(RELEASE, self.release)
-        self.assertEqual(shim.forge_source_context("pay_guard", files), original)
+        self.assertEqual(context(), original)
 
     def test_only_released_owner_goal_describes_the_bounded_review_of_a_zero_stop(self):
         self.put(REQUEST, self.review)
@@ -371,6 +395,7 @@ class DraftReview(IncidentFixture):
         super().setUp()
         # Read the unchanged tool only. No generated test, alternate guard implementation or kit call.
         self.files = shim.current_tool_files("pay_guard")
+        self.current_goal()
         self.enterContext(patch.object(shim, "ROOT", self.root))
         self.enterContext(patch.object(shim, "current_tool_files", return_value=self.files))
         self.enterContext(patch.object(shim, "REACT_ONLY", True))
@@ -384,8 +409,10 @@ class DraftReview(IncidentFixture):
         self.args = dict(name="pay_guard", permission=parse_permission(self.files["permission.yml"])["permission"],
                          logic=self.files["logic.py"], test=self.files["test.py"])
 
-    def deliver(self, args, backend="openai", action="forge_tool", prefix=""):
-        sent = json.dumps({"model": "test", "messages": [{"role": "user", "content": "fixture"}]}).encode()
+    def deliver(self, args, backend="openai", action="forge_tool", prefix="", goal=None):
+        messages = [{"role": "user", "content": self.current if goal is None else goal},
+                    {"role": "user", "content": self.current}]
+        sent = json.dumps({"model": "test", "messages": messages}).encode()
         content = prefix + json.dumps(dict(action=action, args=args))
         answer = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
         handler = object.__new__(shim.Handler)
@@ -411,6 +438,7 @@ class DraftReview(IncidentFixture):
 
     def test_both_model_paths_reject_incomplete_review_drafts_without_substitution(self):
         self.put(REQUEST, self.review)
+        row = self.measure_document()["results"][0]
         for backend in ("openai", "claude"):
             for proposal, reason in ((dict(self.args, permission={}), "permission"),
                                      (dict(self.args, test=""), "test"),
@@ -418,7 +446,7 @@ class DraftReview(IncidentFixture):
                 with self.subTest(backend=backend, reason=reason):
                     _, reply = self.deliver(proposal, backend)
                     self.assertIsNone(shim.move_action(reply))
-                    self.assertIn(reason, reply.decode())
+                    self.assertIn(reason if row["status"] == "fail" else "eligibility", reply.decode())
                     self.assertNotIn(self.review["row_sha256"], reply.decode())
                     self.snapshot.assert_not_called()
 
@@ -432,6 +460,7 @@ class DraftReview(IncidentFixture):
 
     def test_kit_and_shim_identify_the_same_action_and_guard_name(self):
         self.put(REQUEST, self.review)
+        row = self.measure_document()["results"][0]
         for prefix, name in (('{"action":null} ', "pay_guard"), ("", " pay_guard\t")):
             for backend in ("openai", "claude"):
                 with self.subTest(prefix=prefix, backend=backend):
@@ -439,7 +468,7 @@ class DraftReview(IncidentFixture):
                     self.assertEqual(shim.move_of(sent)["action"], "forge_tool")
                     self.assertEqual(shim.move_action(sent), "forge_tool")
                     self.assertIsNone(shim.move_action(reply))
-                    self.assertIn("permission", reply.decode())
+                    self.assertIn("permission" if row["status"] == "fail" else "eligibility", reply.decode())
         self.snapshot.assert_not_called()
 
     def test_malformed_review_blocks_even_if_the_goal_was_not_in_this_model_call(self):
@@ -447,4 +476,45 @@ class DraftReview(IncidentFixture):
         _, reply = self.deliver(self.args)
         self.assertIsNone(shim.move_action(reply))
         self.assertIn("evidence", reply.decode())
+        self.snapshot.assert_not_called()
+
+    def test_both_backends_require_reproducible_current_owner_failure_before_draft_checks(self):
+        self.put(REQUEST, self.review)
+        document = self.measure_document()
+        row = document["results"][0]
+        metrics = row["metrics"]
+        # All rejected before any permission or draft check. The second user message cannot supply the goal.
+        proposal = dict(self.args, permission={})
+
+        def refused(goal=None):
+            for backend in ("openai", "claude"):
+                with self.subTest(backend=backend):
+                    _, reply = self.deliver(proposal, backend, goal=goal)
+                    self.assertIsNone(shim.move_action(reply))
+                    self.assertIn("eligibility", reply.decode())
+
+        refused("fixture")
+        refused(self.current.replace("2 attempts per tool", "9 attempts per tool"))
+        for invalid in ({"results": []}, dict(document, at="2026-12-12 18:10"),
+                        dict(document, results=[dict(row, status="pass", problem=False)]),
+                        dict(document, results=[dict(row, metrics=dict(metrics, measured_at=self.now + 10))]),
+                        dict(document, results=[dict(row, n=0)])):
+            self.put("ops/scenario_check.json", invalid)
+            refused()
+        self.put("ops/scenario_check.json", document)
+        with patch.object(shim.time, "time", return_value=self.now + 1201):
+            refused()
+        self.put(REQUEST, dict(self.review, verified_at=self.now))
+        refused()
+        self.put(REQUEST, self.review)
+        self.put("owner_limits.json", dict(self.owner, round_end_estimate="2026-12-13 06:33"))
+        refused()
+        self.put("owner_limits.json", self.owner)
+        # When the installed source no longer has a failing case, the previous red report is obsolete.
+        # Reuse only the real passing control, without providing a replacement payment implementation.
+        with patch("supply_scenarios.check_source", return_value={"ordinary": metrics["cases"]["ordinary"]}):
+            refused()
+        (self.root / "logs/forge.jsonl").write_text("\n".join(
+            json.dumps(dict(ts=self.now - ago, tool="pay_guard", passed=False)) for ago in (4000, 5000)))
+        refused()
         self.snapshot.assert_not_called()
