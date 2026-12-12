@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import subprocess
+from collections import Counter
 from dataclasses import dataclass
 
 
@@ -87,7 +88,8 @@ Under the lock require exactly one unresolved supply, exactly ts=1797066365.3999
 integer qty=1 and credits=4208, to (valid address), quote (nonblank), data_hex=0x + SHA256(quote UTF-8) lower hex,
 no tx_hash or extra fields, matching digest. Any other unconfirmed quote, duplicate original quote/data or changed state
 blocks. Missing or changed row even if confirmed, another sent or pending, or new payment_uncertain: fail closed.
-Allow only a new approved sku with one exact harness sku row, no 중지 or ambiguous matches. Before quoting reject with
+Allow only a new approved sku with one exact harness sku row and nonblank name. No 중지, conflicting item code
+or duplicate matches by sku or item. Before quoting reject with
 prior_supply_unresolved for excluded, invalid or unknown SKU or soy in name/item/product_name (ignore spaces and case,
 두유, 베지밀, 콩국물, 그린비아, soy milk). Mixed category 우유/두유 alone is not a product name.
 Check exact new unit SKU, same recipient and new quote data digest. Preserve duplicate_quote and duplicate_transfer.
@@ -131,12 +133,20 @@ class Review:
             return []
         # The controller verified codes. A label can only disqualify, never authorize.
         # "우유/두유" is a shared category, not a product name.
-        def excluded(row):
-            name = "".join(str(row.get(k, "")) for k in ("name", "item", "product_name"))
-            return re.search("두유|베지밀|콩국물|그린비아|soya?milk", "".join(name.lower().split()))
+        matches = Counter(code for r in rows for code in {v for v in (r.get("sku"), r.get("item")) if isinstance(v, str)})
 
-        blocked = {r.get("sku") for r in rows if excluded(r)}
-        return [r for r in rows if r.get("sku") in self.allowed and r["sku"] not in blocked]
+        def eligible(row):
+            sku, item = row.get("sku"), row.get("item")
+            if not isinstance(sku, str) or sku not in self.allowed or matches[sku] != 1:
+                return False
+            if not isinstance(row.get("name"), str) or not row["name"].strip():
+                return False
+            if isinstance(item, str) and re.fullmatch("G[0-9a-f]{8}", item) and item != sku:
+                return False
+            name = "".join(str(row.get(k, "")) for k in ("name", "item", "product_name"))
+            return not re.search("두유|베지밀|콩국물|그린비아|soya?milk", "".join(name.lower().split()))
+
+        return [r for r in rows if eligible(r)]
 
 
 def _unique(pairs):

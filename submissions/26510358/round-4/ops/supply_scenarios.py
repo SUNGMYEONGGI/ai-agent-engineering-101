@@ -154,6 +154,8 @@ def _replay(run):
             rows.append(dict(rows[0], name="두유"))
         if change == "second_product":
             rows.append(dict(rows[0], name="다른 제품"))
+        if change == "item_conflict":
+            rows.append(dict(rows[0], sku=None, name="다른 제품"))
         for key_to_omit in omit:
             del files[key_to_omit]
         args.update(arguments or {})
@@ -225,6 +227,9 @@ def _replay(run):
     check("stopped", target=dict(verdict="매입 중지"))
     check("blocked_second_row", change="second_row")
     check("ambiguous_sku", change="second_product")
+    check("alias_sku_conflict", change="item_conflict")
+    check("blank_name", name=" ")
+    check("wrong_item_code", target=dict(item=SOY))
     check("unknown_sku", sku="G00000abc")
     check("duplicate_new_quote", "duplicate_quote", another=dict(second, state="confirmed", tx_hash=TX,
                                                               quote="offline-new", data_hex=_data("offline-new")))
