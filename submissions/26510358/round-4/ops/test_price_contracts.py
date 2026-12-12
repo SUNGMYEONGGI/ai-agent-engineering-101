@@ -1,8 +1,123 @@
 """Published card refresh, ordinary price changes and the observed expiry-cost window."""
+import json
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
+import harness_check as harness
 import scenario_check as sc
+
+
+class MarketPriceTest(unittest.TestCase):
+    now = 1_800_000_000
+    rice = "G08f8a849"
+    tea = "G0746760c"
+    # Four sales at 14,700 or below, median 15,204. The fourth is q30 at n=12.
+    amounts = [13500, 14000, 14400, 14700, 15000, 15204, 15204, 15400, 16000, 17000, 17500, 18000]
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(harness, "R", self.root))
+        (self.root / "ops").mkdir()
+        (self.root / "benchmark.json").write_text(json.dumps({"top15": [{"sku": self.rice}]}))
+        self.units = {}
+
+    def listing(self, sku, costs, price=15434, grade="B", **extra):
+        ids = [f"{sku}-{grade}-{i}" for i in range(len(costs))]
+        for uid, cost in zip(ids, costs):
+            self.units[uid] = {"sku": sku, "grade": grade, "cost": cost, "supplied_at": self.now - 3600}
+        (self.root / "ops/shelf_units.json").write_text(json.dumps({"units": self.units}))
+        return {"sku": sku, "name": "독도사랑 새청무 쌀 5kg" if sku == self.rice else "동서 둥굴레차",
+                "grade": grade, "price": price, "units": ids, "expires_at": self.now + 300 * 3600, **extra}
+
+    def sales(self, sku, amounts, grade="B", age=1200, **extra):
+        return [{"kind": "settle", "ts": self.now - age, "data": {
+            "sku": sku, "grade": grade, "amount": p, "shop": "other", **extra}} for p in amounts]
+
+    def test_five_public_sales_are_not_twelve_same_grade_samples(self):
+        cat = [self.listing(self.rice, [10800])]
+        ledger = (self.sales(self.rice, [15000] * 5) + self.sales(self.rice, [7000] * 20, grade="C")
+                  + self.sales(self.rice, [3000] * 4, age=-1) + self.sales(self.rice, [6000] * 6, age=43201)
+                  + self.sales(self.rice, [4000] * 8, sealed=True) + self.sales(self.rice, [0, -1, True]))
+        row, = harness.price_targets(self.now, ledger, cat)
+        self.assertEqual((row["market_12h"], row["median"], row["target"]), (5, 15000, 14550))
+        self.assertIsNone(row.get("q30"))
+
+    def test_twelve_same_grade_sales_anchor_rice_tea_and_water_even_on_market_day(self):
+        (self.root / "ops/village_radar.json").write_text(json.dumps({"ts": self.now, "market_day": True}))
+        skus = (self.rice, self.tea, "G00b8acf0", "G3c4127d8")
+        cat = [self.listing(sku, [9084, 9511, 8926, 11904]) for sku in skus]
+        ledger = [e for sku in skus for e in self.sales(sku, self.amounts)]
+        ledger += self.sales(self.rice, [18000] * 4, grade="A", shop=harness.SHOP_URL)
+        rows = harness.price_targets(self.now, ledger, cat)
+        self.assertEqual({r["sku"]: r["target"] for r in rows}, dict.fromkeys(skus, 14700))
+        self.assertEqual(harness.hero_prices(self.now, ledger, cat), ["독도사랑 새청무 쌀 B 15434→14700"])
+
+    def test_expensive_new_unit_invalidates_buffer_and_forced_mixed_lot_discount(self):
+        ledger = self.sales(self.rice, self.amounts)
+        cat = [self.listing(self.rice, [9084, 9511, 8926, 11904])]
+        harness.price_targets(self.now, ledger, cat)
+        mixed = [self.listing(self.rice, [9084, 9511, 8926, 11904, 14733])]
+        row, = harness.price_targets(self.now + 60, ledger, mixed)
+        self.assertTrue(row["target"] is None or row["target"] >= 15168, row)
+        self.assertEqual((row["q30"], row["q30_eligible_units"]), (14700, 4))
+        self.assertEqual(harness.hero_prices(self.now + 60, ledger, mixed), [])
+
+    def test_unknown_cost_cannot_authorize_a_harness_correction(self):
+        cat = [self.listing(self.rice, [8900])]
+        cat[0]["units"].append("not-in-the-cache")
+        ledger = self.sales(self.rice, self.amounts)
+        self.assertFalse([r for r in harness.price_targets(self.now, ledger, cat) if r["target"]])
+        self.assertEqual(harness.hero_prices(self.now, ledger, cat), [])
+
+    def test_ambiguous_batch_or_unlisted_arrival_cannot_authorize_a_correction(self):
+        tea = self.listing(self.tea, [2400], 2987)
+        rice = self.listing(self.rice, [9000], stock=1)
+        ledger = self.sales(self.rice, self.amounts)
+        for invalid in (dict(rice, stock=2), dict(rice, units=rice["units"] * 2)):
+            self.assertEqual(harness.price_targets(self.now, ledger, [invalid]), [])
+        stock = {self.rice: 2, self.tea: 1}
+        self.assertEqual(harness.price_inventory([rice, tea], stock, []), [tea])
+        stock[self.rice] = 1
+        restock = [{"sku": self.rice, "target_held": 3, "held_now": 1}]
+        self.assertEqual(harness.price_inventory([rice, tea], stock, restock), [tea])
+        self.assertEqual(harness.price_inventory([rice, tea], stock, []), [rice, tea])
+        self.assertEqual(harness.price_inventory([rice, tea], {}, []), [])
+
+    def test_inferior_tea_is_cheaper_even_if_its_own_median_is_higher(self):
+        cat = [self.listing(self.tea, [1547], 4053, grade="C"), self.listing(self.tea, [2461, 1878], 2987)]
+        ledger = self.sales(self.tea, [2869] * 4 + [2908] * 8) + self.sales(self.tea, [4225] * 6, "C")
+        rows = {r["grade"]: r for r in harness.price_targets(self.now, ledger, cat)}
+        self.assertLess(rows["C"]["target"], rows["B"]["target"])
+        self.assertGreaterEqual(rows["C"]["target"], rows["C"]["floor"])
+
+    def test_hero_does_not_request_changes_the_applicator_will_defer(self):
+        ledger = self.sales(self.rice, self.amounts)
+        cat = [self.listing(self.rice, [9000], 15000, price_changed_at=self.now - 3599)]
+        self.assertEqual(harness.hero_prices(self.now, ledger, cat), [])
+        self.assertEqual(harness.hero_prices(self.now + 1, ledger, cat), ["독도사랑 새청무 쌀 B 15000→14700"])
+        cat[0]["price"] = 14999
+        self.assertEqual(harness.hero_prices(self.now + 1, ledger, cat), [])
+
+    def test_below_median_price_survives_the_next_refresh_without_another_change_request(self):
+        ledger = self.sales(self.rice, self.amounts)
+        cat = [self.listing(self.rice, [9000], 14700, price_changed_at=self.now - 3600)]
+        rows = harness.price_targets(self.now, ledger, cat)
+        self.assertEqual(harness.price_changes(rows), [])
+        self.assertIn("G08f8a849 B 14700→14700", harness.price_correction(rows) or "")
+        cat[0]["price"] = 14800
+        rows = harness.price_targets(self.now, ledger, cat)
+        self.assertEqual(harness.price_changes(rows), [])
+        self.assertIn("G08f8a849 B 14800→14800", harness.price_correction(rows) or "")
+
+    def test_old_stock_cannot_turn_an_underpriced_listing_into_a_loss_target(self):
+        cat = [self.listing("Gslow", [14900], 14200)]
+        for unit in self.units.values():
+            unit["supplied_at"] = self.now - 90000
+        (self.root / "ops/shelf_units.json").write_text(json.dumps({"units": self.units}))
+        rows = harness.price_targets(self.now, self.sales("Gslow", self.amounts), cat)
+        self.assertFalse([r for r in rows if r["target"] and r["target"] < r["floor"]])
 
 
 class PriceContractsTest(unittest.TestCase):

@@ -31,7 +31,8 @@ class HarnessAlertTest(unittest.TestCase):
         ledger = [sale("milk", "A", 1000), sale("milk", "A", 1200), sale("milk", "A", 1400),
                   sale("paste", "B", 2000), sale("milk", "B", 9999, 1)]
         rows = [{"sku": sku, "item": sku, "verdict": "매입", "median_b": 9000} for sku in ("milk", "paste", "other")]
-        harness.attach_grade_prices(rows, ledger, 100000)
+        with patch.object(harness, "DRY", True):
+            harness.attach_grade_prices(rows, ledger, 100000)
         self.assertEqual(rows[0]["price_caps"], {"A": 1176})
         self.assertIsNone(rows[0]["median_b"])
         self.assertEqual(rows[1]["median_b"], 2000)
@@ -134,9 +135,14 @@ class HarnessAlertTest(unittest.TestCase):
             (Path(tmp) / "ops/price_targets.json").unlink()
             selling = harness.price_targets(now, ledger, cat)
             self.assertEqual(selling[0]["target"], int(14700 * 0.97))
-            # Stage 2: once ours6>=3 (not stalled), rice 5kg harvests at 1.04x (1.06x on scarcity/surge)
+            # Even at high velocity, do not exceed prices observed for this grade.
             ledger += [{"kind": "settle", "ts": now - 200, "data": {
                 "sku": "G08f8a849", "grade": "B", "amount": 14259, "shop": harness.SHOP_URL}} for _ in range(2)]
+            (Path(tmp) / "ops/price_targets.json").unlink()
+            self.assertEqual(harness.price_targets(now, ledger, cat)[0]["target"], 14700)
+            # Once a high trade supports it, the 1.04x / 1.06x velocity limits still apply.
+            ledger.append({"kind": "settle", "ts": now - 100, "data": {
+                "sku": "G08f8a849", "grade": "B", "amount": 15800, "shop": "other"}})
             (Path(tmp) / "ops/price_targets.json").unlink()
             stage2 = harness.price_targets(now, ledger, cat)
             self.assertEqual(stage2[0]["target"], int(14700 * 1.04))
@@ -173,7 +179,7 @@ class HarnessAlertTest(unittest.TestCase):
             self.assertFalse(targets["G08f8a849"]["clearance"])
             self.assertGreaterEqual(targets["G08f8a849"]["target"], targets["G08f8a849"]["floor"])
 
-    def test_competitive_core_pricing_median_surge_cap_and_stale_markdown(self):
+    def test_competitive_core_pricing_needs_our_sales_before_market_day_surge(self):
         now = 1_800_000_000
         with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
             (Path(tmp) / "ops").mkdir()
@@ -195,12 +201,17 @@ class HarnessAlertTest(unittest.TestCase):
             t2 = {t["sku"]: t for t in harness.price_targets(now, ledger, cat)}
             self.assertEqual(t2["G02f9f99c"]["target"], 9500)
             self.assertEqual(t2["G6e208aec"]["target"], int(9400 * 0.97))
-            # Market day surge is capped at 1.03x..1.05x median (never 1.08x..1.14x)
+            # One sale and the village calendar alone do not justify a markup.
             (Path(tmp) / "ops/price_targets.json").unlink()
             (Path(tmp) / "ops/village_radar.json").write_text(json.dumps({"ts": now, "market_day": True, "payday": False}))
             t3 = {t["sku"]: t for t in harness.price_targets(now, ledger, cat)}
-            self.assertGreaterEqual(t3["G02f9f99c"]["target"], int(9500 * 1.03))
-            self.assertLessEqual(t3["G02f9f99c"]["target"], int(9500 * 1.05))
+            self.assertEqual(t3["G02f9f99c"]["target"], 9500)
+            (Path(tmp) / "ops/price_targets.json").unlink()
+            ledger.append({"kind": "settle", "ts": now - 400, "data": {
+                "sku": "G02f9f99c", "grade": "B", "amount": 9500, "shop": harness.SHOP_URL}})
+            t4 = {t["sku"]: t for t in harness.price_targets(now, ledger, cat)}
+            self.assertGreaterEqual(t4["G02f9f99c"]["target"], int(9500 * 1.03))
+            self.assertLessEqual(t4["G02f9f99c"]["target"], int(9500 * 1.05))
 
     def test_price_targets_policy_version_bypasses_buffer_once_then_restores_buffer(self):
         now = 1_800_000_000
