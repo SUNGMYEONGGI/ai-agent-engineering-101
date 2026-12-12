@@ -191,6 +191,24 @@ class LegacyBuySuggestionTest(unittest.TestCase):
         single = dict(self.order, args=dict(self.order["args"], qty=1))
         self.assertIsNone(llm_shim.restock_guard({}, single, self.root, 1100))
 
+    def test_tool_failure_after_transfer_suspends_all_suggestions_in_the_window(self):
+        rows = [dict(self.row, estimated_single_margin=1), dict(self.row, sku="rice")]
+        confirmed = {"ok": True, "tx_hash": "confirmed", "units": [{"sku": "egg"}]}
+        self.assertEqual(self.suggest(rows, self.attempt(confirmed)), [("rice", 2)])
+        previous = self.attempt(self.refusal)
+        for envelope in ({"ok": False, "error": "tool failed", "payments_sent": ["transfer"]},
+                         {"ok": False, "result": self.refusal}, {"result": self.refusal},
+                         {"ok": True, "payments_sent": ["transfer"], "result": self.refusal},
+                         {"ok": True, "result": dict(self.refusal, payments_sent=["transfer"])},
+                         {"ok": True, "result": dict(self.refusal, tx_hash="maybe")},
+                         {"ok": True, "result": {"ok": False, "error": "confirm_not_verified", "status": 429}},
+                         {"ok": True, "result": {"ok": True, "tx_hash": "not-verified"}},
+                         {"ok": True, "result": dict(confirmed, tx_hash=True)},
+                         {"ok": True, "result": {"ok": False, "error": "timeout"}},
+                         {"ok": False, "error": "timed out"}):
+            with self.subTest(envelope=envelope):
+                self.assertEqual(self.suggest(rows, dict(previous, observation=json.dumps(envelope))), [])
+
 
 class SelectedBuyForgeTest(unittest.TestCase):
     def test_margin_diagnostics_preserve_existing_payment_checks(self):

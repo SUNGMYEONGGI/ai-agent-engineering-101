@@ -136,6 +136,42 @@ def supply_start(clock, t):
     return starts[-1] + clock.get("skew_s", 0)
 
 
+def verified_buy_result(obs, sku):
+    """Return a known outcome only. A failed kit call can have sent money (agent_kit.py, Toolbox.run)."""
+    try:
+        envelope = json.loads(obs) if isinstance(obs, str) else obs
+    except ValueError:
+        return None
+    if not isinstance(envelope, dict) or "payments_sent" in envelope:
+        return None
+    wrapped = "result" in envelope
+    if wrapped and (envelope.get("ok") is not True or envelope.keys() - {"ok", "result", "printed"}):
+        return None
+    result = envelope.get("result", envelope)
+    if not isinstance(result, dict) or "payments_sent" in result:
+        return None
+    if result.get("ok") is True:
+        units, tx = result.get("units"), result.get("tx_hash")
+        if (isinstance(tx, str) and tx.strip() and not result.get("error") and isinstance(units, list) and units
+                and all(isinstance(unit, dict) and unit.get("sku") == sku for unit in units)):
+            return result
+        return None
+    # A clean pay_guard refusal has no transfer, quote, state or units. A raw kit error
+    # without a result is ambiguous except for recognized older unwrapped refusals.
+    if result.get("ok") is not False or result.keys() - {"ok", "error", "margin", "status"}:
+        return None
+    code = result.get("error")
+    if result.get("status") == 429 and code in (None, "quote_unavailable"):
+        return result
+    if code not in ("below_unit_floor", "lot_margin", "restock_verdict", "quote_unavailable",
+                    "no_verified_grade_price", "unverified_or_high_ticket_units", "call_limit",
+                    "invalid_quote", "quote_cost_mismatch", "final_48h_cost_limit"):
+        return None
+    if code == "below_unit_floor" and "status" in result:
+        return None
+    return result
+
+
 def window_buy_results(steps, start):
     """One attempt per SKU, including a 429. Only a single clean lot refusal can merit reconsideration."""
     tried, throttles, single = set(), {}, set()
@@ -153,23 +189,16 @@ def window_buy_results(steps, start):
         tried.add(sku)
         single.discard(sku)
         obs = step.get("observation")
-        if classify(json.dumps(obs) if isinstance(obs, dict) else obs)[2]:
+        throttled = classify(json.dumps(obs) if isinstance(obs, dict) else obs)[2]
+        if throttled:
             throttles[sku] = throttles.get(sku, 0) + 1
-            continue
-        try:
-            envelope = json.loads(obs) if isinstance(obs, str) else obs
-        except ValueError:
-            envelope = None
-        result = envelope.get("result", envelope) if isinstance(envelope, dict) else None
-        if not isinstance(result, dict) or result.get("error") in (
-                "payment_uncertain", "confirm_uncertain", "confirm_not_verified", "prior_supply_unresolved"):
+        result = verified_buy_result(obs, sku)
+        if result is None:
             unresolved = True
             continue
         qty = args.get("qty")
-        if (first and type(qty) is int and qty in (2, 3)
-                and result.get("ok") is False and result.get("error") == "below_unit_floor"
-                and ("result" not in envelope or envelope.get("ok", True) is True)
-                and not any(k in result or k in envelope for k in ("tx_hash", "quote", "units", "credits", "state"))):
+        if (first and not throttled and type(qty) is int and qty in (2, 3)
+                and result.get("ok") is False and result.get("error") == "below_unit_floor"):
             single.add(sku)
     return tried, throttles, set() if unresolved else single, unresolved
 
