@@ -87,6 +87,8 @@ def run(a, kit):
             ("if row['stock']==5: row['price']=14700", "stale"),
             ("if row['stock']==5: row['price']=14700", "ordinary"),
             ("if row['stock']==5: row['price']=15100", "forced_agent"),
+            ("if a['limits_fixture'] == [0, 0]: row['price']=14700", "forced_zero"),
+            ("if row['stock']==5: row['price']=14700; a['inventory'][4]['cost']=9000", "forced_budget"),
             ("if row['stock']==4: row['price']=14700", "cooldown"),
             ("if row['stock']==4: row['price']=14700", "under_two"),
             ("if row['stock']==4: row['price']=15434", "at_two"),
@@ -114,6 +116,10 @@ def run(a, kit):
             self.assertIn(label, bad["metrics"]["failed"])
         self.assertIn("5602", bad["detail"])
         self.assertIn("5397", bad["detail"])
+        hint = self.context("stock_and_price", bad)
+        self.assertIn("forced_owner", hint)
+        self.assertIn("forced-floor", hint)
+        self.assertNotIn("safe_batch", hint)
         cosmetic = dict(bad, id="G-11", action="인기품 목표가 확인")
         self.assertTrue(sc.problems([cosmetic, bad])[0].startswith("[S2 stock_and_price] P-3 "))
 
@@ -244,8 +250,8 @@ def run(a, kit):
         bad = run("if rows: rows[0]['stock'] = len(a['inventory_fixture']['units']) - 1")
         for case in ("unlisted", "hold", "held", "sold", "book_sold", "expired", "changed_grade", "floor"):
             self.assertIn(case, bad["metrics"]["failed"])
-        for edit in ("rows[-1]['stock'] += 1", "rows[-1]['stock'] = True", "rows[-1]['grade'] = 'C'", "rows[-1]['price'] += 1",
-                     "rows.append(rows[-1])", "rows.pop()"):
+        for edit in ("rows[-1]['stock'] += 1", "rows[-1]['stock'] = True", "rows[-1]['grade'] = 'C'",
+                     "rows[-1]['price'] += 1", "rows[-1]['name'] = '계란 10구'", "rows.append(rows[-1])", "rows.pop()"):
             with self.subTest(edit=edit):
                 result = run("if rows: " + edit)
                 self.assertIn("matching", result["metrics"]["failed"])
@@ -276,6 +282,7 @@ def run(a, kit):
                                       "    elif case not in")
         self.assertEqual(run(updated)["status"], "pass")
         for change in ("text + 'x'*156", "text.replace('14,611','14,612')", "text.replace('재고4개','재고40개')",
+                       "text.replace('1개 기준', '')", "text.replace('1개 기준', '11개 기준')",
                        "text.replace('계란20구','계란10구')", "text.replace('Hermes Shop','다른 상점')"):
             with self.subTest(change=change):
                 result = run(self.writer.replace("body=text", "body=" + change))

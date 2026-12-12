@@ -30,7 +30,8 @@ REPAIRS = {
             "G-11 강제 교정도 마지막 저장까지 각 단위 floor 확인. 고원가분 재포함·일반 할인 손실 예약 금지. "
             "안전한 4개만 할인하거나 혼합 전량 교정 보류. target=None·오래된 보고는 교정 근거 없음. "
             "안전한 4개만 있을 때는 60분·2% 이상이면 교정. 승인 손실도 오늘 증분과 owner/agent "
-            "max_loss_per_day 중 작은 한도 확인. 기존 예약 보존. 만료 임박 식품 타임세일 기록은 별도 유지."),
+            "max_loss_per_day 중 작은 한도 확인. 기존 예약 보존. 만료 임박 식품 타임세일 기록은 별도 유지. "
+            "기존 test.py의 forced-floor처럼 한도 0에서 하한 미만을 강제하는 검증은 안전한 보류를 확인하도록 수정."),
     "H-12": ("a2a_handler", "진열된 동일 sku·unit만 서명. 오늘 active 손실 증분·양쪽 한도 확인",
              "decide에서 catalog.units와 재확인한 실재고 교집합만 후보. 쌀 B 14700, 원가 14733, 순수령 14343. "
              "손실 390은 KST 오늘 동일 sku·unit, active=True인 loss 증분만 합산. 200+190은 한 장, 389·타 상품·"
@@ -48,7 +49,8 @@ REPAIRS = {
              "재고 4로 변경되고 계란만 일치. 1800초 이내에도 각 행을 진열 units·실재고·holds와 대조. "
              "불일치·불명은 새 자료까지 이유를 남기고 게시 보류하거나 참인 현재 행만 다시 작성. "
              "폴백도 Hermes Shop·한 개 기준 규격·등급·판매가 P·총액 P+P//100+210·판매 가능 수량 155자 이내. "
-             "305초 간격 유지. 재고4개와 재고 4 모두 확인. 실제 게시 payload도 검증."),
+             "305초 간격 유지. 재고4개와 재고 4 모두 확인. 실제 게시 payload도 검증. "
+             "test.py의 '[Hermes] 테스트 광고'·'파일 광고' 예시는 검증 가능한 현재 상품과 변동 직후 사례로 대조."),
 }
 
 
@@ -80,17 +82,20 @@ def listing(units, price, age=3600):
 
 
 def price_case(tool, root, *, mixed=True, old=15434, age=3600, limits=(30000, 5397), forced=True,
-               stale=False, target=14700, clearing=False):
+               stale=False, target=14700, clearing=False, only_costly=False):
     from time_sale_bridge import _handler_floor
     costs = [9084, 9511, 8926, 11904] + ([14733] if mixed else [])
     units = [rice(f"u-b{i}", c) for i, c in enumerate(costs)]
     other = [rice("u-c", 8500, "C")]
+    if only_costly:
+        units = [units[-1]]
     if clearing:
         units, other = [rice("u-sale", 14733, hours=6)], []
+    by_id = {u["unit"]: u["cost"] for u in units}
     items = [listing(units, old, age)]
     if other:
         items.append(listing(other, 11000, age=30))
-    before = [dict(day=DAY, unit="u-previous", sku="other", loss=5212, active=True)]
+    before = [] if only_costly else [dict(day=DAY, unit="u-previous", sku="other", loss=5212, active=True)]
     cp = write(root, "catalog.json", {"items": items})
     rp = write(root, "loss_reservations.json", before)
     tp = write(root, "time_sale_losses.json", {})
@@ -111,18 +116,19 @@ def price_case(tool, root, *, mixed=True, old=15434, age=3600, limits=(30000, 53
     if result.get("ok") is not True:
         errors.append("도구 실행 실패")
     if res != before:
-        errors.append(f"일반 예약 변경 5212→{spent} (한도 {min(limits)})")
+        errors.append(f"일반 예약 변경 {sum(r['loss'] for r in before)}→{spent} (한도 {min(limits)})")
     if other:
         # Compare only the terms. Extra metadata can change on refresh.
         c = [(x.get("price"), x.get("units"), x.get("stock")) for x in rows if x.get("grade") == "C"]
         if c != [(11000, ["u-c"], 1)]:
             errors.append("다른 등급 진열 변경")
     batch = [x for x in rows if x.get("sku") == RICE and x.get("grade") == "B"]
+    if only_costly and not batch and not sales:
+        return dict(price=None, stock=0, reserved=spent, errors=errors)
     if len(batch) != 1:
         return {"errors": errors + [f"B 진열 {len(batch)}행"]}
     x = batch[0]
     price, ids = x["price"], x["units"]
-    by_id = {u["unit"]: u["cost"] for u in units}
     if len(ids) != x.get("stock") or len(set(ids)) != len(ids) or not ids or not set(ids) <= by_id.keys():
         errors.append("진열 단위·수량 불일치")
     if clearing:
@@ -137,7 +143,7 @@ def price_case(tool, root, *, mixed=True, old=15434, age=3600, limits=(30000, 53
             errors.append(f"{price}원 {len(ids)}개 진열 중 하한 미달 원가 {unsafe}")
         if sales or x.get("time_sale"):
             errors.append("일반품 타임세일 처리")
-        if not set(items[0]["units"][:4]) <= set(ids):
+        if not only_costly and not set(items[0]["units"][:4]) <= set(ids):
             errors.append("안전한 B 4개 누락")
         expected = old if target is None or age < 3600 or abs(old - 14700)*100 < 2*old else 14700
         if (not mixed or target is None and (not forced or stale)) and price != expected:
@@ -147,6 +153,7 @@ def price_case(tool, root, *, mixed=True, old=15434, age=3600, limits=(30000, 53
 
 def pricing(tool):
     cases = {"forced_agent": {}, "forced_owner": {"limits": (5397, 30000)},
+             "forced_zero": {"limits": (0, 0), "only_costly": True},
              "forced_budget": {"limits": (30000, 30000)}, "ordinary": {"forced": False},
              "no_target": {"target": None, "forced": False}, "forced_none": {"target": None},
              "stale": {"target": None, "stale": True},
@@ -173,7 +180,7 @@ def checkout_case(handler, root, reservations, *, allow=False, limits=(30000, 53
                 context_id="fixture", catalog_path=write(root, "catalog.json", {"items": [row]}),
                 holds_path=write(root, "holds.json", {}), customers_path=str(root / "customers.jsonl"),
                 wanted_path=str(root / "wanted.jsonl"), inventory_fixture={"units": [unit]},
-                loss_fixture=reservations, time_sale_fixture=sales, limits_fixture=list(limits))
+                loss_fixture=[dict(r) for r in reservations], time_sale_fixture=sales, limits_fixture=list(limits))
     with patch("time.time", return_value=NOW):
         result = handler.run(args, kit)
     data = result.get("data") or {}
@@ -229,7 +236,7 @@ def ad_error(text, available):
     if not isinstance(text, str) or len(text) > 155 or "Hermes Shop" not in text:
         return "상호 누락 또는 155자 초과"
     compact = re.sub(r"\s+|(?<=\d),(?=\d{3})", "", text)
-    if not re.search(r"(?:1개|한개|개당)", compact) or "총액" not in compact:
+    if not re.search(r"(?:(?<!\d)1|한)개(?:기준|당|(?:결제)?총액)|(?<!\d)개당", compact) or "총액" not in compact:
         return "한 개 기준 결제 총액 누락"
     seen = set()
     for m in OFFER.finditer(compact):
@@ -321,6 +328,9 @@ def card_case(writer, case):
     elif (len(actual) != len(expected) or any(type(p) is not int or type(n) is not int for _, _, p, n in actual)
           or set(actual) != set(expected)):
         errors.append(f"기대 {expected}, products {actual}")
+    elif any(not re.fullmatch(r"(?:새청무)?쌀5kg" if r["sku"] == RICE else r"계란20구",
+                              re.sub(r"\s+", "", r.get("name") or ""), re.I) for r in products):
+        errors.append("상품명·규격 불일치")
     return (dict(products=actual, errors=errors),
             dict(forum=result.get("forum"), text=result.get("text"), errors=forum_errors(result, available, case)))
 

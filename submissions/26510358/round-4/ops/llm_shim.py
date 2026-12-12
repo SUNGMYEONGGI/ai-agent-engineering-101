@@ -906,9 +906,13 @@ def customer_repair_context(name, files=None):
         rows = json.loads((ROOT / "ops/scenario_check.json").read_text())["results"]
     except (ImportError, OSError, KeyError, ValueError):
         return ""
-    repairs = [f"{r['id']} 모의 재생 실패. {REPAIRS[r['id']][2]}" for r in rows
-               if r.get("kind") == "replay" and r.get("status") == "fail" and r.get("id") in REPAIRS
-               and r.get("tool") == name == REPAIRS[r["id"]][0]]
+    repairs = []
+    for row in rows:
+        sid = row.get("id")
+        if (row.get("kind") == "replay" and row.get("status") == "fail" and sid in REPAIRS
+                and row.get("tool") == name == REPAIRS[sid][0]):
+            cases = ", ".join((row.get("metrics") or {}).get("failed") or {})
+            repairs.append(f"{sid} 모의 재생 실패 {cases}. {REPAIRS[sid][2]}")
     if name != "a2a_handler":
         return "\n" + "\n".join(repairs) if repairs else ""
     import followup_scenarios
