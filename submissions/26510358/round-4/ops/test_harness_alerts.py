@@ -302,13 +302,21 @@ class RestockGuidanceTest(unittest.TestCase):
         self.assertEqual(self.refresh([dict(other, observation="truncated")]), [])
 
     def test_verified_receipt_preserves_spacing_and_leaves_untried_skus_available(self):
-        confirmed = {"ok": True, "result": {"ok": True, "tx_hash": "confirmed", "units": [{"sku": "Gother"}]}}
+        unit = {"unit": "u-1", "sku": "Gother", "grade": "B", "cost": 500, "expires_at": self.now + 7200}
+        result = {"ok": True, "quote": "q-1", "tx_hash": "tx-1", "credits": 500, "units": [unit]}
+        confirmed = {"ok": True, "result": result}
         received = dict(self.attempt("Gother", 10, None, qty=1), observation=json.dumps(confirmed))
         self.assertEqual(self.refresh([dict(received, ts=self.now - 9)]), [])
         msg, = self.refresh([received])
         self.assertIn("Gactive", msg)
         self.assertNotIn("Gother", msg)
         self.assertEqual(self.refresh([dict(received, args=dict(received["args"], sku="Gactive"))]), [])
+        with self.subTest(case="short delivery"):
+            self.assertEqual(self.refresh([dict(received, args=dict(received["args"], qty=2))]), [])
+        for changes in ({"units": [{"sku": "Gother"}]}, {"state": "pending"}, {"credits": 0}, {"quote": ""}):
+            with self.subTest(changes=changes):
+                obs = json.dumps({"ok": True, "result": dict(result, **changes)})
+                self.assertEqual(self.refresh([dict(received, observation=obs)]), [])
         throttled = self.attempt("Gother", 10, "quote_unavailable", status=429)
         self.assertIn("Gactive", self.refresh([throttled])[0])
 

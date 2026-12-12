@@ -13,6 +13,12 @@ import scenario_check
 import shelf_probe
 
 
+def supply_receipt(sku):
+    units = [{"unit": uid, "sku": sku, "grade": "B", "cost": 800, "expires_at": 99000}
+             for uid in ("u-first", "u-second")]
+    return {"ok": True, "quote": "q-example", "tx_hash": "tx-example", "credits": 1600, "units": units}
+
+
 class BuyTransportTest(unittest.TestCase):
     buy = {"action": "pay_guard", "args": {"mode": "buy", "sku": "egg", "qty": 2}}
 
@@ -68,7 +74,7 @@ class BuyTransportTest(unittest.TestCase):
                 refused = self.previous(ok=False, error="below_unit_floor")
                 scan = {"ts": 1034, "action": "status", "args": {}}
                 self.assertEqual(self.deliver(refused, scan, backend=backend), [6])
-                same = self.previous(sku="egg", ok=True, tx_hash="confirmed")
+                same = self.previous(sku="egg", **supply_receipt("egg"))
                 self.assertEqual(self.deliver(same, now=1040.75, backend=backend), [0.25])
                 self.assertEqual(self.deliver(same, now=1041, backend=backend), [])
 
@@ -123,7 +129,7 @@ class LegacyBuySuggestionTest(unittest.TestCase):
         self.clock = {"at": 1000, "opens_at_ts": 1000, "closes_at_ts": 1180, "open_now": True}
         (self.root / "ops/market_clock.json").write_text(json.dumps(self.clock))
         self.row = {"sku": "egg", "held_now": 0, "target_held": 2, "price_caps": {"B": 1000}}
-        self.order = {"action": "pay_guard", "args": {"mode": "buy", "sku": "egg", "qty": 2}}
+        self.order = {"action": "pay_guard", "args": {"mode": "buy", "sku": "egg", "item": "egg", "qty": 2}}
         self.refusal = {"ok": False, "error": "below_unit_floor"}
 
     def suggest(self, rows, *history):
@@ -170,7 +176,7 @@ class LegacyBuySuggestionTest(unittest.TestCase):
     def test_a_second_attempt_or_uncertainty_never_revives_an_earlier_refusal(self):
         rows = [dict(self.row, estimated_single_margin=1)]
         refused = self.attempt(self.refusal)
-        for event in (refused, self.attempt({"ok": True, "tx_hash": "confirmed"}),
+        for event in (refused, self.attempt(supply_receipt("egg")),
                       self.attempt({"ok": False, "error": "payment_uncertain"}),
                       self.attempt({"ok": False, "error": "quote_unavailable", "status": 429}),
                       dict(refused, observation="truncated")):
@@ -193,7 +199,7 @@ class LegacyBuySuggestionTest(unittest.TestCase):
 
     def test_tool_failure_after_transfer_suspends_all_suggestions_in_the_window(self):
         rows = [dict(self.row, estimated_single_margin=1), dict(self.row, sku="rice")]
-        confirmed = {"ok": True, "tx_hash": "confirmed", "units": [{"sku": "egg"}]}
+        confirmed = supply_receipt("egg")
         self.assertEqual(self.suggest(rows, self.attempt(confirmed)), [("rice", 2)])
         previous = self.attempt(self.refusal)
         for envelope in ({"ok": False, "error": "tool failed", "payments_sent": ["transfer"]},
@@ -208,6 +214,16 @@ class LegacyBuySuggestionTest(unittest.TestCase):
                          {"ok": False, "error": "timed out"}):
             with self.subTest(envelope=envelope):
                 self.assertEqual(self.suggest(rows, dict(previous, observation=json.dumps(envelope))), [])
+
+    def test_incomplete_or_pending_receipt_cannot_release_another_order(self):
+        rows = [self.row, dict(self.row, sku="rice")]
+        receipt = supply_receipt("egg")
+        first, second = receipt["units"]
+        for changes in ({"units": [first]}, {"units": [first, first]}, {"units": [first, {"sku": "egg"}]},
+                        {"units": [first, dict(second, sku="rice")]}, {"state": "pending"}, {"quote": ""},
+                        {"credits": None}, {"credits": True}):
+            with self.subTest(changes=changes):
+                self.assertEqual(self.suggest(rows, self.attempt(dict(receipt, **changes))), [])
 
 
 class SelectedBuyForgeTest(unittest.TestCase):

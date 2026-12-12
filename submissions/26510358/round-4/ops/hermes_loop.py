@@ -136,7 +136,7 @@ def supply_start(clock, t):
     return starts[-1] + clock.get("skew_s", 0)
 
 
-def verified_buy_result(obs, sku):
+def verified_buy_result(obs, sku, qty):
     """Return a known outcome only. A failed kit call can have sent money (agent_kit.py, Toolbox.run)."""
     try:
         envelope = json.loads(obs) if isinstance(obs, str) else obs
@@ -151,11 +151,22 @@ def verified_buy_result(obs, sku):
     if not isinstance(result, dict) or "payments_sent" in result:
         return None
     if result.get("ok") is True:
-        units, tx = result.get("units"), result.get("tx_hash")
-        if (isinstance(tx, str) and tx.strip() and not result.get("error") and isinstance(units, list) and units
-                and all(isinstance(unit, dict) and unit.get("sku") == sku for unit in units)):
-            return result
-        return None
+        # The tool returns this compact receipt only after matching all supplied units to the order.
+        if (result.keys() != {"ok", "quote", "tx_hash", "credits", "units"}
+                or not all(isinstance(result[k], str) and result[k].strip() for k in ("quote", "tx_hash"))
+                or type(result["credits"]) is not int or result["credits"] <= 0
+                or type(qty) is not int or qty < 1 or not isinstance(result["units"], list)
+                or len(result["units"]) != qty):
+            return None
+        seen = set()
+        for unit in result["units"]:
+            if not isinstance(unit, dict) or unit.get("sku") != sku:
+                return None
+            uid = unit.get("unit")
+            if not isinstance(uid, str) or not uid.strip() or uid in seen:
+                return None
+            seen.add(uid)
+        return result
     # A clean pay_guard refusal has no transfer, quote, state or units. A raw kit error
     # without a result is ambiguous except for recognized older unwrapped refusals.
     if result.get("ok") is not False or result.keys() - {"ok", "error", "margin", "status"}:
@@ -192,11 +203,11 @@ def window_buy_results(steps, start):
         throttled = classify(json.dumps(obs) if isinstance(obs, dict) else obs)[2]
         if throttled:
             throttles[sku] = throttles.get(sku, 0) + 1
-        result = verified_buy_result(obs, sku)
+        qty = args.get("qty")
+        result = verified_buy_result(obs, sku, qty)
         if result is None:
             unresolved = True
             continue
-        qty = args.get("qty")
         if (first and not throttled and type(qty) is int and qty in (2, 3)
                 and result.get("ok") is False and result.get("error") == "below_unit_floor"):
             single.add(sku)
@@ -221,18 +232,10 @@ def buy_history_preferences(steps, at, period_s=1200):
         sku = args.get("sku")
         if not at - HISTORY_WINDOW <= ts < at or not sku or step.get("action") != "pay_guard" or args.get("mode") != "buy":
             continue
-        obs = step.get("observation")
-        try:
-            envelope = json.loads(obs) if isinstance(obs, str) else obs
-        except ValueError:
+        result = verified_buy_result(step.get("observation"), sku, args.get("qty"))
+        if result is None:
             continue
-        if not isinstance(envelope, dict):
-            continue
-        result = envelope.get("result", envelope)
-        if not isinstance(result, dict):
-            continue
-        if result.get("ok") is True and result.get("tx_hash") and any(
-                isinstance(unit, dict) and unit.get("sku") == sku for unit in result.get("units") or []):
+        if result.get("ok") is True:
             received.add(sku)
             streak.pop(sku, None)
             last_loss.pop(sku, None)

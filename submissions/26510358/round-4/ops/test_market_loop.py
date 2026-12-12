@@ -16,19 +16,23 @@ class MarketLoopTest(unittest.TestCase):
     def test_repeated_expensive_lots_yield_the_first_quote_to_a_proven_shortage(self):
         window = 12000
         def buy(sku):
-            return {"action": "pay_guard", "args": {"mode": "buy", "sku": sku}}
+            return {"action": "pay_guard", "args": {"mode": "buy", "sku": sku, "item": sku, "qty": 1}}
         def purchase(sku, ts, result):
             return dict(buy(sku), ts=ts, observation=json.dumps({"ok": True, "result": result}))
         loss = {"ok": False, "error": "below_unit_floor"}
-        received = {"ok": True, "tx_hash": "0xtest", "units": [{"sku": "alt"}]}
+        unit = {"unit": "u-alt", "sku": "alt", "grade": "B", "cost": 600, "expires_at": 22000}
+        received = {"ok": True, "quote": "q-alt", "tx_hash": "0xtest", "credits": 600, "units": [unit]}
         steps = [purchase("washed", 8450, loss), purchase("washed", 9700, loss),
                  purchase("washed", 9740, loss), purchase("alt", 10920, received)]
         prefs = loop.buy_history_preferences(steps, window)
         self.assertEqual(prefs["washed"], (2, False))  # two openings, not three quotes
         self.assertEqual(prefs["alt"], (0, True))
         self.assertEqual(loop.buy_history_preferences(steps, window + 1200).get("washed", (0, False)), (0, False))
-        reset = steps + [purchase("washed", 11000, dict(received, units=[{"sku": "washed"}]))]
+        restocked = dict(received, quote="q-washed", tx_hash="0xwashed", units=[dict(unit, unit="u-washed", sku="washed")])
+        reset = steps + [purchase("washed", 11000, restocked)]
         self.assertEqual(loop.buy_history_preferences(reset, window)["washed"], (0, True))
+        incomplete = steps + [purchase("washed", 11000, dict(restocked, units=[{"sku": "washed"}]))]
+        self.assertEqual(loop.buy_history_preferences(incomplete, window)["washed"], (2, False))
         busy = {"ok": False, "error": "quote_unavailable", "status": 429}
         self.assertEqual(loop.buy_history_preferences(steps + [purchase("washed", 11000, busy)], window), prefs)
         with tempfile.TemporaryDirectory() as tmp:
