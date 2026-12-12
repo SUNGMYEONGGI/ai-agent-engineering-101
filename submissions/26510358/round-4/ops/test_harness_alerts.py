@@ -112,6 +112,35 @@ class RestockSafetyTest(unittest.TestCase):
         self.assertNotIn("이것도 있어요", warning)
         self.assertIn("선택 전", warning)
 
+    def test_thread_preview_is_a_catalog_reference_pending_a_live_check(self):
+        post = {"id": 11, "role": "buyer", "author": "손님-0000", "ts": self.now, "text": "생수 2L 6병 찾아요."}
+        cache = {11: {"src": "llm", "items": [{"item": "생수", "outcome": "looking"}]}}
+        row = {"name": "생수 2L 6병", "grade": "B", "price": 4763, "units": ["u1"], "warranty_hours": 6}
+        with patch.object(harness, "get", return_value=[post]), patch("demand_signal.read_cache", return_value=cache):
+            lead, = harness.forum_leads(self.now, [row])
+            for changed in (dict(row, expires_at=self.now - 1), dict(row, price=0),
+                            dict(row, name="제품" * 80 + " 생수 2L 6병")):
+                with self.subTest(changed=changed):
+                    still_a_match, = harness.forum_leads(self.now, [changed])
+                    self.assertEqual(still_a_match["thread"], 11)
+                    self.assertIn("게시 보류", still_a_match["offer"])
+        self.assertEqual(lead["thread"], 11)
+        self.assertLessEqual(len(lead["offer"]), 155)
+        for fact in ("Hermes Shop", "생수 2L 6병", "B등급", "1개", "4,763", "5,020"):
+            self.assertIn(fact, lead["offer"])
+        for unsupported in ("5%", "24시간 보증", "바로 결제서", "손님"):
+            self.assertNotIn(unsupported, lead["offer"])
+        self.offline_desk()
+        (self.root / "tools/forum_reply").mkdir()
+        (self.root / "tools/forum_reply/logic.py").write_text("thread = 11")
+        with patch.object(harness, "forum_leads", return_value=[lead]):
+            report = harness.run(self.now, ledger=[], catalog=[])
+        notice, = (p for p in report["problems"] if "thread 11" in p)
+        self.assertIn("재확인", notice[:110])
+        self.assertIn("305초", notice)
+        self.assertIn("155자", notice)
+        self.assertNotIn("손님-0000", notice)
+
     def test_warranty_alert_allows_the_food_cap_but_preserves_goods_and_refund_checks(self):
         self.offline_desk("P-2")
         def report(kind, hours, warranty):

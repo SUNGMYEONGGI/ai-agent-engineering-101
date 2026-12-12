@@ -457,13 +457,16 @@ def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21
                           key=lambda x: ("BAC".index(x["grade"]) if x.get("grade") in ("A", "B", "C") else 3, x["price"]))
             if have:
                 x = have[0]
-                exp_ts = x.get("expires_at")
-                hrs = f" (남은 기한 약 {max(1, int((float(exp_ts) - now) / 3600))}시간)" if isinstance(exp_ts, (int, float)) and exp_ts > now else ""
-                wh = recommended_warranty_hours(x, now)
+                # A catalog match alone cannot establish a buyer discount,
+                # sellable quantity, current warranty or immediate checkout.
+                price, expiry = x["price"], x.get("expires_at")
+                offer = (f"{SHOP_NAME} {x['name']} {x['grade']}등급 1개 {price:,}원, "
+                         f"수수료 포함 총액 {price + price // 100 + 210:,}원")
+                if (price <= 0 or len(offer) > 155 or
+                        (expiry and (type(expiry) not in (float, int) or expiry <= now + 3 * 3600))):
+                    offer = "게시 보류. 상품 규격·가격·잔여 기한 확인 필요"
                 out.append({"thread": pid, "author": p.get("author"), "item": n, "text": t[:80],
-                            "replies": rc, "ts": float(p.get("ts") or 0),
-                            "offer": f"{str(p.get('author')).split('-')[0]}님, {x['name']} 필요하시면 Hermes Shop에 {x.get('grade')}등급 "
-                                     f"{x['price']:,}크레딧{hrs}으로 있어요. 단골 5% 할인·{wh}시간 보증, 말씀만 하시면 바로 결제서 드릴게요."})
+                            "replies": rc, "ts": float(p.get("ts") or 0), "offer": offer})
                 break
     out.sort(key=lambda r: (r["replies"] > 0, -r["ts"]))
     return [{k: v for k, v in r.items() if k != "ts"} for r in out[:6]]
@@ -2292,15 +2295,13 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         if leads:
             has = any("thread" in (R / "tools" / t / "logic.py").read_text(encoding="utf-8")
                       for t in ("card_writer", "forum_reply") if (R / "tools" / t / "logic.py").exists())
-            out["problems"].append(f"포럼 미충족 수요와 현재 재고가 일치하는 손님 글 {len(leads)}건: "
-                                   + " | ".join(f"thread {l['thread']} {l['author']} '{l['text'][:30]}' → \"{l['offer']}\"" for l in leads[:4])
-                                   + (". 먼저 글 전문을 읽고 현재 실재고·규격이 정확히 일치할 때만 답글(재고 없는 글에 '없습니다' 답글 절대 금지 — 5분 포럼 슬롯 낭비). "
-                                      "forum_reply {thread:<글 id 숫자>, text}로 글마다 한 번, 손님 이름·실제 등급·가격·남은 기한(h)만, 시간당 최대 6개. "
-                                      "답글이 없거나 5분 쿨다운이 지나면 바로 card_writer로 인기품 광고, 429면 wait초 뒤 1번만 재시도."
-                                      if has else
-                                      ". 답글 도구가 없음: forum_reply를 forge할 것(args {thread, text}; shop 토큰으로 POST /api/forum {text, thread}; "
-                                      "같은 thread에 두 번 금지, 시간당 6개 이하; network [market.ourolabs.ai], identity [shop]). test.py에 thread·text 검증과 중복 거부를 assert. "
-                                      "그다음 글 전문을 읽고 손님이 아직 찾는 경우에만 위 문장으로 답글(이미 샀거나 규격이 다르면 건너뜀)"))
+            out["problems"].append(f"포럼 미충족 수요와 현재 재고가 일치하는지 재확인할 글 {len(leads)}건. "
+                                   "진열 참고값이므로 게시 직전 글 전문과 실재고 대조. "
+                                   + " | ".join(f"thread {l['thread']} {l['offer']}" for l in leads[:4])
+                                   + ". 아직 찾는 규격·등급만, 판매·보류·만료분 제외. 상호·규격·등급·한 개 가격과 총액·판매 가능 수량을 "
+                                   "155자 이내로 확인. 불명확하거나 품절이면 게시 보류. 광고와 305초 간격 공유, 429면 서버 대기 준수. "
+                                   + ("forum_reply {thread:<글 id 숫자>, text}로 글마다 한 번, 시간당 최대 6개, 연속 2개까지만."
+                                      if has else "답글 도구 미확인. 같은 글 중복 방지와 게시 한도 검증 전 답글 보류."))
     except (OSError, ValueError):
         pass
     try:     # Reflect the actual buy cutoff in the desk report.
