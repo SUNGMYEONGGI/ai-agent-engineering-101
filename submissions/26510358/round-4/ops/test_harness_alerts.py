@@ -232,7 +232,7 @@ class RestockGuidanceTest(unittest.TestCase):
     def attempt(self, sku, ago, error, qty=2, **details):
         result = {"ok": False, "error": error, **details}
         return {"ts": self.now - ago, "action": "pay_guard", "args": {"mode": "buy", "sku": sku, "qty": qty},
-                "observation": json.dumps({"result": result})}
+                "observation": json.dumps({"ok": True, "result": result})}
 
     def refresh(self, attempts=(), now=None, hours_left=36):
         (self.root / "ops/market_clock.json").write_text(json.dumps(self.clock))
@@ -280,6 +280,37 @@ class RestockGuidanceTest(unittest.TestCase):
         self.assertIn("개장", msg)
         self.assertNotIn("재시도", msg)
         self.assertEqual(self.refresh(hours_left=12.01), [])
+
+    def test_failed_or_ambiguous_transfers_suspend_all_buy_guidance_for_this_opening(self):
+        refused = {"ok": False, "error": "below_unit_floor"}
+        earlier = self.attempt("Gactive", 25, "below_unit_floor")
+        other = self.attempt("Gother", 10, "below_unit_floor")
+        for observation in ({"ok": False, "error": "tool failed", "payments_sent": ["transfer"]},
+                            {"ok": False, "result": refused}, {"result": refused},
+                            {"ok": True, "payments_sent": ["transfer"], "result": refused},
+                            {"ok": True, "result": dict(refused, payments_sent=["transfer"])},
+                            {"ok": True, "result": dict(refused, tx_hash="pending")},
+                            {"ok": True, "result": {"ok": True, "tx_hash": "unknown"}},
+                            {"ok": True, "result": {"ok": False, "error": "confirm_not_verified", "status": 429}},
+                            {"ok": False, "error": "timed out"}):
+            with self.subTest(observation=observation):
+                uncertain = dict(other, observation=json.dumps(observation))
+                self.assertEqual(self.refresh([uncertain]), [])
+                self.assertEqual(self.refresh([earlier, uncertain]), [])
+                same = dict(earlier, observation=uncertain["observation"])
+                self.assertEqual(self.refresh([same]), [])
+        self.assertEqual(self.refresh([dict(other, observation="truncated")]), [])
+
+    def test_verified_receipt_preserves_spacing_and_leaves_untried_skus_available(self):
+        confirmed = {"ok": True, "result": {"ok": True, "tx_hash": "confirmed", "units": [{"sku": "Gother"}]}}
+        received = dict(self.attempt("Gother", 10, None, qty=1), observation=json.dumps(confirmed))
+        self.assertEqual(self.refresh([dict(received, ts=self.now - 9)]), [])
+        msg, = self.refresh([received])
+        self.assertIn("Gactive", msg)
+        self.assertNotIn("Gother", msg)
+        self.assertEqual(self.refresh([dict(received, args=dict(received["args"], sku="Gactive"))]), [])
+        throttled = self.attempt("Gother", 10, "quote_unavailable", status=429)
+        self.assertIn("Gactive", self.refresh([throttled])[0])
 
     def test_incomplete_or_stale_lots_do_not_authorize_guesses(self):
         for changes in ({"estimated_order_qty": 1}, {"estimated_order_qty": 4, "target_held": 4},

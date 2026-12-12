@@ -1025,33 +1025,22 @@ BUY_CANDIDATES = "공급창 매입 후보"
 
 def restock_guidance(now, rows, window, hours_left):
     """An official opening and verified order are both required, even for advance notice."""
-    from hermes_loop import tail_jsonl
+    from hermes_loop import tail_jsonl, window_buy_results
     if not window or not window.get("opens_at_ts") or hours_left is None:
         return
     start = window["opens_at_ts"]
     decision = max(now, start)
     if decision + 10 >= window["closes_at_ts"] or hours_left * 3600 - (decision - now) <= 43200:
         return
-    attempted = defaultdict(list)
+    attempted, retry = set(), set()
     if now >= start:
-        for step in tail_jsonl(R / "logs/react.jsonl", min(start, now - 10)):
-            args = step.get("args") or {}
-            if step.get("action") != "pay_guard" or args.get("mode") != "buy":
-                continue
-            if now - step["ts"] < 10:
-                return  # One interval across every SKU, including refused quotes.
-            if step["ts"] < start:
-                continue
-            obs = step.get("observation")
-            try:
-                obj = json.loads(obs) if isinstance(obs, str) else obs
-            except ValueError:
-                obj = None
-            result = obj.get("result", obj) if isinstance(obj, dict) else None
-            if not isinstance(result, dict) or result.get("error") in (
-                    "payment_uncertain", "confirm_uncertain", "confirm_not_verified", "prior_supply_unresolved"):
-                return
-            attempted[args.get("sku")].append((args.get("qty"), result))
+        steps = tail_jsonl(R / "logs/react.jsonl", min(start, now - 10))
+        if any(now - step["ts"] < 10 and step.get("action") == "pay_guard"
+               and isinstance(step.get("args"), dict) and step["args"].get("mode") == "buy" for step in steps):
+            return  # One interval across every SKU, including refused quotes.
+        attempted, _, retry, unresolved = window_buy_results(steps, start)
+        if unresolved:
+            return  # A tool failure can still carry payments_sent in the kit's outer result.
     candidates = []
     for row in rows:
         sku, qty = row.get("sku"), row.get("estimated_order_qty")
@@ -1060,13 +1049,10 @@ def restock_guidance(now, rows, window, hours_left):
                 or type(qty) is not int or not 1 <= qty <= 3 or (row.get("estimated_lot_margin") or 0) <= 0
                 or qty != row.get("target_held", 0) - row.get("held_now", 0) or (qty == 1 and single <= 0)):
             continue
-        if not attempted[sku]:
+        if sku not in attempted:
             candidates.append(sku)
-        elif len(attempted[sku]) == 1 and single > 0:
-            asked, res = attempted[sku][0]
-            if (asked in (2, 3) and res.get("ok") is False and res.get("error") == "below_unit_floor"
-                    and not any(k in res for k in ("tx_hash", "quote", "units", "credits", "state"))):
-                candidates.append(f"{sku}(결제 전 원가 거절, 1개로 한 번만 재검토)")
+        elif sku in retry and single > 0:
+            candidates.append(f"{sku}(결제 전 원가 거절, 1개로 한 번만 재검토)")
     if candidates:
         return (BUY_CANDIDATES + " · " + ", ".join(candidates[:5])
                 + ". 공식 개장·마감 시각과 최신 restock을 다시 확인. 열린 동안만 전 품목 견적 간격 10초 이상, "
