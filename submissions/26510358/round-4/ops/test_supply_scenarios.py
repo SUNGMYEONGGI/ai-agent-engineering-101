@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import harness_check as harness
+import llm_shim as shim
 import scenario_check as scenarios
 
 
@@ -205,3 +206,77 @@ class GuardedReplay(IncidentFixture):
                           self.review["row_sha256"], "0x" + "f" * 64):
             self.assertNotIn(sensitive, json.dumps(row))
         self.assertEqual((self.root / "pay_log.json").read_bytes(), original)
+
+
+class OwnerGuidance(IncidentFixture):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.object(shim, "ROOT", self.root))
+        self.enterContext(patch.object(shim.time, "time", return_value=self.now))
+        self.put("ops/goal_patches.json", [])
+        goal = json.loads((ROOT / "agent.json").read_text())["goal"]
+        self.start = "Market: fixture\n\nYour goal: "
+        self.current = self.start + goal + "\n\nYour personality: fixture"
+        self.buyer = {"role": "user", "content": "Observation: " + self.current}
+        self.body = {"messages": [{"role": "system", "content": "unchanged"},
+                                  {"role": "user", "content": self.current}, dict(self.buyer)]}
+
+    def deliver(self):
+        first = shim.goal_patch(self.body)["messages"][1]["content"]
+        self.assertEqual(shim.goal_patch(self.body)["messages"][1]["content"], first)
+        self.assertEqual(self.body["messages"][0]["content"], "unchanged")
+        self.assertEqual(self.body["messages"][2], self.buyer)
+        for value in (self.review["row_sha256"], self.pending["to"], self.pending["quote"], self.pending["data_hex"]):
+            self.assertNotIn(value, first)
+        return first
+
+    def test_only_current_owner_goal_sees_phase_and_revocation_between_calls(self):
+        self.assertEqual(self.deliver(), self.current)
+        self.put(REQUEST, self.review)
+        text = self.deliver()
+        self.assertTrue(text.startswith(self.start + "OWNER E-16"))
+        self.assertIn("STOP", text[:160])
+        self.assertIn("restock_unit_cost", text[:950])
+        self.assertIn("stop_reason", text[:950])
+        self.assertIn("stop ALL supply buys and transfers", text)
+        self.assertNotIn("RELEASED", text)
+        self.put(RELEASE, self.release)
+        active = self.deliver()
+        self.assertIn("RELEASED", active[:160])
+        self.assertIn("mode=buy", active[:350])
+        self.assertIn("4208", active[:550])
+        self.assertIn("G53c53244", active[:550])
+        self.assertIn("2 attempts per tool per 6 h including failures", active)
+        self.assertNotIn("prior_supply_unresolved or any uncertain payment, stop ALL supply buys", active)
+        self.put("pay_log.json", [self.pending, self.pending])
+        blocked = self.deliver()
+        self.assertNotIn("RELEASED", blocked)
+        self.assertIn("stop ALL supply buys and transfers", blocked)
+        self.body["messages"][1]["content"] = self.start + "Older strategy"
+        self.put("pay_log.json", [self.pending])
+        self.assertEqual(self.deliver(), self.start + "Older strategy")
+
+    def test_current_failure_supplies_precise_contract_to_the_chosen_tool_only(self):
+        files = {"logic.py": (ROOT / "tools/pay_guard/logic.py").read_text()}
+        original = shim.forge_source_context("pay_guard", files)
+        self.put(REQUEST, self.review)
+        self.assertEqual(shim.forge_source_context("pay_guard", files), original)
+        row = dict(id="E-16", tool="pay_guard", kind="replay", status="fail", problem=True, sev=2)
+        self.put("ops/scenario_check.json", {"results": [row]})
+        self.assertNotIn(REQUEST, shim.forge_source_context("memory", files))
+        supplied = shim.forge_source_context("pay_guard", files)
+        from supply_scenarios import check_source
+        failed = any(not c["passed"] for c in check_source(files["logic.py"]).values())
+        self.assertEqual(REQUEST in supplied[len(original):], failed)
+        if failed:
+            for key in (RELEASE, "allowed_skus", "1797066365.399955", "4208", "G53c53244", "no_recorded_transfer",
+                        "prior_supply_unresolved", "chain_through", "ledger_through", "row_sha256", "3505338",
+                        "5238", "duplicate_transfer", "stop_reason", "베지밀", "콩국물", "그린비아"):
+                self.assertIn(key, supplied[len(original):])
+        for secret in (self.pending["quote"], self.pending["to"], self.review["row_sha256"]):
+            self.assertNotIn(secret, supplied)
+        self.put("ops/scenario_check.json", {"results": [dict(row, status="pass", problem=False)]})
+        self.assertEqual(shim.forge_source_context("pay_guard", files), original)
+        self.put("ops/scenario_check.json", {"results": [row]})
+        self.put(RELEASE, self.release)
+        self.assertEqual(shim.forge_source_context("pay_guard", files), original)
