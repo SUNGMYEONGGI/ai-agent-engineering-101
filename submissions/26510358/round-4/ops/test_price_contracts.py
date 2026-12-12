@@ -165,8 +165,8 @@ class PriceContractsTest(unittest.TestCase):
                 "expires_at": self.now + 7 * 86400}
 
     def test_other_product_having_the_old_price_does_not_mask_stale_card(self):
-        tea = self.item("tea", "둥굴레차", 2503)
-        rice = self.item("rice", "쌀 5kg", 2503)
+        tea = dict(self.item("tea", "둥굴레차", 2503), stock=1)
+        rice = dict(self.item("rice", "쌀 5kg", 2503), stock=1)
         card = {"description": "둥굴레차 B등급 2503원", "products": [tea, rice]}
         catalog = [dict(tea, price=2538), rice]
         with patch.object(sc, "_load", return_value=card):

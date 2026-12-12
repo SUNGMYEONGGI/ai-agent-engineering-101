@@ -43,7 +43,7 @@ CRITERIA_VERSIONS = {
     ("B-8", "audit"): 2,
     ("F-8", "audit"): 2,
     ("G-4", "contract"): 2,
-    ("G-5", "contract"): 3,
+    ("G-5", "contract"): 4,
     ("G-7", "contract"): 2,
     ("H-1", "contract"): 2,
     ("H-12", "replay"): 2,

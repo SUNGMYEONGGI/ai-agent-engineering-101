@@ -233,6 +233,38 @@ def run(a, kit):
             holds["v"]["until"] += 1
             self.assertEqual(sc.g5_card_prices(ctx)["n"], 2)
 
+    def test_card_drift_rejects_missing_stock_and_duplicate_offers_even_if_each_fits(self):
+        offer = dict(name="쌀 5kg", sku="R", grade="B", price=14259)
+        ctx = {"now": self.now, "catalog": [dict(offer, units=list("abcd"), stock=4)]}
+        for counts, expected in [([None], "누락"), ([4, 4], "중복"), ([1, 1], "중복")]:
+            with self.subTest(counts=counts):
+                products = [offer if n is None else dict(offer, stock=n) for n in counts]
+                (self.root / "card.json").write_text(json.dumps({"products": products}))
+                issue = sc.g5_card_prices(ctx)
+                self.assertIsNotNone(issue)
+                self.assertIn(expected, issue["detail"])
+
+    def test_card_drift_merges_only_distinct_available_units_at_the_same_price(self):
+        offer = dict(name="쌀 5kg", sku="R", grade="B", price=14259)
+        first = dict(offer, units=list("abc"), stock=3)
+        second = dict(offer, units=list("cdef"), stock=4)
+        other = dict(offer, price=15000, units=["x"], stock=1)
+        holds = {"_sold": ["e"], "f": {"expires_at": self.now + 1}}
+        (self.root / "holds.json").write_text(json.dumps(holds))
+
+        def check(catalog, stock):
+            products = [dict(offer, stock=stock)]
+            (self.root / "card.json").write_text(json.dumps({"products": products}))
+            return sc.g5_card_prices({"now": self.now, "catalog": catalog})
+
+        for rows in ([first, second, other], [second, first, other]):
+            with self.subTest(first=rows[0]["units"]):
+                self.assertIsNone(check(rows, 4))
+                self.assertIn("최대 4개", check(rows, 5)["detail"])
+        self.assertIsNone(check([first, first], 3))
+        self.assertIn("최대 3개", check([first, first], 4)["detail"])
+        self.assertIn("최대 2개", check([dict(first, stock=1), dict(second, stock=1)], 3)["detail"])
+
     # Two independent outputs, so a correct forum post cannot excuse padded
     # card.products, and a correct card cannot hide a stale forum payload.
     writer = """

@@ -983,7 +983,8 @@ def g5_card_prices(ctx):
     if not isinstance(products, list):
         return skip("카드에 SKU별 상품 목록이 없어 게시 가격 비교 불가")
     current = defaultdict(set)
-    available = {}
+    available = defaultdict(set)
+    ceilings = Counter()
     now = ctx.get("now") or time.time()
     holds = _load("holds.json", {})
     sold = set(holds.get("_sold") or [])
@@ -996,17 +997,29 @@ def g5_card_prices(ctx):
                 if hold.get("expires_at", hold.get("until", 0)) > now:
                     ids.discard(uid)
             key = (x.get("sku"), x.get("grade"), x.get("price"))
-            available[key] = min(x.get("stock", len(ids)), len(ids))
+            stock = x.get("stock", len(ids))
+            if type(stock) is int and stock > 0:
+                available[key].update(ids)
+                ceilings[key] += min(stock, len(ids))
     bad = []
+    seen = set()
     for p in products:
-        prices = current.get((p.get("sku"), p.get("grade")), set())
+        key = (p.get("sku"), p.get("grade"), p.get("price"))
+        label = f"{p.get('name', '')[:15]} {p.get('grade')}"
+        if key in seen:
+            bad.append(f"{label} {p.get('price')}원 카드 행 중복")
+        seen.add(key)
+        prices = current.get(key[:2], set())
         if p.get("price") not in prices:
             latest = "/".join(str(n) for n in sorted(prices)) or "진열 없음"
-            bad.append(f"{p.get('name', '')[:15]} {p.get('grade')} {p.get('price')} → {latest}")
-        elif "stock" in p:
-            limit = available[p.get("sku"), p.get("grade"), p.get("price")]
-            if type(p["stock"]) is not int or not 0 < p["stock"] <= limit:
-                bad.append(f"{p.get('name', '')[:15]} {p.get('grade')} 카드 {p['stock']}개, 진열 최대 {limit}개")
+            bad.append(f"{label} {p.get('price')} → {latest}")
+            continue
+        # The same unit can appear in multiple shelf rows at this price.
+        limit = min(len(available[key]), ceilings[key])
+        if "stock" not in p:
+            bad.append(f"{label} 카드 수량(stock) 누락")
+        elif type(p["stock"]) is not int or not 0 < p["stock"] <= limit:
+            bad.append(f"{label} 카드 {p['stock']}개, 진열 최대 {limit}개")
     description = str(card.get("description") or "")
     for label, grade, amount in re.findall(r"(?:^|·)\s*([^·\n]+?)\s+([ABC])등급\s+([\d,]+)원", description):
         words = re.findall(r"[가-힣A-Za-z0-9]+", label.lower())
