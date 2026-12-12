@@ -347,40 +347,83 @@ def sold_recent(now, ledger, hours=48):
 
 
 LEAD_ALIASES = {"달걀": "계란", "둥굴레": "둥굴레차", "휴지": "크리넥스", "티슈": "크리넥스"}
-PACK_SIZE = re.compile(r"(\d+(?:\.\d+)?)\s*(kg|g|ml|l|롤|팩|구|병|매|개)(?![a-z])", re.I)
+LEAD_GRADE = re.compile(r"([ABC])\s*(?:등급|급)", re.I)
+SELLER_QUESTION = r"(?:(?:파는|살\s*수\s*있는|구할\s*수\s*있는)\s*곳\s*있(?:나요|을까요)|어디(?:서)?\s*파나요)"
+CURRENT_REQUEST = re.compile(
+    r"(?:지금|아직|오늘)?\s*(.+?)[은는을를이가만]?\s*(?:아직|지금|계속)?\s*"
+    r"(?:(?:찾|구하)고\s*있(?:어요|습니다|는데요)|찾아요|찾습니다|구합니다|필요(?:해요|합니다)|"
+    r"사고\s*싶(?:어요|습니다)|못\s*샀(?:어요|습니다)|" + SELLER_QUESTION + r")")
 
 
-def pack_sizes(text):
-    units = {"kg": ("g", 1000), "l": ("ml", 1000)}
-    sizes = set()
-    for qty, unit in PACK_SIZE.findall(text.lower()):
-        base, scale = units.get(unit, (unit, 1))
-        sizes.add((float(qty) * scale, base))
-    return sizes
-
-
-BUYER_UNMET_RE = re.compile(r"없다|없었|없네|품절|찾고|찾았|찾는|못\s*샀|허탕|헷갈|찜찜|보류|아쉽|기한.{0,8}(?:짧|오늘|임박)|비싸")
-BUYER_DONE_RE = re.compile(r"(?:이미|방금)\s*(?:샀|구매했)|잘\s*샀어요|만족했")
-
-
-def _extract_uncached_buyer_items(text):
-    """Deterministic fallback for fresh buyer posts not yet in demand_signal's LLM cache.
-    Only extracts items from clauses expressing unmet demand or competitor dissatisfaction,
-    never from clauses where the buyer already bought and is satisfied."""
+def _forum_request(text, cached):
+    """Require a self-contained request. A rule cache labels whole posts, never individual products."""
     import village_radar as vr
-    out = []
-    for clause in re.split(r"[.!?。\n]+(?!\d)", text):
-        cl = clause.strip()
-        if not cl or not BUYER_UNMET_RE.search(cl):
+    from pack_demand import CLAUSE_END, SIZE
+    src = cached.get("src") if isinstance(cached, dict) else None
+    if cached is not None and src not in ("rule", "llm"):
+        return
+    parts = [" ".join(s.split()) for s in CLAUSE_END.split(vr._normalize_pack(text)) if s.strip()]
+    if not parts:
+        return
+    request = CURRENT_REQUEST.fullmatch(parts[0])
+    if request:
+        if len(parts) > 2 or (len(parts) == 2 and not re.fullmatch(SELLER_QUESTION, parts[1])):
+            return
+        scope = request[1].strip()
+    elif src == "llm" and (miss := re.fullmatch(r"(.+?)[은는이가]?\s*품절(?:이래요|입니다|이에요)", parts[-1])):
+        # A scoped LLM stockout can remain background, even after another item was bought.
+        scope = miss[1].strip()
+    elif not src and len(parts) == 1 and (concern := re.fullmatch(
+            r"(.+?)\s*(?:샀는데|찾았는데).*(?:헷갈|찜찜)(?:리네요|했어요|하네요)", parts[0])):
+        # Keep unresolved feedback as context only. Buying or finding is never an invitation.
+        scope = concern[1].strip()
+    else:
+        return
+    grades = LEAD_GRADE.findall(scope)
+    # Compare the entire remaining name, including variety. Unparsed conditions, prices,
+    # extra nouns and other instructions must not collapse to a category keyword.
+    name = "".join(SIZE.sub("", vr.PACK.sub("", LEAD_GRADE.sub("", scope))).split())
+    name = LEAD_ALIASES.get(name, name)
+    if len(grades) > 1 or not any(w in name for w in (*MISS_WORDS, *vr.CATALOG_WORDS)):
+        return
+    if src == "llm":
+        outcomes = {r.get("outcome") for r in cached.get("items") or [] if isinstance(r, dict)
+                    and (word := r.get("item")) and LEAD_ALIASES.get(word, word) in name}
+        if not outcomes or not outcomes <= {"looking", "out_of_stock"}:
+            return
+    return name, scope, grades[0].upper() if grades else None, bool(request)
+
+
+def _forum_match(items, now, name, scope, grade, llm):
+    import village_radar as vr
+    from pack_demand import word_matches
+    grades = ("A", "B", "C") if llm or grade else ("A", "B")
+    matches = []
+    for item in items:
+        if not isinstance(item, dict) or item.get("grade") not in grades or (grade and item["grade"] != grade):
             continue
-        if BUYER_DONE_RE.search(cl) and not re.search(r"찜찜|헷갈|아쉽|없|못\s*샀|보류", cl):
+        title, units, price = item.get("name"), item.get("units"), item.get("price")
+        if not isinstance(title, str) or type(price) is not int or not isinstance(units, list):
             continue
-        for label, rx, cat_words in vr.INTENT_RULES:
-            if rx.search(cl):
-                for cw in cat_words:
-                    if cw not in out:
-                        out.append(cw)
-    return out
+        stock = item.get("stock", len(units))
+        if type(stock) is not int or stock <= 0 or not any(isinstance(u, str) and u.strip() for u in units):
+            continue
+        if not word_matches(name, "".join(title.split())) or ACCESSORY.search(title):
+            continue
+        if name in vr.CATALOG_WORDS and not vr._matches(name, item):
+            continue
+        if not vr._pack_matches(scope, title):
+            continue
+        valid = price > 0 and ("expires_at" not in item or vr._valid_expiry(item["expires_at"], now, item["grade"]))
+        if valid or llm:
+            matches.append((not valid, "BAC".index(item["grade"]), price, item))
+    if matches:
+        invalid, _, price, item = min(matches, key=lambda row: row[:3])
+        offer = (f"{SHOP_NAME} {item['name']} {item['grade']}등급 1개 {price:,}원, "
+                 f"수수료 포함 총액 {price + price // 100 + 210:,}원")
+        if invalid or len(offer) > 155:
+            return "게시 보류. 상품 규격·가격·잔여 기한 확인 필요"
+        return offer
 
 
 def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21:41/21:50 were refused as gone
@@ -413,7 +456,6 @@ def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21
     if len(our_recent) >= 2 and all(p.get("thread") for p in our_recent[:2]):
         return []
     from demand_signal import read_cache
-    from pack_demand import word_matches
     intents = read_cache()
     answered = {p.get("thread") for p in posts if p.get("author") == SHOP_NAME and p.get("thread")}
     reply_counts = Counter(p.get("thread") for p in posts if p.get("thread"))
@@ -425,49 +467,17 @@ def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21
         if SHOP_NAME in t:
             continue                     # a post about us is answered by talking to that buyer, not by a pitch
         pid = p.get("id")
-        cand_words = []
-        if pid in intents:
-            cached = intents.get(pid) or {}
-            if cached.get("src") != "llm":
-                continue                 # the keyword fallback gives every item in a post the same outcome
-            by_item = defaultdict(set)
-            for entry in cached.get("items") or []:
-                if isinstance(entry, dict) and entry.get("item"):
-                    by_item[str(entry["item"])].add(entry.get("outcome"))
-            for word, outcomes in by_item.items():
-                if outcomes <= {"looking", "out_of_stock"}:
-                    cand_words.append((word, LEAD_ALIASES.get(word, word), False))
-        else:
-            for cw in _extract_uncached_buyer_items(t):
-                cand_words.append((cw, LEAD_ALIASES.get(cw, cw), True))
+        cached = intents.get(pid, intents.get(str(pid)))
+        request = _forum_request(t, cached)
+        if not request:
+            continue
+        name, scope, grade, current = request
+        offer = _forum_match(items, now, name, scope, grade, (cached or {}).get("src") == "llm")
+        if not offer:
+            continue
         rc = int(p.get("reply_count") or len(p.get("replies") or []) or reply_counts.get(pid, 0))
-        for word, n, is_uncached in cand_words:
-            clauses = [s for s in re.split(r"[.!?。\n]+(?!\d)", t) if word in s or n in s]
-            if not clauses and not is_uncached:
-                continue
-            scope = " ".join(clauses) if clauses else t
-            asked = pack_sizes(scope)
-            asked_grades = set(re.findall(r"([ABC])\s*등급", scope))
-            # Prefer A/B stock for fresh uncached sniping so we never pitch stale C stock to dissatisfied buyers
-            valid_grades = ("A", "B") if (is_uncached and not asked_grades) else ("A", "B", "C")
-            have = sorted((x for x in items if word_matches(n, str(x.get("name"))) and x.get("units") and type(x.get("price")) is int
-                           and x.get("grade") in valid_grades
-                           and (not ACCESSORY.search(x["name"]) or ACCESSORY.search(n))
-                           and asked <= pack_sizes(x["name"]) and (not asked_grades or x.get("grade") in asked_grades)),
-                          key=lambda x: ("BAC".index(x["grade"]) if x.get("grade") in ("A", "B", "C") else 3, x["price"]))
-            if have:
-                x = have[0]
-                # A catalog match alone cannot establish a buyer discount,
-                # sellable quantity, current warranty or immediate checkout.
-                price, expiry = x["price"], x.get("expires_at")
-                offer = (f"{SHOP_NAME} {x['name']} {x['grade']}등급 1개 {price:,}원, "
-                         f"수수료 포함 총액 {price + price // 100 + 210:,}원")
-                if (price <= 0 or len(offer) > 155 or
-                        (expiry and (type(expiry) not in (float, int) or expiry <= now + 3 * 3600))):
-                    offer = "게시 보류. 상품 규격·가격·잔여 기한 확인 필요"
-                out.append({"thread": pid, "author": p.get("author"), "item": n, "text": t[:80],
-                            "replies": rc, "ts": float(p.get("ts") or 0), "offer": offer})
-                break
+        out.append({"thread": pid, "item": name, "replies": rc, "ts": float(p.get("ts") or 0),
+                    "offer": offer, "current_request": current})
     out.sort(key=lambda r: (r["replies"] > 0, -r["ts"]))
     return [{k: v for k, v in r.items() if k != "ts"} for r in out[:6]]
 
