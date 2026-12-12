@@ -795,7 +795,8 @@ class HarnessAlertTest(unittest.TestCase):
         body = {"messages": [{"role": "system", "content": goal}]}
         shim.goal_patch(body)
         patched = body["messages"][0]["content"]
-        self.assertIn("STRATEGY 12-11", patched)
+        self.assertIn("STRATEGY 12-12", patched)
+        self.assertNotIn("STRATEGY 12-11", patched)
         self.assertNotIn("STRATEGY 12-10", patched)
         self.assertNotIn("<=20 gas", patched)
         self.assertNotIn("1.08~1.14x", patched)
