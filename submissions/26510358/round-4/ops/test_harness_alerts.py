@@ -8,6 +8,149 @@ from unittest.mock import patch
 import harness_check as harness
 
 
+class RestockSafetyTest(unittest.TestCase):
+    now = 1_800_000_000
+    tea = "G0746760c"
+    water = "G00b8acf0"
+    yogurt = "G700ccf38"
+    large = "G5e1cf31d"
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(harness, "R", self.root))
+        (self.root / "ops").mkdir()
+        (self.root / "logs").mkdir()
+        self.catalog, self.ledger, self.forecast = [], [], {}
+
+    def product(self, sku, name, hours, sales, price, cost, expired=0):
+        self.catalog.append({"sku": sku, "name": name, "kind": "food", "shelf_hours": hours})
+        self.ledger.extend({"ts": self.now - 500, "kind": "settle", "data": {
+            "sku": sku, "grade": "B", "amount": price, "shop": "other", "name": name}} for _ in range(sales))
+        if expired:
+            self.ledger.append({"ts": self.now - 400, "kind": "expire", "data": {
+                "skus": [sku] * expired, "shop": "other"}})
+        self.forecast[sku] = {"sku": sku, "name": name, "market_24h": sales, "ours_24h": 0, "lam": 0.2,
+            "market_price": price, "median_b": price, "forecast_grade": "B", "unit_cost": cost,
+            "expected_sale_price": price, "order_cost": 420, "market_fee_bps": 100, "target": 1,
+            "overage_cost": 20, "net_margin": 10, "forum_unmet_6h": 0, "why": "단위 수요"}
+
+    def orders(self, stock=None, requests=None):
+        with patch.object(harness, "buyer_requests", return_value=({}, requests or {})):
+            rows = harness.restock(self.now, self.ledger, self.catalog, {"stock": stock or {}}, self.forecast)
+        buys = [r for r in rows if r.get("target_held", 0) > r["held_now"]]
+        self.assertEqual(len(buys), len({r.get("sku") or r["item"] for r in buys}))
+        return {r.get("sku") or r["item"]: r for r in buys}
+
+    def test_water_first_then_profitable_two_unit_tea_only_when_both_fit(self):
+        self.product(self.tea, "동서 둥굴레차 50T", 720, 116, 2900, 2361)
+        self.product(self.water, "몽베스트 생수 2L 6병", 720, 32, 5000, 2800)
+        rows = self.orders()
+        self.assertEqual(list(rows), [self.water, self.tea])
+        self.assertEqual(rows[self.water]["estimated_order_qty"], 1)
+        self.assertEqual(rows[self.tea]["estimated_order_qty"], 2)
+        # 2900 - 29 - 210 - 2361 = 300. Two units cover the 420 fee, one does not.
+        self.assertEqual(rows[self.tea]["estimated_lot_margin"], 180)
+        self.assertEqual(rows[self.tea]["estimated_single_margin"], -120)
+        self.assertEqual(list(self.orders({"Glegacy": 58})), [self.water])
+        self.assertNotIn(self.tea, self.orders({self.tea: 1}))
+
+    def test_competitive_sale_price_can_remove_an_apparent_bundle_profit(self):
+        self.product(self.tea, "동서 둥굴레차 50T", 720, 116, 2900, 2361)
+        for sale in self.ledger[:36]:
+            sale["data"]["amount"] = 2800
+        # Two units at 2,800 leave 2 × (2,800 - 28 - 210 - 2,361) - 420 = -18.
+        self.assertEqual(self.orders(), {})
+
+    def test_known_shelf_life_overrides_legacy_stock_labels_and_discourages_speculation(self):
+        self.product(self.water, "생수", 8, 32, 5000, 2800)
+        self.assertFalse(harness.is_long_lived_for_close(self.water, {self.water: 8}, 10))
+        self.assertEqual(self.orders(), {})
+
+    def test_capped_late_orders_leave_no_unsold_perishable_overhang(self):
+        self.product(self.water, "생수", 720, 32, 5000, 2800)
+        self.product("G045659e8", "가자미", 24, 94, 8700, 5700)
+        for _ in range(3):
+            self.ledger.append({"ts": self.now - 100, "kind": "settle", "data": {
+                "sku": "G045659e8", "grade": "B", "amount": 8700, "shop": harness.SHOP_URL}})
+        self.ledger.append({"kind": "supply", "ts": self.now - 200, "data": {
+            "sku": "G045659e8", "qty": 3, "total": 17100, "shop": harness.SHOP_NAME}})
+        def late_plan(hours, held):
+            close = time.strftime("%Y-%m-%d %H:%M", time.localtime(self.now + hours * 3600))
+            (self.root / "owner_limits.json").write_text(json.dumps({"round_end_estimate": close}))
+            return self.orders({"Glegacy": held})
+        self.assertEqual(late_plan(20, 0)["G045659e8"]["estimated_order_qty"], 2)
+        last_two = late_plan(20, 58)
+        self.assertEqual([r["estimated_order_qty"] for r in last_two.values()], [1, 1])
+        self.assertEqual(late_plan(12, 0), {})
+
+    def test_risky_lots_cannot_turn_a_loss_into_a_trial_by_spreading_the_fee(self):
+        self.product("G5c96ee78", "실큰두부 300g 멸균 상온보관", 24, 114, 3200, 2611, 15)
+        self.product("G045659e8", "손질 가자미 1.4kg", 24, 94, 8600, 6100, 15)
+        self.product("Gunknown", "배추", 12, 100, 4000, 1000)
+        self.assertEqual(self.orders(requests={
+            "두부": {str(i): "두부 300g" for i in range(5)},
+            "가자미": {"손님": "가자미 1.4kg"}}), {})
+
+    def test_profitable_yogurt_requires_matching_pack_and_stops_after_one_loss(self):
+        self.product(self.large, "후디스 그릭요거트 400g 2개", 96, 17, 7000, 6370, 7)
+        self.product(self.yogurt, "후디스 그릭요거트 450g 2개", 96, 7, 9000, 5800, 1)
+        self.assertEqual(self.orders(), {})
+        self.assertEqual(self.orders(requests={"요거트": {"a": "그릭요거트 400g 2개"}}), {})
+        requests = {"요거트": {"a": "그릭요거트 450g 2개"}}
+        rows = self.orders(requests=requests)
+        self.assertEqual(list(rows), [self.yogurt])
+        self.assertEqual(rows[self.yogurt]["estimated_order_qty"], 1)
+        self.assertEqual(self.orders({self.yogurt: 1}, requests), {})
+        self.ledger.append({"ts": self.now - 200, "kind": "expire",
+                            "data": {"shop": harness.SHOP_NAME, "skus": [self.yogurt]}})
+        self.assertEqual(self.orders(requests=requests), {})
+
+    def test_small_sku_specific_forum_signal_supports_one_trial_even_if_forecast_rounds_to_zero(self):
+        self.product(self.yogurt, "후디스 그릭요거트 450g 2개", 96, 7, 9000, 5800, 1)
+        self.forecast[self.yogurt].update(target=0, forum_unmet_6h=1)
+        self.assertEqual(list(self.orders()), [self.yogurt])
+        self.forecast[self.yogurt].update(forum_unmet_6h=0)
+        self.assertEqual(self.orders(), {})
+
+    def test_unverified_shops_and_future_sales_do_not_create_demand(self):
+        self.product(self.water, "생수", 720, 30, 5000, 3000)
+        self.assertEqual(harness.restock(self.now, self.ledger, self.catalog, {}, self.forecast), [])
+        for sale in self.ledger:
+            sale["ts"] = self.now + 5
+        self.assertEqual(self.orders(), {})
+
+    def test_sold_price_above_cost_but_below_net_receipts_cannot_justify_rebuy(self):
+        self.product("G045659e8", "가자미", 24, 94, 8700, 5700)
+        (self.root / "ops/shelf_units.json").write_text(json.dumps({"units": {
+            "sold": {"sku": "G045659e8", "cost": 6800}}}))
+        self.ledger.append({"ts": self.now - 100, "kind": "settle", "data": {
+            "sku": "G045659e8", "grade": "B", "unit": "sold", "amount": 6900, "shop": harness.SHOP_URL}})
+        self.assertEqual(self.orders(), {})
+
+    def test_no_orders_when_cost_or_the_required_grade_price_is_unknown(self):
+        self.product(self.water, "생수", 720, 30, 5000, 3000)
+        self.forecast[self.water]["forecast_grade"] = "C"
+        self.assertEqual(self.orders(), {})
+        self.forecast.clear()
+        self.assertEqual(self.orders(), {})
+
+    def test_known_short_lived_lot_with_no_own_cost_does_not_scale_up(self):
+        self.product("G045659e8", "가자미", 24, 94, 8700, 5700)
+        self.ledger.extend({"ts": self.now - 200, "kind": "settle", "data": {
+            "sku": "G045659e8", "grade": "B", "amount": 8700, "shop": harness.SHOP_URL}} for _ in range(5))
+        self.assertEqual(self.orders()["G045659e8"]["estimated_order_qty"], 1)
+
+    def test_overstock_storage_fee_is_charged_to_goods_only(self):
+        items = [{"sku": sku, "name": sku, "unit_cost": 2000, "target": 1, "kind": sku}
+                 for sku in ("food", "goods", "missing")]
+        shop = {"name": harness.SHOP_NAME, "stock": {r["sku"]: 3 for r in items}}
+        (self.root / "ops/demand_signal.json").write_text(json.dumps({"rows": items}))
+        with patch.object(harness, "get", return_value={"shops": [shop]}):
+            rows = harness.overstock_items()
+        self.assertEqual({r["sku"]: r["estimated_hourly_storage"] for r in rows},
+                         {"goods": 20, "food": 0, "missing": 0})
+
+
 class HarnessAlertTest(unittest.TestCase):
     def test_forecast_and_direct_demand_have_different_evidence(self):
         base = {"sku": "milk", "held_now": 0, "target_held": 1, "ask_demand": 1, "median_b": 1200}
@@ -235,7 +378,7 @@ class HarnessAlertTest(unittest.TestCase):
             second = harness.price_targets(now + 300, ledger2, cat)
             self.assertEqual(second[0]["target"], int(14700 * 0.97))
 
-    def test_core_hold_lot_viability_admits_profitable_and_blocks_reverse_margin(self):
+    def test_thin_margin_fish_trial_cannot_depend_on_a_shared_fee(self):
         now = 1_800_000_000
         self.assertNotIn("G42d033fd", harness.CORE_HOLD)
         self.assertEqual(len(harness.CORE_HOLD), 15)
@@ -269,11 +412,10 @@ class HarnessAlertTest(unittest.TestCase):
             with patch.object(harness, "lines", return_value=[]):
                 rows = harness.restock(now, ledger, cat, shop={"stock": {}}, forecast=forecast)
             by_sku = {r.get("sku") or r.get("item"): r for r in rows}
-            self.assertIn("G82c2dc86", by_sku)
-            self.assertEqual(by_sku["G82c2dc86"]["target_held"], harness.CORE_HOLD["G82c2dc86"])
+            self.assertEqual(by_sku.get("G82c2dc86", {}).get("target_held", 0), 0)
             self.assertTrue("Ge7c7a1f6" not in by_sku or by_sku["Ge7c7a1f6"].get("target_held", 0) == 0)
 
-    def test_global_stock_cap_blocks_non_core_but_keeps_core_and_missed_under_70(self):
+    def test_global_and_non_core_caps_apply_to_missed_and_core_together(self):
         now = 1_800_000_000
         with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
             (Path(tmp) / "ops").mkdir()
@@ -302,22 +444,23 @@ class HarnessAlertTest(unittest.TestCase):
             }
             cat = [{"sku": k, "name": v["name"]} for k, v in forecast.items()]
             missed_req = ({}, {"빵": {f"u{i}": "단팥빵 6개입" for i in range(4)}})
-            # At non_core_held=30 (total=30 < 70): non-core blocked, CORE_HOLD & missed still allowed
-            with patch.object(harness, "lines", return_value=[]), patch.object(harness, "buyer_requests", return_value=missed_req):
-                rows_30 = harness.restock(now, ledger, cat, shop={"stock": {"Glegacy": 30}}, forecast=forecast)
-            skus_30 = {r.get("sku") or r.get("item") for r in rows_30 if (r.get("target_held") or 0) > (r.get("held_now") or 0)}
-            self.assertIn("G08f8a849", skus_30)
-            self.assertIn("Gmissed", skus_30)
-            self.assertNotIn("Gnoncore", skus_30)
-            # At total_held=70: even missed is paused, CORE_HOLD still allowed
-            with patch.object(harness, "lines", return_value=[]), patch.object(harness, "buyer_requests", return_value=missed_req):
-                rows_70 = harness.restock(now, ledger, cat, shop={"stock": {"Glegacy": 70}}, forecast=forecast)
-            skus_70 = {r.get("sku") or r.get("item") for r in rows_70 if (r.get("target_held") or 0) > (r.get("held_now") or 0)}
-            self.assertIn("G08f8a849", skus_70)
-            self.assertNotIn("Gmissed", skus_70)
-            self.assertNotIn("Gnoncore", skus_70)
+            def plan(non_core, core):
+                with patch.object(harness, "buyer_requests", return_value=missed_req):
+                    rows = harness.restock(now, ledger, cat, shop={"stock": {
+                        "Glegacy": non_core, "Gab7c8b3d": core}}, forecast=forecast)
+                return {r.get("sku") or r["item"]: r["target_held"] - r["held_now"] for r in rows
+                        if r.get("target_held", 0) > r["held_now"]}
+            self.assertEqual(plan(30, 30), {})
+            self.assertEqual(plan(25, 36), {})
+            self.assertEqual(plan(30, 29), {"G08f8a849": 1})
+            self.assertEqual(plan(29, 30), {"G08f8a849": 1})
+            at_29 = plan(29, 0)
+            self.assertEqual(at_29["Gmissed"], 1)
+            self.assertNotIn("Gnoncore", at_29)
+            self.assertIn("G08f8a849", at_29)
+            self.assertEqual(set(plan(30, 0)), {"G08f8a849"})
 
-    def test_fresh_core_hold_gets_uplift_with_market_settles_24h(self):
+    def test_fresh_core_high_turnover_cannot_cover_an_unprofitable_first_unit(self):
         now = 1_800_000_000
         with tempfile.TemporaryDirectory() as tmp, patch.object(harness, "R", Path(tmp)):
             (Path(tmp) / "ops").mkdir()
@@ -341,8 +484,11 @@ class HarnessAlertTest(unittest.TestCase):
             with patch.object(harness, "lines", return_value=[]), patch.object(harness, "buyer_requests", return_value=({}, {})):
                 rows = harness.restock(now, ledger, cat, shop={"stock": {}}, forecast=forecast)
             by_sku = {r.get("sku") or r.get("item"): r for r in rows}
-            self.assertEqual(by_sku.get("G82c2dc86", {}).get("target_held"), 3)
-            self.assertEqual(by_sku.get("G1f5bc355", {}).get("target_held"), 2)
+            # At 6,147 a unit the fish yields 6147 - 61 - 210 - 5447 - 420 = 9.
+            # The greens yield 5900 - 59 - 210 - 5290 - 420 = -79 even after uplift.
+            self.assertEqual(by_sku["G82c2dc86"]["target_held"], 1)
+            self.assertEqual(by_sku["G82c2dc86"]["estimated_lot_margin"], 9)
+            self.assertEqual(by_sku.get("G1f5bc355", {}).get("target_held", 0), 0)
 
     def test_hero_prices_matches_price_shopped_97_pct_target(self):
         now = 1_800_000_000
@@ -440,12 +586,14 @@ class HarnessAlertTest(unittest.TestCase):
             (Path(tmp) / "public/catalog.json").write_text(json.dumps({"items": []}))
             (Path(tmp) / "benchmark.json").write_text(json.dumps({"top15": []}))
             (Path(tmp) / "buyer_profiles.json").write_text(json.dumps({"buyers": {}}))
-            # At 8h before close: long-lived rice keeps full target 7, perishable eggs stops (0)
+            # Long-lived stock can outlast close, but pay_guard rejects all buys in the final 12h.
             (Path(tmp) / "owner_limits.json").write_text(json.dumps({"round_end_estimate": end_8h}))
             with patch.object(harness, "lines", return_value=[]), patch.object(harness, "buyer_requests", return_value=({}, {})):
                 rows_8h = {r["sku"]: r for r in harness.restock(now, ledger, cat, shop={"stock": {}}, forecast=forecast)}
             self.assertIn("G08f8a849", rows_8h)
-            self.assertEqual(rows_8h["G08f8a849"]["target_held"], 7)
+            self.assertEqual(rows_8h["G08f8a849"]["target_held"], 0)
+            self.assertGreater(rows_8h["G08f8a849"]["stock_goal"], 0)
+            self.assertIn("중지", rows_8h["G08f8a849"]["verdict"])
             self.assertNotIn("Gab7c8b3d", rows_8h)
             # At 1.5h before close: even long-lived stops
             (Path(tmp) / "owner_limits.json").write_text(json.dumps({"round_end_estimate": end_1h}))

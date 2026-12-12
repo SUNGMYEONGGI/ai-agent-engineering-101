@@ -387,7 +387,7 @@ def compute(now, ledger, catalog=None, profiles=None, cache=None, visit_share=0.
         exp_rate = min(1.0, expired[sku] / supplied[sku]) if supplied[sku] else 0.0
         carry_h = FOOD_CARRY_H if kinds.get(sku) == "food" else STORAGE_H
         o = c * (carry_h * H + exp_rate * H / 24)     # food pays no 0.5%/h storage fee; goods do
-        row = {"sku": sku, "name": names.get(sku, "")[:60], "lam": round(lam, 2),
+        row = {"sku": sku, "name": names.get(sku, "")[:60], "kind": kinds.get(sku), "lam": round(lam, 2),
                "rate_h": round(rate, 3), "market_24h": n_m, "ours_24h": n_o, "forum_unmet_6h": unmet,
                "forum_bought_6h": bought_f, "regulars_due": round(due[sku], 2), "median_price": int(p),
                "median_b": int(p) if grade == "B" else None, "forecast_grade": grade, "unit_cost": c,

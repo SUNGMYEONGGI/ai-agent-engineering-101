@@ -34,7 +34,9 @@ class PackDemandTest(unittest.TestCase):
         costs = {"Gtofu": 2563, "Grice": 2500, "Gtea": 2450, "Gspice": 2450, "Goil": 2600}
         ledger = [{"kind": "settle", "ts": NOW - 60, "data": {"sku": sku, "shop": harness.SHOP_URL,
                    "name": name, "grade": "B", "amount": 2901}} for sku, name in names.items() for _ in range(100)]
-        ledger += [{"kind": "supply", "ts": NOW - 60, "data": {"sku": sku, "total": cost, "qty": 1}}
+        # These are our own costs, so the 100 sales can establish profitable sell-through.
+        ledger += [{"kind": "supply", "ts": NOW - 60, "data": {"sku": sku, "total": cost, "qty": 1,
+                  "shop": harness.SHOP_NAME}}
                    for sku, cost in costs.items()]
         forecast = {r["sku"]: r for r in demand_signal.compute(NOW, ledger, cache={})["rows"]}
         catalog = [{"sku": sku, "name": name} for sku, name in names.items()]
@@ -78,10 +80,14 @@ class PackDemandTest(unittest.TestCase):
             talks = [{"ts": NOW - 120 + i, "text": row[1], "from": row[0], "reply": row[2] if len(row) > 2 else reply}
                      for i, row in enumerate(inquiries)]
             (root / "logs/talk.jsonl").write_text("\n".join(map(json.dumps, talks)))
-            catalog = [{"sku": sku, "name": name} for sku, name in names.items()]
-            with patch.object(harness, "R", root), patch.object(harness, "get", return_value={"shops": []}), \
-                    patch.object(harness, "demand_targets", return_value={}):
-                return harness.restock(NOW, market(names), catalog)
+            catalog = [{"sku": sku, "name": name, "kind": "food", "shelf_hours": 24 if "우유" in name else 720}
+                       for sku, name in names.items()]
+            # A pack match needs a known stock count and cost evidence to become a buyable trial.
+            ledger = market(names) + [{"kind": "supply", "ts": NOW - 60,
+                      "data": {"sku": sku, "qty": 1, "total": 3000}} for sku in names]
+            forecast = {r["sku"]: r for r in demand_signal.compute(NOW, ledger, catalog, cache={})["rows"]}
+            with patch.object(harness, "R", root):
+                return harness.restock(NOW, ledger, catalog, shop={"stock": {}}, forecast=forecast)
 
     def test_five_buyers_do_not_create_case_demand(self):
         buyers = list(zip("abcde", ASKS))

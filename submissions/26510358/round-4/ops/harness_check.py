@@ -710,7 +710,6 @@ COMPETITIVE_STAPLES = {RICE_STAGE2_SKU, "G0746760c", "G00b8acf0", "G3c4127d8"}
 PRICE_POLICY_VERSION = "2026-12-12-wave4"
 GLOBAL_STOCK_CAP = 60
 NON_CORE_STOCK_CAP = 30
-MISSED_HARD_CAP = 70
 
 
 def recommended_warranty_hours(item, now):
@@ -1037,7 +1036,7 @@ def overstock_items():
         x = stock.get(r["sku"], 0) - r["target"]
         if x >= 2:
             over.append({"sku": r["sku"], "name": r["name"], "held": stock[r["sku"]], "target": r["target"],
-                         "estimated_hourly_storage": x * r["unit_cost"] * 0.005})
+                         "estimated_hourly_storage": x * r["unit_cost"] * 0.005 if r.get("kind") == "goods" else 0})
     return sorted(over, key=lambda item: item["estimated_hourly_storage"], reverse=True)
 
 
@@ -1090,9 +1089,11 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     for k, requests in direct.items():
         if k in KEYS:
             asks[k] = max(asks[k], len(requests))
-    names ={x["sku"]: x.get("name", "") for x in catalog}
+    names = {x["sku"]: x.get("name", "") for x in catalog}
     price, cost, ours_exp, ours_sold, held = defaultdict(list), defaultdict(list), Counter(), Counter(), Counter()
     me = registered_shop() if shop is None else shop
+    if not isinstance(me.get("stock"), dict) or any(type(q) is not int or q < 0 for q in me["stock"].values()):
+        return []
     for sku, q in (me.get("stock") or {}).items():
         k = next((k for k in KEYS if k in names.get(sku, "")), None)
         if k:
@@ -1123,41 +1124,58 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                                                 "%Y-%m-%d %H:%M")) - now) / 3600
     except (OSError, ValueError, KeyError, TypeError):
         hours_left = None
-    by_sku = Counter(d.get("sku") for e in ledger if e.get("kind") == "settle" and now - e["ts"] <= 86400
-                     for d in [e.get("data") or {}] if d.get("sku"))
+    sales24 = list(public_sales(now, ledger))
+    by_sku = Counter(e["data"]["sku"] for e in sales24)
     # 12-09 10:50 owner: 가자미 bought 17 (108,927) / sold 10 (33,139, mostly C time sales at ~1,046) / expired 6 in 24 h;
     # the time sales raised our24 and with it the cap. Only sales at or above our unit cost count as sell-through, and a
     # SKU whose expiries + loss sales match its full-price sales is not restocked (LOSS_STOP).
     our_cost = defaultdict(list)
     for e in ledger:
         d = e.get("data") or {}
-        if e.get("kind") == "supply" and d.get("shop") in (SHOP_URL, SHOP_NAME) and d.get("qty") and isinstance(d.get("total"), (int, float)):
+        if (e.get("kind") == "supply" and 0 <= now - e["ts"] <= 86400
+                and d.get("shop") in (SHOP_URL, SHOP_NAME) and d.get("qty") and isinstance(d.get("total"), (int, float))):
             our_cost[d.get("sku")].append(d["total"] / d["qty"])
+    try:
+        seen_units = json.loads((R / "ops/shelf_units.json").read_text(encoding="utf-8")).get("units") or {}
+    except (OSError, ValueError):
+        seen_units = {}
     our24, lossy24 = Counter(), Counter()
+    for e in sales24:
+        d = e["data"]
+        if d.get("shop") != SHOP_URL:
+            continue
+        sku, amt = d["sku"], d["amount"]
+        unit = seen_units.get(d.get("unit")) or {}
+        purchase = unit.get("cost") if unit.get("sku") == sku else None
+        if not purchase and our_cost[sku]:
+            purchase = statistics.median(our_cost[sku])
+        if purchase:
+            proceeds = amt - d.get("shop_fee", amt // 100 + 210)
+            (lossy24 if proceeds <= purchase else our24)[sku] += 1
     for e in ledger:
         d = e.get("data") or {}
-        if e.get("kind") == "settle" and now - e["ts"] <= 86400 and d.get("shop") == SHOP_URL and d.get("sku"):
-            c = statistics.median(our_cost[d["sku"]]) if our_cost[d["sku"]] else 0
-            amt = d.get("amount")
-            (lossy24 if isinstance(amt, int) and amt < c else our24)[d["sku"]] += 1
-        elif e.get("kind") == "expire" and now - e["ts"] <= 86400 and d.get("shop") == SHOP_NAME:
+        if e.get("kind") == "expire" and 0 <= now - e["ts"] <= 86400 and d.get("shop") == SHOP_NAME:
             lossy24.update(d.get("skus") or [])
     ledger_name = {}
     for e in ledger:
         d = e.get("data") or {}
         if d.get("sku") and d.get("name"):
             ledger_name.setdefault(d["sku"], str(d["name"]))
-    mine = me.get("stock") or {}
+    mine = me["stock"]
     total_held = sum(int(v or 0) for v in mine.values())
+    if total_held >= GLOBAL_STOCK_CAP or (hours_left is not None and hours_left <= 2):
+        return []
     non_core_held = sum(int(v or 0) for k, v in mine.items() if k not in CORE_HOLD)
-    non_core_paused = total_held >= GLOBAL_STOCK_CAP or non_core_held >= NON_CORE_STOCK_CAP
+    non_core_paused = non_core_held >= NON_CORE_STOCK_CAP
     dead_c = dead_c_units(ledger, now)
     ours = sold_recent(now, ledger)
     dem = demand_targets(now, ledger, catalog) if forecast is None else forecast
     product_names = {**ledger_name, **{sku: name for sku, name in names.items() if name}}
-    gone24 = Counter(s for e in ledger if e.get("kind") == "expire" and now - e["ts"] <= 86400
+    gone24 = Counter(s for e in ledger if e.get("kind") == "expire" and 0 <= now - e["ts"] <= 86400
                      for s in (e.get("data") or {}).get("skus") or [])
-    popular = [(sku, nm, n) for sku, nm, n in staples(now, ledger)
+    life = shelf_life_h()
+    life.update({x["sku"]: x["shelf_hours"] for x in catalog if type(x.get("shelf_hours")) in (int, float)})
+    popular = [(sku, nm, n) for sku, nm, n in staples(now, sales24)
                if sku in CORE_HOLD or (not non_core_paused and (sku in ours or (n >= 100 and gone24[sku] <= 0.1 * n)))]
     seen_pop = {sku for sku, _, _ in popular}
     for sku in CORE_HOLD:
@@ -1180,9 +1198,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
     from hermes_loop import HISTORY_WINDOW, buy_history_preferences, load_clock, tail_jsonl
     recent = tail_jsonl(R / "logs/react.jsonl", now - HISTORY_WINDOW)
     preferences = buy_history_preferences(recent, now, load_clock(R).get("period_s", 1200))
-    grade_counts = Counter((d.get("sku"), d.get("grade")) for e in ledger if e.get("kind") == "settle"
-                           and 0 <= now - e["ts"] <= 86400 for d in [e.get("data") or {}]
-                           if type(d.get("amount")) is int and d["amount"] > 0)
+    grade_counts = Counter((e["data"]["sku"], e["data"]["grade"]) for e in sales24)
     priced = {sku for (sku, grade), count in grade_counts.items() if grade == "B" or (grade in ("A", "C") and count >= 3)}
     for k, requests in sorted(missed.items(), key=lambda pair: -len(pair[1])):
         pending = requests.copy()
@@ -1191,9 +1207,10 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                 return True
             specific = any(requests_pack(pending[b]) for b in buyers)
             uplift = uplift_ok({"staple": sku in staple_skus, "name": product_names[sku]})
-            return (sku in priced and viable(sku, 1, uplift) and
-                    (len(buyers) >= 4 or sku in ours or (specific and by_sku[sku] >= 3 and gone24[sku] <= by_sku[sku] * 0.1)))
-        while total_held < MISSED_HARD_CAP and pending and len(front) < 5 and (hours_left is None or hours_left > 12):
+            return ((not non_core_paused or sku in CORE_HOLD) and sku in priced and viable(sku, 1, uplift)
+                    and (len(buyers) >= 4 or sku in ours or
+                         (specific and by_sku[sku] >= 3 and gone24[sku] <= by_sku[sku] * WIDE_MAX_EXP)))
+        while pending and len(front) < 5 and (hours_left is None or hours_left > 12):
             matched, sales, sku = restock_candidate(k, pending, product_names, by_sku, stock=mine,
                                                    preferences=preferences, eligible=eligible)
             if not sku:
@@ -1209,7 +1226,6 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                           "held_now": 0, "target_held": 1, "ask_demand": 1, "missed": True,
                           "verdict": f"손님 {nb}명이 찾았는데 없었음('{k}') → 목표 보유 1개 "
                                      f"(규격 일치, 시장 24h {sales}건 판매)"})
-    life = shelf_life_h()
     for sku, nm, n in popular:
         # 12-01 14:40: only best sellers WE have sold in 48 h. 12-04 10:30 owner (copy the leaders: ddolcom holds 13 of
         # the top 15, we 4): a best seller the market rarely lets expire (<= 10% of its settles) is kept at 1 unit too.
@@ -1217,11 +1233,9 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         goal = 5 if n >= 200 else 4 if n >= 100 else 3
         d = dem.get(sku)
         if d:
-            if sku in CORE_HOLD and "order_cost" in d and "unit_cost" in d:
-                lot_qty = min(3, CORE_HOLD[sku])
-                sale_p = forecast_price(sku, uplift_ok({"staple": True, "name": nm, "market_settles_24h": n}))
-                unit_net = sale_p - sale_p * d.get("market_fee_bps", 100) // 10000 - 210 - d["unit_cost"]
-                goal = CORE_HOLD[sku] if (unit_net > 0 and lot_margin(d, lot_qty, sale_p) > 0) else 0
+            if sku in CORE_HOLD:
+                # A ceiling only. Price and profit are checked on the affordable shortage below.
+                goal = CORE_HOLD[sku]
             else:
                 plan = d
                 if "order_cost" in d and d.get("median_b") and uplift_ok({"staple": True, "name": nm, "market_settles_24h": n}):
@@ -1242,12 +1256,6 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             # sales (104,503); 51 units sat on the shelf, 가자미 9 with 7 dead C, rice 8 vs 1 target. Credits are the rank,
             # stock scores 0, so a floor holds at most twice what WE sold of it in 24 h (min 2).
             goal = min(goal, max(2, 2 * our24[sku]))
-        if goal and sku in CORE_HOLD and (hours_left is None or hours_left > 36 or (long_lived and hours_left > 4)):
-            # 12-09 13:10 owner (rank 24): the top 5 all carry and advertise these every 5-6 min; the 2x-our-sales cap
-            # held us at 1-2 units of lines the market sells 100-670 a day with <= 5 % expiring.
-            goal = max(goal, CORE_HOLD[sku])
-        if LOSS_STOP and lossy24[sku] >= max(2, our24[sku]):
-            goal = 0
         if sku in fskus:
             missed_row = next(r for r in front if r["sku"] == sku)
             missed_row.update(staple=True, market_settles_24h=n, target_held=goal, ask_demand=min(goal, 3))
@@ -1267,14 +1275,16 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
                                  + (f", 안 팔리는 C {dead}개 제외" if dead else "") + "): 공급창마다 채울 것, A·B등급만(C 상한 1), "
                                  + (f"예측 수요 {d['lam']}개" if d else "폐기는 max_loss_per_day 안에서 감수(12-01 주인: 상위 3곳 벤치마킹)")})
     for sku, d in dem.items():
-        # 12-01 22:00: SKUs the demand model wants on the shelf that no staple/missed row covers. Only SKUs we sold in
-        # 48 h (14:40 owner rule), or a new SKU that 3+ forum buyers could not find in 6 h and the market sells 20+/day: 1 unit.
-        if (non_core_paused and sku not in CORE_HOLD) or sku in fskus or d["target"] < 1 or d["net_margin"] <= 0:
+        # A matching pack may have positive one-unit profit even when the forecast rounds to zero.
+        trial = (not mine.get(sku) and d.get("forum_unmet_6h", 0) > 0 and by_sku[sku] >= 3
+                 and sku in life and life[sku] <= PERISHABLE_TRIAL_H and viable(sku, 1))
+        if ((non_core_paused and sku not in CORE_HOLD) or sku in fskus
+                or (not trial and (d["target"] < 1 or d["net_margin"] <= 0))):
             continue
         new = sku not in ours
-        if new and not (d["forum_unmet_6h"] >= 3 and d["market_24h"] >= 20):
+        if new and not trial and not (d["forum_unmet_6h"] >= 3 and d["market_24h"] >= 20):
             continue
-        goal = 1 if new else d["target"]
+        goal = 1 if new or trial else d["target"]
         if hours_left is not None and hours_left <= 36:
             if is_long_lived_for_close(sku, life, hours_left):
                 goal = 0 if hours_left <= 2 else (min(goal, 2) if hours_left <= 4 else goal)
@@ -1424,28 +1434,116 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         rows.append({"item": sku, "name": str(t.get("name"))[:20], "asks_24h": 0, "market_b_settles_12h": None,
                      "median_b": t.get("median_b"), "unit_cost": None, "net_margin": None, "our_expired_24h": 0,
                      "held_now": h, "our_sold_24h": sd, "verdict": verdict, "top15": True})
-    attach_grade_prices(rows, ledger, now)
-    for row in rows:
+    attach_grade_prices(rows, sales24, now)
+    # Rank all sources together, then spend each remaining shelf slot only once. A clipped
+    # lot may no longer pay the network fee even if the proposed three-unit lot did.
+    recent_b = defaultdict(list)
+    for e in sales24:
+        d = e["data"]
+        if d["grade"] == "B" and now - e["ts"] <= 43200:
+            recent_b[d["sku"]].append(d["amount"])
+
+    def expected_receipt(r, sku):
+        d = dem.get(sku) or {}
+        grade = d.get("forecast_grade")
+        cap = (r.get("price_caps") or {}).get(grade)
+        if (not cap or cap <= 1 or not grade_counts[sku, grade] or not d.get("unit_cost")
+                or not d.get("market_price") or "market_fee_bps" not in d or "order_cost" not in d):
+            return None
+        price = expected_price(d, cap, UPLIFT_SELL if r.get("uplift") else 1.0)
+        if grade == "B" and sku in COMPETITIVE_STAPLES and len(recent_b[sku]) >= 12:
+            prices = sorted(recent_b[sku])
+            price = min(price, prices[3 * (len(prices) - 1) // 10])
+        return price
+
+    def priority(r):
+        sku = r.get("sku") or r["item"]
+        shortage = mine.get(sku, 0) == 0
+        stable = sku in COMPETITIVE_STAPLES and life.get(sku, 720) >= WIDE_MIN_LIFE_H
+        price = expected_receipt(r, sku)
+        single = lot_margin(dem[sku], 1, price) if price else 0
+        return (not (shortage and stable), not r.get("missed"), not shortage, not stable, single <= 0,
+                -by_sku[sku] * max(1, single), sku)
+
+    room = GLOBAL_STOCK_CAP - total_held
+    ordinary_room = NON_CORE_STOCK_CAP - non_core_held
+    orders, paused, allocated = [], [], set()
+    for row in sorted(rows, key=priority):
         sku = row.get("sku") or row["item"]
-        d = dem.get(sku)
-        if not d or "order_cost" not in d or not row.get("price_caps"):
+        if not row.get("sku") and not row.get("top15"):
+            # A category count is not authority to buy any SKU with that substring.
+            if "중지" not in row["verdict"]:
+                row["verdict"] = "매입 중지, 정확한 상품과 규격 확인 필요"
+            paused.append(row)
             continue
-        held_now = row["held_now"]
-        target = row.get("target_held")
-        if target is None and row.get("top15"):
-            target = row["our_sold_24h"] if row["verdict"].startswith("매입:") else 2
-        qty = min(3, (target or 0) - held_now)
+        if sku in allocated:
+            continue
+        allocated.add(sku)
+        row["sku"] = sku
+        h = mine.get(sku, 0)
+        goal = row.get("target_held")
+        if goal is None and row.get("top15"):
+            goal = row["our_sold_24h"] if row["verdict"].startswith("매입:") else 2
+        if not goal or goal <= h:
+            continue
+        if sku in CORE_HOLD:
+            goal = min(goal, CORE_HOLD[sku])
+        if SELL_THROUGH_CAP:
+            goal = min(goal, max(2, 2 * our24[sku]))
+        d = dem.get(sku) or {}
+        hours = life.get(sku)
+        risky = (hours <= PERISHABLE_TRIAL_H if hours is not None else
+                 any(word in product_names.get(sku, "") for word in FRESH + ("요거트", "가자미")))
+        if hours_left is not None and hours_left <= 36 and not is_long_lived_for_close(sku, life, hours_left):
+            goal = min(goal, 2)
+        if risky and not our24[sku]:
+            goal = min(goal, 1)
+        if goal <= h:
+            continue
+        row.update(held_now=h, stock_goal=goal, target_held=h, ask_demand=0)
+        qty = min(3, goal - h, room, ordinary_room if sku not in CORE_HOLD else room)
         if qty <= 0:
             continue
-        cap = row["price_caps"].get(d["forecast_grade"])
-        if cap is None:
+        if hours_left is not None and hours_left <= 12:
+            # The kit rejects every buy at 12h. Preserve the long-lived stock goal for the desk only.
+            if is_long_lived_for_close(sku, life, hours_left):
+                row["verdict"] = "매입 중지, 마감 12시간 이내에는 보유 재고만 판매"
+                paused.append(row)
             continue
-        sale_price = expected_price(d, cap, UPLIFT_SELL if row.get("uplift") else 1.0)
+        if LOSS_STOP and lossy24[sku] and (risky or lossy24[sku] >= our24[sku]):
+            continue
+        if risky and (gone24[sku] > WIDE_MAX_EXP * by_sku[sku] or (hours is not None and hours * 3600 <= SHORT_LIFE)):
+            continue
+        if (risky and not our24[sku] and not row.get("missed") and not row.get("direct_asks_24h")
+                and not d.get("forum_unmet_6h") and by_sku[sku] < WIDE_MIN_MARKET):
+            continue
+        grade = d.get("forecast_grade")
+        sale_price = expected_receipt(row, sku)
+        if not sale_price:
+            row["verdict"] = "매입 중지, 해당 등급 시세·원가·수수료 확인 필요"
+            paused.append(row)
+            continue
+        # The quote guard must not count a higher receipt than this plan expects.
+        row["price_caps"][grade] = sale_price
+        single = lot_margin(d, 1, sale_price)
+        if not our24[sku] and sku in CORE_HOLD and (single > 0 or by_sku[sku] < FRESH_UPLIFT_MIN):
+            qty = min(qty, 1 - h)
+        if qty <= 0:
+            continue
         margin = lot_margin(d, qty, sale_price)
-        row.update(estimated_lot_margin=margin, estimated_order_qty=qty, estimated_sale_price=sale_price)
+        row.update(estimated_lot_margin=margin, estimated_order_qty=qty, estimated_sale_price=sale_price,
+                   estimated_single_margin=single)
         if margin <= 0:
-            row.update(target_held=held_now, ask_demand=0, verdict=f"매입 중지: 부족분 {qty}개 주문 예상 순이익 {margin}크레딧")
-    return sorted(rows, key=lambda r: r.get("price_pending", False))
+            row["verdict"] = f"매입 중지, 부족분 {qty}개 주문 예상 순이익 {margin}크레딧"
+            paused.append(row)
+            continue
+        row.update(target_held=h + qty, ask_demand=min(3, h + qty),
+                   verdict=f"매입: 보유 {h}개, 목표 {h + qty}개, {grade}등급 {qty}개 예상 순이익 {margin}크레딧")
+        orders.append(row)
+        room -= qty
+        if sku not in CORE_HOLD:
+            ordinary_room -= qty
+    return orders + paused
 
 
 CORE_HOLD = {
@@ -1472,16 +1570,14 @@ LONG_LIVED_CLOSE_SKUS = {
 
 
 def is_long_lived_for_close(sku, life, hours_left):
-    """True when a SKU will survive past round close (Patch 4.3 counts unsold stock at 100% cost in Book
-    and waives unpaid storage, so long-lived profitable SKUs keep restocking until <=2h before close)."""
-    if sku in LONG_LIVED_CLOSE_SKUS:
-        return True
-    if hours_left is not None and sku in life and life[sku] >= hours_left + 12:
-        return True
-    return False
+    """Use catalog or observed shelf life before the fallback list of staples."""
+    if hours_left is not None and sku in life:
+        return life[sku] >= hours_left + 12
+    return sku in LONG_LIVED_CLOSE_SKUS
 LOSS_STOP = True          # 12-09 owner: no restock while 24 h expiries + below-cost sales >= full-price sales; dead C counts as held
 SELL_THROUGH_CAP = True   # 12-08 14:40 owner: staple floor <= 2 x our 24 h sales of the SKU (min 2); False = 12-07 floors
 WIDE_N, WIDE_MIN_NET, WIDE_MIN_MARKET, WIDE_MAX_EXP, WIDE_MIN_LIFE_H = 5, 600, 9, 0.15, 48   # 12-08 width trials; WIDE_N=0 off
+PERISHABLE_TRIAL_H = 96  # The market catalog gives the two yogurt packs four days and fish one.
 
 
 def shelf_life_h():
