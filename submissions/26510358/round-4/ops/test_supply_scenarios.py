@@ -1,7 +1,9 @@
 """Owner review, advice and guarded replay use only synthetic supply records."""
 import hashlib
+import io
 import json
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -289,3 +291,67 @@ class OwnerGuidance(IncidentFixture):
         for term in ("60000", "5000000", "5397", "stop", "verified", "restock_unit_cost", "app_owner_limits"):
             with self.subTest(term=term):
                 self.assertIn(term, notice)
+
+
+class DraftReview(IncidentFixture):
+    def setUp(self):
+        super().setUp()
+        # Read the unchanged tool only. No generated test, alternate guard implementation or kit call.
+        self.files = shim.current_tool_files("pay_guard")
+        self.enterContext(patch.object(shim, "ROOT", self.root))
+        self.enterContext(patch.object(shim, "current_tool_files", return_value=self.files))
+        self.enterContext(patch.object(shim, "REACT_ONLY", True))
+        self.enterContext(patch.object(shim, "over_budget", return_value=False))
+        self.enterContext(patch.object(shim, "time", wraps=time)).time.return_value = self.now
+        self.enterContext(patch("urllib.request.urlopen", side_effect=AssertionError("network")))
+        self.snapshot = self.enterContext(patch("change_control.snapshot"))
+        import sys
+        with patch.object(sys, "path", [str(ROOT / "kit")] + sys.path):
+            from forge_runner import parse_permission
+        self.args = dict(name="pay_guard", permission=parse_permission(self.files["permission.yml"])["permission"],
+                         logic=self.files["logic.py"], test=self.files["test.py"])
+
+    def deliver(self, args, backend="openai", action="forge_tool"):
+        sent = json.dumps({"model": "test", "messages": [{"role": "user", "content": "fixture"}]}).encode()
+        answer = json.dumps({"choices": [{"message": {"content": json.dumps(dict(action=action, args=args))}}]}).encode()
+        handler = object.__new__(shim.Handler)
+        handler.path = "/v1/chat/completions"
+        handler.headers = {"content-length": str(len(sent))}
+        handler.rfile, handler.wfile = io.BytesIO(sent), io.BytesIO()
+        handler.send_response = handler.send_header = handler.end_headers = handler.log_usage = lambda *args: None
+        handler.keepalive = threading.Event
+        handler._wlock = threading.Lock()
+        with (patch.dict("os.environ", SHIM_BACKEND=backend, SHIM_FORGE_MODEL=""),
+              patch.object(shim, "claude_complete", return_value=(200, answer, {})),
+              patch.object(shim, "upstream_post", return_value=(200, answer))):
+            handler.do_POST()
+        return answer, handler.wfile.getvalue()
+
+    def test_unreviewed_or_unrelated_moves_are_untouched(self):
+        before, after = self.deliver(self.args)
+        self.assertEqual(before, after)
+        self.put(REQUEST, self.review)
+        for action in ("read_tool", "status", "reply"):
+            before, after = self.deliver({"name": "pay_guard"}, action=action)
+            self.assertEqual(before, after)
+
+    def test_both_model_paths_reject_incomplete_review_drafts_without_substitution(self):
+        self.put(REQUEST, self.review)
+        for backend in ("openai", "claude"):
+            for proposal, reason in ((dict(self.args, permission={}), "permission"),
+                                     (dict(self.args, test=""), "test"),
+                                     (self.args, "E-16")):
+                with self.subTest(backend=backend, reason=reason):
+                    _, reply = self.deliver(proposal, backend)
+                    self.assertIsNone(shim.move_action(reply))
+                    self.assertIn(reason, reply.decode())
+                    self.assertNotIn(self.review["row_sha256"], reply.decode())
+                    self.snapshot.assert_not_called()
+
+    def test_already_released_guard_cannot_be_replaced_under_previous_review(self):
+        self.put(REQUEST, self.review)
+        self.put(RELEASE, self.release)
+        _, reply = self.deliver(self.args)
+        self.assertIsNone(shim.move_action(reply))
+        self.assertIn("release", reply.decode())
+        self.snapshot.assert_not_called()
