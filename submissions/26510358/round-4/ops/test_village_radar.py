@@ -388,6 +388,10 @@ class VillageRadarTest(unittest.TestCase):
             "동명-a": {"settles": 3, "skus": ["G08f8a849"]}}})
         self.assertNotIn("동명", out["forum_ad_155"])
         self.assertIn("유일님 계란20구", out["forum_ad_155"])
+        saved = json.loads(json.dumps(out["targets"]))
+        replay = vr.build_forum_ad_155(self.catalog(), saved, self.now)
+        self.assertNotIn("동명", replay)
+        self.assertIn("유일님 계란20구", replay)
         ambiguous = [dict(short_name="동명-" + suffix, item_label="쌀", sku="G08f8a849") for suffix in "ab"]
         self.assertNotIn("동명", vr.build_forum_ad_155(self.catalog(), ambiguous, self.now))
 

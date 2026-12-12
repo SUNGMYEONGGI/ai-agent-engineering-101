@@ -349,7 +349,7 @@ def _callout_groups(prefix, live, targets, max_chars):
     counts = Counter(name for name, _ in entries)
     candidates = []
     for name, target in entries:
-        if counts[name] != 1 or not re.fullmatch(r"[가-힣A-Za-z0-9]{1,12}", name):
+        if target.get("ambiguous_name") or counts[name] != 1 or not re.fullmatch(r"[가-힣A-Za-z0-9]{1,12}", name):
             continue
         sku = target.get("sku")
         rows = [row for row in live if row["sku"] == sku and row["grade"] == target.get("grade", row["grade"])]
@@ -494,6 +494,7 @@ def compute(now, village, catalog_items, profiles=None):
             cand = {
                 "name": name,
                 "short_name": short_name,
+                "ambiguous_name": names[short_name] != 1,
                 "lives_in": h.get("lives_in"),
                 "item_label": label,
                 "sku": sku,
@@ -522,9 +523,8 @@ def compute(now, village, catalog_items, profiles=None):
     targets.sort(key=lambda x: (-x["score"], _sku_rank(x["sku"]), x["name"]))
     market_day = bool(village.get("market_day")) if isinstance(village, dict) else False
     payday = bool(village.get("payday")) if isinstance(village, dict) else False
-    # Include all matching requests before truncation, but no ambiguous public name.
-    eligible = [t for t in targets if names[t["short_name"]] == 1]
-    ad = build_forum_ad_155(stocked, eligible, now, market_day=market_day, payday=payday)
+    # Use all requests before truncation. The village-wide name flag survives replay.
+    ad = build_forum_ad_155(stocked, targets, now, market_day=market_day, payday=payday)
 
     return {
         "at": time.strftime("%F %H:%M", time.localtime(now)),
