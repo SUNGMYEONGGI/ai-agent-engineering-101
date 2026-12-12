@@ -61,6 +61,47 @@ class RestockSafetyTest(unittest.TestCase):
         # Two units at 2,800 leave 2 × (2,800 - 28 - 210 - 2,361) - 420 = -18.
         self.assertEqual(self.orders(), {})
 
+    def tea_grades(self):
+        self.product(self.tea, "동서 둥굴레차 50T", 720, 33, 2908, 1600)
+        for sale in self.ledger[:12]:
+            sale["data"]["amount"] = 2869
+        self.ledger.extend({"ts": self.now - 100, "kind": "settle", "data": {
+            "sku": self.tea, "grade": "C", "amount": 4225, "shop": "other"}} for _ in range(6))
+
+    def test_every_quote_grade_has_a_supported_retail_ceiling(self):
+        self.tea_grades()
+        caps = self.orders()[self.tea]["price_caps"]
+        self.assertEqual(caps["B"], 2869)
+        self.assertEqual(caps["C"], 2639)
+        self.assertLess(caps["C"] - caps["C"] // 100 - 210, 3000)
+        self.assertEqual(caps["A"], 1)
+        self.ledger.extend({"ts": self.now - 50, "kind": "settle", "data": {
+            "sku": self.tea, "grade": "A", "amount": 3550, "shop": "other"}} for _ in range(5))
+        self.assertEqual(self.orders()[self.tea]["price_caps"]["A"], 3550)
+        for sale in self.ledger[-5:]:
+            sale["ts"] = self.now - 43201
+        self.assertEqual(self.orders()[self.tea]["price_caps"]["A"], 1)
+
+    def test_quoted_grades_follow_posted_prices_targets_and_endgame(self):
+        self.tea_grades()
+        self.ledger.extend({"ts": self.now - 50, "kind": "settle", "data": {
+            "sku": self.tea, "grade": "A", "amount": 3550, "shop": "other"}} for _ in range(5))
+        (self.root / "public").mkdir()
+        listed = self.root / "public/catalog.json"
+        listed.write_text(json.dumps({"items": [{"sku": self.tea, "grade": "B", "price": 2600, "units": ["b"]}]}))
+        target_path = self.root / "ops/price_targets.json"
+        target_path.write_text(json.dumps({"at": time.strftime("%F %H:%M", time.localtime(self.now)),
+                                          "targets": [{"sku": self.tea, "grade": "A", "target": 2500}]}))
+        caps = self.orders()[self.tea]["price_caps"]
+        self.assertEqual(caps, {"A": 2500, "B": 2600, "C": 2300})
+        listed.write_text(json.dumps({"items": []}))
+        target_path.write_text("{}")
+        close = time.strftime("%Y-%m-%d %H:%M", time.localtime(self.now + 18 * 3600))
+        (self.root / "owner_limits.json").write_text(json.dumps({"round_end_estimate": close}))
+        caps = self.orders()[self.tea]["price_caps"]
+        self.assertEqual(caps["B"], int(2908 * 0.97))
+        self.assertEqual(caps["C"], int(caps["B"] * 0.92))
+
     def test_known_shelf_life_overrides_legacy_stock_labels_and_discourages_speculation(self):
         self.product(self.water, "생수", 8, 32, 5000, 2800)
         self.assertFalse(harness.is_long_lived_for_close(self.water, {self.water: 8}, 10))
@@ -603,10 +644,14 @@ class HarnessAlertTest(unittest.TestCase):
             (Path(tmp) / "owner_limits.json").write_text(json.dumps({}))
             (Path(tmp) / "benchmark.json").write_text(json.dumps({"top15": []}))
             (Path(tmp) / "buyer_profiles.json").write_text(json.dumps({"buyers": {}}))
-            ledger = (
-                [{"kind": "settle", "ts": now - 600, "data": {"sku": "G82c2dc86", "grade": "B", "amount": 5969, "shop": "other", "name": "Fresh 노르웨이산 자반고등어"}} for _ in range(103)]
-                + [{"kind": "settle", "ts": now - 600, "data": {"sku": "G1f5bc355", "grade": "B", "amount": 5776, "shop": "other", "name": "당일수확 GAP인증 쌈채소 모듬 1kg"}} for _ in range(64)]
-            )
+            # Reproduce both the 24 h and the 12 h medians in the forecast below.
+            ledger = [{"kind": "settle", "ts": now - (14 * 3600 if i < old else 600),
+                       "data": {"sku": sku, "grade": "B", "amount": prior if i < old else recent,
+                                "shop": "other", "name": name}}
+                      for sku, name, count, old, prior, recent in (
+                          ("G82c2dc86", "Fresh 노르웨이산 자반고등어", 103, 64, 5969, 6147),
+                          ("G1f5bc355", "당일수확 GAP인증 쌈채소 모듬 1kg", 64, 40, 5776, 5900))
+                      for i in range(count)]
             forecast = {
                 "G82c2dc86": {"sku": "G82c2dc86", "name": "Fresh 노르웨이산 자반고등어", "lam": 0.9, "market_24h": 103, "ours_24h": 0, "forum_unmet_6h": 0,
                               "median_b": 5969, "market_price": 6147, "forecast_grade": "B", "unit_cost": 5447, "sale_cap": 5849, "expected_sale_price": 5849,

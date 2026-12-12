@@ -752,6 +752,12 @@ def c_price(target, higher_prices, floor=1, *, endgame=False):
     return max(floor, discounted) if floor < upper else None
 
 
+def staple_q30(sku, grade, prices):
+    """Use the same observed lower percentile for retail pricing and quote limits."""
+    if grade == "B" and sku in COMPETITIVE_STAPLES and len(prices) >= 12:
+        return sorted(prices)[3 * (len(prices) - 1) // 10]
+
+
 def _planned_prices(now, ledger, catalog_items):
     """Compute buffered targets without publishing another document during the hero audit."""
     try:
@@ -815,8 +821,7 @@ def _planned_prices(now, ledger, catalog_items):
         med = statistics.median(amounts) if amounts else None
         row = {"sku": sku, "grade": grade, "name": str(x.get("name"))[:20], "price": x["price"],
                "market_12h": len(sold), "median": int(med) if med else None, "floor": floor}
-        if len(amounts) >= 12 and sku in COMPETITIVE_STAPLES and grade == "B":
-            q30 = amounts[3 * (len(amounts) - 1) // 10]
+        if q30 := staple_q30(sku, grade, amounts):
             row.update(q30=q30, q30_eligible_units=sum(math.ceil(_handler_floor(c) * 1.03) <= q30 for c in costs))
         if hours_left is not None and 0 < hours_left <= ENDGAME_H:
             # Apply the endgame turnover policy without assuming any score for unsold inventory.
@@ -1551,15 +1556,9 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         rows.append({"item": sku, "name": str(t.get("name"))[:20], "asks_24h": 0, "market_b_settles_12h": None,
                      "median_b": t.get("median_b"), "unit_cost": None, "net_margin": None, "our_expired_24h": 0,
                      "held_now": h, "our_sold_24h": sd, "verdict": verdict, "top15": True})
-    attach_grade_prices(rows, sales24, now)
+    attach_grade_prices(rows, sales24, now, forecast=dem, hours_left=hours_left)
     # Rank all sources together, then spend each remaining shelf slot only once. A clipped
     # lot may no longer pay the network fee even if the proposed three-unit lot did.
-    recent_b = defaultdict(list)
-    for e in sales24:
-        d = e["data"]
-        if d["grade"] == "B" and now - e["ts"] <= 43200:
-            recent_b[d["sku"]].append(d["amount"])
-
     def expected_receipt(r, sku):
         d = dem.get(sku) or {}
         grade = d.get("forecast_grade")
@@ -1567,11 +1566,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
         if (not cap or cap <= 1 or not grade_counts[sku, grade] or not d.get("unit_cost")
                 or not d.get("market_price") or "market_fee_bps" not in d or "order_cost" not in d):
             return None
-        price = expected_price(d, cap, UPLIFT_SELL if r.get("uplift") else 1.0)
-        if grade == "B" and sku in COMPETITIVE_STAPLES and len(recent_b[sku]) >= 12:
-            prices = sorted(recent_b[sku])
-            price = min(price, prices[3 * (len(prices) - 1) // 10])
-        return price
+        return cap
 
     def priority(r):
         sku = r.get("sku") or r["item"]
@@ -1640,8 +1635,6 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             row["verdict"] = "매입 중지, 해당 등급 시세·원가·수수료 확인 필요"
             paused.append(row)
             continue
-        # The quote guard must not count a higher receipt than this plan expects.
-        row["price_caps"][grade] = sale_price
         single = lot_margin(d, 1, sale_price)
         if not our24[sku] and sku in CORE_HOLD and (single > 0 or by_sku[sku] < FRESH_UPLIFT_MIN):
             qty = min(qty, 1 - h)
@@ -1763,17 +1756,64 @@ def short_life_grades(root=None):
     return {k for k, v in life.items() if v and max(v) <= SHORT_LIFE}
 
 
-def attach_grade_prices(rows, ledger, now):
+def grade_sale_limits(sku, recent, listed, forecast, hours_left):
+    """Bound all grades in a possible mixed quote, including grades outside the demand forecast."""
+    from demand_signal import expected_price
+    endgame = hours_left is not None and 0 < hours_left <= ENDGAME_H
+    bounds = {}
+    higher = []
+    for grade in ("A", "B", "C"):
+        key = sku, grade
+        if grade != "C":
+            higher.extend(listed[key])
+        prices = recent[key]
+        if len(prices) < 3:
+            # pay_guard rejects a grade priced at one credit before any payment.
+            bounds[grade] = 1
+            continue
+        median = statistics.median(prices)
+        price = int(median)
+        if endgame:
+            price = int(median * 0.97)
+        elif q30 := staple_q30(sku, grade, prices):
+            price = q30
+        elif grade in ("A", "B") and sku in PRICE_SHOPPED and len(prices) >= 5:
+            price = int(median * 0.97)
+        elif grade == "C" and len(prices) < 5:
+            ab = recent[sku, "A"] + recent[sku, "B"]
+            if len(ab) >= 3:
+                price = min(price, int(statistics.median(ab) * 0.78))
+        if grade == forecast.get("forecast_grade") and forecast.get("market_price"):
+            price = expected_price(forecast, price)
+        if grade == "C":
+            price = c_price(price, higher, endgame=endgame) or 1
+        else:
+            higher.append(price)
+        bounds[grade] = min([price] + listed[key])
+    return bounds
+
+
+def attach_grade_prices(rows, ledger, now, *, forecast=None, hours_left=None):
     """Price each identified SKU from its own observed settlements before suggesting a buy."""
-    from demand_signal import grade_caps
+    from demand_signal import grade_caps, listed_targets
     uplift = {}
     short_lived = short_life_grades()
-    by = defaultdict(list)
-    for e in ledger:
-        d = e.get("data") or {}
-        if (e.get("kind") == "settle" and d.get("sku") and d.get("grade") in ("A", "B", "C")
-                and type(d.get("amount")) is int and d["amount"] > 0 and 0 <= now - e["ts"] <= 86400):
-            by[(d["sku"], d["grade"])].append(d["amount"])
+    by, recent, listed = defaultdict(list), defaultdict(list), defaultdict(list)
+    for e in public_sales(now, ledger):
+        d = e["data"]
+        by[d["sku"], d["grade"]].append(d["amount"])
+        if now - e["ts"] <= 43200:
+            recent[d["sku"], d["grade"]].append(d["amount"])
+    for key, target in listed_targets(R / "ops/price_targets.json", now).items():
+        listed[key].append(target)
+    try:
+        items = json.loads((R / "public/catalog.json").read_text(encoding="utf-8")).get("items") or []
+    except (OSError, ValueError):
+        items = []
+    for x in items:
+        if (type(x.get("price")) is int and x["price"] > 0 and x.get("units") and not x.get("time_sale")
+                and (not x.get("expires_at") or x["expires_at"] > now)):
+            listed[x["sku"], x["grade"]].append(x["price"])
     for r in rows:
         sku = r.get("sku") or (r["item"] if str(r.get("item", "")).startswith("G") else None)
         if not sku:
@@ -1788,13 +1828,15 @@ def attach_grade_prices(rows, ledger, now):
             # pay_guard clamps a B unit to row median_b x0.98, so the observed median moves to median_b_obs here.
             r["median_b_obs"] = r.pop("median_b")
             r["uplift"] = UPLIFT
-            uplift[sku] = {"median_b": r["median_b_obs"], "cap_b": caps["B"], "at": int(now)}
         short = sorted(g for g in (caps or {}) if (sku, g) in short_lived or (g == "C" and c_unwanted(by, sku)))
         if caps and short:
             caps = dict(caps, **{g: 1 for g in short})
             r["short_life_grades"] = short
         if caps:
-            r["price_caps"] = caps
+            bounds = grade_sale_limits(sku, recent, listed, (forecast or {}).get(sku) or {}, hours_left)
+            r["price_caps"] = {g: min(p, bounds[g]) for g, p in caps.items()}
+            if factor:
+                uplift[sku] = {"median_b": r["median_b_obs"], "cap_b": r["price_caps"]["B"], "at": int(now)}
         else:
             r["price_pending"] = True
             r["verdict"] = "시세 대기: 이 SKU의 등급별 정산 가격 근거 부족. 매입 중지"
