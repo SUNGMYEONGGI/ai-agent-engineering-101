@@ -420,6 +420,17 @@ class VillageRadarTest(unittest.TestCase):
         roomy = vr.build_forum_ad_155([rice, pork, namul], [], self.now)
         self.assertEqual(roomy.count(" · "), 2)
 
+    def test_a_pack_beyond_the_product_preview_survives_replay_but_not_a_pack_change(self):
+        prefix = "[제품설명] " + "유기농 " * 9 + "새청무 쌀 "
+        rice = dict(self.catalog()[0], name=prefix + "5kg")
+        out = self.demand("쌀 5kg 필요해", [rice], {"settles": 1, "skus": [rice["sku"]]})
+        self.assertEqual(out["targets"][0]["product"], prefix[:40])
+        self.assertIn("님 새청무쌀5kg!", out["forum_ad_155"])
+        replay = vr.build_forum_ad_155([rice], out["targets"], self.now)
+        self.assertIn("님 새청무쌀5kg!", replay)
+        changed = vr.build_forum_ad_155([dict(rice, name=prefix + "2kg")], out["targets"], self.now)
+        self.assertNotIn("님", changed)
+
     def test_prioritizes_competitor_unhappy_and_regulars_and_skips_own_unhappy(self):
         village = {
             "weekday": "금요일", "part": "아침", "weather": "맑음",

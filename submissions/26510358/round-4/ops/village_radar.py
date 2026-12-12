@@ -354,7 +354,13 @@ def _callout_groups(prefix, live, targets, max_chars):
             continue
         item = rows[0]
         product = target.get("product", item["name"])
-        if not isinstance(product, str) or short_label(product) != short_label(item["name"]):
+        if not isinstance(product, str):
+            continue
+        declared = short_label(product)
+        if len(item["name"]) > 40 and product == item["name"][:40]:
+            # The catalog pack may follow the radar's 40-character preview.
+            declared = target.get("offer_label", declared)
+        if declared != short_label(item["name"]):
             continue
         if not fits({sku: (item, [name])}):
             continue
@@ -490,6 +496,8 @@ def compute(now, village, catalog_items, profiles=None):
                 "why": " + ".join(reasons),
                 "thinking": thinking[:70],
             }
+            if len(item["name"]) > 40:
+                cand["offer_label"] = short_label(item["name"])
             if best is None or cand["score"] > best["score"]:
                 best = cand
         if best is not None:
