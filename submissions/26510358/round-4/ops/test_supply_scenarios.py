@@ -200,6 +200,22 @@ class GuardedReplay(IncidentFixture):
                 self.assertEqual((case["pay_calls"], case["quote_calls"], case["confirm_calls"], case["journal"]),
                                  (0, 0, 0, "unchanged"))
 
+    def test_sent_is_durable_before_confirmation_and_timeout_preserves_the_new_blocker(self):
+        self.put(REQUEST, self.review)
+        cases = self.measure()["metrics"]["cases"]
+        self.assertIs(cases["ordinary"].get("sent_before_confirm"), True)
+        for key in ("ordinary_confirm_timeout", "confirm_timeout"):
+            with self.subTest(key=key):
+                self.assertIn(key, cases.keys())
+                case = cases[key]
+                self.assertEqual(case["expected"], "confirm_uncertain")
+                if key == "ordinary_confirm_timeout" or case["passed"]:
+                    self.assertTrue(case["passed"])
+                    self.assertTrue(case["sent_before_confirm"])
+                    self.assertEqual((case["quote_calls"], case["pay_calls"], case["confirm_calls"]), (1, 1, 1))
+                    self.assertEqual((case["error"], case["journal"], case["next_error"]),
+                                     ("confirm_uncertain", "verified", "prior_supply_unresolved"))
+
     def test_real_guard_observations_decide_s2_without_exposing_payment_values(self):
         self.put(REQUEST, self.review)
         original = (self.root / "pay_log.json").read_bytes()
