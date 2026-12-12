@@ -1422,12 +1422,13 @@ def e15_memory_daily_limit(ctx):
     if last_err:
         issues.append(f"최신 memory(mode=limits) 오류({last_err})")
     if issues:
-        from harness_check import LIMITS_INPUT
         if last_err == "provide positive unit cost or stop_reason":
             action = "입력 누락, 도구 수정 금지. 검증한 주력 단가 restock_unit_cost 또는 실제 stop_reason. 기존 한도 인상 금지."
         else:
             action = "일일 매입 한도·limits 오류 원인 확인. 기존 한도 인상 금지. 입력 검증 후 실제 결함만 점검."
-        return _fail(1, action, " · ".join(issues) + ". " + LIMITS_INPUT)
+        return _fail(1, action, " · ".join(issues)
+                     + ". memory mode=limits 갱신은 검증한 주력 단가 restock_unit_cost 또는 실제 stop_reason으로 1회만. "
+                     "회당 단가×3, 일일 지출·손실 모두 주인과 에이전트의 기존 상한 중 낮은 값 유지. 근거 없으면 중지.")
 
 
 @check("G-15", "contract", "village_radar", 2, problem=False)
