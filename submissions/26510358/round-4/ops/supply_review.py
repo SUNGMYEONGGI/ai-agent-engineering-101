@@ -53,6 +53,12 @@ def owner_goal(message, root, now):
     if not goal.startswith(STRATEGY) or STOP not in goal:
         return message
     phase = review(root, now).phase
+    if phase in NOTICES:
+        try:
+            if goal.partition("\n\nYour personality: ")[0] != _read(root / "agent.json")["goal"]:
+                return message
+        except (KeyError, OSError, TypeError, ValueError, RecursionError):
+            return message
     if phase == "released":
         goal = goal.replace(STOP, CONDITIONAL, 1)
     if phase in NOTICES:
@@ -60,22 +66,50 @@ def owner_goal(message, root, now):
     return lead + marker + goal
 
 
-def repair_context(root, now, source):
-    """Supply evidence only for a current, still reproducible S2 failure on this tool."""
-    if review(root, now).phase != "review":
-        return ""
+def repair_evidence(root, now, source, body):
+    """A recent measured failure on the installed source is required even for a safe candidate."""
+    incident = review(root, now)
+    if incident.phase != "review" or not _owner_limits(root, now):
+        return
     try:
-        results = _read(root / "ops/scenario_check.json")["results"]
-        if not any(r.get("id") == "E-16" and r.get("kind") == "replay" and r.get("tool") == "pay_guard"
-                   and r.get("sev") == 2 and r.get("status") == "fail" and r.get("problem") is True for r in results):
-            return ""
+        first = next((m for m in body["messages"] if m.get("role") == "user"), {})
+        goal = _read(root / "agent.json")["goal"]
+        actual = first["content"].partition("\n\nYour goal: ")[2].partition("\n\nYour personality: ")[0]
+        if not goal.startswith(STRATEGY) or STOP not in goal or actual != NOTICES["review"] + "\n\n" + goal:
+            return
+        document = _read(root / "ops/scenario_check.json")
+        results = document["results"]
+        row, = [r for r in results if r.get("id") == "E-16"]
+        metrics = row["metrics"]
+        measured = metrics["measured_at"]
+        # The desk normally refreshes every 10 min. The extra interval tolerates a delayed tick.
+        # Compare seconds within the published KST minute so same-minute reviews are valid.
+        if not (row["kind"] == "replay" and row["tool"] == "pay_guard" and row["sev"] == 2
+                and row["status"] == "fail" and row["problem"] is True
+                and incident.verified_at == metrics["verified_at"] <= measured
+                and 0 <= now - measured <= 1200 and 0 <= measured - _host_time(document["at"]) < 60):
+            return
+        from change_control import FORGE_WINDOW, forge_retry_times
+        from hermes_loop import tail_jsonl
+        attempts = tail_jsonl(root / "logs/forge.jsonl", now - FORGE_WINDOW)
+        if "pay_guard" in forge_retry_times(attempts, results, now):
+            return
+        if source != (root / "tools/pay_guard/logic.py").read_text(encoding="utf-8"):
+            return
         from supply_scenarios import check_source
         cases = check_source(source)
+        failures = [name for name, case in cases.items() if case["passed"] is not True]
+        if failures and row["n"] == len(failures) and cases == metrics["cases"]:
+            return cases
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, subprocess.SubprocessError):
+        return
+
+
+def repair_context(root, now, source, body):
+    cases = repair_evidence(root, now, source, body)
+    if not cases:
         return ""
-    failures = [name for name, case in cases.items() if case["passed"] is not True]
-    if not failures:
-        return ""
+    failures = [name for name, case in cases.items() if not case["passed"]]
     return f"""E-16 S2 owner review. Observed offline failures ({len(failures)}/{len(cases)}): {', '.join(failures)}.
 Keep every existing permission, check and test. Minimal edits only, append your own synthetic assertions.
 No transactions, retry, blanket pending exemption, age waiver, journal edits or owner file writes. {LIMITS}
@@ -129,6 +163,7 @@ def candidate_problem(args, files, parse_permission):
 class Review:
     phase: str  # off (ordinary rules), hold (invalid), review (diagnose only), released
     allowed: frozenset = frozenset()
+    verified_at: int | None = None
 
     def preview(self, rows, root, now):
         if self.phase == "off":
@@ -235,7 +270,7 @@ def review(root, now):
         if not _verified(record, now) or not _matches(_read(root / "pay_log.json"), record["row_sha256"]):
             return Review("hold")
         if not release.exists() and not release.is_symlink():
-            return Review("review")
+            return Review("review", verified_at=record["verified_at"])
         approval = _read(release)
         if (isinstance(approval, dict) and set(approval) == {"row_sha256", "allowed_skus"}
                 and approval["row_sha256"] == record["row_sha256"]):

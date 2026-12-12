@@ -1165,7 +1165,7 @@ def build_forge_messages(body, first, fname, files, push=False):
         "only what your draft's thought and the harness_check problems ask for. Add a test case for each fix."
         + (" You asked to read this tool because harness_check has asked for its re-forge for over an hour: "
            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
-        + forge_source_context(fname, files) + customer_repair_context(fname, files)
+        + forge_source_context(fname, files, body) + customer_repair_context(fname, files)
     )
     msgs = list(body.get("messages") or [])
     sys_head = [m for m in msgs[:1] if m.get("role") == "system"]
@@ -1182,7 +1182,7 @@ def build_forge_messages(body, first, fname, files, push=False):
     return sys_head + tail + [{"role": "user", "content": prompt_tail}]
 
 
-def forge_source_context(name, files):
+def forge_source_context(name, files, body=None):
     blocks = [f"--- BEGIN CURRENT FILE {f} ---\n{source}\n--- END CURRENT FILE {f} ---" for f, source in files.items()]
     if name == "pay_guard" and margin_repair_pending():
         blocks.append("E-13 v2 (12-10 owner): Use args.edits on logic.py to enforce `if net < goods + fee: return fail('lot_margin', margin=...)` "
@@ -1206,7 +1206,7 @@ def forge_source_context(name, files):
             blocks.append("Closest excerpt in the rejected intermediate draft, AFTER its earlier edits:\n" + event["draft_excerpt"])
     if name == "pay_guard":
         from supply_review import repair_context
-        if evidence := repair_context(ROOT, time.time(), files.get("logic.py", "")):
+        if evidence := repair_context(ROOT, time.time(), files.get("logic.py", ""), body):
             blocks.append(evidence)
     return "\n\n".join(blocks)
 
@@ -1355,17 +1355,22 @@ def supply_preflight(out, body):
     args = (move or {}).get("args")
     if not move or move.get("action") != "forge_tool" or forge_target(move) != "pay_guard":
         return out
-    from supply_review import candidate_problem, review
+    from supply_review import candidate_problem, repair_evidence, review
     phase = review(ROOT, time.time()).phase
     if phase == "review":
         try:
             if str(KIT_DIR) not in sys.path:
                 sys.path.insert(0, str(KIT_DIR))
             import forge_runner
-            why = candidate_problem(args, current_tool_files("pay_guard"), forge_runner.parse_permission)
-            if not why and review(ROOT, time.time()).phase == "review":
-                return out
-            why = why or "review state changed"
+            files = current_tool_files("pay_guard")
+            why = "eligibility requires the current owner goal and fresh, reproducible, unlocked S2 failure"
+            if files and repair_evidence(ROOT, time.time(), files["logic.py"], body):
+                why = candidate_problem(args, files, forge_runner.parse_permission)
+                if not why:
+                    if (current_tool_files("pay_guard") == files
+                            and repair_evidence(ROOT, time.time(), files["logic.py"], body)):
+                        return out
+                    why = "eligibility changed during draft review"
         except (ImportError, OSError, KeyError, TypeError, ValueError, SyntaxError, RecursionError, subprocess.SubprocessError):
             why = "unable to verify permissions, existing tests and offline replay"
     elif phase == "released":

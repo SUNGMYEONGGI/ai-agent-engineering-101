@@ -783,16 +783,18 @@ def refused_quote_costs(ctx):
 def reviewed_supply(ctx):
     from supply_review import review
     hours = ctx["report"].get("hours_to_close")
-    if type(hours) not in (int, float) or not hours > 12 or review(R, ctx["now"]).phase != "review":
+    incident = review(R, ctx["now"])
+    if type(hours) not in (int, float) or not hours > 12 or incident.phase != "review":
         return skip("미결 1건 검토 요청이 유효한 매입 기간에만 오프라인 재생")
     from supply_scenarios import check_file
     cases = check_file(R / "tools/pay_guard/logic.py")
+    metrics = {"cases": cases, "measured_at": ctx["now"], "verified_at": incident.verified_at}
     failed = [key for key, case in cases.items() if not case["passed"]]
     if not failed:
-        return {"status": "pass", "problem": False, "metrics": {"cases": cases}}
+        return {"status": "pass", "problem": False, "metrics": metrics}
     return {**_fail(len(failed), f"미결 1건 격리 모의 검증 {len(failed)}건 실패. 결제 중지 유지, pay_guard 자체 수정 검토",
                     "독립 재검토와 별도 승인 전 모든 매입 금지. 기존 미결·두유 영구 제외, 4208 계속 차감. 실패 "
-                    + ", ".join(failed)), "metrics": {"cases": cases}}
+                    + ", ".join(failed)), "metrics": metrics}
 
 
 @check("G-10", "contract", "card_writer", 1)
