@@ -311,9 +311,10 @@ class DraftReview(IncidentFixture):
         self.args = dict(name="pay_guard", permission=parse_permission(self.files["permission.yml"])["permission"],
                          logic=self.files["logic.py"], test=self.files["test.py"])
 
-    def deliver(self, args, backend="openai", action="forge_tool"):
+    def deliver(self, args, backend="openai", action="forge_tool", prefix=""):
         sent = json.dumps({"model": "test", "messages": [{"role": "user", "content": "fixture"}]}).encode()
-        answer = json.dumps({"choices": [{"message": {"content": json.dumps(dict(action=action, args=args))}}]}).encode()
+        content = prefix + json.dumps(dict(action=action, args=args))
+        answer = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
         handler = object.__new__(shim.Handler)
         handler.path = "/v1/chat/completions"
         handler.headers = {"content-length": str(len(sent))}
@@ -354,4 +355,23 @@ class DraftReview(IncidentFixture):
         _, reply = self.deliver(self.args)
         self.assertIsNone(shim.move_action(reply))
         self.assertIn("release", reply.decode())
+        self.snapshot.assert_not_called()
+
+    def test_kit_and_shim_identify_the_same_action_and_guard_name(self):
+        self.put(REQUEST, self.review)
+        for prefix, name in (('{"action":null} ', "pay_guard"), ("", " pay_guard\t")):
+            for backend in ("openai", "claude"):
+                with self.subTest(prefix=prefix, backend=backend):
+                    sent, reply = self.deliver(dict(self.args, name=name, permission={}), backend, prefix=prefix)
+                    self.assertEqual(shim.move_of(sent)["action"], "forge_tool")
+                    self.assertEqual(shim.move_action(sent), "forge_tool")
+                    self.assertIsNone(shim.move_action(reply))
+                    self.assertIn("permission", reply.decode())
+        self.snapshot.assert_not_called()
+
+    def test_malformed_review_blocks_even_if_the_goal_was_not_in_this_model_call(self):
+        self.put(REQUEST, dict(self.review, no_matching_transfer=False))
+        _, reply = self.deliver(self.args)
+        self.assertIsNone(shim.move_action(reply))
+        self.assertIn("evidence", reply.decode())
         self.snapshot.assert_not_called()
