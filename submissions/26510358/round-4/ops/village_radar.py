@@ -79,10 +79,11 @@ INTENT_RULES = (
     ("세제", re.compile(r"세제(?!거)"), ("세제",)),
 )
 CATALOG_WORDS = {label: words for label, _, words in INTENT_RULES}
-DECLINED = re.compile(r"안\s*(?:사|살|필요|구매)|사지\s*않|필요\s*없|(?:원|필요|구매)하지\s*않"
-                      r"|(?:충분히|아직|많이)\s*남|구매\s*(?:취소|안\s*[해하])|살\s*생각\s*없|충분[해하합]")
-COMPLETED = re.compile(r"(?<!못 )(?<!못)(?:샀|구매했|구입했|결제했|사\s*(?:왔|뒀|놨)|(?:결제|구매|구입)\s*완료"
-                       r"|이미\s*(?:사서|해결))")
+DECLINED = re.compile(r"안\s*(?:사|살|필요|구매)|사지\s*않|필요[가도는]?\s*없|(?:원|필요|구매)하지\s*않"
+                      r"|(?:충분히|아직|많이)\s*남|구매[를는]?\s*(?:취소|안\s*[해하])|살\s*생각\s*없|충분[해하합]")
+REJECT_NOUN = re.compile(r"\s*[은는이가을를도]?\s*(?:말고|대신|제외|빼고|아닌|아니라)")
+COMPLETED = re.compile(r"(?<!못 )(?<!못)(?:샀|사\s*(?:왔|뒀|놨)|이미\s*(?:사서|해결)"
+                       r"|(?:결제|구매|구입)[을를은는]?\s*(?:했|완료(?!하?지\s*못|하지\s*않)))")
 REFILL = re.compile(r"떨어|다\s*먹|보충|채워|다시\s*사|바닥")
 
 SHORT_LABELS = (
@@ -255,6 +256,10 @@ def _requests(text):
         if not phrase or DECLINED.search(phrase):
             continue
         if label == "과자" and re.search(r"반려|강아지|말티즈|고양이|사료", phrase):
+            continue
+        # "쌀 말고 5kg 밀가루" rejects the noun. Only "쌀 2kg 말고 5kg"
+        # rejects a pack while retaining demand for that same product.
+        if REJECT_NOUN.match(phrase.partition(word)[2]):
             continue
         if re.search(r"말고|대신|제외", phrase) and not requests_pack(phrase):
             continue

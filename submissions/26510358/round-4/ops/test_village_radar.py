@@ -207,6 +207,20 @@ class VillageRadarTest(unittest.TestCase):
         out = self.demand("쌀 3kg이랑 계란 20구 사자", items)
         self.assertEqual([t["item_label"] for t in out["targets"]], ["계란"])
 
+    def test_postpositions_do_not_hide_completed_or_declined_purchases(self):
+        for text in ("쌀은 필요가 없어요", "쌀은 필요는 없어요", "계란은 구매를 완료했어요",
+                     "김치는 결제를 했습니다", "쌀 말고 5kg짜리 밀가루가 필요해",
+                     "쌀은 제외하고 5kg 밀가루를 사고 싶어요", "계란 대신 20구 보관함을 찾아요"):
+            with self.subTest(text=text):
+                out = self.demand(text, self.catalog())
+                self.assertEqual(out["targets"], [])
+                self.assertNotIn("최수민", out["forum_ad_155"])
+        for text in ("쌀은 필요가 없고 계란이 필요해요", "쌀은 구매를 완료했어요. 계란은 필요합니다",
+                     "계란은 구매를 완료하지 못했어요", "계란 10구 말고 20구 부탁해요"):
+            with self.subTest(text=text):
+                out = self.demand(text, self.catalog())
+                self.assertEqual([t["item_label"] for t in out["targets"]], ["계란"])
+
     def test_water_bottle_count_does_not_match_the_number_of_packs(self):
         water = [dict(self.catalog()[0], name="몽베스트 무라벨 생수 2Lx6병(1팩)")]
         for text in ("생수 500mlx6병 필요해", "생수 1병 필요해", "생수 한 병 찾아요", "생수 6팩 사자"):
