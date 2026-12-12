@@ -22,6 +22,7 @@ import tempfile
 import time
 import urllib.request
 from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 R = Path(__file__).resolve().parent.parent
@@ -29,6 +30,7 @@ DRY = "--dry" in sys.argv     # 12-04: dry run writes no side files (price_uplif
 MARKET = "https://market.ourolabs.ai"
 SHOP_URL = "https://shop.hermes-market.shop"
 SHOP_NAME = "Hermes Shop"
+KST = timezone(timedelta(hours=9))
 
 
 def lines(p):
@@ -982,17 +984,23 @@ def withdraw_changed_prices(report, cache, stock):
         report["problems"].append(message)
 
 
+def fresh_supply_window(now, clock):
+    if not isinstance(clock, dict):
+        return False
+    at, start, end = (clock.get(key) for key in ("at", "opens_at_ts", "closes_at_ts"))
+    return (type(at) in (int, float) and 0 <= now - at <= 180 and type(start) is int
+            and type(end) is int and 0 < start < end and now < end)
+
+
 def supply_window(now, ledger):
-    """11-30 10:55: supply opens about every 20 min for ~3 min (ledger supply bursts 10:21-10:23, 10:42-10:45); the
-    agent slept 60-120 s and asked at 10:24, 10:42, 10:44 and 10:47, got 429 or a closed window, and bought nothing
-    while 16 other shops bought at 10:43. Estimate the next opening from the market's own supply events."""
-    try:     # 11-30 13:10: ops/market_clock.py (desk, every 60 s) corrects for our clock running ~155 s ahead; use it
+    """Only the fresh official clock carries order boundaries. Ledger estimates are for display."""
+    try:
         c = json.loads((R / "ops" / "market_clock.json").read_text(encoding="utf-8"))
-        if (0 <= now - c["at"] <= 180 and c.get("next_open")
-                and max(now, c["opens_at_ts"]) < c["closes_at_ts"]):
-            return {"last_open": c.get("opened_at", ""), "period_s": c["period_s"], "next_open": c["next_open"],
-                    "next_open_ts": c["next_open_ts"], "open_now": c["opens_at_ts"] <= now,
-                    "opens_at_ts": c["opens_at_ts"], "closes_at_ts": c["closes_at_ts"]}
+        if fresh_supply_window(now, c) and c.get("next_open"):
+            start, end = c["opens_at_ts"], c["closes_at_ts"]
+            return {"at": c["at"], "last_open": c.get("opened_at", ""), "period_s": c["period_s"],
+                    "next_open": c["next_open"], "next_open_ts": c["next_open_ts"], "open_now": start <= now,
+                    "opens_at_ts": start, "closes_at_ts": end}
     except (OSError, TypeError, ValueError, KeyError):
         pass
     ts = sorted(e["ts"] for e in ledger if e.get("kind") == "supply" and now - e["ts"] <= 4 * 3600)
@@ -1027,11 +1035,15 @@ BUY_CANDIDATES = "공급창 매입 후보"
 def restock_guidance(now, rows, window, hours_left):
     """An official opening and verified order are both required, even for advance notice."""
     from hermes_loop import tail_jsonl, window_buy_results
-    if not window or not window.get("opens_at_ts") or hours_left is None:
+    if not fresh_supply_window(now, window) or type(hours_left) not in (int, float) or not math.isfinite(hours_left):
         return
-    start = window["opens_at_ts"]
+    start, end = window["opens_at_ts"], window["closes_at_ts"]
     decision = max(now, start)
-    if decision + 10 >= window["closes_at_ts"] or hours_left * 3600 - (decision - now) <= 43200:
+    if decision + 10 >= end or hours_left * 3600 - (decision - now) <= 43200:
+        return
+    try:
+        opens, closes = (datetime.fromtimestamp(ts, KST).strftime("%H:%M:%S") for ts in (start, end))
+    except (OSError, OverflowError, ValueError):
         return
     attempted, retry = set(), set()
     if now >= start:
@@ -1055,8 +1067,11 @@ def restock_guidance(now, rows, window, hours_left):
         elif sku in retry and single > 0:
             candidates.append(f"{sku}(결제 전 원가 거절, 1개로 한 번만 재검토)")
     if candidates:
-        return (BUY_CANDIDATES + " · " + ", ".join(candidates[:5])
-                + ". 공식 개장·마감 시각과 최신 restock을 다시 확인. 열린 동안만 전 품목 견적 간격 10초 이상, "
+        # status exposes only the first 110 characters. Both times are host-adjusted, even across midnight.
+        phase = "개장 전 준비만" if now < start else "직전 재확인"
+        return (f"{BUY_CANDIDATES} KST {opens}~{closes} open=true·잔여>10초만 · {phase} · "
+                + ", ".join(candidates[:5])
+                + ". 공식 개장·마감 시각과 최신 restock을 다시 확인. 전 품목 견적 간격 10초 이상, "
                 "마감 10초 전부터 중지. 현재 부족분과 흑자 검증 수량 이내에서만 pay_guard 판단. 429면 해당 품목은 다음 창까지 보류")
 
 

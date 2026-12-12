@@ -330,6 +330,59 @@ class RestockGuidanceTest(unittest.TestCase):
         self.assertNotIn("재시도", msg)
         self.assertEqual(self.refresh(hours_left=12.01), [])
 
+    def test_status_preview_uses_adjusted_kst_and_exposes_both_opening_conditions(self):
+        # The placeholder next_open and the raw market epochs both disagree
+        # with the host-adjusted KST timestamps. The status preview is 110 chars.
+        self.clock.update(skew_s=217, open_now=False)
+        for start, end, expected in ((-40, 140, ("16:59:20", "17:02:20")),
+                                     (60, 240, ("17:01:00", "17:04:00"))):
+            with self.subTest(start=start):
+                self.clock.update(opens_at_ts=self.now + start, closes_at_ts=self.now + end)
+                msg, = self.refresh()
+                self.assertTrue(msg.startswith(harness.BUY_CANDIDATES))
+                for field in ("KST", *expected, "open=true", ">10초"):
+                    self.assertIn(field, msg[:55])
+                self.assertIn("Gactive", msg[:110])
+                self.assertIn("429", msg)
+                self.assertIn("10초 이상", msg)
+                if start > 0:
+                    self.assertIn("준비", msg[:110])
+
+    def test_midnight_announcement_expires_at_the_ten_second_boundary(self):
+        # 2026-12-12 23:59:54 KST through 2026-12-13 00:02:54 KST.
+        self.now = self.cache["at"] = 1_797_087_594
+        self.clock.update(at=self.now, opens_at_ts=self.now, closes_at_ts=self.now + 180)
+        msg, = self.refresh(now=self.now + 169)
+        self.assertIn("23:59:54", msg[:55])
+        self.assertIn("00:02:54", msg[:55])
+        self.assertEqual(self.refresh(now=self.now + 170), [])
+        self.assertEqual(self.refresh(now=self.now + 180), [])
+
+    def test_only_a_fresh_official_window_can_create_the_candidate_preview(self):
+        self.cache["ledger"] = [{"kind": "supply", "ts": self.now - offset}
+                                for offset in (3600, 2400, 1200)]
+        valid = dict(self.clock, at=self.now - 180)
+        self.clock = valid
+        self.assertEqual(len(self.refresh()), 1)
+        for change in ({"at": self.now + 1}, {"at": self.now - 181}, {"opens_at_ts": -1},
+                       {"opens_at_ts": True}, {"closes_at_ts": self.now + 10},
+                       {"closes_at_ts": self.now - 65}, {"closes_at_ts": 10**30},
+                       {"opens_at_ts": self.now + 140}, {"closes_at_ts": None}):
+            with self.subTest(change=change):
+                self.clock = dict(valid, **change)
+                self.assertEqual(self.refresh(), [])
+        self.clock = {}
+        self.assertEqual(self.refresh(), [])
+
+    def test_saved_window_cannot_reissue_preview_after_its_clock_expires(self):
+        window = dict(self.clock, at=self.now - 180)
+        self.assertIsNotNone(harness.restock_guidance(self.now, self.rows, window, 36))
+        self.assertIsNone(harness.restock_guidance(self.now + 1, self.rows, window, 36))
+        for change in ({"at": None}, {"opens_at_ts": True}, {"closes_at_ts": "later"}):
+            with self.subTest(change=change):
+                self.assertIsNone(harness.restock_guidance(self.now, self.rows, dict(window, **change), 36))
+        self.assertIsNone(harness.restock_guidance(self.now, self.rows, window, float("nan")))
+
     def test_failed_or_ambiguous_transfers_suspend_all_buy_guidance_for_this_opening(self):
         refused = {"ok": False, "error": "below_unit_floor"}
         earlier = self.attempt("Gactive", 25, "below_unit_floor")
