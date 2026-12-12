@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import harness_check as harness
+import scenario_check as scenarios
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -126,3 +127,62 @@ class OwnerPreview(IncidentFixture):
                 self.put(REQUEST, dict(self.review, row_sha256=digest(row)))
                 self.put(RELEASE, dict(self.release, row_sha256=digest(row)))
                 self.assertEqual(self.preview(), "")
+
+
+class GuardedReplay(IncidentFixture):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.object(scenarios, "R", self.root))
+        self.enterContext(patch.object(scenarios, "CHECKS", [s for s in scenarios.CHECKS if s[0] == "E-16"]))
+        self.enterContext(patch.object(scenarios, "replay_checks", return_value=[]))
+        logic = self.root / "tools/pay_guard/logic.py"
+        logic.parent.mkdir(parents=True)
+        logic.symlink_to(ROOT / "tools/pay_guard/logic.py")
+
+    def measure(self, hours=30):
+        results = scenarios.run_all(now=self.now, report={"hours_to_close": hours})
+        rows = [s for s in results if s["id"] == "E-16"]
+        self.assertEqual(len(rows), 1, "missing single-incident diagnostic")
+        return rows[0]
+
+    def test_no_repair_raised_without_review_or_after_release_or_buy_cutoff(self):
+        self.assertEqual(self.measure()["status"], "skip")
+        self.put(REQUEST, self.review)
+        self.assertEqual(self.measure(hours=12)["status"], "skip")
+        self.put(RELEASE, self.release)
+        self.assertEqual(self.measure()["status"], "skip")
+        self.put("pay_log.json", [self.pending, self.pending])
+        self.assertEqual(self.measure()["status"], "skip")
+
+    def test_real_guard_observations_decide_s2_without_exposing_payment_values(self):
+        self.put(REQUEST, self.review)
+        original = (self.root / "pay_log.json").read_bytes()
+        row = self.measure()
+        self.assertEqual((row["kind"], row["sev"], row["tool"]), ("replay", 2, "pay_guard"))
+        outcomes = row["metrics"]["cases"]
+        self.assertTrue(outcomes["ordinary"]["passed"])
+        self.assertEqual(outcomes["ordinary"]["pay_calls"], 1)
+        self.assertEqual(outcomes["ordinary"]["confirm_calls"], 1)
+        self.assertEqual(outcomes["ordinary"]["journal"], "verified")
+        for name in ("no_release", "no_request", "other_approval", "two_pending", "sent", "mutated",
+                     "duplicate_pending", "old_quote", "old_data", "old_confirm", "soy_sku", "soy_name",
+                     "alias", "unknown_sku", "changed_target", "daily", "daily_expired", "floor", "floor_expired",
+                     "call_cap", "stale", "final_12h", "final_48h", "lot_margin", "unit_margin"):
+            with self.subTest(name=name):
+                case = outcomes[name]
+                self.assertEqual((case["pay_calls"], case["confirm_calls"], case["journal"]), (0, 0, "unchanged"))
+        self.assertEqual(outcomes["no_release"]["error"], "prior_supply_unresolved")
+        self.assertEqual(outcomes["old_confirm"]["error"], "no_recorded_transfer")
+        for name in ("eligible", "eligible_expired", "uncertain", "transfer", "release_in_args", "removed",
+                     "changed_quote", "wrong_amount", "wrong_hash", "bad_sku_list"):
+            self.assertIn(name, outcomes)
+        failed = [key for key, case in outcomes.items() if not case["passed"]]
+        self.assertEqual(row["status"], "fail" if failed else "pass")
+        problems = scenarios.problems([row])
+        self.assertEqual(bool(problems), bool(failed))
+        if failed:
+            self.assertTrue(problems[0].startswith("[S2 pay_guard] E-16 "))
+        for sensitive in (self.pending["quote"], self.pending["to"], self.pending["data_hex"],
+                          self.review["row_sha256"], "0x" + "f" * 64):
+            self.assertNotIn(sensitive, json.dumps(row))
+        self.assertEqual((self.root / "pay_log.json").read_bytes(), original)
