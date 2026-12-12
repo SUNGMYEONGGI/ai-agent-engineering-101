@@ -108,6 +108,18 @@ class OwnerPreview(IncidentFixture):
         (self.root / RELEASE).write_text("{")
         self.assertEqual(self.preview(), "")
 
+    def test_approved_code_needs_one_unambiguous_product_on_either_refresh(self):
+        self.put(REQUEST, self.review)
+        self.put(RELEASE, self.release)
+        first = self.rows[0]
+        for rows in ([first, dict(first, name="다른 상품")], [dict(first, item=SOY)],
+                     [dict(first, name="")], [dict(first, name="  ")], [dict(first, name=None)],
+                     [first, dict(first, sku=None, item=RICE, name="다른 상품")]):
+            with self.subTest(rows=rows):
+                self.rows = rows
+                self.assertEqual(self.preview(), "")
+                self.assertEqual(self.preview(short=True), "")
+
     def test_approval_dies_with_evidence_change_or_another_unresolved_supply(self):
         self.put(REQUEST, self.review)
         self.put(RELEASE, self.release)
@@ -165,7 +177,8 @@ class GuardedReplay(IncidentFixture):
                     "rebound_sku", "rebound_qty", "rebound_data", "rebound_tx", "rebound_extra", "rebound_to",
                     "unknown_field", "future_review", "old_chain", "other_chain", "old_ledger", "stock_present",
                     "matched_supply", "duplicate_new_quote", "alias_in_row_item", "alias_english", "sku_name_only",
-                    "blocked_second_row", "missing_sku", "stopped", "ambiguous_sku"}
+                    "blocked_second_row", "missing_sku", "stopped", "ambiguous_sku", "blank_name",
+                    "wrong_item_code", "alias_sku_conflict"}
         self.assertFalse(required.difference(cases), sorted(required.difference(cases)))
         self.assertEqual(cases["unreleased_old_confirm"]["error"], "no_recorded_transfer")
         self.assertEqual(cases["legacy_limit"]["expected"], "daily_limit")
