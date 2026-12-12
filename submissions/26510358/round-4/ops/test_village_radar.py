@@ -435,6 +435,18 @@ class VillageRadarTest(unittest.TestCase):
         changed = vr.build_forum_ad_155([dict(rice, name=prefix + "2kg")], out["targets"], self.now)
         self.assertNotIn("님", changed)
 
+    def test_shortened_catalog_name_cannot_turn_a_saved_double_pack_into_a_single(self):
+        preview = "국산 " * 10 + "그릭요거트 400g"
+        yogurt = dict(self.catalog()[0], sku="G5e1cf31d", name=preview + "×2")
+        out = self.demand("요거트 400g×2 사자", [yogurt], {"settles": 1, "skus": [yogurt["sku"]]})
+        saved = json.loads(json.dumps(out["targets"]))
+        self.assertEqual(saved[0]["product"], preview)
+        replay = vr.build_forum_ad_155([yogurt], saved, self.now)
+        self.assertIn("님 그릭요거트400g×2!", replay)
+        single = vr.build_forum_ad_155([dict(yogurt, name=preview)], saved, self.now)
+        self.assertNotIn("님", single)
+        self.assertIn("그릭요거트400g B 14,259→14,611원 재고 1", single)
+
     def rotation_catalog(self):
         rice, kimchi, eggs = self.catalog()[:3]
         return [rice, eggs, kimchi,

@@ -359,10 +359,8 @@ def _callout_groups(prefix, live, targets, max_chars):
         product = target.get("product", item["name"])
         if not isinstance(product, str):
             continue
-        declared = short_label(product)
-        if len(item["name"]) > 40 and product == item["name"][:40]:
-            # The catalog pack may follow the radar's 40-character preview.
-            declared = target.get("offer_label", declared)
+        # The saved pack can extend beyond the preview even if today's name is shorter.
+        declared = target.get("offer_label", short_label(product))
         if declared != short_label(item["name"]):
             continue
         if not fits({sku: (item, [name])}):
