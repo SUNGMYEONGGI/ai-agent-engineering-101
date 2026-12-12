@@ -2240,15 +2240,12 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             "assert jwt payload['claim'] == checkout['grade'] 추가")
     wg = warranty_gap(now, ledger)
     out["warranty"] = wg
-    # 12-01 20:05 owner: warranty 24 h on everything, like lee-sungsoo (settles #1: 776 in 33 h, all 24 h, A/B/C, food+goods)
     try:
         cat_items = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
     except (OSError, ValueError):
         cat_items = []
     cat_zero = [i for i in cat_items if (i.get("warranty_hours") or 0) < 24]
-    # 12-01 20:20 owner: build a refund TOOL (tools/warranty_refund), then turn on 24 h; this comes before every other problem
-    # 20:21 v1 was a fail-closed stub ("refund_not_implemented_fail_closed"; the agent believed only pay_guard may pay):
-    # count it only when it really sends money and its test says so
+    # The desk checks the existing refund tool's files. It never exercises a payment.
     def _rd(f):
         try:
             return (R / "tools/warranty_refund" / f).read_text(encoding="utf-8")
@@ -2262,33 +2259,21 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                       and ("# refund-pays" in wt or "tx_hash" in wt))
     wg["catalog_under_24h"] = len(cat_zero)
     wg["pay_guard_refund"] = has_refund
-    if cat_zero or not has_refund:
+    # P-2 owns overstatement. A short-lived food item legitimately carries less than 24 hours.
+    under = [item for item in cat_zero if item.get("units")
+             and (not item.get("expires_at") or item["expires_at"] > now)
+             and (item.get("warranty_hours") or 0) < recommended_warranty_hours(item, now)]
+    if under or not has_refund:
+        title = ("보증 blocker 해제 후 stock_and_price 보증 시간 점검" if has_refund else
+                 "warranty_refund 검증 전 새 보증 약속 보류")
         out["problems"].insert(0,
-            # 12-02 10:55 owner: status shows only the first 110 chars of each problem, so the agent never saw the
-            # "not a blocker" sentence below and kept 24 h off for 14 h on its own notes.md blocker. Lead with the action.
-            ("[주인 최우선 12-02: 보증 blocker 해제(통지·재제안 검증은 조건 아님). 지금 stock_and_price forge: 새 행도 warranty_hours=24, 지금은 0] "
-             if has_refund else "")
-            + "[주인 최우선 12-01 20:20: 다른 문제보다 먼저, 이번 실행에서 바로 forge_tool. 순서: ① 새 tool warranty_refund ② 통과하면 stock_and_price 24h] "
-            f"보증 24시간 정책(12-01 20:05 주인, lee-sungsoo 벤치마크) 미적용: 카탈로그 {len(cat_items)}개 중 {len(cat_zero)}개가 24h 미만"
-            # 12-01 23:55: the agent gated step ② on 'customer notification after refund' (FAILED 20:57-23:50), which
-            # nobody asked for; its form passed the Hermes memory guard, so the harness names it.
-            + (". warranty_refund는 이미 통과(송금·중복 방지 시험 포함): 이제 ② stock_and_price 24h를 forge할 차례. "
-               "'환불 후 고객 자동통지·파손품 재제안 방지'는 주인도 하네스도 요구한 적 없는 조건이라 ②를 막는 이유가 아님(통지는 a2a_handler 답 첫 줄의 open_issue가 맡음, #11)"
-               if has_refund else "")
-            + ("" if has_refund else (", 환불 tool(tools/warranty_refund)이 실제로 송금하지 않음. v1~v3이 '원장 형식·손님 주소·송금 방법 미확인'으로 거절만 했는데, "
-               "세 가지 모두 ops/refund_spec.md에 실데이터로 확인돼 있음(recall {mode:read, path:'ops/refund_spec.md'}): 미확인은 더 이상 막는 이유가 아님, 그 사양대로 송금하는 tool을 forge할 것" + (": v1은 'refund_not_implemented_fail_closed'만 돌려주는 껍데기" if "not_implemented" in wl else "")
-               + ". goal의 'pay_guard: the ONLY caller of kit.pay'는 12-01 20:55 주인이 고침: 이제 pay_guard와 warranty_refund 둘이 kit.pay를 부름(하네스 pay_outside_guard도 warranty_refund를 허용). 아무 tool이나 permission에 identity: [shop], wallet: [pay], pay_limit: 30000을 두면 kit.pay(to, wei, role='shop')로 "
-               "가게 지갑에서 보낼 수 있음(wei = credits × 10**15, pay_guard도 같은 방식; 시험에서는 kit.pay가 아무것도 보내지 않고 0x0…0을 돌려줌). "
-               "test.py에 '# refund-pays' 주석과 함께 assert: fixture 원장(우리 주문 settle amount 18,521 + broken hours_after_sale 2.0 < warranty 24, refunded 0) → "
-               "kit.pay가 손님 주소로 18,521×10**15 wei 1번 호출되고 pay_log에 기록; 같은 order 두 번째 호출은 송금 0번; hours_after_sale 30이면 송금 0번"))
-            + f". 보증을 원한 손님 {wg['asked_got_zero']}명이 0시간 답을 받음(24h): " + " | ".join(wg["examples"])
-            + ". lee-sungsoo(정산 1위, 33시간 776건)는 A·B·C 전 등급, 식품·생활용품 전부 24h. 시장 크리넥스 정산 75건 중 72h 보증 가게 42건 평균 19,110, "
-            "0h 가게 20건 평균 19,020: 가격은 같고 보증 있는 쪽이 두 배 팔림. 고장 8건은 모두 판매 후 0.1~4.8시간(72h는 위험만 늘림). "
-            "시장 규칙: 보증은 가게의 약속이고 환불(판매가 전액)은 가게가 직접 송금함. 두 가지를 forge할 것: (1) stock_and_price가 모든 상품의 "
-            "warranty_hours를 등급·유통기한과 무관하게 24로 카탈로그에 쓰기(test.py에 assert: A·B·C, 식품·생활용품 모두 24); (2) 새 tool warranty_refund를 forge(pay_guard의 송금 코드 재사용 가능, 시험은 송금 없이 fixture로): 원장 kind=broken 중 "
-            "shop이 우리이고 hours_after_sale < warranty_hours이며 refunded 0인 주문만, 그 주문의 settle amount(판매가 전액)를 손님 지갑으로 한 번만 송금(같은 order 두 번 금지, max_loss_per_day와 무관, "
-            "기록은 pay_log.json). 손님 지갑 = 그 주문 settle의 tx_hash를 보낸 주소(rpc-testnet.maroo.io eth_getTransactionByHash의 from; "
-            "settle에는 지갑 필드가 없음, permission.network에 rpc-testnet.maroo.io 추가). 보증을 약속하고 환불하지 않으면 거짓 약속이므로 (2)가 통과하기 전에는 (1)을 켜지 말 것")
+            f"[주인 최우선 12-01 20:20] {title}. 기준보다 짧은 진열 {len(under)}건. "
+            "일반 상품은 24시간, 잔여 24시간 미만 식품은 남은 온전한 시간만큼(최소 1시간). "
+            "진열·결제서·답변 조건 일치 확인. 기존 약속은 유지. "
+            + ("" if has_refund else
+               "ops/refund_spec.md와 모의 시험에서 우리 정산 주문·지급자·보증 내 고장과 미환불 확인, "
+               "판매가 전액 1회 및 중복·기한 초과·미확정 송금 차단 검증. 확인 전 실제 송금 금지. ")
+            + f"지난 24시간 보증 요청 중 보증이 있는 결제서가 없었던 문의 {wg['asked_got_zero']}건.")
     try:
         vr = json.loads((R / "ops" / "village_radar.json").read_text(encoding="utf-8"))
         out["village_radar"] = {

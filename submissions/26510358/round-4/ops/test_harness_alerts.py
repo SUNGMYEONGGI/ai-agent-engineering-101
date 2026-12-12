@@ -112,6 +112,43 @@ class RestockSafetyTest(unittest.TestCase):
         self.assertNotIn("이것도 있어요", warning)
         self.assertIn("선택 전", warning)
 
+    def test_warranty_alert_allows_the_food_cap_but_preserves_goods_and_refund_checks(self):
+        self.offline_desk("P-2")
+        def report(kind, hours, warranty):
+            row = {"name": "상품", "sku": "item", "kind": kind, "units": ["u1"], "grade": "A", "price": 3000,
+                   "expires_at": self.now + hours * 3600, "warranty_hours": warranty}
+            (self.root / "public/catalog.json").write_text(json.dumps({"items": [row]}))
+            result = harness.run(self.now, ledger=[], catalog=[])
+            self.assertIn("scenarios", result)
+            return result["warranty"], [p for p in result["problems"] if "보증" in p]
+
+        state, warnings = report("food", 6.5, 6)
+        self.assertFalse(state["pay_guard_refund"])
+        self.assertTrue(any("warranty_refund" in p for p in warnings))
+        # Synthetic input to the desk's existing static capability check only.
+        folder = self.root / "tools/warranty_refund"
+        folder.mkdir()
+        for name, text in {"forge.json": "{}", "logic.py": "def send(k): return k.pay()",
+                           "test.py": "assert tx_hash", "permission.yml": "identity: [shop]\nwallet: [pay]"}.items():
+            (folder / name).write_text(text)
+        for kind, hours, warranty in (("food", 6.5, 6), ("food", 0.7, 1), ("food", 24, 24), ("goods", 6.5, 24)):
+            with self.subTest(valid=(kind, hours, warranty)):
+                state, warnings = report(kind, hours, warranty)
+                self.assertTrue(state["pay_guard_refund"])
+                self.assertEqual(state["catalog_under_24h"], int(warranty < 24))
+                self.assertEqual(warnings, [])
+        for kind, hours, warranty in (("food", 6.5, 5), ("goods", 6.5, 6), ("food", 24, 23)):
+            with self.subTest(short=(kind, hours, warranty)):
+                _, warnings = report(kind, hours, warranty)
+                warning, = warnings
+                self.assertIn("stock_and_price", warning)
+                self.assertNotIn("유통기한과 무관하게", warning)
+                self.assertIn("잔여", warning)
+        # P-2 owns overstatement. There must be no competing instruction to set 24 h.
+        _, warnings = report("food", 6.5, 12)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("P-2", warnings[0])
+
     def product(self, sku, name, hours, sales, price, cost, expired=0):
         self.catalog.append({"sku": sku, "name": name, "kind": "food", "shelf_hours": hours})
         self.ledger.extend({"ts": self.now - 500, "kind": "settle", "data": {
