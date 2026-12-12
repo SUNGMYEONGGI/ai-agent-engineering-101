@@ -134,6 +134,81 @@ class VillageRadarTest(unittest.TestCase):
             self.assertLessEqual(len(small_ad), limit)
             self.assertNotRegex(small_ad, r"민경|계란|→|보증")
 
+    def demand(self, text, items, profile=None):
+        buyer = {"name": "최수민-1234", "thinking": text}
+        return vr.compute(self.now, {"in_town": [buyer]}, items, {"buyers": {buyer["name"]: profile or {}}})
+
+    def test_specific_item_never_selects_a_different_product_in_its_category(self):
+        cases = [
+            ("콩나물 사야지", "취나물"), ("시금치를 찾아요", "취나물"),
+            ("녹차 떨어졌네", "둥굴레차 50T"), ("녹차를 마실 건데 차가 없네", "둥굴레차 50T"),
+            ("잡곡 쌀이 필요해", "백미 쌀 2kg"), ("현미를 사야지", "새청무 쌀 5kg"),
+            ("고등어 있나요", "볶음용 지리멸치 150g"), ("고등어 반찬으로 생선이 필요해", "지리멸치"),
+            ("두부가 떨어졌네", "두부과자 300g"), ("두부과자가 필요해", "실큰두부 300g"),
+            ("세제를 사자", "금연사탕 입냄세제거"), ("차 방향제가 필요하네", "둥굴레차 50T"),
+            ("가까우면 가야지", "칼국수 3인세트"), ("15분이면 다녀올 만하네", "칼국수 3인세트"),
+            ("라면 사자", "칼국수 3인세트"), ("반려견 간식 사야지", "옛날과자 2팩"),
+            ("계란 사자", "계란 보관함 20구"), ("쌀이 떨어졌네", "쌀과자 2팩"),
+        ]
+        for text, unrelated in cases:
+            with self.subTest(text=text):
+                out = self.demand(text, [dict(self.catalog()[0], name=unrelated)])
+                self.assertEqual(out["targets"], [])
+                self.assertNotIn("최수민", out["forum_ad_155"])
+
+    def test_specific_item_can_match_itself_even_with_a_more_popular_alternative(self):
+        for text, requested, other in (
+            ("콩나물 사야지", "국산 콩나물 300g", "취나물"),
+            ("녹차 떨어졌네", "제주 녹차 50T", "둥굴레차 50T"),
+            ("고등어가 필요해", "자반고등어 1손", "지리멸치 150g"),
+            ("현미 사야지", "현미 2kg", "백미 쌀 2kg"),
+            ("세제 사자", "세탁세제 1L", "금연사탕 입냄세제거"),
+            ("두부가 필요해", "실큰두부 300g", "두부과자 300g"),
+            ("면도 좀 사자", "칼국수 3인세트", "계란 20구"),
+        ):
+            with self.subTest(text=text):
+                items = [dict(self.catalog()[0], name=other), dict(self.catalog()[1], name=requested)]
+                out = self.demand(text, items)
+                self.assertEqual([t["product"] for t in out["targets"]], [requested])
+                self.assertIn("최수민님", out["forum_ad_155"])
+
+    def test_completed_or_declined_demand_is_skipped_without_losing_another_request(self):
+        items = self.catalog()
+        for text in (
+            "쌀은 이미 샀어요", "계란을 방금 구매했어요", "김치는 결제 완료했어",
+            "쌀 사 왔으니 됐어", "계란 필요 없어요", "김치는 안 살래", "쌀은 사지 않을 거야",
+            "계란은 충분히 남아 있어요", "쌀은 오늘 안 사도 돼", "계란은 원하지 않아",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.demand(text, items)["targets"], [])
+        for text in (
+            "쌀은 이미 샀고 계란을 사야지", "김치 말고 계란을 찾고 있어",
+            "계란은 못 샀어", "계란은 지난번에 샀지만 이제 다 떨어졌네",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([t["item_label"] for t in self.demand(text, items)["targets"]], ["계란"])
+
+    def test_pack_and_grade_are_bound_to_the_requested_item(self):
+        items = self.catalog() + [
+            dict(self.catalog()[0], sku="G3c4127d8", name="백미 쌀 2kg", grade="A", units=["rice2"]),
+            dict(self.catalog()[0], sku="G3c4127d8", name="백미 쌀 2kg", grade="B", units=["rice2b"]),
+        ]
+        for text in ("쌀 2kg A등급 필요해", "A등급 2000g 쌀이 필요해", "쌀 5kg 말고 2kg A등급 찾아요"):
+            with self.subTest(text=text):
+                out = self.demand(text, items)
+                self.assertEqual([(t["sku"], t["grade"]) for t in out["targets"]], [("G3c4127d8", "A")])
+                self.assertIn("최수민님 백미쌀2kg!", out["forum_ad_155"])
+        for text in ("계란 10구 찾아요", "쌀 10kg 사자", "쌀 5kg A등급 필요해", "쌀 3킬로 살 거야"):
+            with self.subTest(text=text):
+                self.assertEqual(self.demand(text, items)["targets"], [])
+        out = self.demand("쌀 3kg이랑 계란 20구 사자", items)
+        self.assertEqual([t["item_label"] for t in out["targets"]], ["계란"])
+
+    def test_mislabelled_target_cannot_call_out_a_buyer_for_an_unrelated_sku(self):
+        bad = {"short_name": "선우", "item_label": "생수", "sku": "G4896d826"}
+        ad = vr.build_forum_ad_155(self.catalog(), [bad], self.now)
+        self.assertNotIn("선우", ad)
+
     def test_prioritizes_competitor_unhappy_and_regulars_and_skips_own_unhappy(self):
         village = {
             "weekday": "금요일", "part": "아침", "weather": "맑음",

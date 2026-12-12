@@ -23,7 +23,7 @@ SHOP_NAME = "Hermes Shop"
 MAX_AD_CHARS = 155
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pack_demand import word_matches  # noqa: E402
+from pack_demand import item_phrases, pack_fits, requests_pack, word_matches  # noqa: E402
 from time_sale_bridge import _handler_floor  # noqa: E402
 
 # Priority order synced with harness_check.CORE_HOLD (15 profitable high-velocity SKUs).
@@ -45,25 +45,44 @@ PRIORITY_SKUS = (
     "Ge7c7a1f6",  # 크리넥스 3겹 24롤
 )
 
-# (label shown to buyer, thinking regex, catalog word(s) to match via word_matches)
+# harness_check also consumes these (label, expression, catalog words) triples.
+SPECIFIC = {
+    "쌀": ("현미", "잡곡", "백미", "새청무"),
+    "김치": ("총각김치", "배추김치", "열무김치"),
+    "생선": ("가자미", "고등어", "멸치"),
+    "나물": ("콩나물", "취나물", "시금치", "부추", "쌈채소"),
+    "차": ("둥굴레차", "보리차", "녹차", "허브차"),
+    "커피": ("믹스커피", "아메리카노", "원두"),
+    "두부": ("순두부", "연두부", "실큰두부", "두부과자"),
+    "과자": ("크래커", "고구마스틱", "두부과자"),
+}
+NOUN_END = r"(?=$|\s|[.,?!·]|(?:이|가|을|를|은|는|도|하고|랑|와|나|며|만)(?![가-힣]))"
 INTENT_RULES = (
-    ("쌀", re.compile(r"쌀|햅쌀|백미|잡곡|현미"), ("쌀",)),
-    ("김치", re.compile(r"김치|총각김치|알타리"), ("총각김치", "김치")),
-    ("계란", re.compile(r"계란|달걀|유정란"), ("계란",)),
-    ("삼겹살", re.compile(r"삼겹살|돼지고기|구이용\s*고기|고기"), ("삼겹살", "돼지고기")),
-    ("생선", re.compile(r"가자미|고등어|생선|멸치"), ("가자미", "고등어", "멸치")),
-    ("나물", re.compile(r"취나물|나물|시금치|부추|쌈채소|채소|야채"), ("취나물", "시금치", "부추", "쌈채소")),
+    *((word, re.compile(word), (word,)) for word in dict.fromkeys(
+        word for products in SPECIFIC.values() for word in products)),
+    ("쌀", re.compile(r"(?<![가-힣])(?:쌀|햅쌀)(?!과자|국수|가루|떡)"), ("쌀",)),
+    ("김치", re.compile(r"(?<![가-힣])김치|알타리"), ("총각김치", "김치")),
+    ("계란", re.compile(r"계란|달걀|유정란"), ("계란", "달걀")),
+    ("삼겹살", re.compile(r"삼겹살|돼지고기|구이용\s*고기|(?<![가-힣])고기"), ("삼겹살", "돼지고기")),
+    ("생선", re.compile(r"생선"), SPECIFIC["생선"]),
+    ("나물", re.compile(r"(?<![가-힣])(?:나물|채소|야채)"), SPECIFIC["나물"]),
     ("휴지", re.compile(r"크리넥스|화장지|휴지|티슈"), ("크리넥스", "화장지", "휴지")),
     ("요거트", re.compile(r"요거트|요구르트"), ("요거트",)),
-    ("된장", re.compile(r"된장|청국장|강된장|찌개\s*양념|양념"), ("된장", "청국장")),
-    ("칼국수", re.compile(r"칼국수|국수|면"), ("칼국수",)),
-    ("커피", re.compile(r"커피|원두|아메리카노"), ("커피",)),
-    ("과자", re.compile(r"과자|크래커|스낵|간식|고구마스틱"), ("과자", "크래커", "고구마스틱")),
-    ("두부", re.compile(r"두부|순두부|연두부"), ("두부",)),
+    ("된장", re.compile(r"된장|청국장|찌개\s*양념"), ("된장", "청국장")),
+    ("칼국수", re.compile(r"칼국수|(?<![가-힣])국수|(?<![가-힣0-9])면" + NOUN_END), ("칼국수",)),
+    ("커피", re.compile(r"커피"), ("커피",)),
+    ("과자", re.compile(r"과자|스낵|간식"), ("과자", "크래커", "고구마스틱")),
+    ("두부", re.compile(r"두부(?!\s*과자)"), ("두부",)),
     ("우유", re.compile(r"우유"), ("우유",)),
     ("생수", re.compile(r"생수|광천수|먹는\s*샘물|몽베스트"), ("생수",)),
-    ("차", re.compile(r"(?<![가-힣])차(?=$|\s|[.,?!]|(?:가|를|는|도|하고|랑|와|나|며)(?![가-힣]))|둥굴레차|보리차|녹차|허브차"), ("둥굴레차", "보리차", "녹차", "허브차")),
+    ("차", re.compile(r"(?<![가-힣])차(?!\s*(?:방향제|키|타고|수리|정비))" + NOUN_END), SPECIFIC["차"]),
+    ("세제", re.compile(r"세제(?!거)"), ("세제",)),
 )
+CATALOG_WORDS = {label: words for label, _, words in INTENT_RULES}
+DECLINED = re.compile(r"안\s*(?:사|살|필요|구매)|사지\s*않|필요\s*없|(?:원|필요|구매)하지\s*않"
+                      r"|(?:충분히|아직|많이)\s*남|구매\s*취소|살\s*생각\s*없")
+COMPLETED = re.compile(r"(?<!못 )(?<!못)(?:샀|구매했|구입했|결제했|사\s*(?:왔|뒀|놨)|(?:결제|구매|구입)\s*완료)")
+REFILL = re.compile(r"떨어|다\s*먹|보충|채워|다시\s*사|바닥")
 
 SHORT_LABELS = (
     ("새청무", "새청무쌀"), ("백미", "백미쌀"), ("계란", "계란"),
@@ -200,9 +219,45 @@ def _offer_order(item):
             "BAC".index(item["grade"]), item["price"])
 
 
-def _match_catalog(words, items):
-    return min((item for item in items if not ACCESSORY.search(item["name"])
-                and any(word_matches(w, item["name"]) for w in words)), key=_offer_order, default=None)
+def _requests(text):
+    """Keep the buyer's pack, grade and decision attached to the same noun."""
+    text = re.sub(r"(?<=\d)\s*(?:킬로(?:그램)?|키로|㎏)", "kg", text)
+    text = re.sub(r"(?<=\d)\s*그램", "g", text)
+    text = re.sub(r"(?<=\d)\s*리터", "L", text)
+    mentions = {label: m[0] for label, rx, _ in INTENT_RULES if (m := rx.search(text))}
+    # A specific fish or grain is never a request for its entire category.
+    words = {label: word for label, word in mentions.items()
+             if not any(s in mentions for s in SPECIFIC.get(label, ()))}
+    phrases = item_phrases(text, words.values()) if words else {}
+    for label, word in words.items():
+        phrase = phrases.get(word, "")
+        if not phrase or DECLINED.search(phrase):
+            continue
+        if label == "과자" and re.search(r"반려|강아지|말티즈|고양이|사료", phrase):
+            continue
+        if re.search(r"말고|대신|제외", phrase) and not requests_pack(phrase):
+            continue
+        done = COMPLETED.search(phrase)
+        if done and not REFILL.search(phrase[done.end():]):
+            continue
+        yield label, phrase
+
+
+def _matches(label, item):
+    name = item["name"]
+    if ACCESSORY.search(name):
+        return False
+    if label in ("쌀", "두부") and re.search(r"(?:쌀|두부)\s*(?:과자|스낵|국수|가루|떡)", name):
+        return False
+    return any(word_matches(w, name) for w in CATALOG_WORDS.get(label, ()))
+
+
+def _match_catalog(label, phrase, items):
+    grade = re.search(r"([ABC])\s*등급", phrase, re.I)
+    return min((item for item in items if _matches(label, item)
+                and (not grade or item["grade"] == grade[1].upper())
+                and pack_fits(phrase, re.sub(r"(?<=[lLgG])x(?=\d)", "×", item["name"], flags=re.I))),
+               key=_offer_order, default=None)
 
 
 def _offer_text(item):
@@ -226,7 +281,7 @@ def build_forum_ad_155(items, targets, now, *, market_day=False, payday=False, m
         sku = target.get("sku")
         item = next((row for row in live if row["sku"] == sku
                      and row["grade"] == target.get("grade", row["grade"])), None)
-        if not item or (sku in groups and groups[sku][0] != item):
+        if not item or not _matches(target.get("item_label"), item) or (sku in groups and groups[sku][0] != item):
             continue
         if sku not in groups and len(groups) >= 2:
             continue
@@ -287,10 +342,8 @@ def compute(now, village, catalog_items, profiles=None):
         comp_unhappy = (feel_good is False and bool(feel_about) and feel_about != SHOP_NAME)
 
         best = None
-        for label, rx, cat_words in INTENT_RULES:
-            if not rx.search(thinking):
-                continue
-            item = _match_catalog(cat_words, stocked)
+        for label, phrase in _requests(thinking):
+            item = _match_catalog(label, phrase, stocked)
             if item is None:
                 unmet[label] += 1
                 continue
