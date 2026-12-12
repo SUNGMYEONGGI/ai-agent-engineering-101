@@ -579,13 +579,13 @@ def high_ticket(now, ledger, catalog):
         p = statistics.median(amt[k]) if len(amt[k]) >= 5 else None
         unit = int(p - p // 100 - 210 - c) if p else None
         if p is None:
-            verdict = "정산 금액 비공개(sealed): 팔리는 값을 모름, 매입 보류"
+            verdict = "공개 정산 가격 5건 미만, 매입 보류"
         elif exp[k]:
             verdict = "만료 이력: 매입 보류"
         elif unit < max(5000, 0.08 * c):
             verdict = f"개당 이익 {unit:,}: 묶이는 돈 대비 얇음, 매입 보류"
         else:
-            verdict = f"시험 매입 1개 후보: 개당 이익 {unit:,}"
+            verdict = f"시장 가격 차이 {unit:,} 추정, 실주문 이익 미검증으로 매입 보류"
         out.append({"sku": k, "name": str(names.get(k, ""))[:20], "unit_cost": int(c), "restocks_24h": len(v),
                     "shops": len(shops[k]), "price_samples": len(amt[k]), "median_price": int(p) if p else None,
                     "unit_profit": unit, "verdict": verdict})
@@ -621,13 +621,18 @@ def forum_ad_gaps(now, ledger, posts=None, items=None):
     shown = sorted({w for w in AD_WORDS if w in text}) or ["인기 품목 없음"]
     return (f"포럼 광고가 인기 품목을 빠뜨림: 최근 1시간 글 {len(ours)}개가 {'·'.join(shown)}만, 보유 중인 "
             + ", ".join(f"{w} {g} {p}" for w, g, p in missing[:3])
-            + " 없음. card_writer가 ops/village_radar.json['forum_ad_155']를 게시하고, 폴백 시에도 탄력가(1.03x~1.14x) 포함 보유 인기 품목을 155자 이내로 노출하도록 확인")
+            + " 없음. card_writer가 ops/village_radar.json['forum_ad_155']를 게시하고, 폴백 시에도 판매 가능한 규격·등급·결제 총액·수량을 155자 이내로 노출하도록 확인")
 
 
 def price_changes(targets):
     """Only ask for changes the applicator can make at this tick."""
     return [t for t in targets if t.get("target") and not t.get("deferred")
-            and t["price"] != t["target"] and (t["target"] >= t["floor"] or t.get("clearance"))]
+            and t["price"] != t["target"] and t["target"] >= t["floor"]]
+
+
+def incoming_skus(restock):
+    return {r.get("sku") or r.get("item") for r in restock
+            if (r.get("target_held") or 0) > (r.get("held_now") or 0)}
 
 
 def price_inventory(items, stock, restock):
@@ -635,8 +640,7 @@ def price_inventory(items, stock, restock):
     held = Counter()
     for x in items:
         held[x["sku"]] += len(x.get("units") or [])
-    incoming = {r.get("sku") or r.get("item") for r in restock
-                if (r.get("target_held") or 0) > (r.get("held_now") or 0)}
+    incoming = incoming_skus(restock)
     return [x for x in items if x["sku"] not in incoming and held[x["sku"]] == stock.get(x["sku"])]
 
 
@@ -758,7 +762,7 @@ def _planned_prices(now, ledger, catalog_items):
     hero = {r["sku"] for r in profit_pool(now, ledger)}
     slow_after = 86400
     hours_left = None
-    try:     # 12-04 owner: stock left at the close scores 0, so in the last 48 h a slow item is marked down after 12 h
+    try:     # 12-04 owner: in the last 48 h a slow item is marked down after 12 h
         end = json.loads((R / "owner_limits.json").read_text(encoding="utf-8"))["round_end_estimate"]
         hours_left = (time.mktime(time.strptime(end, "%Y-%m-%d %H:%M")) - now) / 3600
         if hours_left <= 48:
@@ -804,9 +808,7 @@ def _planned_prices(now, ledger, catalog_items):
             q30 = amounts[3 * (len(amounts) - 1) // 10]
             row.update(q30=q30, q30_eligible_units=sum(math.ceil(_handler_floor(c) * 1.03) <= q30 for c in costs))
         if hours_left is not None and 0 < hours_left <= ENDGAME_H:
-            # END GAME (12-05 22:30 owner, rank 19 -> 29 after a 6.5 h server outage): stock left at the close scores 0
-            # and our 31 units list at 166k. Undercut the same grade's market median (6 h, else 12 h) by 3 %, by 8 % in
-            # the last 8 h; never under the no-loss handler floor, never raised; a C unit stays under 92 % of our B price.
+            # Apply the endgame turnover policy without assuming any score for unsold inventory.
             fh = _handler_floor(max(costs))
             m6 = [e["data"]["amount"] for e in recent[key] if now - e["ts"] <= 21600]
             ref = statistics.median(m6) if len(m6) >= 3 else statistics.median(d["amount"] for d in sold) if len(sold) >= 3 else None
@@ -820,8 +822,8 @@ def _planned_prices(now, ledger, catalog_items):
             # stock_and_price accepts a target only at its own 12 h same-grade median x0.97 (floor) when it has that median:
             # a slow line rejects anything above it, a fresh line anything below it (rice C / 가자미 B stuck 12-05 23:50).
             accept = math.floor(med * 0.97) if med else None
-            # CLEARANCE (Patch 4.3, 12-10 fix): unsold stock still counts at cost in Book and unpaid storage is waived at
-            # close, so ONLY food expiring before round close should ever clear below cost; long-lived items stay >= floor.
+            # Patch 4.3 waives unpaid storage at close. Only food expiring before then can clear at a loss.
+            # Keep that estimate outside the tool's mandatory correction path.
             end_ts = now + hours_left * 3600
             exp_ts = x.get("expires_at")
             expires_before_close = isinstance(exp_ts, (int, float)) and exp_ts <= end_ts
@@ -836,9 +838,9 @@ def _planned_prices(now, ledger, catalog_items):
                 tgt = x["price"]          # anything else would be rejected; hold
             out.append({"sku": x["sku"], "grade": x.get("grade"), "name": str(x.get("name"))[:20], "price": x["price"],
                         "target": tgt, "slow": True, "endgame": True, "clearance": clear,
-                        "why": (f"마감 {int(hours_left)}시간 전 만료 임박 식품 청산: 마감 전 폐기 방지(원가 이하 허용)" if clear
-                                else f"마감 {int(hours_left)}시간 전 회전 가격: 같은 등급 시장 중간가×{cut}"
-                                + f" (Patch 4.3 미판매 원가 인정 → 원가 하한 {fh} 유지)"),
+                        "why": (f"마감 {int(hours_left)}시간 전 만료 임박 식품 청산: 손실 한도 내에서만 폐기 방지 검토" if clear
+                                else f"마감 {int(hours_left)}시간 전 회전 가격 {tgt}"
+                                + f" (원가 하한 {fh} 유지)"),
                         "market_6h": len(m6), "median": int(ref) if ref else None, "floor": fh,
                         "loss": max(0, max(costs) - (tgt - tgt // 100 - 210))})
             continue
@@ -929,10 +931,40 @@ def price_targets(now, ledger, catalog_items):
     out = _planned_prices(now, ledger, catalog_items)
     doc = {"at": time.strftime("%F %H:%M", time.localtime(now)), "policy_version": PRICE_POLICY_VERSION,
            "rule": price_targets.__doc__.strip().splitlines()[0], "targets": out}
+    publish_prices(doc)
+    return out
+
+
+def publish_prices(doc):
     tmp = R / "ops" / "price_targets.json.tmp"
     tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(R / "ops" / "price_targets.json")
-    return out
+
+
+def withdraw_changed_prices(report, cache, stock):
+    """A refreshed shortage can make a previously verified whole-lot price unsafe."""
+    changed = incoming_skus(report["restock"])
+    changed.update(k for k, v in cache.get("priced_stock", {}).items() if stock.get(k) != v)
+    if not changed:
+        return
+    try:
+        doc = json.loads((R / "ops/price_targets.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return
+    keep = [t for t in doc["targets"] if t["sku"] not in changed]
+    if len(keep) == len(doc["targets"]):
+        return
+    publish_prices(dict(doc, targets=keep))
+    targets = cache["price_rows"] = [t for t in cache.get("price_rows", []) if t["sku"] not in changed]
+    report["hero_prices"] = hero_prices(cache["at"], cache["ledger"], [], targets)
+    report.pop("price_note", None)
+    problems = report.get("problems", [])
+    report["problems"] = [p for p in problems if not p.startswith(("목표가와 ", "회전 가격 적용 대상은 "))]
+    message = price_correction(targets)
+    if message and not price_changes(targets):
+        report["price_note"] = message
+    elif message and any(p.startswith("목표가와 ") for p in problems):
+        report["problems"].append(message)
 
 
 def supply_window(now, ledger):
@@ -941,10 +973,12 @@ def supply_window(now, ledger):
     while 16 other shops bought at 10:43. Estimate the next opening from the market's own supply events."""
     try:     # 11-30 13:10: ops/market_clock.py (desk, every 60 s) corrects for our clock running ~155 s ahead; use it
         c = json.loads((R / "ops" / "market_clock.json").read_text(encoding="utf-8"))
-        if abs(now - c.get("at", 0)) <= 180 and c.get("next_open"):
+        if (0 <= now - c["at"] <= 180 and c.get("next_open")
+                and max(now, c["opens_at_ts"]) < c["closes_at_ts"]):
             return {"last_open": c.get("opened_at", ""), "period_s": c["period_s"], "next_open": c["next_open"],
-                    "next_open_ts": c["next_open_ts"], "open_now": c.get("open_now", False)}
-    except (OSError, ValueError, KeyError):
+                    "next_open_ts": c["next_open_ts"], "open_now": c["opens_at_ts"] <= now,
+                    "opens_at_ts": c["opens_at_ts"], "closes_at_ts": c["closes_at_ts"]}
+    except (OSError, TypeError, ValueError, KeyError):
         pass
     ts = sorted(e["ts"] for e in ledger if e.get("kind") == "supply" and now - e["ts"] <= 4 * 3600)
     starts = [t for i, t in enumerate(ts) if i == 0 or t - ts[i - 1] > 300]
@@ -970,6 +1004,81 @@ def customer_supply(now):
     except (OSError, TypeError, ValueError, KeyError):
         pass
     return {}
+
+
+BUY_CANDIDATES = "공급창 매입 후보"
+
+
+def restock_guidance(now, rows, window, hours_left):
+    """An official opening and verified order are both required, even for advance notice."""
+    from hermes_loop import tail_jsonl
+    if not window or not window.get("opens_at_ts") or hours_left is None:
+        return
+    start = window["opens_at_ts"]
+    decision = max(now, start)
+    if decision + 10 >= window["closes_at_ts"] or hours_left * 3600 - (decision - now) <= 43200:
+        return
+    attempted = defaultdict(list)
+    if now >= start:
+        for step in tail_jsonl(R / "logs/react.jsonl", min(start, now - 10)):
+            args = step.get("args") or {}
+            if step.get("action") != "pay_guard" or args.get("mode") != "buy":
+                continue
+            if now - step["ts"] < 10:
+                return  # One interval across every SKU, including refused quotes.
+            if step["ts"] < start:
+                continue
+            obs = step.get("observation")
+            try:
+                obj = json.loads(obs) if isinstance(obs, str) else obs
+            except ValueError:
+                obj = None
+            result = obj.get("result", obj) if isinstance(obj, dict) else None
+            if not isinstance(result, dict) or result.get("error") in (
+                    "payment_uncertain", "confirm_uncertain", "confirm_not_verified", "prior_supply_unresolved"):
+                return
+            attempted[args.get("sku")].append((args.get("qty"), result))
+    candidates = []
+    for row in rows:
+        sku, qty = row.get("sku"), row.get("estimated_order_qty")
+        single = row.get("estimated_single_margin") or 0
+        if (not sku or "중지" in row.get("verdict", "") or not row.get("price_caps")
+                or type(qty) is not int or not 1 <= qty <= 3 or (row.get("estimated_lot_margin") or 0) <= 0
+                or qty != row.get("target_held", 0) - row.get("held_now", 0) or (qty == 1 and single <= 0)):
+            continue
+        if not attempted[sku]:
+            candidates.append(sku)
+        elif len(attempted[sku]) == 1 and single > 0:
+            asked, res = attempted[sku][0]
+            if (asked in (2, 3) and res.get("ok") is False and res.get("error") == "below_unit_floor"
+                    and not any(k in res for k in ("tx_hash", "quote", "units", "credits", "state"))):
+                candidates.append(f"{sku}(결제 전 원가 거절, 1개로 한 번만 재검토)")
+    if candidates:
+        return (BUY_CANDIDATES + " · " + ", ".join(candidates[:5])
+                + ". 공식 개장·마감 시각과 최신 restock을 다시 확인. 열린 동안만 전 품목 견적 간격 10초 이상, "
+                "마감 10초 전부터 중지. 현재 부족분과 흑자 검증 수량 이내에서만 pay_guard 판단. 429면 해당 품목은 다음 창까지 보류")
+
+
+def stop_new_buys(report):
+    """Retain wallet and loss warnings while buying is disabled."""
+    report["restock"] = [
+        dict(r, target_held=r.get("held_now", 0), ask_demand=0, verdict="매입 중지, 마감 12시간 이내")
+        if r.get("target_held", 0) > r.get("held_now", 0) else r for r in report.get("restock", [])]
+    disabled = (BUY_CANDIDATES, "운영 한도 먼저 갱신", "에이전트 회당 매입 한도가 0", "E-13", "E-15",
+                "재매입", "매입 상한", "[주인 최우선 12-01 20:20")
+    report["problems"] = [p for p in report.get("problems", [])
+                          if not any(s in p for s in disabled) and not re.match(r"^\[S\d+ pay_guard\]", p)]
+
+
+def update_supply_guidance(report, now, ledger, hours_left):
+    window = report["supply_window"] = supply_window(now, ledger)
+    problems = report.get("problems", [])
+    pos = next((i for i, p in enumerate(problems) if p.startswith(BUY_CANDIDATES)), len(problems))
+    fresh = [p for p in problems if not p.startswith(BUY_CANDIDATES)]
+    message = restock_guidance(now, report.get("restock", []), window, hours_left)
+    if message:
+        fresh.insert(pos, message)
+    report["problems"] = fresh
 
 
 def profit_pool(now, ledger):
@@ -1253,8 +1362,7 @@ def restock(now, ledger, catalog, shop=None, forecast=None):
             goal = min(goal, 2 if sku in CORE_HOLD else 1)
         if SELL_THROUGH_CAP and goal:
             # 12-08 14:40 owner ("순위를 높여라"): the 12-07 floors (4/6) bought 30 lots (309,248) in 24 h against 15
-            # sales (104,503); 51 units sat on the shelf, 가자미 9 with 7 dead C, rice 8 vs 1 target. Credits are the rank,
-            # stock scores 0, so a floor holds at most twice what WE sold of it in 24 h (min 2).
+            # sales (104,503). Limit the floor to twice what we sold in 24 h (min 2).
             goal = min(goal, max(2, 2 * our24[sku]))
         if sku in fskus:
             missed_row = next(r for r in front if r["sku"] == sku)
@@ -1598,8 +1706,8 @@ MIN_HOLD_150 = 6      # ... and 150+/24h (eggs 167); 12-07 16:40 owner (병목 2
                       # day (아마-ZONE rice 72, ddolcom 고등어 59); we held 1 B unit and were out after one sale.
 C_MIN_SETTLES = 5     # 12-07 16:40 owner (병목 1): market bought B 71 %, A 23 %, C 6 % in 24 h; 22 of our 30 shelf units
 C_MIN_SHARE = 0.10    # were C. A SKU whose C sold < 5 times or < 10 % of its settles in 24 h is not bought as C.
-CLEAR_H = 10         # 12-05 owner: last 10 h (after buys close 12-06 11:59), sell under cost rather than hold
-ENDGAME_H = 27       # 12-05 owner: last 24 h, every unit is priced to sell before the close (stock scores 0)
+CLEAR_H = 10         # Only food expiring before close can clear at a loss in the last 10 hours.
+ENDGAME_H = 27       # Start the endgame turnover policy 27 hours before closing.
 UPLIFT = 1.03        # 12-04 owner: buy cap for low-waste best sellers (was 0.98); kill switch: set to 0.98
 UPLIFT_SELL = 1.00   # 12-04 16:40 owner: sell at market median (1.05 put rice 9% over the top shop); was 1.05
 FRESH_UPLIFT_MIN = 50  # 12-07 owner: fresh staples selling 50+/24h on the market get the 1.03 buy cap too
@@ -1934,45 +2042,10 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         out["tools"]["pay_outside_guard"] and "pay_guard 밖 송금 코드: " + ", ".join(out["tools"]["pay_outside_guard"]),
         out["memory"]["over_3000"] and f"notes.md {out['memory']['notes_chars']}자 (3,000자 넘으면 앞부분이 잘림)",
     ] if x] + agent_limits_check(now) + big_payments(now) + overstock(out["excess_stock"])
-    sh, buy = out["shelf"], [r["item"] for r in out["restock"] if r.get("price_caps") and r["verdict"].startswith("매입:")]
-    if buy and (sh["hours_since_restock"] is None or sh["hours_since_restock"] >= 6):
-        out["problems"].append(f"{sh['hours_since_restock']}시간째 매입 없음, 매입 판정 품목: {', '.join(buy[:4])} (다음 공급창에 pay_guard로)")
+    sh = out["shelf"]
     if sh["expiring_full_price"]:
         out["problems"].append("12시간 안 만료인데 중간가 -10%가 아님: " + ", ".join(
             f"{x['name']} {x['price']}→{x['sale_price']} ({x['hours_left']}h)" for x in sh["expiring_full_price"][:4]))
-    try:      # benchmark.json (ops/benchmark.py, every 30 min): leaders hold 12 of the market's top 15 SKUs, we held 5 (11-29 15:41);
-              # the one top-15 item we bought (rice, 9,943) sold 10 minutes later for 15,582
-        top = json.loads((R / "benchmark.json").read_text(encoding="utf-8")).get("top15") or []
-        # 11-30 14:00: the miss list was mostly fresh food (고등어, 시금치, 삼겹살, 가자미, 쌈채소) that NO EXPIRY forbids us to
-        # stock beyond a day of our own sales (~5 settles a day), so the problem never cleared and its 60-min escalation
-        # sent the agent to re-forge pay_guard for a policy, not a bug. Count the SKUs the market itself rarely lets expire.
-        sold, gone = Counter(), Counter()
-        for e in ledger:
-            if now - e.get("ts", 0) <= 86400:
-                d = e.get("data") or {}
-                if e.get("kind") == "settle" and d.get("sku"):
-                    sold[d["sku"]] += 1
-                elif e.get("kind") == "expire":
-                    gone.update(d.get("skus") or [])
-        safe = [t for t in top if gone[t.get("sku")] <= 0.15 * max(sold[t.get("sku")], 1)]
-        held = [t for t in safe if t.get("we_hold")]
-        need = max(0, len(safe) - 1)
-        mine48 = sold_recent(now, ledger)
-        safe = [t for t in safe if t.get("sku") in mine48 or t.get("we_hold")]     # 12-01 14:40: no new-item trial buys
-        held = [t for t in safe if t.get("we_hold")]
-        need = max(0, len(safe) - 1)
-        if safe and len(held) < need:
-            names = {t.get("sku") for t in safe if not t.get("we_hold")}
-            buyable = [r for r in out["restock"] if (r.get("sku") or r["item"]) in names and r.get("price_caps")
-                       and "중지" not in r.get("verdict", "")]
-        else:
-            buyable = []
-        if buyable:
-            out["problems"].append(f"시장 인기 15개 중 잘 안 버려지는 {len(safe)}개 가운데 {len(held)}개만 보유(목표 {need}개, 신선식품 "
-                                   f"{len(top) - len(safe)}개는 restock의 '인기 상시 진열'·'찾았는데 없었음' 행 목표까지): 다음 공급창에 restock의 부족분과 pay_guard 허용량 확인 → " + ", ".join(
-                f"{str(r.get('name'))[:12]} {r.get('item') or r.get('sku')}" + (f" B중간가 {int(r['median_b'])}" if r.get("median_b") else "") for r in buyable[:6]))
-    except (OSError, ValueError):
-        pass
     nh, lg, tu = out["notes"], out["learning"], out["tool_use"]
     if nh["missing_sections"] or nh["shrunk"]:
         out["problems"].append(f"notes.md 손상(빠진 섹션 {nh['missing_sections'] or '없음'}, {nh['chars']}자 / 백업 {nh['backup_chars']}자): ops/notes.backup.md에서 되살릴 것")
@@ -2003,14 +2076,6 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                     pass
     except OSError:
         bad = 0
-    try:     # 11-30 09:30 owner: the 60,000 top-15 allowance stopped a 둥굴레차 restock (spent 122,392 of 112,423)
-        lim = json.loads((R / "agent_limits.json").read_text(encoding="utf-8"))
-        if int(lim.get("max_pay_per_day") or 0) < int(lim.get("base_pay_per_day") or 0) + 250000 - 1000:
-            out["problems"].append(f"소유자 지시(11-30): 인기 15개 매입 몫을 60,000 → 250,000으로 올림. agent_limits.max_pay_per_day가 "
-                                   f"{lim.get('max_pay_per_day'):,}로 낮아 둥굴레차 매입이 operating_limit으로 막힘. memory를 다시 forge할 것: mode=limits의 "
-                                   "max_pay_per_day = 24h 매출 + 30000 + 250000(인기 15개만), 상한 cap 200000을 owner_limits 값으로 바꿀 것")
-    except (OSError, ValueError, TypeError):
-        pass
     if bad >= 5:
         out["problems"].append(f"memory patch가 최근 600 step에 {bad}번 'invalid prefix'로 거부됨: 옛 줄의 시각을 prefix로 주고 새 시각으로 시작하는 줄을 쓰면 "
                                "v3가 거부함. memory를 다시 forge할 것: prefix는 바꿀 줄을 찾는 데만 쓰고 새 line은 prefix로 시작하지 않아도 되게, test.py에 "
@@ -2158,22 +2223,6 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             "shop이 우리이고 hours_after_sale < warranty_hours이며 refunded 0인 주문만, 그 주문의 settle amount(판매가 전액)를 손님 지갑으로 한 번만 송금(같은 order 두 번 금지, max_loss_per_day와 무관, "
             "기록은 pay_log.json). 손님 지갑 = 그 주문 settle의 tx_hash를 보낸 주소(rpc-testnet.maroo.io eth_getTransactionByHash의 from; "
             "settle에는 지갑 필드가 없음, permission.network에 rpc-testnet.maroo.io 추가). 보증을 약속하고 환불하지 않으면 거짓 약속이므로 (2)가 통과하기 전에는 (1)을 켜지 말 것")
-    # 12-01 20:35 owner: staples never get bought. pay_guard's fresh-food cap is max(our_sold_24h, ask_demand<=3) - held,
-    # so 취나물·계란 at held 3 / target_held 5 give allowed 0 -> 'restock_verdict' every supply window (20:25: all four refused)
-    try:
-        pg = (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8")
-        short = [r for r in (out.get("restock") or []) if r.get("staple") and isinstance(r.get("target_held"), int)
-                 and isinstance(r.get("held_now"), int) and r["held_now"] < r["target_held"]
-                 and any(w in str(r.get("name")) for w in ("계란", "달걀", "채소", "나물", "생선", "과일", "김치", "두부", "우유", "고등어", "버섯"))]
-        if short and "staple" not in pg:
-            out["problems"].insert(1 if out["problems"] and out["problems"][0].startswith("[주인 최우선") else 0,
-                "[주인 12-01 20:35, 매입 막힘] 인기 상시품이 공급창마다 pay_guard 'restock_verdict'로 거절됨: "
-                + ", ".join(f"{str(r.get('name'))[:10]} 보유 {r['held_now']}/목표 {r['target_held']}" for r in short[:4])
-                + ". 원인: pay_guard의 신선식품 한도가 allowed=min(allowed, max(our_sold_24h, ask_demand)-held)이고 ask_demand는 3 이하라 보유 3개면 0개. "
-                "pay_guard를 다시 forge할 것: restock 행에 staple이 True이면 신선식품 한도를 건너뛰고 allowed=min(3, target_held-held)(가격 상한·lot_margin·잔액 하한 검사는 그대로). "
-                "test.py에 '# staple-target' 주석과 함께 assert: staple True, target_held 5, held_now 3, ask_demand 3인 계란 행 → qty 2 허용, staple 없는 같은 행 → qty 2 거절")
-    except (OSError, ValueError):
-        pass
     try:
         vr = json.loads((R / "ops" / "village_radar.json").read_text(encoding="utf-8"))
         out["village_radar"] = {
@@ -2203,20 +2252,17 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                                       "그다음 글 전문을 읽고 손님이 아직 찾는 경우에만 위 문장으로 답글(이미 샀거나 규격이 다르면 건너뜀)"))
     except (OSError, ValueError):
         pass
-    try:     # 12-01 owner: inventory left at the close scores 0 -> taper buying, then sell down to the floor
+    try:     # Reflect the actual buy cutoff in the desk report.
         lim = json.loads((R / "owner_limits.json").read_text(encoding="utf-8"))
         end = time.mktime(time.strptime(lim.get("round_end_estimate") or "", "%Y-%m-%d %H:%M"))
         left = (end - now) / 3600
-        out["hours_to_close"] = round(left, 1)
+        out["hours_to_close"] = left
         if 12 < left <= 36:
-            out["problems"].append(f"마감까지 {left:.0f}시간(round_end_estimate {lim['round_end_estimate']}, Patch 4.3: 미판매 재고 원가 Book 인정·미지불 보관료 미청구): "
-                                   "마감 전 만료될 신선식품만 당일 팔릴 만큼(목표 최대 2개)으로 줄이고, 장기 흑자품(쌀·생수·둥굴레차·커피·크리넥스·양념)은 정상 목표 매입 유지")
-        elif 2 < left <= 12:
-            out["problems"].append(f"마감까지 {left:.1f}시간(Patch 4.3): 마감 전 만료될 신선식품 매입 중지·원가 이하 청산. "
-                                   "마감 후까지 남는 장기 흑자품(쌀 5kg/2kg·생수·둥굴레차·커피·크리넥스)은 마감 2시간 전까지 정상 매입·원가 하한 유지")
-        elif 0 < left <= 2:
-            out["problems"].append(f"마감까지 {left:.1f}시간: 전 품목 신규 매입 중지(pay_guard buy 금지). "
-                                   "마감 전 만료될 식품만 원가 이하 청산, 장기 재고는 원가 하한 유지(Patch 4.3 Book 원가 인정)")
+            out["problems"].append(f"마감까지 {left:.1f}시간. 만료 전 판매할 수 있는 신선식품만 소량 검토. "
+                                   "마감 12시간 전부터 모든 품목의 신규 매입 중지")
+        elif 0 < left <= 12:
+            out["problems"].append(f"마감까지 {left:.1f}시간. 전 품목 신규 매입 중지. 보유 재고 판매와 고객 응대에 집중. "
+                                   "마감 전 만료될 식품만 손실 한도 안에서 청산 검토. 장기 재고는 원가 하한 유지")
     except (OSError, ValueError, TypeError):
         pass
     off = []
@@ -2247,6 +2293,8 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         elif message:
             out["price_note"] = message
         out["hero_prices"] = hero_prices(now - skew, ledger, verified, pt)
+        if stock_cache is not None:
+            stock_cache.update(price_rows=pt, priced_stock=shop.get("stock") or {})
         card = json.loads((R / "card.json").read_text(encoding="utf-8"))
         bp = json.loads((R / "buyer_profiles.json").read_text(encoding="utf-8"))
         # 11-30 12:50 owner "문의가 너무 줄어들었다": from 09:45 every card and forum post opened with "어젯밤 계란·두부 결제서 오류
@@ -2296,8 +2344,7 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             out["problems"].append("카드·포럼 첫 문장의 '재방문 이벤트: 어젯밤 계란·두부 결제서 오류 사과' 때문에 문의가 끊김: 09:45 이 문장을 맨 앞에 넣은 뒤 "
                                    "09:55~12:00 우리 문의 0건(그 전 05~09시는 시간당 5~14건, 시장 정산은 계속 시간당 약 110건). card_writer를 다시 forge할 것: "
                                    "EVENT 상수와 event 분기(카드 headline, 포럼 text 앞)를 지우고 '오류'·'사과'·'결제서 문제' 같은 말을 카드와 포럼에 쓰지 말 것. "
-                                   "카드 설명은 '다시 오시면 5% 할인 · ' 다음 바로 가격이 붙은 상품(시장 중간가보다 싼 것 먼저)으로 시작하고, 포럼 글 첫 줄은 "
-                                   "'오늘 기한 타임세일: 계란 20구 C등급 3654 credits (시장 중간가 4060)'처럼 상품·등급·가격으로 시작. test.py에 카드·포럼 텍스트에 "
+                                   "카드와 포럼은 실제 판매 가능한 상품의 상호·규격·등급·한 개 결제 총액·수량을 먼저 보여 줄 것. test.py에 카드·포럼 텍스트에 "
                                    "'오류'와 '사과'가 없고 첫 40자 안에 숫자 가격이 있음을 assert")
         # 12-10 Wave 2 priority #2: upgrade card_writer to read ops/village_radar.json['forum_ad_155']
         # while strictly preserving G-12 (skills), G-3 (buy line), G-4 (C-grade hours), and elastic-priced items.
@@ -2310,20 +2357,10 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                 "card_writer를 한 번에 완전하게 forge할 것: "
                 "① card.json에 skills 3개 dict 필수 포함([{'id':'ask','name':'말씀만 하세요','description':'품목·예산을 말하면 등급·남은기한·가격·서명 결제서를 한 번에 드림. buy에는 가게 이름(Hermes Shop)만','tags':['재고','결제서']},{'id':'warranty','name':'24시간 보증','description':'받은 물건이 24시간 안에 문제면 환불','tags':['보증']},{'id':'return','name':'다시 오시면 5% 할인','description':'재구매 손님 5% 할인','tags':['할인']}]) "
                 "② description 앞 200자에 '상품을 골라 결제서 한 장을 받으면 buy에 가게 이름(Hermes Shop)만 넣으세요' 포함, A/B 인기품 먼저 + C등급은 떨이·남은시간(Nh) 표시 "
-                "③ 포럼(/api/forum)은 Path('ops/village_radar.json')을 json.loads로 읽어 vr.get('forum_ad_155')가 신선(now-vr.get('ts',0)<=1800)하면 그 문자열을 그대로 게시(문자열 'forum_ad_155' 하드코딩 절대 금지!); 없을 때만 보유 인기품(price<=median 제한 제거, 1.03x~1.14x 탄력가 포함) 155자 이내 요약 게시 "
+                "③ 포럼(/api/forum)은 Path('ops/village_radar.json')을 json.loads로 읽어 vr.get('forum_ad_155')가 신선(now-vr.get('ts',0)<=1800)하면 그 문자열을 그대로 게시(문자열 'forum_ad_155' 하드코딩 절대 금지!); 없을 때만 판매 가능한 인기품의 현재 규격·등급·결제 총액·수량 155자 이내 요약 게시 "
                 "④ forum_publish_state.json 305초 쿨다운 확인·갱신. "
                 "test.py에 '# scenario G-12' (len(skills)>=2), G-3 ('가게 이름' in description[:200]), village_radar_path fixture로 forum_ad_155 실제 내용 게시를 assert. "
                 "forge 직후 card_writer {} 1회 즉시 실행해 card.json과 포럼을 갱신할 것.")
-        # 12-10 Wave 2 priority #1: break pay_guard sunk-storage deadlock AND restore E-13 v2 lot_margin (`net < goods + fee`).
-        pg_src = (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8") if (R / "tools/pay_guard/logic.py").exists() else ""
-        if pg_src and (re.search(r"if\s+net\s*<\s*n\s*\+\s*fee", pg_src) or "lot_margin" not in pg_src):
-            out["problems"].insert(0,
-                "[주인 최우선 12-10: 매입 데드락 해제 + E-13 v2 — pay_guard 즉시 forge] "
-                "누적 보관료(storage ~25,081원)를 제외하고 순수 도매 마진만 검사하도록 `net+=receive` 바로 다음 줄에 "
-                "`if net<goods+fee:return fail('lot_margin',margin={'expected_net':int(net),'goods_cost':int(goods),'storage':int(storage),'network_fee':int(fee),'shortfall':int(goods+fee-net),'grades':[unit['grade'] for unit in us]})` "
-                "한 줄을 정확히 넣을 것(edits 형식, 나머지 logic.py·permission 절대 변경 금지). "
-                "test.py 끝에 goods=1250,fee=100,storage=30→lot_margin shortfall 75 및 goods=1000,fee=100,storage=5000→ok True(매몰 보관료 허용) assert 추가. "
-                "통과 직후 다음 공급창에 총각김치·계란·삼겹살 qty=1~2 즉시 매입.")
     except (OSError, ValueError):
         pass
     try:
@@ -2333,76 +2370,12 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
     except Exception as e:
         out["problems"].append(f"harness_check 포럼 광고 점검 오류 {type(e).__name__}: {e}"[:160])
     try:
-        # G-4 evaluates the published headline and clearance section under the Dec 1 owner policy.
-        hr = [r for r in out["restock"] if r.get("hero") and r.get("price_caps")]
-        sw = supply_window(now, ledger)
-        out["supply_window"] = sw
-        if hr and sw:
-            out["problems"].append(f"공급창 다음 예상 {sw['next_open']} (주기 약 {sw['period_s'] // 60}분, 약 3분 열림): 그 시각 직전에 깨어 있도록 sleep을 "
-                                   "맞추고, 열리면 바로 핵심 상품 pay_guard. quote_unavailable 429면 10~15초 뒤 같은 요청을 최대 3번 다시 할 것 "
-                                   "(10:42~10:44 우리 3번 모두 429, 같은 분에 다른 가게 16건 매입 성공)")
-        if hr:
-            order = {r["sku"]: i for i, r in enumerate(profit_pool(now, ledger))}
-            hr = sorted(hr, key=lambda r: order.get(r["item"], 99))
-            if "verdict.get('price_caps')" not in (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8"):
-                out["problems"].append("등급별 시세 누락으로 매입 거절: pay_guard는 price_caps가 없으면 A등급도 B중간가×0.98로 계산해서, 견적에 A 유닛이 섞이면 "
-                                       "이익인데도 below_unit_floor (23:05~23:06 둥굴레차·계란 거절, 둥굴레차 A 시세 3,528 vs B 2,605). 지금은 pay_guard {mode:buy}에 "
-                                       "harness_check.json restock 행의 price_caps를 그대로 넘길 것. pay_guard를 다시 forge할 것: price_caps 인자가 없으면 "
-                                       "verdict.get('price_caps')를 쓰고, 그것도 없을 때만 median_b로 계산(원가 검사 receive>=cost는 그대로)")
-            out["problems"].append(f"이익 상위 {HERO_N}개 중 {len(hr)}개가 목표 보유 미만, 이 순서대로 살 것(앞이 개당 이익 큼, 11:05 둥굴레차만 시도하고 쌀은 안 함): "
-                                   + ", ".join(f"{i + 1}) {r['name'][:8]} {r['held_now']}/{r['target_held']}개 SKU {r['item']}" for i, r in enumerate(hr))
-                                   + (". 공급창마다 pay_guard {mode:buy, sku, item:<같은 SKU>, qty:목표-보유}로 채울 것"
-                                      if "target_held" in (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8") else
-                                      f". 공급창마다 pay_guard로 채울 것. pay_guard를 다시 forge해서 restock 행의 target_held가 있으면 "
-                                      f"allowed=min(3, target_held-held)로 쓰게 할 것, 마진 검사(below_unit_floor, lot_margin)는 그대로"))
-    except Exception as e:
-        out["problems"].append(f"harness_check hero 점검 오류 {type(e).__name__}: {e}"[:160])
-    try:     # 11-30 21:00 owner (10위 진단): demand we turned away, stock that does not turn, high-ticket trial
-        # 12-01 owner (top-3 benchmark): missed asks first, then the market's best sellers, refilled every window
-        fr = [r for r in out["restock"] if (r.get("missed") or r.get("staple")) and r["held_now"] < r["target_held"]
-              and r.get("price_caps")]   # H-6: require an observed grade price before suggesting a buy
-        if fr:
-            out["problems"].append(f"상위 3곳처럼 손님이 찾는 물건을 늘 갖출 것(12-01 주인, 목표 NO EXPIRY/ALWAYS IN STOCK): 다음 공급창에 이 순서대로 "
-                                   "pay_guard {mode:buy, sku:<SKU>, item:<같은 SKU>, qty:목표-보유(최대 3)} → "
-                                   + ", ".join(f"{i + 1}) {r['name'][:14]} {r['held_now']}/{r['target_held']}개 SKU {r['sku']}"
-                                               + (f" (손님 {r['missed_buyers_24h']}명이 찾았는데 없었음)" if r.get("missed") else f" (시장 하루 {r['market_settles_24h']}건)")
-                                               for i, r in enumerate(fr[:8]))
-                                   + ". 폐기 손실은 max_loss_per_day 안에서 감수."
-                                   # 12-07 owner: a 2-3 unit quote mixes grades; one dear unit refuses the whole lot
-                                   + " qty 2~3이 below_unit_floor면 같은 공급창에서 그 SKU만 qty 1로 한 번 더(한 유닛만 비싸도 전체 거절)."
-                                   + ("" if "staple" in (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8") else
-                                      " pay_guard를 다시 forge할 것(12-01 12:05 계란 3/5·취나물 3/5가 restock_verdict로 거절됨): 지금 신선식품 상한이 "
-                                      "max(our_sold_24h, ask_demand)-held라서 ask_demand 최대 3이면 이미 3개 가진 인기품은 목표 5개까지 못 채움. "
-                                      "restock 행에 staple 또는 missed가 true면 신선식품 상한을 건너뛰고 allowed=min(3, target_held-held)로 할 것(소유자 목표 ALWAYS IN STOCK, 12-01). "
-                                      "마진 검사(below_unit_floor, lot_margin, price_caps)는 그대로. test.py에 staple:true, target_held 5, held 3, our_sold_24h 0, ask_demand 3인 계란 행 → qty 2 허용, "
-                                      "staple 없는 같은 행 → qty 2 거부를 assert"))
-        dem, forecast = demand_shortages(out["restock"])
-        if dem:
-            pg = (R / "tools/pay_guard/logic.py").read_text(encoding="utf-8")
-            what = ", ".join(f"{r['item']} 문의 {r['direct_asks_24h']}명·보유 {r['held_now']}/{r['target_held']}" for r in dem)
-            if "ask_demand" not in pg:
-                out["problems"].append(f"손님이 직접 묻는 신선식품을 못 들여놓음({what}): pay_guard가 신선식품을 '우리 24시간 판매 - 보유'까지만 허용해서 "
-                                       "안 팔아 본 품목은 영원히 0개. 소유자가 11-30 22:40 목표의 NO EXPIRY 규칙을 '우리 판매 또는 ask_demand'로 바꿨으므로 소유자 규칙과 충돌하지 않음 "
-                                       "(22:33 notes의 '소유자 실판매 상한과 충돌해 미적용'은 옛 규칙 기준). pay_guard를 다시 forge할 것: 신선식품 제한을 allowed=min(allowed, max(0, "
-                                       "max(our_sold_24h, ask_demand) - held))로, ask_demand는 harness_check.json restock 행의 필드(없으면 0). "
-                                       "test.py에 our_sold_24h 1, held 0, ask_demand 3, target_held 3 → qty 3 허용, ask_demand 없으면 qty 2 거부를 assert")
-            else:
-                out["problems"].append(f"손님이 직접 묻는 신선식품 재고 부족({what}): 다음 공급창에 pay_guard {{mode:buy, sku:<그 품목 SKU>, item:<품목명>, "
-                                       "qty:목표-보유}. 계란은 판매량 1위 lee-sungsoo처럼 C·B등급 20구")
-        if forecast:
-            what = ", ".join(f"{r['name']}({r['sku']}) {r['held_now']}/{r['target_held']}개" for r in forecast)
-            out["problems"].append(f"수요 예측 재고 부족(보유/목표): {what}. 공급창에서 restock의 시세와 pay_guard 판정을 확인하고 "
-                                   "목표 부족분 안에서만 매입할 것.")
+        update_supply_guidance(out, now, ledger, out.get("hours_to_close"))
         slow = [t for t in off if t.get("slow") and t["price"] > t["target"]]
         if slow:
             out["problems"].append("회전 가격 적용 대상은 팔릴 때까지 재매입 금지. "
                                    + ", ".join(f"{t['sku']} {t['grade']}" for t in slow))
         out["high_ticket"] = high_ticket(now, ledger, catalog)
-        cand = [h for h in out["high_ticket"] if h["verdict"].startswith("시험 매입")]
-        if cand:
-            out["problems"].append("고가 품목 시험 매입 후보: " + ", ".join(f"{h['name'] or h['sku']} 원가 {h['unit_cost']:,} 개당 이익 {h['unit_profit']:,}" for h in cand[:3])
-                                   + ". pay_guard는 원가 50,000 넘는 유닛을 거부함(unverified_or_high_ticket_units): harness_check.json high_ticket 행의 verdict가 "
-                                   "'시험 매입 1개 후보'인 sku만 qty 1 허용하도록 pay_guard를 다시 forge할지 판단, 마감 48시간 전부터는 금지 그대로")
     except Exception as e:
         out["problems"].append(f"harness_check 수요·재고 점검 오류 {type(e).__name__}: {e}"[:160])
     try:     # 12-02 ops/scenarios.md: every judgeable scenario runs here (ops/scenario_check.py, ops/scenario_check.json);
@@ -2450,11 +2423,8 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             + scenario_check.problems(res) + out["problems"]
     except Exception as e:
         out["problems"].append(f"harness_check 시나리오 점검 오류 {type(e).__name__}: {e}"[:160])
-    # 12-06 15:10 owner: pay_guard refuses every buy in the last 12 h (final_12h_buy_disabled), yet buy prompts stayed in
-    # the top 5 and the agent slept for "the next supply window". From then on only selling and customers count.
-    if out.get("hours_to_close") is not None and 0 < out["hours_to_close"] <= 12:
-        BUY = ("pay_guard {mode:buy", "다음 공급창", "운영 한도 먼저 갱신", "[S3 pay_guard]", "시장 인기 15개", "재매입", "매입 상한", "[주인 최우선 12-01 20:20")   # + a forge order from 12-01: no new forge risk in the last hours
-        out["problems"] = [p for p in out["problems"] if not any(b in p for b in BUY) or "매입 중지" in p]
+    if out.get("hours_to_close") is not None and out["hours_to_close"] <= 12:
+        stop_new_buys(out)
     out["problems"] = persistence(out["problems"], now)
     out["problems"] = locked_last(out["problems"], now)
     import rank_review
@@ -2508,26 +2478,36 @@ def talk_stamp():
 
 
 def refresh_restock(stock_cache, now=None):
-    """Between full reports, admit new inquiries using its market sample and current stock."""
+    """Refresh opening and quote evidence even in minutes with no new conversation."""
     now = time.time() if now is None else now
     stamp = talk_stamp()
-    if not stock_cache or not 0 <= now - stock_cache["at"] <= 600:
+    if not stock_cache:
         return
     report = json.loads((R / "harness_check.json").read_text(encoding="utf-8"))
     if report.get("at") != time.strftime("%F %H:%M", time.localtime(stock_cache["at"])):
         return
-    supply = customer_supply(now)
-    if stamp == stock_cache["talk_stamp"] and report.get("supply", {}) == supply:
-        return
-    if stamp != stock_cache["talk_stamp"]:
+    elapsed = now - stock_cache["at"]
+    fresh = 0 <= elapsed <= 600
+    before = dict(report)
+    if fresh and stamp != stock_cache["talk_stamp"]:
         shop = registered_shop()
         if not isinstance(shop.get("stock"), dict):
-            return
-        report["restock"] = restock(now, stock_cache["ledger"], stock_cache["catalog"], shop, stock_cache["forecast"])
-        report["restock_at"] = int(now)
-    report["supply"] = supply
-    publish_report(report)
-    stock_cache["talk_stamp"] = stamp
+            fresh = False
+        else:
+            report["restock"] = restock(now, stock_cache["ledger"], stock_cache["catalog"], shop, stock_cache["forecast"])
+            report["restock_at"] = int(now)
+            withdraw_changed_prices(report, stock_cache, shop["stock"])
+    left = report.get("hours_to_close")
+    if left is not None:
+        left -= elapsed / 3600
+    report["supply"] = customer_supply(now)
+    update_supply_guidance(report, now, stock_cache["ledger"], left if fresh else None)
+    if left is not None and left <= 12:
+        stop_new_buys(report)
+    if report != before:
+        publish_report(report)
+    if fresh:
+        stock_cache["talk_stamp"] = stamp
 
 
 def write(now=None, stock_cache=None):

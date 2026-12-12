@@ -151,6 +151,120 @@ class RestockSafetyTest(unittest.TestCase):
                          {"goods": 20, "food": 0, "missing": 0})
 
 
+class RestockGuidanceTest(unittest.TestCase):
+    now = 1_800_000_000
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(harness, "R", self.root))
+        (self.root / "ops").mkdir()
+        (self.root / "logs").mkdir()
+        self.report = self.root / "harness_check.json"
+        self.clock = {"at": self.now - 50, "opens_at_ts": self.now - 40, "closes_at_ts": self.now + 140,
+                      "period_s": 1200, "next_open": "00:00:00", "next_open_ts": self.now + 1160}
+        self.cache = {"at": self.now, "talk_stamp": 0, "ledger": [], "catalog": [], "forecast": {}}
+        self.active = {"sku": "Gactive", "name": "생수", "price_caps": {"B": 5000}, "staple": True,
+                       "held_now": 0, "target_held": 2, "estimated_order_qty": 2,
+                       "estimated_lot_margin": 500, "estimated_single_margin": 40, "verdict": "매입"}
+        self.rows = [dict(self.active, sku="Gpaused", hero=True, target_held=0),
+                     dict(self.active, sku="Gloss", estimated_lot_margin=-1),
+                     dict(self.active, sku="Gblocked", verdict="매입 중지"), self.active]
+
+    def attempt(self, sku, ago, error, qty=2, **details):
+        result = {"ok": False, "error": error, **details}
+        return {"ts": self.now - ago, "action": "pay_guard", "args": {"mode": "buy", "sku": sku, "qty": qty},
+                "observation": json.dumps({"result": result})}
+
+    def refresh(self, attempts=(), now=None, hours_left=36):
+        (self.root / "ops/market_clock.json").write_text(json.dumps(self.clock))
+        (self.root / "logs/react.jsonl").write_text("\n".join(map(json.dumps, attempts)))
+        self.report.write_text(json.dumps({"at": time.strftime("%F %H:%M", time.localtime(self.now)),
+            "hours_to_close": hours_left, "restock": self.rows, "supply": {},
+            "problems": ["공급창 매입 후보 · Gexpired", "고객 문의", "[S2 memory] E-15 일일 매입 한도",
+                         "[S3 pay_guard] E-13 마진 거절", "에이전트 max_pay_per_day가 주인 상한을 넘음"]}))
+        harness.refresh_restock(self.cache, now or self.now)
+        report = json.loads(self.report.read_text())
+        self.assertIn("고객 문의", report["problems"])
+        self.assertIn("에이전트 max_pay_per_day가 주인 상한을 넘음", report["problems"])
+        return [p for p in report["problems"] if p.startswith("공급창 매입 후보")]
+
+    def test_refresh_removes_stale_and_paused_orders_without_a_new_chat(self):
+        msg, = self.refresh()
+        self.assertIn("Gactive", msg)
+        self.assertIn("[S3 pay_guard] E-13 마진 거절", json.loads(self.report.read_text())["problems"])
+        for stale in ("Gpaused", "Gexpired", "Gloss", "Gblocked"):
+            self.assertNotIn(stale, msg)
+        self.assertEqual(self.refresh(hours_left=12), [])
+        self.assertEqual(self.refresh(now=self.now + 135), [])
+        self.assertEqual(self.refresh(now=self.now + 141), [])
+        self.clock["at"] = self.now - 181
+        self.assertEqual(self.refresh(), [])
+
+    def test_no_retry_after_throttle_payment_or_unprofitable_single(self):
+        rejected = self.attempt("Gactive", 10, "below_unit_floor")
+        self.assertEqual(self.refresh([self.attempt("Gother", 9, "quote_unavailable", status=429)]), [])
+        self.assertEqual(self.refresh([self.attempt("Gactive", 10, "quote_unavailable", status=429)]), [])
+        self.assertEqual(self.refresh([self.attempt("Gactive", 10, "below_unit_floor", tx_hash="paid")]), [])
+        self.assertEqual(self.refresh([self.attempt("Gactive", 10, "lot_margin")]), [])
+        self.assertEqual(self.refresh([rejected, self.attempt("Gactive", 10, "below_unit_floor", qty=1)]), [])
+        self.active["estimated_single_margin"] = 0
+        self.assertEqual(self.refresh([rejected]), [])
+        self.active["estimated_single_margin"] = 40
+        retry, = self.refresh([rejected])
+        self.assertIn("Gactive", retry)
+        self.assertIn("1개", retry)
+
+    def test_preparation_before_open_is_conditional_and_not_a_retry(self):
+        self.clock.update(opens_at_ts=self.now + 60, closes_at_ts=self.now + 240)
+        msg, = self.refresh([self.attempt("Gactive", 600, "below_unit_floor")])
+        self.assertIn("Gactive", msg)
+        self.assertIn("개장", msg)
+        self.assertNotIn("재시도", msg)
+        self.assertEqual(self.refresh(hours_left=12.01), [])
+
+    def test_incomplete_or_stale_lots_do_not_authorize_guesses(self):
+        for changes in ({"estimated_order_qty": 1}, {"estimated_order_qty": 4, "target_held": 4},
+                        {"price_caps": {}}, {"target_held": 1, "estimated_order_qty": 1, "estimated_single_margin": -1}):
+            self.rows = [dict(self.active, **changes)]
+            self.assertEqual(self.refresh(), [])
+        self.rows = [self.active]
+        self.clock.update(at=self.now + 600, opens_at_ts=self.now + 900, closes_at_ts=self.now + 1080)
+        self.assertEqual(self.refresh(now=self.now + 601), [])
+
+    def test_crossing_round_cutoff_stops_orders_and_buy_only_forge_advice(self):
+        self.assertEqual(self.refresh(hours_left=12.01, now=self.now + 37), [])
+        row = json.loads(self.report.read_text())["restock"][-1]
+        self.assertEqual(row["target_held"], row["held_now"])
+        self.assertIn("매입 중지", row["verdict"])
+        self.assertFalse(any("E-13" in p or "E-15" in p for p in json.loads(self.report.read_text())["problems"]))
+
+    def test_ticket_comparison_is_never_an_independent_buy_signal(self):
+        ledger = [{"kind": "supply", "ts": self.now - 10, "data": {"sku": "Gtv", "qty": 1, "total": 60000}}]
+        ledger += [{"kind": "settle", "ts": self.now - 6, "data": {"sku": "Gtv", "amount": 80000}}] * 5
+        row, = harness.high_ticket(self.now, ledger, [])
+        self.assertIn("매입 보류", row["verdict"])
+        self.assertGreater(row["unit_profit"], 0)
+
+    def test_incoming_lot_retracts_an_old_price_override_before_next_full_report(self):
+        rows = [{"sku": sku, "grade": "B", "price": 3000, "target": 2700, "floor": 2000}
+                for sku in ("Gactive", "Gother")]
+        path = self.root / "ops/price_targets.json"
+        path.write_text(json.dumps({"targets": rows, "policy_version": "same"}))
+        self.report.write_text(json.dumps({"at": time.strftime("%F %H:%M", time.localtime(self.now)),
+            "hours_to_close": 36, "restock": [], "problems": [harness.price_correction(rows), "고객 문의"]}))
+        self.cache.update(talk_stamp=-1, price_rows=rows)
+        with (patch.object(harness, "registered_shop", return_value={"stock": {"Gother": 1}}),
+              patch.object(harness, "restock", return_value=[self.active])):
+            harness.refresh_restock(self.cache, self.now)
+        report = json.loads(self.report.read_text())
+        prices = json.loads(path.read_text())
+        self.assertEqual(prices["targets"], rows[1:])
+        self.assertEqual(prices["policy_version"], "same")
+        self.assertIn("고객 문의", report["problems"])
+        self.assertIn(harness.price_correction(rows[1:]), report["problems"])
+        self.assertNotIn(harness.price_correction(rows), report["problems"])
+
+
 class HarnessAlertTest(unittest.TestCase):
     def test_forecast_and_direct_demand_have_different_evidence(self):
         base = {"sku": "milk", "held_now": 0, "target_held": 1, "ask_demand": 1, "median_b": 1200}
@@ -319,7 +433,10 @@ class HarnessAlertTest(unittest.TestCase):
             targets = {t["sku"]: t for t in harness.price_targets(now, ledger, cat)}
             self.assertTrue(targets["Gexp"]["clearance"])
             self.assertLess(targets["Gexp"]["target"], targets["Gexp"]["floor"])
+            self.assertIn("손실", targets["Gexp"]["why"])
+            self.assertEqual(harness.price_changes([targets["Gexp"]]), [])
             self.assertFalse(targets["G08f8a849"]["clearance"])
+            self.assertNotIn("원가 인정", targets["G08f8a849"]["why"])
             self.assertGreaterEqual(targets["G08f8a849"]["target"], targets["G08f8a849"]["floor"])
 
     def test_competitive_core_pricing_needs_our_sales_before_market_day_surge(self):

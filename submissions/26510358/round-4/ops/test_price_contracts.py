@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import harness_check as harness
+import demand_signal
 import scenario_check as sc
 
 
@@ -63,6 +64,12 @@ class MarketPriceTest(unittest.TestCase):
         self.assertTrue(row["target"] is None or row["target"] >= 15168, row)
         self.assertEqual((row["q30"], row["q30_eligible_units"]), (14700, 4))
         self.assertEqual(harness.hero_prices(self.now + 60, ledger, mixed), [])
+        self.assertIsNone(row["target"])
+        self.assertIsNone(harness.price_correction([row]))
+        self.assertEqual(demand_signal.listed_targets(self.root / "ops/price_targets.json", self.now + 60), {})
+        with patch.object(sc, "_load", return_value={"targets": [row]}):
+            self.assertIsNone(sc.h4_price_targets(self.now + 60))
+        self.assertEqual(sc.underpriced_staples([dict(row, why="인기")], mixed, self.now + 60), [])
 
     def test_unknown_cost_cannot_authorize_a_harness_correction(self):
         cat = [self.listing(self.rice, [8900])]
