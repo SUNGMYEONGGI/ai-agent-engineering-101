@@ -1112,7 +1112,7 @@ def update_supply_guidance(report, now, ledger, hours_left):
     problems = report.get("problems", [])
     fresh = [p for p in problems if not p.startswith(BUY_CANDIDATES)]
     from supply_review import review
-    preview = review(R, now).preview(report.get("restock", []))
+    preview = review(R, now).preview(report.get("restock", []), R, now)
     message = restock_guidance(now, preview, window, hours_left)
     if message:
         from hermes_loop import load_overrides, rank

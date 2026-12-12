@@ -6,12 +6,15 @@ import re
 import subprocess
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 
 
 REQUEST = "tmp/hermes-pending-review-1212.json"
 RELEASE = "tmp/hermes-reviewed-buy-1212.json"
 INCIDENT = 1797066365.399955
 SOY = "G53c53244"
+KST = timezone(timedelta(hours=9))
+CAPS = {"max_pay_per_call": 60000, "max_pay_per_day": 5000000, "max_loss_per_day": 5397}
 FIELDS = {"ts", "credits", "to", "data_hex", "state", "quote", "sku", "qty"}
 
 STRATEGY = "STRATEGY 12-12 (owner, Round 4, Patch 4.3)."
@@ -127,10 +130,10 @@ class Review:
     phase: str  # off (ordinary rules), hold (invalid), review (diagnose only), released
     allowed: frozenset = frozenset()
 
-    def preview(self, rows):
+    def preview(self, rows, root, now):
         if self.phase == "off":
             return rows
-        if self.phase != "released":
+        if self.phase != "released" or not _operating(root, now):
             return []
         # The controller verified codes. A label can only disqualify, never authorize.
         # "우유/두유" is a shared category, not a product name.
@@ -161,6 +164,34 @@ def _read(path):
     if path.is_symlink():
         raise ValueError("unexpected link")
     return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique)
+
+
+def _host_time(stamp):
+    return datetime.strptime(stamp, "%Y-%m-%d %H:%M").replace(tzinfo=KST).timestamp()
+
+
+def _owner_limits(root, now):
+    """The actual cutoff can pass while a desk report is still cached."""
+    try:
+        own = _read(root / "owner_limits.json")
+        if (all(type(own[key]) is int for key in (*CAPS, "min_balance"))
+                and 0 < own["max_pay_per_call"] <= 100000 and 4208 < own["max_pay_per_day"] <= 5000000
+                and own["max_loss_per_day"] >= 0 and own["min_balance"] >= 3500000
+                and _host_time(own["round_end_estimate"]) - now > 43200):
+            return own
+    except (KeyError, OSError, TypeError, ValueError, RecursionError):
+        pass
+
+
+def _operating(root, now):
+    own = _owner_limits(root, now)
+    try:
+        op = _read(root / "agent_limits.json")
+        return (own is not None and -60 <= now - _host_time(op["set_at"]) <= 10800
+                and all(type(op[k]) is int and 0 <= op[k] <= min(own[k], limit) for k, limit in CAPS.items())
+                and op["max_pay_per_call"] > 0 and op["max_pay_per_day"] > 4208)
+    except (KeyError, OSError, TypeError, ValueError, RecursionError):
+        return False
 
 
 def _verified(record, now):
