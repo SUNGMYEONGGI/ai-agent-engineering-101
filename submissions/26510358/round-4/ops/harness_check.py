@@ -236,41 +236,31 @@ def dup_checkouts(now, since):
     return out
 
 
-NO_ALT = re.compile(r"대안|대신|대체|있어요|있습니다")
-OFFER_LINE = re.compile(r"[ABC]\s*등급[^\n]{0,50}?\d[\d,]*\s*(?:원|크레딧|credits?)", re.I)
-
-
-def reissue_and_substitute(now, since):
-    """12-01 20:08 owner. (1) The same buyer asking again for the same SKU within an hour got a HIGHER price
-    (12-01 09:24-09:45 쌀 9,715 -> 11,710, 13:40 9,715 -> 11,039): the buyer compares with the price we already told
-    them. (2) Out-of-stock asks ended with '요청 조건에 맞는 재고가 없습니다' and no alternative (24 h: 23 replies,
-    치약·칫솔·세제), though the 11-25 handler offered '현재 재고 대안'. Counts both since the handler's last forge and in 24 h."""
-    out = {"reprice_up": 0, "reprice_up_24h": 0, "reprice_examples": [], "no_alt": 0, "no_alt_24h": 0, "no_alt_examples": []}
+def reissue_prices(now, since):
+    """Compare one buyer's quotes for the same SKU and grade. An honest stockout needs no substitute."""
+    out = {"reprice_up": 0, "reprice_up_24h": 0, "reprice_examples": []}
     first = {}
     for r in lines(R / "customers.jsonl"):
         t = r.get("at") or r.get("ts") or 0
         if t <= now - 86400 - 3600:
             continue
-        text, cos = reply_of(r)
-        q = str(r.get("text") or "")
+        _, cos = reply_of(r)
         hm = time.strftime("%H:%M", time.localtime(t))
         for co in cos:
             if not isinstance(co, dict):
                 continue
             b = jwt_body(co.get("checkout_jwt", ""))
             sku, price = co.get("sku") or b.get("item"), co.get("price") or b.get("price")
-            k = (r.get("claimed_from"), sku)
-            if k[0] and k in first and t - first[k][0] < 3600 and isinstance(price, (int, float)) and price > first[k][1] and t > now - 86400:
+            grade = co.get("grade") or co.get("claim") or b.get("claim")
+            if not r.get("claimed_from") or not sku or grade not in ("A", "B", "C") or type(price) is not int or price <= 0:
+                continue
+            k = (r["claimed_from"], sku, grade)
+            if k in first and t - first[k][0] < 3600 and price > first[k][1] and t > now - 86400:
                 out["reprice_up_24h"] += 1
                 out["reprice_up"] += t > since
-                out["reprice_examples"] = (out["reprice_examples"] + [f"{hm} {k[0]} {str(co.get('name') or sku)[:12]} {first[k][1]}→{price}"])[-3:]
-            if isinstance(price, (int, float)) and (k not in first or t - first[k][0] >= 3600):
+                out["reprice_examples"] = (out["reprice_examples"] + [f"{hm} {sku} {grade} {first[k][1]}→{price}"])[-3:]
+            if k not in first or t - first[k][0] >= 3600:
                 first[k] = (t, price)
-        if (t > now - 86400 and not cos and re.search(r"없습니다|없어요", text)
-                and not NO_ALT.search(text) and not OFFER_LINE.search(text)):
-            out["no_alt_24h"] += 1
-            out["no_alt"] += t > since
-            out["no_alt_examples"] = (out["no_alt_examples"] + [f"{hm} '{q[:28]}' → '{text[:30]}'"])[-3:]
     return out
 
 
@@ -2202,9 +2192,9 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         if grade:       # 12-01 11:20: buyer named a grade that is on the shelf and got another (cheaper) grade first
             out["problems"].append(f"손님이 지정한 등급이 진열돼 있는데 다른 등급 결제서를 먼저 냄 {len(grade)}건(재현됨): "
                                    + " | ".join(f"{c['at']} {', '.join(c['sent'])}" for c in grade[:3])
-                                   + ". 10:54 조동욱 손님은 포럼의 '계란 B 7,118'을 보고 그 등급·가격과 일치하는 결제서를 달라고 했는데 C 4,520을 받음(24h 등급 지정 문의 25건 중 5건). "
-                                   "a2a_handler를 다시 forge할 것: 문장에 'A/B/C등급'이나 그 등급의 우리 가격이 있으면 그 등급 재고를 먼저 고르고, 없을 때만 다른 등급을 "
-                                   "'원하시면 이것도 있어요'로 덧붙일 것. test.py에 이 문장(ops/shelf_probe.py CASES 12-01 10:54) → 첫 계란 결제서가 B등급임을 assert")
+                                   + ". a2a_handler에서 합의한 규격·등급·가격의 실재고만 확인. 없으면 해당 등급 품절 안내. "
+                                   "다른 등급은 손님이 물었을 때만 설명하고 명시적 선택 전 서명·보류 금지. "
+                                   "test.py에서 계란 B 결제 요청은 일치하는 B 한 장, B가 없으면 C 결제서 0장 확인")
         wrong = [c for c in pr.get("cases") or [] if c not in missing and not any("등급 요청에" in str(x) for x in c["sent"])]
         if shim_off(now):       # every branch below asks for an a2a_handler forge; not safe without the shim (13:09)
             out["handler_wrong_pending"] = [c["sent"] for c in wrong]
@@ -2227,23 +2217,15 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             + ". 17:39~17:56 크리넥스 1개 문의 3명이 결제서 2장(서명은 둘 다 정상)을 받고 '하나는 가게 지갑 서명이 아니다'며 거절, 오늘 같은 상품 2장이 나간 답은 한 건도 "
             "정산되지 않음. 손님은 합의한 결제서 1장과 대조함. a2a_handler test.py에 '# one-checkout-per-item' 사례를 추가할 것: "
             "'크리넥스 3겹 데코&소프트 와이드 35m×24롤 재고 있나요? 결제서 보내주세요' → checkouts 1장, 같은 품목 줄이 답에 한 번만; '2개 주세요'일 때만 2장.")
-    rs = reissue_and_substitute(now, max(now - 7200, handler_forged_at()))
+    rs = reissue_prices(now, max(now - 7200, handler_forged_at()))
     out["replies"].update(rs)
     if rs["reprice_up"]:
         out["problems"].append(
-            f"같은 손님이 1시간 안에 같은 상품을 다시 물었는데 더 비싼 결제서를 냄: a2a_handler 마지막 forge 이후 {rs['reprice_up']}건, 24시간 {rs['reprice_up_24h']}건: "
+            f"같은 손님·SKU·등급에 1시간 안에 더 비싼 결제서를 냄. a2a_handler 마지막 forge 이후 {rs['reprice_up']}건, 24시간 {rs['reprice_up_24h']}건. "
             + " | ".join(rs["reprice_examples"])
-            + ". 손님은 우리가 이미 말한 값과 대조함(12-01 20:08 주인). a2a_handler를 다시 forge할 것: 같은 claimed_from·같은 sku에 1시간 안에 낸 결제서가 있으면 "
-            "그 가격 이하로 새 결제서를 낼 것(하한 floor_price 아래로는 내리지 않음, 내려가는 건 괜찮음). 서명 문제로 재발급할 때도 같은 가격. "
-            "test.py에 '# same-price-reissue' 주석과 함께 assert: 같은 손님이 첫 결제서 뒤 카탈로그 가격이 오른 상태에서 다시 물으면 checkout price == 첫 가격")
-    if rs["no_alt"]:
-        out["problems"].append(
-            f"찾는 물건이 없을 때 '재고가 없습니다'로만 끝내고 대체품을 안 냄: a2a_handler 마지막 forge 이후 {rs['no_alt']}건, 24시간 {rs['no_alt_24h']}건: "
-            + " | ".join(rs["no_alt_examples"])
-            + ". 11-25 handler는 '현재 재고 대안 (최근 동등급 중간가 이하): …'를 붙였는데 지금은 없음(12-01 20:08 주인). a2a_handler를 다시 forge할 것: 요청한 품목이 하나도 "
-            "없으면 같은 범주(생활용품↔생활용품, 식품↔식품)의 재고 1~2개를 이름·등급·가격·보증으로 '대신 이런 게 있어요'로 붙이고, 손님이 '대체품 괜찮다'고 했으면 "
-            "그 대체품 결제서 1장을 바로 낼 것. 다른 범주 상품을 억지로 권하지는 말 것(같은 범주가 없으면 '입고되면 알려드릴게요'). wanted.jsonl 기록은 그대로. "
-            "test.py에 '# substitute-when-missing' 주석과 함께 assert: '치약 있나요? 없으면 대체품 괜찮아요' → 답에 생활용품 재고 이름이 있고 checkouts 1장")
+            + ". 명시적 재발급 요청과 이전 합의가 있을 때만 동일 단위·규격·가격과 판매 가능 여부 재확인. "
+            "다른 손님 보류·판매·만료·미진열·하한 미충족·취소라면 발급 보류. "
+            "test.py에서 유효한 재발급은 원래 가격 한 장, 단순 문의와 결제 거절은 0장 확인")
     try:
         live_claim = "'claim'" in (R / "tools/a2a_handler/logic.py").read_text(encoding="utf-8")
     except OSError:

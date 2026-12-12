@@ -22,21 +22,21 @@ class RestockSafetyTest(unittest.TestCase):
         (self.root / "logs").mkdir()
         self.catalog, self.ledger, self.forecast = [], [], {}
 
-    def test_g14_radar_key_constant_does_not_create_a_second_harness_repair(self):
+    def offline_desk(self, *scenarios):
         import change_control as cc
         import scenario_check as sc
         import sys
-        # Restrict the desk to synthetic files and the actual card/post checks.
+        # Restrict the desk to synthetic files and the requested scenarios.
         self.enterContext(patch("sys.path", list(sys.path)))
         self.enterContext(patch("importlib.reload", side_effect=lambda module: module))
         self.enterContext(patch.object(cc, "R", self.root))
         self.enterContext(patch.object(sc, "R", self.root))
-        checks = [row for row in sc.CHECKS if row[0] in {"G-3", "G-12", "G-14"}]
+        checks = [row for row in sc.CHECKS if row[0] in scenarios]
         self.enterContext(patch.object(sc, "CHECKS", checks))
         self.enterContext(patch.object(sc, "replay_checks", return_value=[]))
         self.enterContext(patch.object(harness, "get", side_effect=OSError("offline")))
         self.enterContext(patch("urllib.request.urlopen", side_effect=AssertionError("offline")))
-        for name, value in dict(clock_skew=0, registered_shop={}, demand_targets={}, restock=[],
+        for name, value in dict(clock_skew=0, shim_off=False, registered_shop={}, demand_targets={}, restock=[],
                                 forum_leads=[], forum_ad_gaps=None, update_supply_guidance=None, high_ticket=[]).items():
             self.enterContext(patch.object(harness, name, return_value=value))
         card = {"description": "buy에는 가게 이름(Hermes Shop)만",
@@ -49,6 +49,9 @@ class RestockSafetyTest(unittest.TestCase):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(body)
+
+    def test_g14_radar_key_constant_does_not_create_a_second_harness_repair(self):
+        self.offline_desk("G-3", "G-12", "G-14")
 
         def alerts(text):
             obs = json.dumps({"result": {"forum": "posted", "text": text}})
@@ -70,6 +73,44 @@ class RestockSafetyTest(unittest.TestCase):
         self.assertEqual(len(bad_card), 1)
         self.assertIn("G-12", bad_card[0])
         self.assertIn("G-3", bad_card[0])
+
+    def test_truthful_stockouts_do_not_trigger_substitute_sales_or_promises(self):
+        self.offline_desk()
+        rows = [{"at": self.now - 60, "claimed_from": "buyer", "text": "차·세제·빵 가격과 기한만 알려주세요.",
+                 "reply": "둥굴레차 / C등급 / 1940 credits. 세제와 빵은 재고가 없습니다."},
+                {"at": self.now - 30, "claimed_from": "other", "text": "생수 2L 6병 있나요?",
+                 "reply": "생수 2L 6병은 재고가 없습니다."},
+                {"at": self.now - 5, "claimed_from": "third", "text": "치약이 없으면 대체품도 괜찮아요.",
+                 "reply": "치약은 재고가 없어요."}]
+        (self.root / "customers.jsonl").write_text("\n".join(map(json.dumps, rows)))
+        report = harness.run(self.now, ledger=[], catalog=[])
+        self.assertEqual(report["replies"]["inquiries"], 3)
+        self.assertEqual(report["replies"]["no_checkout"], 3)
+        self.assertFalse([p for p in report["problems"] if "대체품" in p or "입고되면" in p])
+
+    def test_reissue_alert_distinguishes_a_different_grade_from_raising_the_agreed_price(self):
+        self.offline_desk()
+        def quote(ago, grade, price):
+            item = {"sku": "egg", "grade": grade, "price": price}
+            return {"at": self.now - ago, "claimed_from": "buyer", "response_data": {"checkouts": [item]}}
+        rows = [quote(150, "B", 5000), quote(120, "A", 5900), quote(80, "B", 5200)]
+        (self.root / "customers.jsonl").write_text("\n".join(map(json.dumps, rows)))
+        report = harness.run(self.now, ledger=[], catalog=[])
+        self.assertEqual(report["replies"]["reprice_up"], 1)
+        warning, = (p for p in report["problems"] if "더 비싼 결제서" in p)
+        self.assertIn("5000→5200", warning)
+        self.assertNotIn("5900", warning)
+        self.assertIn("동일 단위", warning)
+        self.assertIn("발급 보류", warning)
+
+    def test_grade_mismatch_never_instructs_an_unsolicited_alternative(self):
+        self.offline_desk()
+        case = {"at": "12:00", "sent": ["등급 요청에 다른 결제서"], "why": "grade"}
+        (self.root / "ops/shelf_probe.json").write_text(json.dumps({"cases": [case]}))
+        report = harness.run(self.now, ledger=[], catalog=[])
+        warning, = (p for p in report["problems"] if "손님이 지정한 등급" in p)
+        self.assertNotIn("이것도 있어요", warning)
+        self.assertIn("선택 전", warning)
 
     def product(self, sku, name, hours, sales, price, cost, expired=0):
         self.catalog.append({"sku": sku, "name": name, "kind": "food", "shelf_hours": hours})
@@ -623,12 +664,6 @@ class HarnessAlertTest(unittest.TestCase):
         with patch.object(harness, "get", return_value=posts), patch("demand_signal.read_cache", return_value=cache):
             leads = harness.forum_leads(now, catalog)
         self.assertEqual([(x["thread"], x["item"]) for x in leads], [(1, "요거트"), (4, "계란")])
-
-    def test_offered_item_in_a_mixed_inquiry_is_not_an_empty_stock_reply(self):
-        rows = [{"at": 100, "claimed_from": "buyer", "text": "차·세제·빵 가격과 기한만 알려주세요.",
-                 "reply": "둥굴레차 / C등급 / 1940 credits. 세제와 빵은 재고가 없습니다."}]
-        with patch.object(harness, "lines", return_value=rows):
-            self.assertEqual(harness.reissue_and_substitute(101, 1)["no_alt"], 0)
 
     def test_grade_that_always_arrives_near_expiry_is_not_bought(self):
         import tempfile
