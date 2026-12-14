@@ -358,6 +358,27 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertNotIn("forced_none", describe({"ordinary": ["do not print"]}))
         self.assertNotIn("실제 14700", describe({"forced_none": ["다른 양상"]}))
 
+    def test_extension_cannot_repeat_the_1808_default_loss_reservation(self):
+        (self.root / "holds.json").write_text("{}")
+        def permit(args):
+            raw = json.dumps({"choices": [{"message": {"content": json.dumps(
+                dict(action="stock_and_price", args=args))}}]}).encode()
+            out = shim.recovery_preflight(raw, self.body, 1797239292)
+            self.assertTrue(out == raw or shim.move_of(out) is None)
+            return bool(shim.move_of(out))
+
+        cases = {str(i): {"errors": []} for i in range(14)}
+        with patch("sales_scenarios.check_file", return_value={"P-3": cases}):
+            self.assertFalse(permit({"mode": "dynamic"}))
+            for cap in (False, None, 1, 30000, -1, 0.0, "0"):
+                self.assertFalse(permit({"mode": "dynamic", "max_loss_per_day": cap}))
+            safe = {"mode": "dynamic", "max_loss_per_day": 0}
+            self.assertTrue(permit(safe))
+            cases.pop("0")
+            self.assertFalse(permit(safe))
+        text = shim.recovery_context(self.body, 1797239293)["messages"][1]["content"]
+        self.assertIn("max_loss_per_day=0", text)
+
     def test_price_refresh_rechecks_reservations_before_execution_without_exposing_checkouts(self):
         now = self.start + 300
         raw = json.dumps({"choices": [{"message": {"content": json.dumps(
