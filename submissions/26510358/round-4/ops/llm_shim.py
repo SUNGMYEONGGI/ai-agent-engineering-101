@@ -602,8 +602,18 @@ def buyer_replay_context(body, now):
         note = f"응대 v{int(handler['version'])} " + ", ".join(evidence) + f". 6h forge.jsonl {attempts}건. "
         if attempts >= 2:
             return note + "6시간 변경 상한 도달. 재작성 보류.\n"
+        source = ROOT / "tools/a2a_handler/logic.py"
+        if source.is_file():
+            text = source.read_text(encoding="utf-8")
+            offsets = [f"{name}={text.index(pattern)}" for name, pattern in
+                       (("decide", "def decide("), ("품절", "featured=[]"), ("run", "def run("))
+                       if pattern in text]
+            if offsets:
+                note += "현재 파일 review_slice(start) 위치 " + ", ".join(offsets) + ". "
         return (note + "이번 실행에서 광고 확인 후 곧장 쉬면 다음 손님도 같은 결함을 겪는다. 대기 중 최우선은 "
                 "a2a_handler의 위 결함을 CHANGE CONTROL에 따라 직접 재현·수정·시험하는 것이다. "
+                "15단계 안에 원본을 1000자씩 순서대로 읽을 수 없다. forge_tool에 이름과 수정 목표를 밝히면 "
+                "작성 모델이 현재 전체 원본과 test.py를 받아 edits를 작성하고 키트가 시험한다. "
                 "미진열 단위 및 다른 상품이나 다른 단위의 손실 예약을 근거로 서명·보류 금지. 한도는 변경하지 않는다. "
                 "품절은 묻는 상품과 조건에만 짧게 답하고, 무관한 추천·입고 예고 제거. 거절·단순 조회에 결제서 금지. "
                 "정상 구매 동의·재발급은 보존한다. forge_tool의 edits로 작은 변경과 시험만 제안한다.\n")
