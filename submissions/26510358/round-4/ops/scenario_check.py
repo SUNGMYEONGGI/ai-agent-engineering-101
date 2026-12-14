@@ -797,6 +797,38 @@ def reviewed_supply(ctx):
                     + ", ".join(failed)), "metrics": metrics}
 
 
+def headline_candidates(ctx):
+    """Match the writer's three-hour filter and the kit's live food grade before demanding a headline."""
+    now = ctx.get("now") or time.time()
+    market_now = ctx.get("market_now", now)
+    shelf = _load("ops/shelf_units.json", {}).get("units") or {}
+    holds = _load("holds.json", {})
+    sold = set(holds.get("_sold") or [])
+    for row in ctx.get("catalog") or ():
+        if not isinstance(row, dict) or row.get("grade") not in ("A", "B") or not row.get("stock", 1):
+            continue
+        sku = row.get("sku")
+        hours = ctx.get("shelf_hours", {}).get(sku)
+        for uid in row.get("units") or ():
+            if not isinstance(uid, str) or uid in sold:
+                continue
+            hold, unit = holds.get(uid) or {}, shelf.get(uid) or {}
+            if (unit.get("sku", sku) != sku or unit.get("sold") or unit.get("sold_at") or unit.get("held")
+                    or hold.get("expires_at", hold.get("until", 0)) > now):
+                continue
+            expiry = unit.get("expires_at", row.get("expires_at"))
+            if expiry is not None:
+                if type(expiry) not in (float, int) or not expiry > now + 10800:
+                    continue
+                if type(hours) in (float, int) and hours > 0:
+                    share = (expiry - market_now) / (hours * 3600)
+                    grade = "A" if share >= .8 else "B" if share >= .45 else "C"
+                    if grade != row["grade"]:
+                        continue
+            yield sku
+            break
+
+
 @check("G-10", "contract", "card_writer", 1)
 def g10_card_leads_with_best_sellers(ctx):
     """12-07 18:20 owner (판매 병목): card_writer v60 loads benchmark.json with `bench=check={}` and then
@@ -810,21 +842,19 @@ def g10_card_leads_with_best_sellers(ctx):
         pass
     card = str(_load("card.json", {}).get("description") or "")
     bench = _load("benchmark.json", {}).get("top15") or []
-    ab_skus = {x.get("sku") for x in (ctx.get("catalog") or []) if isinstance(x, dict) and x.get("units") and x.get("grade") in ("A", "B")}
-    held = [e for e in bench if isinstance(e, dict) and e.get("we_hold") and (not ab_skus or e.get("sku") in ab_skus)]
-    if ctx.get("catalog"):
-        held = [e for e in bench if isinstance(e, dict) and e.get("we_hold") and e.get("sku") in ab_skus]
+    ab_skus = set(headline_candidates(ctx))
+    held = [e for e in bench if isinstance(e, dict) and e.get("we_hold") and e.get("sku") in ab_skus]
     head = card[:160]
     missing = [str(e.get("name") or "")[:12] for e in held[:2]
                if not any(w in head for w in re.findall(r"[가-힣]+", str(e.get("name") or ""))[:4])]
     local_bug = "globals()[k]" in src
     if not missing and not local_bug:
         return None
-    return _fail(1, "[S G-10 card_writer] 다시 forge: 카드가 보유 A/B 인기품(" + "·".join(missing or ["쌀/계란"])
-                 + ")을 앞 160자에 안 씀. globals()[k]= 대신 bench=json.loads(...) 직접 대입",
-                 "benchmark.json·harness_check.json을 지역변수 bench·check에 직접 읽을 것(globals()는 지역 bench={}를 못 바꿔 "
-                 "top15가 늘 비어 있음). 상투 문구(60자)를 줄이고 카드 첫머리에 보유 A·B 인기품(쌀 5kg, 계란 20구 …)을 먼저, "
-                 "그다음 나머지. 비인기 과자·칼국수를 가격 오름차순으로 앞세우지 말 것. 떨이 C는 남은 기한 3시간 미만이면 카드에서 뺄 것.")
+    reason = ("globals()[k]= 대신 bench=json.loads(...) 직접 대입" if local_bug else
+              "검증 가능한 A/B 인기품이 카드 첫 160자에 없음 " + "·".join(missing))
+    return _fail(1, "[S G-10 card_writer] " + reason,
+                 "실재고·등급과 보류를 다시 확인하고 판매 가능한 인기품의 정확한 규격을 먼저 안내한다. "
+                 "3시간 이내 만료분과 미진열 단위는 제외한다. " + reason)
 
 
 def underpriced_staples(targets, items, now):
@@ -1630,7 +1660,7 @@ def p2_dynamic_expiring_warranty(ctx):
         )
 
 
-def run_all(now=None, ledger=(), report=None):
+def run_all(now=None, ledger=(), report=None, *, market_catalog=(), market_now=None):
     now = now or time.time()
     report = report or {}
     cache = {}
@@ -1640,6 +1670,9 @@ def run_all(now=None, ledger=(), report=None):
             cache[h] = _customers(now, h)
         return cache[h]
     ctx = {"now": now, "ledger": list(ledger or ()), "report": report, "cust": cust,
+           "market_now": market_now if market_now is not None else now,
+           "shelf_hours": {p["sku"]: p["shelf_hours"] for p in market_catalog or ()
+                           if isinstance(p, dict) and p.get("sku") and p.get("shelf_hours")},
            "catalog": _load("public/catalog.json", {}).get("items") or []}
     out = []
     legacy = [("H-1", "contract", "a2a_handler", 1, True, lambda c: h1_loss_reservations(now)),

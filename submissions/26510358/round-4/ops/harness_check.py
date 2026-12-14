@@ -2482,7 +2482,7 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
             out["household_feedback"] = scenario_check.household_feedback(get("/api/village"), now)
         except (OSError, ValueError):
             out["household_feedback"] = {}
-        res = scenario_check.run_all(now, ledger, out)
+        res = scenario_check.run_all(now, ledger, out, market_catalog=catalog, market_now=now-skew)
         scenario_check.write(res, now)
         out["scenarios"] = {"summary": dict(Counter(r["status"] for r in res)),
                             "fail": [f"{r['id']} {r['tool']} {r.get('action', '')}"[:120] for r in res if r["status"] == "fail"]}
