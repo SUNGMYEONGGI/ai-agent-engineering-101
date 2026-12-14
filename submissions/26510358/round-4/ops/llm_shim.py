@@ -571,6 +571,9 @@ def card_replay_context(body, now):
                         "실재고 이름에 근거가 있을 때만 카드에 새청무 쌀 5kg, 동서 둥굴레차 50T 60g처럼 "
                         "규격과 묶음 수량을 보존한다. 18:20 직전 12시간 둥굴레 관련 구매자 글 198건 중 "
                         "50T 언급 116건, 60g 언급 8건이었다. 광고도 차의 실제 50T를 빠뜨리지 않는다. "
+                        "차의 남은 기한도 비교할 수 있도록 광고에 여유가 있고 모든 해당 실재고의 만료 시각이 "
+                        "확인될 때만 차 행 끝에 게시 시점 기준 가장 짧은 잔여 시간을 내림해서 안내한다. "
+                        "잘린 규격·가격·수량이나 경쟁점 비교는 금지. 시각이 불확실하거나 길면 시간만 생략한다. "
                         "이 예시는 재고 근거가 아니다. 155자와 305초, G-16·17·18, 원가·시세·기한 검증을 "
                         "지키고 판매가는 다시 읽는다. 결제 방법은 카드 첫 200자 안에서 한 장 수령 직후만 안내한다.\n")
             return evidence + "\n"
@@ -760,8 +763,14 @@ def shelf_review_due(note):
             and ("P-2" in note or "18:08 총각김치 C" in note))
 
 
+def presentation_review(evidence):
+    """Only the current card's verified presentation failures qualify, within change control."""
+    return ("상한 도달" not in evidence and
+            ("[S3 card_writer] G-3" in evidence or "[S4 card_writer] F-4" in evidence))
+
+
 def price_review_due(body, now):
-    """Review after an ad, including one verification read for an unresolved loss."""
+    """Review the shelf or card after an ad, with one verification read for an unresolved loss."""
     if not REACT_ONLY or not recovery_active(body, now):
         return False
     steps = [m for m in body["messages"] if m.get("role") == "assistant"][-2:]
@@ -781,6 +790,8 @@ def price_review_due(body, now):
     note = price_replay_context(body, now)
     if verified_read:
         return shelf_review_due(note) and "18:08 총각김치 C" in note
+    if now >= EXTENSION_START and presentation_review(card_replay_context(body, now)):
+        return True
     return shelf_review_due(note) or (bool(note) and "재작성 보류" not in note)
 
 
@@ -868,6 +879,7 @@ def recovery_context(body, now):
     history = local_history(ROOT, now)
     remaining = max(0, int(history.ready-now+0.999))
     pricing = price_replay_context(body, now)
+    card = card_replay_context(body, now)
     # This is current operational state. Place it after old notes, without exposing
     # the checkout book to the model or expanding recall's allowed paths.
     verified = pricing if "P-3 14/14 통과" in pricing else ""
@@ -901,6 +913,9 @@ def recovery_context(body, now):
             focus += ("게시 대기 중 우선 점검. 새 문의가 없으면 이번 휴식 전 식품 보증 시간과 판매·만료분을 "
                       "기존 stock_and_price의 dynamic 모드로 갱신할지 판단한다. P-3 14/14 통과, 예약 0건, "
                       "max_loss_per_day=0. 가격 약속이나 손실 위험이 있으면 보류한다. ")
+        elif now >= EXTENSION_START and presentation_review(card):
+            focus += ("이번 게시 후 대기 중 손님이 없으면 card_writer의 현재 표시 오류를 우선 점검한다. "
+                      "허용된 시도 안에서 결제 안내와 상품 규격을 보존하는 수정 및 회귀 시험을 검토한다. ")
     # Status and the public feed can use a different clock from the local action log.
     last = max([history.last_ad, *history.replies.values()])
     if last:
@@ -915,7 +930,7 @@ def recovery_context(body, now):
         f"{pricing if urgent else ''}"
         f"{inventory_display_context()}"
         "card_writer의 G-16·G-17 재생 결과와 설치 버전을 구분한다. "
-        f"{card_replay_context(body, now)}"
+        f"{card}"
         f"{buyer_replay_context(body, now)}"
         f"{'' if urgent else pricing}"
         "가격 변경은 stock_and_price P-3 모의재생이 모두 통과해야 한다. v122에서 손실 한도 0으로도 "
