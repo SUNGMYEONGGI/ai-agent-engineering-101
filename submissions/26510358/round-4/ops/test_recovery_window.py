@@ -206,6 +206,29 @@ class RecoveryWindowTest(unittest.TestCase):
             self.assertNotIn("[S2 card_writer] G-16 1/23", prompt)
             self.assertNotIn("v97", prompt)
 
+    def test_unpublished_price_change_gets_a_review_when_the_public_window_reopens(self):
+        import os
+        now = 1797241440
+        (self.root / "public").mkdir()
+        shelf = self.root / "public/catalog.json"
+        card = self.root / "card.json"
+        for path, at in ((shelf, now-285), (card, now-305)):
+            path.write_text(json.dumps({"name": "private product"}))
+            os.utime(path, (at, at))
+        (self.root / "logs/react.jsonl").write_text(json.dumps(
+            dict(ts=now-305, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))))
+        with patch.object(shim, "REACT_ONLY", True):
+            self.assertFalse(shim.display_review_due(self.body, now-1))
+            self.assertTrue(shim.display_review_due(self.body, now))
+            notice = shim.recovery_context(self.body, now)["messages"][1]["content"]
+            self.assertIn("진열이 공개 카드보다 최신", notice)
+            self.assertNotIn("private product", notice)
+            self.assertFalse(shim.display_review_due(self.body, shim.EXTENSION_END))
+            os.utime(card, (now, now))
+            self.assertFalse(shim.display_review_due(self.body, now))
+            self.assertNotIn("진열이 공개 카드보다 최신",
+                             shim.recovery_context(self.body, now)["messages"][1]["content"])
+
     def test_restore_only_the_truncated_read_from_the_same_card_files(self):
         files = {"permission.yml": "name: card_writer", "logic.py": "L"*9100, "test.py": "last assertion"}
         read = dict(role="assistant", content=json.dumps(dict(action="read_tool", args=dict(name="card_writer"))))
