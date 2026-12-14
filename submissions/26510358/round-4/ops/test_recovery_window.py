@@ -274,6 +274,30 @@ class RecoveryWindowTest(unittest.TestCase):
         with patch.object(shim, "REACT_ONLY", True):
             self.assertFalse(shim.price_review_due(body, now))
 
+    def test_finish_the_verified_rice_read_after_two_missed_intervals_without_selecting_a_move(self):
+        now = 1797250080
+        def msg(action, **args):
+            return dict(role="assistant", content=json.dumps(dict(action=action, args=args)))
+        lookup = msg("recall", mode="read", path="ops/price_targets.json", offset=0, limit=5000)
+        check = msg("market_call", mode="inventory_units", sku="G08f8a849")
+        general = msg("market_call", mode="inventory")
+        log = self.root / "logs/react.jsonl"
+        log.write_text(json.dumps(dict(ts=now-610, action="card_writer", args={},
+                                       observation=dict(result=dict(forum="posted")))))
+        def review(*steps, at=now):
+            return shim.price_review_due({"messages": self.body["messages"]+list(steps)}, at)
+        with patch.object(shim, "REACT_ONLY", True), patch.object(shim, "price_replay_context",
+                return_value="진열 v124 P-3 14/14 통과. 새청무 쌀 5kg B 공개 정산") as report:
+            self.assertTrue(review(msg("status"), lookup))
+            self.assertTrue(review(msg("status"), lookup, general, check))
+            self.assertFalse(review(msg("status"), lookup, general, check, check))
+            self.assertFalse(review(msg("status"), lookup, at=now-1))
+            self.assertFalse(review(msg("status"), msg("recall", mode="read", path="notes.md")))
+            self.assertFalse(review(msg("status"), msg("market_call", mode="inventory_units", sku="other")))
+            self.assertFalse(review(msg("status"), lookup, at=shim.EXTENSION_END))
+            report.return_value = ""
+            self.assertFalse(review(msg("status"), lookup))
+
     def test_pricing_read_is_complete_only_if_it_fits_and_matches_the_installed_tool(self):
         name = "stock_and_price"
         read = dict(role="assistant", content=json.dumps(dict(action="read_tool", args=dict(name=name))))
