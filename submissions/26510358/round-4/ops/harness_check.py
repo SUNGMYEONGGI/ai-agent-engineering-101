@@ -608,33 +608,43 @@ def high_ticket(now, ledger, catalog):
 AD_WORDS = ("계란", "둥굴레차", "총각김치", "취나물", "시금치", "두부", "고등어", "가자미", "김치", "커피", "쌀", "부추", "칼국수")
 
 
-def forum_ad_gaps(now, ledger, posts=None, items=None):
-    """12-06 21:30: our forum ads of the last hour named only 둥굴레차 C 2,060 and a cracker while we held eggs and rice,
-    the market's two best sellers (rice 314/24h, eggs 176). card_writer reads /api/ledger?after=-500 (about 1 h), so most
-    of our SKU-grades have no 12 h median there, and it drops any line priced above that median. Leaders (아마-ZONE)
-    list rice/eggs first and name the buyers who asked. Inquiries: us 4/h vs top shops' median 38/h."""
-    posts = get("/api/forum?role=shop&limit=100") if posts is None else posts
-    ours = [p for p in posts if isinstance(p, dict) and p.get("author") == SHOP_NAME and 0 <= now - (p.get("ts") or 0) <= 3600]
+def forum_ad_gaps(now, ledger, posts=None, items=None, *, host_now=None, market_catalog=()):
+    """Only suggest independently eligible merchandise missing from recent original ads."""
+    import benchmark
+    from scenario_check import headline_candidates
+    posts = benchmark.forum_rows(now, get) if posts is None else posts
+    ours = [p for p in posts if isinstance(p, dict) and p.get("author") == SHOP_NAME
+            and p.get("role") == "shop" and p.get("thread") is None and 0 <= now - (p.get("ts") or 0) < 3600]
     if len(ours) < 2:
         return None
     text = " ".join(str(p.get("text") or "") for p in ours)
     if items is None:
         items = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
-    top = [sku for sku, _, n in staples(now, ledger) if n >= 100]   # 23:15: 50 also flagged 둥굴레차 C once rice/eggs were in
+    top = [sku for sku, _, n in staples(now, ledger) if n >= 100]
+    prices = defaultdict(list)
+    for row in ledger:
+        d = row.get("data") or {}
+        if (row.get("kind") == "settle" and now-43200 <= row.get("ts", 0) <= now
+                and type(d.get("amount")) is int and d["amount"] > 0 and d.get("sku") in top):
+            prices[d["sku"], d.get("grade")].append(d["amount"])
+    hours = {x["sku"]: x["shelf_hours"] for x in market_catalog or ()
+             if isinstance(x, dict) and x.get("sku") and x.get("shelf_hours")}
     held, seen = [], set()
     for it in sorted(items, key=lambda x: (top.index(x["sku"]) if x.get("sku") in top else 99, x.get("grade", "Z"))):
         w = next((w for w in AD_WORDS if w in str(it.get("name") or "")), None)
-        if it.get("sku") in top and (it.get("stock") or 0) > 0 and w and w not in seen:
+        samples = prices[it.get("sku"), it.get("grade")]
+        if not samples or not w or w in seen or type(it.get("price")) is not int or not 0 < it["price"] <= statistics.median(samples):
+            continue
+        ctx = dict(catalog=[it], now=host_now or now, market_now=now, shelf_hours=hours)
+        if any(headline_candidates(ctx)):
             seen.add(w)
             held.append((w, it.get("grade"), it.get("price")))
     missing = [h for h in held if h[0] not in text]
     if not missing:
         return None
-    shown = sorted({w for w in AD_WORDS if w in text}) or ["인기 품목 없음"]
-    return (f"포럼 광고가 인기 품목을 빠뜨림: 최근 1시간 글 {len(ours)}개가 {'·'.join(shown)}만, 보유 중인 "
+    return (f"최근 1시간 광고 {len(ours)}개에 없는 인기 상품 후보 "
             + ", ".join(f"{w} {g} {p}" for w, g, p in missing[:3])
-            + " 없음. card_writer에서 forum_ad_155의 각 행을 최신 진열·실재고·보류와 대조. "
-            "폴백도 규격·등급·판매가·한 개 결제 총액·수량을 155자 이내로 확인하고 불명확하면 게시 보류")
+            + ". 게시 전 최신 진열·실재고·보류를 대조하고 규격·등급·판매가·한 개 결제 총액·수량이 불명확하면 제외")
 
 
 def price_changes(targets):
@@ -2440,7 +2450,7 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
     except (OSError, ValueError):
         pass
     try:
-        miss_ad = forum_ad_gaps(now, ledger)
+        miss_ad = forum_ad_gaps(now-skew, ledger, host_now=now, market_catalog=catalog)
         if miss_ad:
             out["problems"].append(miss_ad)
     except Exception as e:

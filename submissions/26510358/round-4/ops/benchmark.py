@@ -35,9 +35,10 @@ def ledger(seconds, now):
     return [row for row in ledger_since(seconds, now, get) if now-seconds < row["ts"] <= now]
 
 
-def forum_hour(now):
+def forum_rows(now, fetch=None):
     """The latest 100 rows arrive oldest first. Read earlier id ranges until the full hour is covered."""
-    page = get("/api/forum?limit=100")
+    fetch = fetch or get
+    page = fetch("/api/forum?limit=100")
     rows = {p["id"]: p for p in page}
     if len(page) >= 100:
         boundary = min(rows)
@@ -45,14 +46,18 @@ def forum_hour(now):
             if boundary <= 1 or min(p["ts"] for p in rows.values()) <= now-3600:
                 break
             before = max(1, boundary-101)
-            page = get(f"/api/forum?since={before}&limit=100")
+            page = fetch(f"/api/forum?since={before}&limit=100")
             if not page:
                 raise ValueError("forum page unavailable")
             rows.update({p["id"]: p for p in page if before < p["id"] < boundary})
             boundary = before+1 if before > 1 else 1
         else:
             raise ValueError("incomplete forum hour")
-    return Counter(p["author"] for p in rows.values() if p["role"] == "shop" and now-3600 < p["ts"] <= now)
+    return [p for p in rows.values() if p["role"] == "shop" and now-3600 < p["ts"] <= now]
+
+
+def forum_hour(now):
+    return Counter(p["author"] for p in forum_rows(now))
 
 
 def run(now=None):
