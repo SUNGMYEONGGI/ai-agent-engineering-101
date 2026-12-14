@@ -230,8 +230,15 @@ class RecoveryWindowTest(unittest.TestCase):
             self.assertIn("한도", content)
             self.assertNotIn("private field", content)
         self.assertLess(notice().index("포럼"), notice().index("P-3"))
+        posted = dict(ts=self.start-15, action="card_writer", args={},
+                      observation=json.dumps(dict(result={"forum": "posted"})))
+        (self.root / "logs/react.jsonl").write_text(json.dumps(posted))
+        self.assertIn("포럼 대기 290초", notice())
+        self.assertIn("진열 복구 우선", notice())
+        self.assertNotIn("최우선은 포럼", notice())
         (self.root / "logs/forge.jsonl").write_text("\n".join(
             json.dumps(dict(ts=self.start, tool="stock_and_price", passed=b)) for b in (False, True)))
         self.assertIn("재작성 보류", notice())
+        self.assertNotIn("진열 복구 우선", notice())
         (tool / "forge.json").write_text(json.dumps(dict(version=123, forged_at=self.start+5)))
         self.assertNotIn("P-3 1/14", notice())
