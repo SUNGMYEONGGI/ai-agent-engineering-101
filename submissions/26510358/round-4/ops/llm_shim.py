@@ -500,6 +500,64 @@ def forum_slot(now):
     return history.ready, history.last_ad
 
 
+def recovery_active(body, now):
+    """Owner's requested session on 14 December 2026, 13:16–17:16 KST."""
+    if not 1797221760 <= now < 1797236160:
+        return False
+    messages = body.get("messages") or []
+    if len(messages) < 2 or messages[1].get("role") != "user":
+        return False
+    text = messages[1].get("content") or ""
+    return (text.startswith("You are Hermes Shop, one agent with these market roles:")
+            and "\n\nMarket: https://market.ourolabs.ai" in text and "\n\nYour goal: " in text)
+
+
+def recovery_context(body, now):
+    if not recovery_active(body, now):
+        return body
+    history = local_history(ROOT, now)
+    remaining = max(0, int(history.ready-now+0.999))
+    notice = (
+        "OWNER 12/14 13:16~17:16 KST 영업 복구. E-16 유지. 신규 매입·지급·환불과 한도 변경 금지. "
+        "공급창 여부와 관계없이 실재고 판매는 계속한다. 손님 응대 후 이번 실행의 최우선은 포럼 노출 복구다. "
+        "현재 card_writer v97의 G-16·G-17 실패 원인은 활성 holds의 unit 키 누락, 원장 after=-6000의 첫 500건만 "
+        "읽어 최근 12h 중앙값이 사라지는 문제다. 실패가 남았으면 CHANGE CONTROL 안에서 직접 시험·수정한다. "
+        "광고는 원장 최신 seq 고정과 12시간 연속성 확인 후 직전 실재고·진열·보류를 대조하고 3시간 이내 만료분 제외. "
+        "155자 이내 상호, 1개 기준 규격·등급·판매가→수수료 포함 총액, 정확한 수량만. 손님 이름·할인 약속 제외. "
+        "카드 저장과 forum=posted를 구분한다. 원문·재고 재검증 없이 답글 금지. "
+        f"광고·답글은 305초 이상 공유. 현재 로그상 대기 {remaining}초. 게시 가능하면 card_writer를 검토하고 "
+        "실제 결과를 확인한다. 상태·메모 반복으로 판매를 놓치지 않는다.\n\n"
+    )
+    messages = list(body["messages"])
+    messages[1] = dict(messages[1], content=notice + messages[1]["content"])
+    return dict(body, messages=messages)
+
+
+def recovery_preflight(out, body, now):
+    """Enforce the user's narrower consent. No replacement action, payment, or message generation."""
+    if not recovery_active(body, now):
+        return out
+    move = move_of(out) or {}
+    action, args = move.get("action"), move.get("args") or {}
+    if not isinstance(args, dict):
+        return out
+    why = ""
+    if action in ("pay_guard", "warranty_refund") or (action == "memory" and args.get("mode") == "limits"):
+        why = "E-16 payment hold and spending limits remain unchanged"
+    if action in ("card_writer", "forum_reply"):
+        history = local_history(ROOT, now)
+        if now < history.ready:
+            why = "shared posting interval or server wait still active"
+        elif action == "forum_reply":
+            # Installed forum_reply forwards free text without rereading the inventory or thread.
+            why = "this sender cannot verify the original request and exact inventory at publication"
+    if not why:
+        return out
+    answer = json.loads(out)
+    answer["choices"][0]["message"]["content"] = f"Owner constraint. Not executed. {why}."
+    return json.dumps(answer, ensure_ascii=False).encode()
+
+
 def _as_move(out, move):
     body = json.loads(out)
     body["choices"][0]["message"]["content"] = json.dumps(move, ensure_ascii=False)
@@ -1580,7 +1638,8 @@ class Handler(BaseHTTPRequestHandler):
         beat = self.keepalive()
         tag = f" (claude fallback: {LAST_CLAUDE_ERROR['why']})" if fell_back else ""
         label = ("market desk" if getattr(DESK, "auth", None) else body.get("model", "unknown")) + tag
-        status, out = self.completion(body, 60 if fell_back else 150, label)
+        request = recovery_context(body, time.time()) if REACT_ONLY else body
+        status, out = self.completion(request, 60 if fell_back else 150, label)
         if status == 200 and not REACT_ONLY:               # 12-01 Hermes tool_guardrails: block -> synthetic observation, ask again once
             status, out, body = self.hermes_guard(body, status, out, t)
         forge_model = os.environ.get("SHIM_FORGE_MODEL", "gpt-6.1-terra")   # owner 11-30 09:50: forge on terra, not sol
@@ -1654,7 +1713,8 @@ class Handler(BaseHTTPRequestHandler):
         if move_action(out) == "sleep" and not REACT_ONLY:
             out = bend_sleep(out)
         if REACT_ONLY and status == 200:
-            pace_buy(body, first, ROOT, started + 179)  # keepalive runs until the kit's 180s whole-call timeout
+            out = recovery_preflight(out, body, time.time())
+            pace_buy(body, move_of(out), ROOT, started + 179)  # keepalive runs until the kit's 180s whole-call timeout
         with self._wlock:
             beat.set()
             self.wfile.write(out)                              # status 200 was already sent; an error body makes the kit retry
