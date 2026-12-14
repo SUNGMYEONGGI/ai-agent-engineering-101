@@ -652,7 +652,9 @@ def buyer_replay_context(body, now):
         if any("A-16" in item for item in evidence):
             note += ("일치하는 상품이 없을 때만 요청한 품목을 짧게 짚고 매장은 식품·생활용품 위주임을 밝힌다. "
                      "의미가 불명확하면 재고를 단정하지 않는다. 손님 원문 인용과 무관한 추천·판촉은 피한다. "
-                     "이어폰·세탁기 미취급 문의로 시험하고 정상 결제와 복수 품목 응대는 유지한다. ")
+                     "이어폰·세탁기 미취급 문의로 시험하고 정상 결제와 복수 품목 응대는 유지한다. "
+                     "복합 문의에서 명시적으로 물어본 미취급 품목도 누락하지 않는다. 운동화와 차를 함께 묻고 "
+                     "결제서를 거절한 경우, 이어서 차만 구입하는 경우를 분리해 시험한다. ")
         if (recent and recent[-1].get("passed") is False and recent[-1]["ts"] >= installed
                 and str(recent[-1].get("error", "")).startswith("AssertionError: ('독도사랑 새청무 쌀과 생수 주세요. 쌀은 C등급이면 안 사고,")):
             note += ("직전 후보 시험 실패. 쌀 C만 거절한 복합 구매에서는 생수 G017 한 장이 맞다. "
@@ -791,6 +793,11 @@ def presentation_review(evidence):
             ("[S3 card_writer] G-3" in evidence or "[S4 card_writer] F-4" in evidence))
 
 
+def stockout_review(evidence):
+    """A current generic response observed in this shift, within the handler's own limit."""
+    return "상한 도달" not in evidence and "[S3 a2a_handler] A-16" in evidence
+
+
 def publication_delayed(history, now):
     """Two full shared intervals since the last confirmed post, with no outstanding wait."""
     last = max([history.last_ad, *history.replies.values()])
@@ -811,7 +818,8 @@ def price_review_due(body, now):
     verified_read = (isinstance(args, dict) and (move.get("action"), args.get("mode")) in
                      (("market_call", "inventory_units"), ("recall", "customer_summary"), ("status", None)))
     card_read = move.get("action") == "read_tool" and args == {"name": "card_writer"}
-    if verified_read or card_read:
+    handler_read = move.get("action") == "read_tool" and args == {"name": "a2a_handler"}
+    if verified_read or card_read or handler_read:
         if len(steps) != 2 or move_action(json.dumps({"choices": [{"message": steps[0]}]})) != "card_writer":
             return False
     elif move.get("action") != "card_writer":
@@ -820,10 +828,13 @@ def price_review_due(body, now):
         return False
     if card_read:
         return now >= EXTENSION_START and presentation_review(card_replay_context(body, now))
+    if handler_read:
+        return now >= EXTENSION_START and stockout_review(buyer_replay_context(body, now))
     note = price_replay_context(body, now)
     if verified_read:
         return shelf_review_due(note) and "18:08 총각김치 C" in note
-    if now >= EXTENSION_START and presentation_review(card_replay_context(body, now)):
+    if now >= EXTENSION_START and (presentation_review(card_replay_context(body, now))
+                                   or stockout_review(buyer_replay_context(body, now))):
         return True
     return shelf_review_due(note) or (bool(note) and "재작성 보류" not in note)
 
@@ -913,6 +924,7 @@ def recovery_context(body, now):
     remaining = max(0, int(history.ready-now+0.999))
     pricing = price_replay_context(body, now)
     card = card_replay_context(body, now)
+    buyer = buyer_replay_context(body, now)
     # This is current operational state. Place it after old notes, without exposing
     # the checkout book to the model or expanding recall's allowed paths.
     verified = pricing if "P-3 14/14 통과" in pricing else ""
@@ -964,7 +976,7 @@ def recovery_context(body, now):
         f"{inventory_display_context()}"
         "card_writer의 G-16·G-17 재생 결과와 설치 버전을 구분한다. "
         f"{card}"
-        f"{buyer_replay_context(body, now)}"
+        f"{buyer}"
         f"{'' if urgent else pricing}"
         "가격 변경은 stock_and_price P-3 모의재생이 모두 통과해야 한다. v122에서 손실 한도 0으로도 "
         "재고 등급 전환 시 손실을 예약한 사례가 있다. 기존 판매는 계속한다. "
@@ -990,6 +1002,15 @@ def recovery_context(body, now):
         if urgent:
             recap += "P-3 모의 시험 자료는 위 OWNER 지시에 있다. 별도 회상 없이 확인 가능하다. "
     recap += recovery_app_context(now)
+    if now >= EXTENSION_START and remaining and not urgent and not verified:
+        if presentation_review(card):
+            recap += ("\n도구별 6시간 기록 확인. card_writer는 표시 오류를 점검할 시도가 남아 있다. "
+                      "판촉과 품절 대응을 구분하고 G-18 상품명 수정을 보존한다. "
+                      "다른 도구의 보류 기록을 합산하지 않는다. ")
+        elif stockout_review(buyer):
+            recap += ("\n도구별 6시간 기록 확인. a2a_handler는 A-16 미취급 응답을 점검할 시도가 남아 있다. "
+                      "광고 대기 중 문의가 없으면 품목별 답변 누락과 정상 구매 동의를 함께 재현하고 "
+                      "수정 여부를 판단한다. 결제·보류·가격 검증은 유지한다. ")
     if verified:
         recap += ("\n실시간 점검. recall은 고객 예약 원본을 읽을 권한이 없다. "
                   "아래는 매장 보호 절차가 직접 확인한 집계다. 원본 조회를 반복하지 않는다. " + verified)
