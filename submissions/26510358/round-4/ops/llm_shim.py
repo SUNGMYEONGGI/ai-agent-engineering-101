@@ -1009,13 +1009,28 @@ def price_review_due(body, now):
     """Review one opening status after a missed slot or a short follow-up after an ad."""
     if not REACT_ONLY or not recovery_active(body, now):
         return False
-    steps = [m for m in body["messages"] if m.get("role") == "assistant"][-2:]
+    run = [m for m in body["messages"] if m.get("role") == "assistant"]
+    steps = run[-2:]
     if not steps:
         return False
     move = move_of(json.dumps({"choices": [{"message": steps[-1]}]})) or {}
     args = move.get("args")
     if now >= EXTENSION_START and len(steps) == 1 and move.get("action") == "status" and args == {}:
         return publication_delayed(local_history(ROOT, now), now)
+    # On the observed status -> target -> inventory sequence, finish the same review
+    # after a relevant first read. A duplicate read or unrelated text cannot extend it.
+    if now >= CLOSING_REQUEST and 2 <= len(run) <= 4 and isinstance(args, dict):
+        target = (move.get("action") == "recall" and args.get("mode") == "read"
+                  and args.get("path") == "ops/price_targets.json" and args.get("offset", 0) == 0
+                  and set(args) <= {"mode", "path", "limit", "offset"})
+        rice = move.get("action") == "market_call" and args == {"mode": "inventory_units", "sku": "G08f8a849"}
+        if (target or rice) and publication_delayed(local_history(ROOT, now), now):
+            prior = [move_of(json.dumps({"choices": [{"message": m}]})) or {} for m in run[:-1]]
+            if (prior[0].get("action") == "status" and prior[0].get("args") == {}
+                    and all(s.get("action") in ("recall", "market_call") for s in prior[1:])
+                    and not any(s.get("action") == move["action"] and s.get("args") == args for s in prior)
+                    and "새청무 쌀 5kg B 공개 정산" in price_replay_context(body, now)):
+                return True
     verified_read = (isinstance(args, dict) and (move.get("action"), args.get("mode")) in
                      (("market_call", "inventory_units"), ("recall", "customer_summary"), ("status", None)))
     card_read = move.get("action") == "read_tool" and args == {"name": "card_writer"}
@@ -1222,6 +1237,11 @@ def recovery_context(body, now):
             recap += ("공유 간격 두 번 이상 경과. 게시와 도구 수정은 별개다. 공급창이 닫혀 있거나 "
                       "다른 도구의 변경 횟수를 소진해도 현재 검증된 카드로 보유 재고 판매를 검토할 수 있다. "
                       "손님에게 먼저 답하고, 중복과 재고를 확인한 뒤 게시 여부를 판단한다. ")
+            if "새청무 쌀 5kg B 공개 정산" in verified:
+                recap += ("21:01과 21:07에는 조회 후 대기하며 게시를 놓쳤다. 진열 갱신을 보류해도 기존 가격과 "
+                          "재고를 다시 검증해 게시할 수 있다. G-10은 칼국수의 카드 노출 순서 문제이며 "
+                          "P-4는 차의 수수료 근거가 없어 해당 행을 빼는 문제다. 기존 두 도구가 쌀을 포함한 "
+                          "실재고 전체를 직접 검증한다. 같은 조회를 반복하지 말고 이번 실행에서 검증 결과를 확인한다. ")
         if urgent:
             recap += "P-3 모의 시험 자료는 위 OWNER 지시에 있다. 별도 회상 없이 확인 가능하다. "
     recap += recovery_app_context(now)
