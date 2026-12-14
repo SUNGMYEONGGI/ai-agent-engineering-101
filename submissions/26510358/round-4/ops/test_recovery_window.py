@@ -297,6 +297,22 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertIn("G-3", shim.card_replay_context(self.body, self.start+100))
         self.assertNotIn("G-3", shim.card_replay_context(self.body, self.start+50))
 
+    def test_last_price_regression_only_describes_the_current_null_target_case(self):
+        (self.root / "ops").mkdir()
+        tool = self.root / "tools/stock_and_price"
+        tool.mkdir(parents=True)
+        (tool / "forge.json").write_text(json.dumps(dict(version=123, forged_at=self.start-80)))
+        def describe(failed):
+            check = dict(id="P-3", tool="stock_and_price", kind="replay", status="fail", sev=2,
+                         metrics=dict(tested=14, failed=failed))
+            (self.root / "ops/scenario_check.json").write_text(json.dumps(dict(at="2026-12-14 13:16", results=[check])))
+            return shim.price_replay_context(self.body, self.start)
+        hint = describe({"forced_none": ["기대가 15434, 실제 14700"]})
+        for term in ("forced_none", "target=None", "15434", "14700", "target_map"):
+            self.assertIn(term, hint)
+        self.assertNotIn("forced_none", describe({"ordinary": ["do not print"]}))
+        self.assertNotIn("실제 14700", describe({"forced_none": ["다른 양상"]}))
+
     def test_price_replay_context_filters_versions_and_preserves_forum_priority(self):
         (self.root / "ops").mkdir()
         tool = self.root / "tools/stock_and_price"
