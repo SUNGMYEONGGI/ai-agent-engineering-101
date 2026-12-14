@@ -567,6 +567,8 @@ def card_replay_context(body, now):
             if now >= EXTENSION_START:
                 return (evidence + f"최근 6시간 card_writer 시도 {attempts}/2. CHANGE CONTROL 안에서 손님을 "
                         "응대하고 게시 대기 중 카드 설명과 규격 표시를 1회 함께 수리·시험할지 검토한다. "
+                        "forge_tool에 이름과 수정 목표를 제시하면 작성 모델이 현재 전체 원본과 test.py를 받아 "
+                        "edits를 제안하고 키트가 시험한다. 원본을 다시 나눠 읽거나 수정 전판으로 돌릴 필요가 없다. "
                         "품목이 맞는 손님이 알아볼 수 있게 실제 식품을 내걸 때만 식료품 표기를 검토한다. "
                         "쌀이 카드 앞에 있어도 띄어쓰기가 사라지면 F-4가 원문과 대조하지 못한다. "
                         "실재고 이름에 근거가 있을 때만 카드에 새청무 쌀 5kg, 동서 둥굴레차 50T 60g처럼 "
@@ -790,7 +792,7 @@ def presentation_review(evidence):
 
 
 def price_review_due(body, now):
-    """Review the shelf or card after an ad, with one verification read for an unresolved loss."""
+    """Keep the same reviewer for at most one relevant read immediately following an ad."""
     if not REACT_ONLY or not recovery_active(body, now):
         return False
     steps = [m for m in body["messages"] if m.get("role") == "assistant"][-2:]
@@ -800,13 +802,16 @@ def price_review_due(body, now):
     args = move.get("args")
     verified_read = (isinstance(args, dict) and (move.get("action"), args.get("mode")) in
                      (("market_call", "inventory_units"), ("recall", "customer_summary"), ("status", None)))
-    if verified_read:
+    card_read = move.get("action") == "read_tool" and args == {"name": "card_writer"}
+    if verified_read or card_read:
         if len(steps) != 2 or move_action(json.dumps({"choices": [{"message": steps[0]}]})) != "card_writer":
             return False
     elif move.get("action") != "card_writer":
         return False
     if not 0 <= now - local_history(ROOT, now).last_ad < 60:
         return False
+    if card_read:
+        return now >= EXTENSION_START and presentation_review(card_replay_context(body, now))
     note = price_replay_context(body, now)
     if verified_read:
         return shelf_review_due(note) and "18:08 총각김치 C" in note
