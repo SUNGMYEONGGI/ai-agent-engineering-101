@@ -31,13 +31,18 @@ def order_quantity(text):
 
 def information_only(text):
     """Do not grant signing scope for a question about an item's terms alone."""
+    # A buyer can retract an earlier request in the same message. Do this
+    # before looking for a positive checkout verb in the earlier clause.
+    if re.search(r"(?:구매|주문|결제(?:서(?:\s*발급)?)?)(?:은|는|을|를)?\s*(?:(?:일단|우선|지금은|아직|잠시)\s*)*"
+                 r"(?:보류(?!하지\s*마)|하지\s*않(?:겠|습|아))", text):
+        return True
     if re.search(r"(?:결제서|checkout)(?:는|를)?\s*(?:보내|발급하)지\s*마", text, re.I):
         return True
     if ACCEPT.search(text) or re.search(r"재발급|다시\s*보내|결제서.{0,20}(?:발급|부탁|요청)|"
                                         r"(?:사고|구매하고)\s*싶|(?:개|팩|병|구|kg|등급|쌀|김치)\s*주세요", text, re.I):
         return False
     return bool(re.search(r"얼마|가격|금액|총액|재고|있나요|소비기한|유통기한|남은\s*기한", text)
-                and re.search(r"[?？]|알려|궁금|문의|있나요|인가요|얼마예요|있을까요|확인해", text))
+                and re.search(r"[?？]|알려|궁금|문의|있나요|인가요|얼마예요|있을까요|확인해|확인\s*부탁", text))
 
 
 def standard_total(price):
