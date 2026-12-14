@@ -669,12 +669,17 @@ def recovery_context(body, now):
     history = local_history(ROOT, now)
     remaining = max(0, int(history.ready-now+0.999))
     pricing = price_replay_context(body, now)
-    focus = "손님 응대 후 이번 실행의 최우선은 포럼 노출 복구다. "
+    focus = "게시 간격 충족. 손님 응대 후 이번 실행의 최우선은 포럼 노출 복구다. "
     if remaining:
         focus = f"포럼 대기 {remaining}초. 광고·답글은 기다리고 손님 응대는 계속한다. "
         if pricing and "재작성 보류" not in pricing:
             focus += ("이번 실행은 진열 복구 우선. P-3 시험 실패로 등급이 내려간 재고의 진열 갱신이 막혀 있다. "
                       "지금은 stock_and_price의 손실 한도와 등급 변경 문제를 재현하고 원본과 시험을 함께 고칠 시간이다. ")
+    # Status and the public feed can use a different clock from the local action log.
+    last = max([history.last_ad, *history.replies.values()])
+    if last:
+        focus = (f"매장 로그 기준 광고·답글 중 마지막 게시 승인 후 {int(now-last)}초 경과. "
+                 "메모나 공급창 시각으로 다시 계산하지 않는다. " + focus)
     notice = (
         "OWNER 12/14 13:16~17:16 KST 영업 복구. E-16 유지. 신규 매입·지급·환불과 한도 변경 금지. "
         f"공급창 여부와 관계없이 실재고 판매는 계속한다. {focus}"
