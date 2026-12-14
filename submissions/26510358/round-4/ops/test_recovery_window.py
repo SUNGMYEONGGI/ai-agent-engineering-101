@@ -235,6 +235,27 @@ class RecoveryWindowTest(unittest.TestCase):
             self.assertNotIn("진열이 공개 카드보다 최신",
                              shim.recovery_context(self.body, now)["messages"][1]["content"])
 
+    def test_card_contract_still_measures_the_old_display_after_a_successful_forge(self):
+        import os
+        now = 1797251590
+        (self.root / "tools/card_writer").mkdir(parents=True)
+        card = self.root / "card.json"
+        card.write_text('{"description":"private"}')
+        (self.root / "tools/card_writer/forge.json").write_text(json.dumps(dict(version=101, forged_at=now-340)))
+        step = dict(ts=now-340, tool="card_writer", version=101, passed=True, note="untrusted")
+        def observe(at=now-400, **changes):
+            os.utime(card, (at, at))
+            (self.root / "logs/forge.jsonl").write_text(json.dumps(step | changes))
+            return shim.recovery_context(self.body, now)["messages"][1]["content"]
+        text = observe()
+        self.assertIn("card_writer v101 설치 후 카드 저장 전", text)
+        self.assertIn("G-10은 저장된 카드", text)
+        self.assertNotIn("untrusted", text)
+        self.assertNotIn("private", text)
+        for changes in (dict(at=now-339), dict(passed=False), dict(version=100),
+                        dict(tool="other"), dict(ts=now-1050)):
+            self.assertNotIn("설치 후 카드 저장 전", observe(**changes))
+
     def test_restore_only_the_truncated_read_from_the_same_card_files(self):
         files = {"permission.yml": "name: card_writer", "logic.py": "L"*9100, "test.py": "last assertion"}
         read = dict(role="assistant", content=json.dumps(dict(action="read_tool", args=dict(name="card_writer"))))
