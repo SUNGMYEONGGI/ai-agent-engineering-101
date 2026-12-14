@@ -397,6 +397,34 @@ class RecoveryWindowTest(unittest.TestCase):
         os.utime(shelf, (self.start+190, self.start+190))
         self.assertNotIn("14/14 통과", report(14, {}))
 
+    def test_warranty_drift_after_an_hour_can_prompt_a_verified_shelf_recheck(self):
+        import os
+        for directory in ("ops", "tools/stock_and_price", "public"):
+            (self.root / directory).mkdir(parents=True)
+        (self.root / "tools/stock_and_price/forge.json").write_text(json.dumps(
+            dict(version=124, forged_at=self.start+60)))
+        (self.root / "holds.json").write_text("{}")
+        shelf = self.root / "public/catalog.json"
+        shelf.write_text("{}")
+        os.utime(shelf, (self.start+120, self.start+120))
+        prices = dict(id="P-3", tool="stock_and_price", kind="replay", status="pass",
+                      metrics=dict(tested=14, failed={}))
+        expiry = dict(id="P-2", tool="stock_and_price", kind="audit", status="fail", detail="untrusted")
+        def notice(offset, *checks):
+            (self.root / "ops/scenario_check.json").write_text(json.dumps(
+                dict(at="2026-12-14 14:17", results=checks)))
+            return shim.price_replay_context(self.body, self.start+offset)
+        self.assertFalse(notice(3719, prices, expiry))
+        self.assertFalse(notice(3721, prices))
+        self.assertFalse(notice(3721, expiry))
+        text = notice(3721, prices, expiry)
+        self.assertIn("P-2", text)
+        self.assertIn("max_loss_per_day=0", text)
+        self.assertNotIn("untrusted", text)
+        self.assertNotIn("수정 전", text)
+        os.utime(shelf, (self.start+3722, self.start+3722))
+        self.assertFalse(notice(3790, prices, expiry))
+
     def test_price_replay_context_filters_versions_and_preserves_forum_priority(self):
         (self.root / "ops").mkdir()
         tool = self.root / "tools/stock_and_price"
