@@ -1301,6 +1301,11 @@ def recovery_context(body, now):
     verified = pricing if "P-3 14/14 통과" in pricing else ""
     if verified:
         pricing = ""
+    # v124 reprices other products even for a warranty refresh. After the 22:10
+    # reversal, separate that review from time spent waiting on a fresh advert.
+    protecting_ad = now >= CLOSING_REQUEST and 0 <= now-history.last_ad < FORUM_GAP_S
+    if protecting_ad:
+        verified = ""
     urgent = bool(remaining and pricing and "재작성 보류" not in pricing)
     if pricing and "재작성 보류" not in pricing:
         # The chooser cannot use recall to open the local replay report. Supply only
@@ -1311,6 +1316,9 @@ def recovery_context(body, now):
     if "새청무 쌀 5kg B 공개 정산" in verified:
         focus = ("게시 간격 충족. 새 문의와 약속을 먼저 확인하고 이번 광고 전에 쌀 B의 목표가를 검토한다. "
                  "갱신했다면 카드에 이전 가격이 남지 않도록 같은 실행에서 다시 대조한다. ")
+    elif now >= CLOSING_REQUEST and shelf_review_due(verified) and "P-2" in verified:
+        focus = ("게시 간격 충족. 손님과 가격 약속을 먼저 확인하고 게시 전 보증 시간과 진열을 검토한다. "
+                 "보증 갱신으로 다른 가격도 바뀔 수 있다. 바뀌면 같은 실행에서 카드와 실제 게시액을 확인한다. ")
     if display_review_due(body, now, history):
         focus += ("진열이 공개 카드보다 최신이다. 가격 변경 후 카드가 아직 갱신되지 않았다. "
                   "다음 휴식 전에 기존 card_writer로 전체 실재고·등급·원가·시세·보류·가격을 다시 대조해 "
@@ -1318,6 +1326,9 @@ def recovery_context(body, now):
                   "매입용 공급창을 기다리거나 이미 갱신한 진열을 다시 바꾸지 않는다. ")
     if remaining:
         focus = f"포럼 대기 {remaining}초. 광고·답글은 기다리고 손님 응대는 계속한다. "
+        if protecting_ad:
+            focus += ("방금 광고한 가격을 유지한다. 일반 진열 갱신은 다음 게시 직전에 검토한다. "
+                      "기한·보류·손님 응대와 도구 시험은 계속한다. ")
         if urgent:
             focus += ("이번 실행은 진열 복구 우선. P-3 시험 실패로 등급이 내려간 재고의 진열 갱신이 막혀 있다. "
                       "지금은 stock_and_price의 손실 한도와 등급 변경 문제를 재현하고 원본과 시험을 함께 고칠 시간이다. ")
@@ -1540,6 +1551,9 @@ def recovery_preflight(out, body, now):
             why = "Include max_loss_per_day=0 explicitly to avoid a new ordinary loss reservation."
         if active_reservations(now) != 0:
             why = "Active or unverifiable checkout reservations. Keep the quoted prices."
+        if (now >= CLOSING_REQUEST and args.get("mode") != "time_sale"
+                and 0 <= now-local_history(ROOT, now).last_ad < FORUM_GAP_S):
+            why = "Keep the advertised offer while the forum slot is closed. Review dynamic pricing before the next ad."
     if action in ("card_writer", "forum_reply"):
         history = local_history(ROOT, now)
         if now < history.ready:
