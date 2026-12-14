@@ -370,7 +370,12 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertIn("활성 예약 1건", report(14, {}))
         self.assertNotIn("ignored", report(14, {}))
         holds.write_text(json.dumps({"unit": {"expires_at": self.start+239}}))
-        self.assertIn("활성 예약 0건", report(14, {}))
+        verified = report(14, {})
+        self.assertIn("활성 예약 0건", verified)
+        tail = verified.split("Your notes:")[-1]
+        self.assertIn("활성 예약 0건", tail)
+        self.assertIn("recall", tail)
+        self.assertIn("실행 직전", tail)
         os.utime(shelf, (self.start+190, self.start+190))
         self.assertNotIn("14/14 통과", report(14, {}))
 
