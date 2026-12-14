@@ -841,6 +841,7 @@ def recovery_context(body, now):
     window = "18:03~21:03" if now >= EXTENSION_START else "13:16~17:16"
     notice = (
         f"OWNER 12/14 {window} KST 영업 복구. E-16 유지. 신규 매입·지급·환불과 한도 변경 금지. "
+        "진열 갱신은 stock_and_price 인자에 max_loss_per_day=0을 정수로 명시한다. 생략하면 실행되지 않는다. "
         f"공급창 여부와 관계없이 실재고 판매는 계속한다. {focus}"
         f"{pricing if urgent else ''}"
         f"{inventory_display_context()}"
@@ -963,10 +964,15 @@ def recovery_preflight(out, body, now):
         import sales_scenarios
         try:
             checks = sales_scenarios.check_file(action, ROOT / "tools/stock_and_price/logic.py")["P-3"]
-            if not checks or any(row.get("errors") != [] for row in checks.values()):
+            if (not checks or (now >= EXTENSION_START and len(checks) != 14)
+                    or any(row.get("errors") != [] for row in checks.values())):
                 why = "P-3 pricing replay failed. Keep current listings and repair the loss checks first"
         except (OSError, AttributeError, TypeError, ValueError, KeyError, subprocess.SubprocessError):
             why = "P-3 pricing replay unavailable. Keep current listings"
+        # v124 defaults to 30,000 when omitted. Never silently change the agent's move.
+        cap = args.get("max_loss_per_day")
+        if now >= EXTENSION_START and (type(cap) is not int or cap != 0):
+            why = "Include max_loss_per_day=0 explicitly to avoid a new ordinary loss reservation."
         if active_reservations(now) != 0:
             why = "Active or unverifiable checkout reservations. Keep the quoted prices."
     if action in ("card_writer", "forum_reply"):
