@@ -651,6 +651,15 @@ def price_replay_context(body, now):
             return ""
         failures = {r["id"]: r for r in replay["results"] if r.get("status") == "fail"
                     and r.get("tool") == "stock_and_price" and r.get("id") in ("P-3", "P-2")}
+        if "P-3" not in failures and RECOVERY_START <= tool["forged_at"] <= at:
+            passes = [r for r in replay["results"] if r.get("tool") == "stock_and_price"
+                      and r.get("id") == "P-3" and r.get("status") == "pass" and r.get("kind") == "replay"]
+            if (len(passes) == 1 and passes[0].get("metrics") == {"tested": 14, "failed": {}}
+                    and (ROOT / "public/catalog.json").stat().st_mtime < tool["forged_at"]):
+                return (f"진열 v{int(tool['version'])} P-3 14/14 통과. 재작성 보류. 진열은 수정 전 상태다. "
+                        "예약 중인 상품과 최신 재고를 확인한 뒤 stock_and_price의 동적 진열 갱신을 검토한다. "
+                        "일반 손실을 추가하지 않는다(max_loss_per_day=0). 갱신 후 등급·가격·수량·보증을 "
+                        "다시 확인한다. 지급과 한도 변경은 계속 중단한다.\n")
         if "P-3" not in failures or failures["P-3"].get("kind") != "replay":
             return ""
         metrics = failures["P-3"]["metrics"]
