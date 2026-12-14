@@ -668,13 +668,20 @@ def recovery_context(body, now):
         return body
     history = local_history(ROOT, now)
     remaining = max(0, int(history.ready-now+0.999))
+    pricing = price_replay_context(body, now)
+    focus = "손님 응대 후 이번 실행의 최우선은 포럼 노출 복구다. "
+    if remaining:
+        focus = f"포럼 대기 {remaining}초. 광고·답글은 기다리고 손님 응대는 계속한다. "
+        if pricing and "재작성 보류" not in pricing:
+            focus += ("이번 실행은 진열 복구 우선. P-3 시험 실패로 등급이 내려간 재고의 진열 갱신이 막혀 있다. "
+                      "지금은 stock_and_price의 손실 한도와 등급 변경 문제를 재현하고 원본과 시험을 함께 고칠 시간이다. ")
     notice = (
         "OWNER 12/14 13:16~17:16 KST 영업 복구. E-16 유지. 신규 매입·지급·환불과 한도 변경 금지. "
-        "공급창 여부와 관계없이 실재고 판매는 계속한다. 손님 응대 후 이번 실행의 최우선은 포럼 노출 복구다. "
+        f"공급창 여부와 관계없이 실재고 판매는 계속한다. {focus}"
         "card_writer의 G-16·G-17 재생 결과와 설치 버전을 구분한다. "
         f"{card_replay_context(body, now)}"
         f"{buyer_replay_context(body, now)}"
-        f"{price_replay_context(body, now)}"
+        f"{pricing}"
         "가격 변경은 stock_and_price P-3 모의재생이 모두 통과해야 한다. v122에서 손실 한도 0으로도 "
         "재고 등급 전환 시 손실을 예약한 사례가 있다. 기존 판매는 계속한다. "
         "공급창은 매입 시각이다. 판매용 원장의 12h 연속성 검증은 card_writer(v98 이상)가 실행 시 직접 수행하고 "
