@@ -125,6 +125,8 @@ class DeskRecoveryTest(unittest.TestCase):
             (shim.ROOT / "logs/react.jsonl").write_text(json.dumps(log))
             self.body["messages"][2]["content"] = json.dumps(dict(action=action, args={}))
             self.assertEqual(shim.move_of(self.deliver()), self.move)
+            if not self.cli.called:
+                return "alternate"
             cmd = self.cli.call_args.args[0]
             return cmd[cmd.index("--model")+1]
         with patch.object(shim, "upstream_post", return_value=(503, b"{}")), \
@@ -136,6 +138,19 @@ class DeskRecoveryTest(unittest.TestCase):
             self.assertEqual(next_model("card_writer", 1), "sonnet")
             self.assertEqual(next_model("card_writer", 310), "haiku")
             self.assertEqual(next_model("status", 5), "haiku")
+            self.clock.return_value = shim.EXTENSION_START + 1800
+            price.return_value = "P-3 14/14 통과. 재작성 보류. 18:08 총각김치 C 활성 예약 0건"
+            raw = json.dumps({"choices": [{"message": {"content": json.dumps(self.move)}}]}).encode()
+            with patch.object(shim, "codex_complete", return_value=(200, raw, {})) as alternate:
+                self.assertEqual(next_model("status", 5), "haiku")
+                alternate.assert_not_called()
+                self.cli.reset_mock()
+                next_model("card_writer", 1)
+                alternate.assert_called_once()
+                self.cli.assert_not_called()
+                self.clock.return_value = shim.EXTENSION_END
+                self.assertEqual(next_model("card_writer", 1), "haiku")
+                alternate.assert_called_once()
             self.clock.return_value = 1797236160
             self.assertEqual(next_model("card_writer", 1), "haiku")
 

@@ -494,7 +494,7 @@ class RecoveryWindowTest(unittest.TestCase):
                     dict(role="assistant", content=json.dumps(dict(action=name, args={"mode": mode})))
                     for name, mode in actions]
                 return shim.price_review_due({"messages": messages}, 1797239400)
-            for step in (("market_call", "inventory_units"), ("recall", "customer_summary")):
+            for step in (("market_call", "inventory_units"), ("recall", "customer_summary"), ("status", None)):
                 self.assertTrue(follow([step]))
                 self.assertFalse(follow([step, step]))
             self.assertFalse(follow([("recall", "other")]))
