@@ -77,6 +77,29 @@ class CheckoutArtifactsTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(data, "a text-only answer must also overwrite the buyer's last_data")
         return next((x["checkout_jwt"] for x in data if x.get("checkout_jwt")), None)
 
+    async def test_shop_food_checkout_checks_three_hours_at_signature_even_without_substitution(self):
+        signer = object.__new__(self.kit_module.Signer)
+        signer.keys, signer.caps = {"shop": object()}, {}
+        perms = {"wallet": ["sign_jwt"], "identity": ["shop"]}
+        now = 1797241140
+        with patch.object(self.kit_module.time, "time", return_value=now), \
+                patch.object(self.kit_module.mk, "jwt_sign", return_value="fixture") as sign:
+            for terms in (None, [("snack", "C", 3230)]):
+                cap = signer.grant("a2a_handler", perms, 10, terms)
+                def attempt(expiry, kind="food"):
+                    product = dict(kind=kind, expires_at=expiry)
+                    payload = dict(item="snack", unit="sample", claim="C", price=3230,
+                                   cert={"cert": product}, iat=now-900)
+                    return signer.do(dict(op="sign_jwt", role="shop", payload=payload, cap=cap))
+                sign.reset_mock()
+                for expiry in (now-1, now+181, now+10800, None, "later", float("nan"), float("inf")):
+                    with self.assertRaises(PermissionError):
+                        attempt(expiry)
+                sign.assert_not_called()
+                self.assertEqual(attempt(now+10801), "fixture")
+                self.assertEqual(attempt(None, "goods"), "fixture")
+                self.assertEqual(signer.revoke(cap), [])
+
     async def test_substitute_choice_binds_the_real_handler_signer_hold_and_payment_artifact(self):
         import customer_scenarios as cases
         kit = cases.FixtureKit()
