@@ -365,7 +365,7 @@ class RecoveryWindowTest(unittest.TestCase):
             retained = shim.subscription_pricing_read(after, now)
             self.assertEqual(retained["messages"][:-2], expanded["messages"])
             self.assertEqual(retained["messages"][-2:], after["messages"][-2:])
-            too_large = dict(messages=after["messages"] + [dict(role="user",content="Z"*80000)])
+            too_large = dict(messages=after["messages"][:-1] + [dict(role="user", content="Z"*80000)])
             self.assertIs(shim.subscription_pricing_read(too_large, now), too_large)
             for changed in ("Observation: error", delivered() + "changed"):
                 different = dict(messages=request["messages"][:-1] + [dict(role="user", content=changed)])

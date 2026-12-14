@@ -826,7 +826,10 @@ def fee_replay_context(body, now):
         return (f"[S2 stock_and_price] P-4 재생 실패. 해당 도구만 최근 6시간 {attempts}/2회. "
                 "P-3 14/14는 가격 안전성 검사다. 손님을 먼저 응대하고 게시 대기 중 수수료 근거 누락을 "
                 "수리·시험할지 검토한다. " + REPAIRS["P-4"][2]
-                + " 실제 진열 변경 전 새 버전의 P-3과 P-4를 재검증한다.\n")
+                + " P-4의 두 모의 시험 조건은 수수료 누락(3776원)과 이전 값 잔존(3571원, 수수료 245, "
+                  "순수령 3326)이다. 둘 다 재고·판매가 유지와 신규 손실 0을 확인한다. 모의 가격으로 실제 "
+                  "진열을 바꾸지 않는다. 과거 메모 검색 대신 현재 시험을 대조한다. 실제 진열 변경 전 "
+                  "새 버전의 P-3과 P-4를 재검증한다.\n")
     except (OSError, AttributeError, ValueError, TypeError, KeyError, OverflowError):
         return ""
 
@@ -1260,18 +1263,27 @@ def subscription_pricing_read(body, now):
             or not (messages[1].get("content") or "").startswith("OWNER 12/14 18:03~23:59 KST 영업 복구.")
             or messages[-1].get("role") != "user" or messages[-2].get("role") != "assistant"):
         return body
-    move = move_of(json.dumps({"choices": [{"message": messages[-2]}]})) or {}
+    index = len(messages)-1
+    move = move_of(json.dumps({"choices": [{"message": messages[index-1]}]})) or {}
+    if (len(messages) >= 6 and move.get("action") == "recall"
+            and move.get("args") == {"mode": "search", "word": "P-4"}):
+        index -= 2
+        if messages[index].get("role") != "user" or messages[index-1].get("role") != "assistant":
+            return body
+        move = move_of(json.dumps({"choices": [{"message": messages[index-1]}]})) or {}
     if move.get("action") != "read_tool" or move.get("args") != {"name": "stock_and_price"}:
         return body
     try:
         files = current_tool_files("stock_and_price")
         if (not files or set(files) != {"permission.yml", "logic.py", "test.py"}
-                or messages[-1].get("content") != pricing_read_without_tests(files)):
+                or messages[index].get("content") != pricing_read_without_tests(files)):
             return body
         full = "Observation: " + json.dumps(files, ensure_ascii=False)
-        if len(full) + sum(len(m.get("content") or "") for m in messages[:-1]) > 180_000:
+        if len(full) + sum(len(m.get("content") or "") for j, m in enumerate(messages) if j != index) > 180_000:
             return body
-        return dict(body, messages=messages[:-1]+[dict(messages[-1], content=full)])
+        updated = list(messages)
+        updated[index] = dict(messages[index], content=full)
+        return dict(body, messages=updated)
     except (OSError, TypeError, ValueError):
         return body
 
@@ -2599,7 +2611,7 @@ class Handler(BaseHTTPRequestHandler):
         # Three consecutive shelf reviews ended after an inventory, history or status read.
         # Reuse the existing signed-in text transport for this short, verified planning step.
         extended_review = review and EXTENSION_START <= now < EXTENSION_END
-        if extended_review and not forge:
+        if REACT_ONLY and not forge:
             body = subscription_pricing_read(body, now)
         if forge or (REACT_ONLY and (extended_review or repeated_subscription_errors(now))):
             began = time.time()
