@@ -49,6 +49,7 @@ class RecoveryWindowTest(unittest.TestCase):
 
     def test_owner_limits_and_accepted_post_share_a_veto_without_creating_another_move(self):
         now = self.start + 600
+        (self.root / "holds.json").write_text("{}")
         def send(action, **args):
             raw = json.dumps({"choices": [{"message": {"content": json.dumps(dict(action=action, args=args))}}]}).encode()
             out = shim.recovery_preflight(raw, self.body, now)
@@ -313,6 +314,22 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertNotIn("forced_none", describe({"ordinary": ["do not print"]}))
         self.assertNotIn("실제 14700", describe({"forced_none": ["다른 양상"]}))
 
+    def test_price_refresh_rechecks_reservations_before_execution_without_exposing_checkouts(self):
+        now = self.start + 300
+        raw = json.dumps({"choices": [{"message": {"content": json.dumps(
+            dict(action="stock_and_price", args={"mode": "dynamic"}))}}]}).encode()
+        path = self.root / "holds.json"
+        with patch("sales_scenarios.check_file", return_value={"P-3": {"case": {"errors": []}}}):
+            for data, allow in ((None, False), ([], False), ({"unknown": {}}, False),
+                                ({"unit": {"until": float("nan")}}, False),
+                                ({"unit": {"expires_at": now + 1, "checkout": "ignored"}}, False),
+                                ({"_sold": ["unit"], "_cursor": 5, "unit": {"expires_at": now}}, True)):
+                if data is not None:
+                    path.write_text(json.dumps(data))
+                out = shim.recovery_preflight(raw, self.body, now)
+                self.assertEqual(bool(shim.move_of(out)), allow)
+                self.assertNotIn(b"ignored", out)
+
     def test_a_full_price_pass_is_distinct_from_the_forge_result_and_expires_after_refresh(self):
         import os
         (self.root / "ops").mkdir()
@@ -336,6 +353,12 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertIn("max_loss_per_day=0", ok)
         self.assertNotIn("P-3 시험 실패", ok)
         self.assertNotIn("P-3 모의 시험 자료", ok)
+        holds = self.root / "holds.json"
+        holds.write_text(json.dumps({"unit": {"expires_at": self.start+241, "checkout": "ignored"}}))
+        self.assertIn("활성 예약 1건", report(14, {}))
+        self.assertNotIn("ignored", report(14, {}))
+        holds.write_text(json.dumps({"unit": {"expires_at": self.start+239}}))
+        self.assertIn("활성 예약 0건", report(14, {}))
         os.utime(shelf, (self.start+190, self.start+190))
         self.assertNotIn("14/14 통과", report(14, {}))
 
