@@ -1246,6 +1246,36 @@ def recovery_app_context(now):
     return first + audit
 
 
+def pricing_read_without_tests(files):
+    code = {k: v for k, v in files.items() if k != "test.py"}
+    return ("Observation: " + json.dumps(code, ensure_ascii=False)
+            + "\n진열 logic.py 원문 끝. 이 조회에서만 test.py를 생략했다. "
+              "수리 결정 시 작성 모델은 전체 원문과 test.py를 함께 받는다.")
+
+
+def subscription_pricing_read(body, now):
+    """Restore a matching test file over local stdin only, after the Market request failed."""
+    messages = body.get("messages") or []
+    if (not REACT_ONLY or not CLOSING_REQUEST <= now < SUBSCRIPTION_END or len(messages) < 4
+            or not (messages[1].get("content") or "").startswith("OWNER 12/14 18:03~23:59 KST 영업 복구.")
+            or messages[-1].get("role") != "user" or messages[-2].get("role") != "assistant"):
+        return body
+    move = move_of(json.dumps({"choices": [{"message": messages[-2]}]})) or {}
+    if move.get("action") != "read_tool" or move.get("args") != {"name": "stock_and_price"}:
+        return body
+    try:
+        files = current_tool_files("stock_and_price")
+        if (not files or set(files) != {"permission.yml", "logic.py", "test.py"}
+                or messages[-1].get("content") != pricing_read_without_tests(files)):
+            return body
+        full = "Observation: " + json.dumps(files, ensure_ascii=False)
+        if len(full) + sum(len(m.get("content") or "") for m in messages[:-1]) > 180_000:
+            return body
+        return dict(body, messages=messages[:-1]+[dict(messages[-1], content=full)])
+    except (OSError, TypeError, ValueError):
+        return body
+
+
 def recovery_context(body, now):
     if not recovery_active(body, now):
         return body
@@ -1410,10 +1440,7 @@ def recovery_context(body, now):
                   and "test.py" in files and fee_replay_context(body, now)):
                 # A large test file can crowd out the part that saves the final
                 # shelf. Keep the whole implementation or leave the kit read intact.
-                code = {k: v for k, v in files.items() if k != "test.py"}
-                source = "Observation: " + json.dumps(code, ensure_ascii=False)
-                source += ("\n진열 logic.py 원문 끝. 이 조회에서만 test.py를 생략했다. "
-                           "수리 결정 시 작성 모델은 전체 원문과 test.py를 함께 받는다.")
+                source = pricing_read_without_tests(files)
                 if source.startswith(prefix) and size + len(source)-len(prefix) < 115_000:
                     messages[i] = dict(observation, content=source)
         break
@@ -2572,6 +2599,8 @@ class Handler(BaseHTTPRequestHandler):
         # Three consecutive shelf reviews ended after an inventory, history or status read.
         # Reuse the existing signed-in text transport for this short, verified planning step.
         extended_review = review and EXTENSION_START <= now < EXTENSION_END
+        if extended_review and not forge:
+            body = subscription_pricing_read(body, now)
         if forge or (REACT_ONLY and (extended_review or repeated_subscription_errors(now))):
             began = time.time()
             got = codex_complete(body, timeout=min(115, left-2))
