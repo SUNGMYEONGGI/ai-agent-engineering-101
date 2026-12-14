@@ -68,7 +68,7 @@ class DeskRecoveryTest(unittest.TestCase):
         self.cli.assert_not_called()
 
     def test_subscription_lifetime_is_limited_even_for_forge_and_slow_upstream(self):
-        start, end = 1797221760, 1797236160
+        start, end = 1797221760, 1797260340
         shim.DESK.auth = "test"
         handler = object.__new__(shim.Handler)
         error = (503, b'{"error":"offline"}')
@@ -92,6 +92,15 @@ class DeskRecoveryTest(unittest.TestCase):
             self.assertEqual(handler.completion(self.body, 100, "market desk", forge=True)[0], 200)
             self.assertLessEqual(codex.call_args.kwargs["timeout"], 20)
             self.assertLessEqual(self.cli.call_args.kwargs["timeout"], 20)
+
+    def test_normal_shop_retains_subscription_after_active_recovery_only_until_close(self):
+        with patch.object(shim, "upstream_post", return_value=(503, b"{}")):
+            for now in (1797236160, 1797260280):
+                self.clock.return_value = now
+                self.assertEqual(shim.move_of(self.deliver()), self.move)
+            self.clock.return_value = 1797260340
+            self.assertEqual(self.deliver(), b"{}")
+            self.assertEqual(self.cli.call_count, 2)
 
     def test_inspecting_a_card_for_repair_uses_the_same_model_as_the_edit(self):
         self.body["messages"] += [{"role": "assistant", "content": json.dumps(

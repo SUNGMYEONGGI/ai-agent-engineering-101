@@ -35,6 +35,18 @@ class RecoveryWindowTest(unittest.TestCase):
         self.body["messages"][1]["content"] = "Other shop"
         self.assertEqual(shim.recovery_context(self.body, self.start), self.body)
 
+    def test_post_session_market_requests_keep_the_owner_veto_until_close(self):
+        log = self.root / "logs/react.jsonl"
+        for now in (self.end, 1797260339):
+            log.write_text(json.dumps(dict(ts=now-200, action="card_writer", args={},
+                                          observation=dict(result=dict(forum="posted")))))
+            self.assertEqual(shim.recovery_context(self.body, now), self.body)
+            for action in ("pay_guard", "warranty_refund", "card_writer", "forum_reply", "memory", "status"):
+                move = dict(action=action, args=dict(mode="limits"))
+                raw = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+                out = shim.recovery_preflight(raw, self.body, now)
+                self.assertEqual(shim.move_of(out), move if action == "status" else None)
+
     def test_owner_limits_and_accepted_post_share_a_veto_without_creating_another_move(self):
         now = self.start + 600
         def send(action, **args):
