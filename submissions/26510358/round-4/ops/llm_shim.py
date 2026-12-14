@@ -501,12 +501,11 @@ def forum_slot(now):
 
 
 RECOVERY_START, RECOVERY_END = 1797221760, 1797236160
-SUBSCRIPTION_END = RECOVERY_END
+SUBSCRIPTION_END = 1797260340  # Owner approved the existing shop CLI until Dec 14, 23:59 KST.
 
 
-def recovery_active(body, now):
-    """Owner's requested session on 14 December 2026, 13:16–17:16 KST."""
-    if not RECOVERY_START <= now < RECOVERY_END:
+def shop_window(body, now, end):
+    if not RECOVERY_START <= now < end:
         return False
     messages = body.get("messages") or []
     if len(messages) < 2 or messages[1].get("role") != "user":
@@ -514,6 +513,11 @@ def recovery_active(body, now):
     text = messages[1].get("content") or ""
     return (text.startswith("You are Hermes Shop, one agent with these market roles:")
             and "\n\nMarket: https://market.ourolabs.ai" in text and "\n\nYour goal: " in text)
+
+
+def recovery_active(body, now):
+    """Owner's active recovery session on 14 December 2026, 13:16–17:16 KST."""
+    return shop_window(body, now, RECOVERY_END)
 
 
 def card_replay_context(body, now):
@@ -780,7 +784,7 @@ def verified_reply(args, history, now):
 
 def recovery_preflight(out, body, now):
     """Enforce the user's narrower consent. No replacement action, payment, or message generation."""
-    if not recovery_active(body, now):
+    if not shop_window(body, now, SUBSCRIPTION_END):
         return out
     move = move_of(out) or {}
     action, args = move.get("action"), move.get("args") or {}
