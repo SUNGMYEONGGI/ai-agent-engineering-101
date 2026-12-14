@@ -2,7 +2,7 @@
 import re
 from datetime import datetime, timedelta, timezone
 
-from pack_demand import MISS_WORDS, REJECT, SIZE, item_phrases, pack_fits
+from pack_demand import MISS_WORDS, REJECT, SIZE, item_phrases, pack_fits, word_matches
 
 
 GRADE = re.compile(r"(?<![a-z])([ABC])\s*등급", re.I)
@@ -15,6 +15,8 @@ ACCEPT = re.compile(r"살게|사겠|구매(?:하겠|할게|하겠습니다)|(?:�
 REFERENCE = re.compile(r"제안|대체|대안|그걸|그것|그거|(?:안내한|말씀하신|그)\s*(?:상품|제품|조건)")
 SINGLE_ACCEPT = re.compile(r"\s*(?:네|예|좋아요|좋습니다)[\s,.!]*(?:주세요|구매할게요|구매하겠습니다|살게요|주문할게요)[\s.!]*")
 GENERIC = {"상등급", "상품", "포장", "묶음", "단품", "소포장", "대용량", "등급", "국산", "단일품종", "kg", "ml"}
+EXCLUDED_GOOD = re.compile("(" + "|".join(map(re.escape, sorted(MISS_WORDS, key=len, reverse=True))) +
+                           r")(?:은|는|을|를)?\s*(?:빼고|대신|제외하고)")
 
 
 def pack_request(text):
@@ -308,6 +310,15 @@ def handle(call, args, shelf, forecast):
             return message(f"{intro}보유 등급: {grade}. 대체 상품: {match[0]}\n"
                            "이 상품을 원하시면 선택해 주세요. 선택 전에는 예약하지 않습니다.", offer)
         return None
+
+    # The multi-item handler can sign both sides of "X 대신 Y" before a reply
+    # filter can intervene. Ask for a clean selection before invoking the signer.
+    # A different package of the same good is handled by the pack check instead.
+    excluded = sorted({m[1] for m in EXCLUDED_GOOD.finditer(text)
+                       if any(word_matches(m[1], row.get("name")) for row in shelf)})
+    if excluded:
+        return message(f"{', '.join(excluded)} 제외 요청을 확인했습니다. 예약하거나 결제서를 발급하지 않았습니다. "
+                       "대신 원하시는 상품 이름과 규격만 알려 주시면 해당 상품의 재고와 가격을 확인하겠습니다.")
 
     if history and args.get("claimed_from") and args.get("context_id") and not quote and cap is None:
         accepted = accepted_quote(text, history[-1], shelf)
