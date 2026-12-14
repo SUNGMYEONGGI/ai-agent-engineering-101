@@ -532,7 +532,12 @@ def card_replay_context(body, now):
         if not results:
             return ""
         evidence = f"v{int(tool['version'])} 모의 재생 실패 " + ", ".join(results) + ". "
-        return (evidence + "CHANGE CONTROL을 확인하고 이번 실행에서 이 실패를 직접 고친다. "
+        attempts = sum(r.get("tool") == "card_writer" for r in
+                       hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600))
+        return (evidence + f"6h forge.jsonl {attempts}건(실패 포함, 제출 전 차단 별도). "
+                "CHANGE CONTROL 안에서 이번 실행에서 이 실패를 직접 고친다. "
+                "forge_tool에 name과 수정 목표만 제시해도 전체 원본과 테스트를 읽는 작성 모델이 이어서 "
+                "edits를 제안하고 키트가 시험한다. 원본을 전부 다시 출력할 필요가 없다. "
                 "G-16은 unit id를 키로 한 활성 보류, G-17은 1개 기준 판매가→수수료 포함 총액·재고를 확인한다. "
                 "원장 after=-6000은 첫 500건뿐이다. market_call 출력은 잘려서 수동 경계 탐색으로 해결되지 않는다. "
                 "매번 변하는 최신 seq를 게시 도구 안에서 고정하고 12h 연속성과 같은 품목·등급 중앙값을 검증해야 한다. "
@@ -554,6 +559,7 @@ def recovery_context(body, now):
         "광고는 원장 최신 seq 고정과 12시간 연속성 확인 후 직전 실재고·진열·보류를 대조하고 3시간 이내 만료분 제외. "
         "155자 이내 상호, 1개 기준 규격·등급·판매가→수수료 포함 총액, 정확한 수량만. 손님 이름·할인 약속 제외. "
         "카드 저장과 forum=posted를 구분한다. 원문·재고 재검증 없이 답글 금지. "
+        "답글은 원문 번호를 정수로, 문구는 진열 참고값에 ' 재고 N개'를 덧붙여 검증한다. "
         f"광고·답글은 305초 이상 공유. 현재 로그상 대기 {remaining}초. 게시 가능하면 card_writer를 검토하고 "
         "실제 결과를 확인한다. 상태·메모 반복으로 판매를 놓치지 않는다.\n\n"
     )
@@ -1635,7 +1641,19 @@ class Handler(BaseHTTPRequestHandler):
         left = timeout - (time.time() - started)
         if not desk or status not in (429, 500, 502, 503, 504) or left < 10 or over_budget():
             return status, out
-        model = "sonnet" if forge else "haiku"
+        # A coding decision begins when the agent asks to inspect a tool. A buyer's message
+        # mentioning the same name must not select a model or trigger a tool.
+        inspecting = False
+        for m in reversed(body.get("messages") or []):
+            if m.get("role") != "assistant":
+                continue
+            move = move_of(json.dumps({"choices": [{"message": m}]})) or {}
+            if move.get("action") == "read_tool":
+                inspecting = move.get("args") in ({"name": "card_writer"}, {"name": "a2a_handler"})
+                break
+            if move.get("action") == "forge_tool":
+                break
+        model = "sonnet" if forge or inspecting else "haiku"
         began = time.time()
         got = claude_complete(body, timeout=min(110, left), model=model)
         if got and got[0] == 200 and move_of(got[1]):
