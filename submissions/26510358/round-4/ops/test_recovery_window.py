@@ -489,8 +489,19 @@ class RecoveryWindowTest(unittest.TestCase):
         with patch.object(shim, "REACT_ONLY", True):
             self.assertTrue(shim.price_review_due(after_ad, 1797239400))
             self.assertIn("원가 하한", prompt(7094, unit).split("Your notes:")[0])
+            def follow(actions):
+                messages = after_ad["messages"] + [
+                    dict(role="assistant", content=json.dumps(dict(action=name, args={"mode": mode})))
+                    for name, mode in actions]
+                return shim.price_review_due({"messages": messages}, 1797239400)
+            for step in (("market_call", "inventory_units"), ("recall", "customer_summary")):
+                self.assertTrue(follow([step]))
+                self.assertFalse(follow([step, step]))
+            self.assertFalse(follow([("recall", "other")]))
+            self.assertFalse(follow([("stock_and_price", "dynamic")]))
             (self.root / "holds.json").write_text(json.dumps({"held": {"expires_at": 1797239500}}))
             self.assertFalse(shim.price_review_due(after_ad, 1797239400))
+            self.assertFalse(follow([("market_call", "inventory_units")]))
             (self.root / "holds.json").write_text("{}")
             prompt(8987, unit)
             self.assertFalse(shim.price_review_due(after_ad, 1797239400))
