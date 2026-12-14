@@ -71,6 +71,19 @@ class SubstituteConsentTest(unittest.TestCase):
                  ("새청무쌀 5kg B등급 살게요. 결제서 주세요.", ["namedRice"], [])]
         self.assertEqual(self.replay(["namedRice"], steps), {"u-namedRice"})
 
+    def test_explicit_postponement_does_not_create_a_checkout_or_hold(self):
+        for text in ("새청무 쌀 5kg B등급 재고 확인 부탁합니다. 구매는 보류할게요.",
+                     "쌀 5kg 가격이 궁금합니다. 주문은 일단 보류합니다.",
+                     "쌀 5kg B등급 한 포대 주세요. 아니, 지금은 결제서 발급을 보류해 주세요.",
+                     "새청무 쌀 5kg 재고 확인 부탁드려요.",
+                     "새청무 쌀 5kg B등급 가격과 기한 확인 부탁합니다. 아직 주문하지 않습니다."):
+            with self.subTest(text=text):
+                self.assertFalse(self.replay(["namedRice"], [(text, [], [])]))
+        for text in ("새청무 쌀 5kg 재고 확인 부탁합니다. 가능하면 결제서도 부탁드려요.",
+                     "새청무 쌀 5kg 한 개 결제서 발급해 주세요."):
+            with self.subTest(text=text):
+                self.assertEqual(self.replay(["namedRice"], [(text, ["namedRice"], [])]), {"u-namedRice"})
+
     def test_total_budget_includes_the_buyer_fee_before_reserving(self):
         # At 12,130 the buyer pays 121 + 210 in standard fees.
         for text in ("새청무쌀 5kg 결제서 주세요. 총 12,460원 이내로요.",
