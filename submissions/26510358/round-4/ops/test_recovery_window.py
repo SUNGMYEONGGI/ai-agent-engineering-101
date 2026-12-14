@@ -479,6 +479,36 @@ class RecoveryWindowTest(unittest.TestCase):
         (tool / "forge.json").write_text(json.dumps(dict(version=203, forged_at=now-250)))
         self.assertNotIn("14.75", note())
 
+    def test_minimum_life_evidence_is_bound_to_the_failed_current_replay(self):
+        now = 1797247440
+        (self.root / "ops").mkdir()
+        tool = self.root / "tools/a2a_handler"
+        tool.mkdir(parents=True)
+        version = tool / "forge.json"
+        version.write_text(json.dumps(dict(version=203, forged_at=now-180)))
+        case = dict(id="A-24", tool="a2a_handler", kind="conversation", status="fail", sev=3,
+                    criteria_version=2, detail="private receipt")
+        def note(**changes):
+            (self.root / "ops/scenario_check.json").write_text(json.dumps(
+                dict(at="2026-12-14 20:22", results=[dict(case, **changes)])))
+            return shim.buyer_replay_context(self.body, now)
+        for change in (dict(status="pass"), dict(kind="audit"), dict(tool="other"), dict(criteria_version=1)):
+            self.assertFalse(note(**change))
+        forged = self.root / "logs/forge.jsonl"
+        last = dict(ts=now-180, tool="a2a_handler", passed=True)
+        forged.write_text(json.dumps(last))
+        prompt = note()
+        for word in ("A-24", "최소 48시간", "47시간 59분", "취나물", "새 보류", "보증"):
+            self.assertIn(word, prompt)
+        self.assertNotIn("private receipt", prompt)
+        self.assertNotIn("미취급 응답", prompt)
+        self.assertFalse(shim.buyer_replay_context(self.body, now+1801))
+        forged.write_text(json.dumps(last) + "\n" + json.dumps(dict(last, ts=now-3, passed=False)))
+        self.assertIn("상한 도달", note())
+        self.assertNotIn("47시간 59분", note())
+        version.write_text(json.dumps(dict(version=204, forged_at=now-10)))
+        self.assertFalse(note())
+
     def test_active_buyer_replay_is_scoped_to_installed_handler_and_not_stale_audits(self):
         (self.root / "ops").mkdir()
         tool = self.root / "tools/a2a_handler"
