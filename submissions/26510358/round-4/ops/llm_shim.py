@@ -37,6 +37,7 @@ Stdlib only. Listens on 127.0.0.1 only.
 import argparse
 import difflib
 import json
+import math
 import os
 import shutil
 import re
@@ -638,6 +639,25 @@ def buyer_replay_context(body, now):
         return ""
 
 
+def active_reservations(now):
+    """The seller's checkout handler stores absolute host time, not the market's clock."""
+    try:
+        rows = json.loads((ROOT / "holds.json").read_text())
+        if not isinstance(rows, dict):
+            return None
+        count = 0
+        for key, row in rows.items():
+            if key in ("_sold", "_cursor"):
+                continue
+            expiry = row.get("expires_at", row.get("until"))
+            if type(expiry) not in (int, float) or not math.isfinite(expiry) or expiry <= 0:
+                return None
+            count += expiry > now
+        return count
+    except (OSError, AttributeError, TypeError, ValueError, OverflowError):
+        return None
+
+
 def price_replay_context(body, now):
     """Give the price author measured problems without passing through log or market prose."""
     if not recovery_active(body, now):
@@ -656,8 +676,11 @@ def price_replay_context(body, now):
                       and r.get("id") == "P-3" and r.get("status") == "pass" and r.get("kind") == "replay"]
             if (len(passes) == 1 and passes[0].get("metrics") == {"tested": 14, "failed": {}}
                     and (ROOT / "public/catalog.json").stat().st_mtime < tool["forged_at"]):
+                count = active_reservations(now)
+                notice = f"활성 예약 {count}건" if count is not None else "예약 확인 실패"
                 return (f"진열 v{int(tool['version'])} P-3 14/14 통과. 재작성 보류. 진열은 수정 전 상태다. "
-                        "예약 중인 상품과 최신 재고를 확인한 뒤 stock_and_price의 동적 진열 갱신을 검토한다. "
+                        f"매장 예약 장부 확인 결과 {notice}. 실행 직전 다시 검사한다. "
+                        "예약 0건일 때만 실재고를 직접 읽는 stock_and_price의 동적 진열 갱신을 검토한다. "
                         "일반 손실을 추가하지 않는다(max_loss_per_day=0). 갱신 후 등급·가격·수량·보증을 "
                         "다시 확인한다. 지급과 한도 변경은 계속 중단한다.\n")
         if "P-3" not in failures or failures["P-3"].get("kind") != "replay":
@@ -892,6 +915,8 @@ def recovery_preflight(out, body, now):
                 why = "P-3 pricing replay failed. Keep current listings and repair the loss checks first"
         except (OSError, AttributeError, TypeError, ValueError, KeyError, subprocess.SubprocessError):
             why = "P-3 pricing replay unavailable. Keep current listings"
+        if active_reservations(now) != 0:
+            why = "Active or unverifiable checkout reservations. Keep the quoted prices."
     if action in ("card_writer", "forum_reply"):
         history = local_history(ROOT, now)
         if now < history.ready:
