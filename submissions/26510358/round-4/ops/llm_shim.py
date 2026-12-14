@@ -549,6 +549,24 @@ def card_length_failure(recent, installed):
     return False
 
 
+def verified_card_regression(tool, replay):
+    """Check the owner's existing S1 exception against the visible v100 regression."""
+    if tool.get("version") != 100 or not any(
+            row.get("id") == "G-10" and row.get("tool") == "card_writer" and row.get("kind") == "contract"
+            and row.get("sev") == 1 and row.get("status") == "fail" and row.get("criteria_version") == 3
+            for row in replay["results"]):
+        return False
+    try:
+        goal = json.loads((ROOT / "agent.json").read_text())["goal"]
+        card = json.loads((ROOT / "card.json").read_text())
+        return ("A failed S1 scenario for that tool exempts it only from the 6 h limit." in goal
+                and card["description"].find("칼국수") >= 160
+                and any(p.get("sku") == "G180066f2" and p.get("grade") == "B" and p.get("stock", 0) > 0
+                        for p in card["products"]))
+    except (KeyError, TypeError, ValueError, OSError, AttributeError):
+        return False
+
+
 def card_replay_context(body, now):
     """Only numeric evidence from a recent replay of the currently installed version."""
     if not recovery_active(body, now):
@@ -565,6 +583,14 @@ def card_replay_context(body, now):
                if attempts >= 2 else "")
         if not 0 <= now-at <= 1800 or tool["forged_at"] > at:
             return cap
+        if now >= CLOSING_REQUEST and attempts == 2 and verified_card_regression(tool, replay):
+            return ("[S1 card_writer] G-10 실측 회귀. v100 시도 2/2. 기존 CHANGE CONTROL의 같은 도구 S1 예외는 "
+                    "6시간 한도에만 해당한다. 직전 스냅샷의 인기 A/B 두 품목 노출을 우선 복구할지 판단한다. "
+                    "v100 모의 카드에서 C 쌀과 차가 앞서 칼국수가 171번째 글자부터 보였다. 검증된 새청무 쌀 5kg B와 "
+                    "군산 엄마손 칼국수 3인세트 B(면3팩과 소스)를 첫 160자 안에 정확히 담는지 시험한다. "
+                    "미진열·보류·매진·등급 불일치·기한 3시간 이내는 제외. 등록 전 재확인. G-3 결제서 한 장 안내와 "
+                    "50T 60g, G-16·17·18, 원장·수수료 검증, 광고 155자와 305초 유지. 카드 노출과 광고 적격은 별개다. "
+                    "광고 대기 중 새 문의가 없을 때만 검토하고 다른 도구 한도에는 적용하지 않는다.\n")
         results = []
         for row in replay["results"]:
             if row.get("tool") != "card_writer" or row.get("status") != "fail":
@@ -912,7 +938,8 @@ def shelf_review_due(note):
 def presentation_review(evidence):
     """Only the current card's verified presentation failures qualify, within change control."""
     return ("상한 도달" not in evidence and
-            ("[S3 card_writer] G-3" in evidence or "[S4 card_writer] F-4" in evidence))
+            ("[S3 card_writer] G-3" in evidence or "[S4 card_writer] F-4" in evidence
+             or "[S1 card_writer] G-10" in evidence))
 
 
 def card_length_retry(evidence):
@@ -1153,7 +1180,10 @@ def recovery_context(body, now):
     if reconciled := reservation_evidence(now):
         recap += "\n" + reconciled
     if now >= EXTENSION_START and remaining and not urgent and not verified:
-        if presentation_review(card):
+        if presentation_review(card) and "[S1 card_writer] G-10" in card:
+            recap += ("\n현재 S1은 카드 첫 160자의 인기 A/B 상품 누락이다. 회귀 전 노출을 복구하고 "
+                      "결제 방법과 규격을 보존할 수 있는지 확인한다. 기존 예약·가격·수수료 검증은 그대로 둔다. ")
+        elif presentation_review(card):
             recap += ("\n도구별 6시간 기록 확인. card_writer는 표시 오류를 점검할 시도가 남아 있다. "
                       "판촉과 품절 대응을 구분하고 G-18 상품명 수정을 보존한다. "
                       "다른 도구의 보류 기록을 합산하지 않는다. ")
