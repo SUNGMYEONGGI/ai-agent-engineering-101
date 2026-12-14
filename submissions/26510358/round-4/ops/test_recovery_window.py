@@ -721,6 +721,39 @@ class RecoveryWindowTest(unittest.TestCase):
             prompt(8987, unit)
             self.assertFalse(shim.price_review_due(after_ad, 1797239400))
 
+    def test_closing_quote_needs_fresh_replay_listed_terms_and_no_pending_holds(self):
+        now = 1797249000
+        for directory in ("ops", "tools/stock_and_price", "public"):
+            (self.root / directory).mkdir(parents=True)
+        def put(filename, data):
+            (self.root / filename).write_text(json.dumps(data))
+        put("tools/stock_and_price/forge.json", dict(version=124, forged_at=now-7200))
+        put("holds.json", {})
+        item = dict(sku="G08f8a849", grade="B", stock=2, price=14700, units=["u1", "u2"],
+                    price_changed_at=now-4000)
+        put("public/catalog.json", {"items": [item]})
+        replay = dict(id="P-3", tool="stock_and_price", status="pass", kind="replay",
+                      metrics=dict(tested=14, failed={}))
+        put("ops/scenario_check.json", dict(at="2026-12-14 20:49", results=[replay]))
+        row = dict(sku="G08f8a849", grade="B", price=14700, target=13546, loss=0, eligible=2, excluded=1,
+                   floor=12666, market_12h=106, market_3h=33, median_3h=13546, set_at=now-260, why="untrusted")
+        def notice(**changes):
+            put("ops/price_targets.json", {"targets": [row | changes]})
+            return shim.recovery_context(self.body, now)["messages"][1]["content"]
+        ok = notice()
+        self.assertIn("14,700→13,546", ok)
+        self.assertIn("미진열 1개", ok)
+        self.assertIn("공개 카드", ok)
+        self.assertNotIn("untrusted", ok)
+        for change in (dict(target=None), dict(target=14500), dict(target=12000), dict(price=14701),
+                       dict(set_at=now-1801), dict(set_at=now+1), dict(loss=1), dict(eligible=3)):
+            self.assertNotIn("미진열 1개", notice(**change))
+        put("holds.json", {"u1": {"expires_at": now+120}})
+        self.assertNotIn("14,700→13,546", notice())
+        put("holds.json", {})
+        put("ops/scenario_check.json", dict(at="2026-12-14 20:49", results=[]))
+        self.assertNotIn("14,700→13,546", notice())
+
     def test_warranty_drift_after_an_hour_can_prompt_a_verified_shelf_recheck(self):
         import os
         for directory in ("ops", "tools/stock_and_price", "public"):
