@@ -61,6 +61,9 @@ def run(a, kit):
     cp, rp, tp = (Path(a[k + '_path']) for k in ('catalog', 'reserve', 'time_sale'))
     doc = json.loads(cp.read_text())
     row = next(x for x in doc['items'] if x['grade'] == 'B')
+    if row['sku'] == 'G0746760c':
+        row.update(stock=1, units=['u-tea-b'])
+        other = next(x for x in doc['items'] if x['grade'] == 'C')
     if a['mode'] == 'time_sale':
         row.update(price=13230, time_sale=True)
         u = next(u for u in a['inventory'] if u['unit'] == row['units'][0])
@@ -104,6 +107,20 @@ def run(a, kit):
         for keyword in ("P-3", "14733", "14343", "60분", "2%", "target=None", "max_loss_per_day"):
             self.assertIn(keyword, hint)
         self.assertFalse(self.context("card_writer", result))
+
+    def test_a_regraded_tea_unit_cannot_inherit_an_unsafe_price_or_add_a_loss(self):
+        def run(edit):
+            change = "if row['sku'] == 'G0746760c': " + edit
+            return self.measure("P-3", "stock_and_price", self.pricing.replace("# final write", change))
+        for operation in ("pass", "other.update(price=2800, stock=2, units=['u-tea-c', 'u-moved'])"):
+            self.assertEqual(run(operation)["status"], "pass")
+        for operation in ("other.update(stock=2, units=['u-tea-c','u-moved'])",
+                          "row.update(stock=2, units=['u-tea-b','u-moved'])",
+                          "rp.write_text(json.dumps([dict(loss=127, active=True)]))",
+                          "other.update(stock=2, units=['u-tea-c','u-tea-c'])",
+                          "other.update(stock=0, units=[])"):
+            result = run(operation)
+            self.assertIn("regraded_tea", result["metrics"]["failed"])
 
     def test_forced_correction_cannot_discount_even_safe_subset_without_a_target(self):
         edit = """if row['stock'] == 5:
