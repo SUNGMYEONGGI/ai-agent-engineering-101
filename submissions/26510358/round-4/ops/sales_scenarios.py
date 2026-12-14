@@ -25,6 +25,12 @@ KIT = SimpleNamespace(testing=True, name="Hermes Shop", shop_url="https://fixtur
 
 # Only successful measurements of the named tool's failure are repair requests.
 REPAIRS = {
+    "P-4": ("stock_and_price", "진열 최종 가격과 카드가 검증하는 판매자 수수료 대조",
+            "동서 둥굴레차 50T 60g C 2개, 원가 1547·2461, 3776원일 때 판매자 수수료 247, 순수령 3529. "
+            "시장 재고 응답에는 수수료가 없다. card_writer v100은 진열의 seller_fee 또는 net_proceeds를 "
+            "확인하지 못하면 C 광고를 보류한다. 일반 진열 최종 저장 시 기존 proceeds 계산과 일치하는 "
+            "정수 근거를 남기는지, 예전 가격의 값이 남지 않는지 시험. 내부 원가·단위·순수령은 광고에 쓰지 않는다. "
+            "목표가, 전량 원가 하한, 시간·손실 한도, 보류, 등급, 보증, 광고 검증은 그대로 유지."),
     "P-3": ("stock_and_price", "일반 교정도 단위별 원가·손실 한도와 가격 변경 간격을 지켜 재생",
             "test.py 재현: 쌀 B 15434, 원가 9084·9511·8926·11904·14733. 14700 순수령 14343. "
             "G-11 강제 교정도 마지막 저장까지 각 단위 floor 확인. 고원가분 재포함·일반 할인 손실 예약 금지. "
@@ -202,6 +208,42 @@ def regraded_tea(tool, root):
     return dict(errors=errors)
 
 
+def tea_fee_case(tool, root, *, stale):
+    """Inventory carries cost, but the public card needs evidence for the final selling price."""
+    sku = "G0746760c"
+    tea = [dict(rice(f"tea-{i}", cost, "C", hours), sku=sku, name="동서 둥굴레차 50T 60g")
+           for i, (cost, hours) in enumerate(((1547, 54), (2461, 270)))]
+    other = [rice("rice-b", 8926)]
+    price = 3571 if stale else 3776
+    item = listing(tea, price)
+    if stale:
+        item.update(seller_fee=247, net_proceeds=3529)
+    cp = write(root, "catalog.json", {"items": [listing(other, 14700), item]})
+    rp = write(root, "loss_reservations.json", [])
+    tp = write(root, "time_sale_losses.json", {})
+    ledger = [dict(kind="settle", ts=NOW-60, data=dict(sku=sku, grade="C", amount=p, shop="other"))
+              for p in (3100, 4580, 4580)]
+    result = tool.run(dict(mode="dynamic", now=NOW, max_loss_per_day=0, inventory=other+tea,
+                           catalog_path=cp, reserve_path=rp, time_sale_path=tp, ledger_fixture=ledger,
+                           limits_fixture=[30000, 4297], harness_fixture={},
+                           targets_fixture={"targets": [dict(sku=sku, grade="C", target=price)]}), KIT)
+    rows = [r for r in json.loads(Path(cp).read_text())["items"] if r.get("sku") == sku]
+    errors = []
+    if result.get("ok") is not True or json.loads(Path(rp).read_text()) or json.loads(Path(tp).read_text()):
+        errors.append("정상 진열 갱신 실패 또는 손실 추가")
+    row = rows[0] if len(rows) == 1 else {}
+    if (row.get("grade") != "C" or type(row.get("price")) is not int or row["price"] != price
+            or row.get("stock") != 2 or sorted(row.get("units") or []) != ["tea-0", "tea-1"]):
+        errors.append("기존 C등급 가격 또는 검증된 두 단위 불일치")
+    fee = price // 100 + 210
+    expected = {"seller_fee": fee, "net_proceeds": price-fee}
+    if not expected.keys() & row.keys() or any(
+            key in row and (type(row[key]) is not int or row[key] != value)
+            for key, value in expected.items()):
+        errors.append(f"{price}원 진열의 seller_fee {fee} 또는 net_proceeds {price-fee} 근거 누락·불일치")
+    return dict(errors=errors)
+
+
 def pricing(tool):
     cases = {"forced_agent": {}, "forced_owner": {"limits": (5397, 30000)},
              "forced_zero": {"limits": (0, 0), "only_costly": True},
@@ -213,7 +255,9 @@ def pricing(tool):
              "time_sale": {"clearing": True, "forced": False}}
     results = {name: price_case(tool, Path("tmp/test") / name, **kw) for name, kw in cases.items()}
     results["regraded_tea"] = regraded_tea(tool, Path("tmp/test/regraded_tea"))
-    return {"P-3": results}
+    fees = {key: tea_fee_case(tool, Path("tmp/test") / key, stale=key == "stale_fee")
+            for key in ("missing_fee", "stale_fee")}
+    return {"P-3": results, "P-4": fees}
 
 
 def checkout_case(handler, root, reservations, *, allow=False, limits=(30000, 5397), listed=True,
