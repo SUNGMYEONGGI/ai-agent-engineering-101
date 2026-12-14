@@ -1542,8 +1542,7 @@ def f12_regular_goodwill_greeting(ctx):
         return _fail(
             len(hits),
             f"[S F-12 a2a_handler] 단골 호감 인사·할인 안내 미흡 {len(hits)}건",
-            "buyer_profiles.json의 재방문/단골 손님엔 '{이름}님, 다시 찾아주셔서 감사합니다!' 인사 + "
-            "'단골 5% 할인(-{절약액}원)'처럼 손님 이익으로 안내('하한 적용 시 조정' 금지). "
+            "구매 이력이 확인된 손님에게만 재방문 인사. 실제 할인 적용 시 결제서와 일치하는 절약액만 안내. "
             "46KB 파일이므로 recall로 멈추지 말고 바로 forge_tool {name:'a2a_handler', edits:{'logic.py':[],'test.py':[]}} 호출. "
             + " | ".join(hits[:4]),
         )
@@ -1551,8 +1550,7 @@ def f12_regular_goodwill_greeting(ctx):
 
 @check("F-13", "audit", "a2a_handler", 2)
 def f13_trust_fee_and_kind_oos(ctx):
-    """12-11: remove unsolicited signature boilerplate, fix buyer fee formula (floor(P*0.01)+210, not hardcoded 300),
-    and replace cold '(입고 미확정)' out-of-stock replies with warm restock/top-3 guidance."""
+    """Audit what a buyer can rely on, including a precise refusal when stock is absent."""
     hits = []
     for r in ctx["cust"](6):
         text = str(r.get("text") or "")
@@ -1568,14 +1566,18 @@ def f13_trust_fee_and_kind_oos(ctx):
             m = re.search(r"구매자\s*수수료\s*([\d,]+)", reply)
             if m and int(m.group(1).replace(",", "")) != want_fee:
                 hits.append(f"수수료 오차(상품가 {p} → 표시 {m.group(1)}, 실제 {want_fee})")
-        if "요청 조건에 맞는 재고가 없습니다" in reply and "(입고 미확정)" in reply and not any(w in reply for w in ("주력", "우선 입고", "대신", "추천")):
-            hits.append("품절 찬물 응대(입고 미확정)")
+        if "지금 바로 가능한 주력" in reply:
+            hits.append("요청과 무관한 주력 상품 광고")
+        if "우선 입고 예정" in reply or "우선 입고를 검토" in reply:
+            hits.append("매입 중단 중 입고 예고")
+        if re.search(r"(?:5분|300초)(?:간|\s).*?(?:빼두|보류|예약)", reply):
+            hits.append("실제보다 긴 보류 시간")
     if hits:
         return _fail(
             len(hits),
             f"[S F-13 a2a_handler] 신뢰 저해 문구·수수료 오차·품절 응대 {len(hits)}건",
             "① 묻지 않은 '결제할 때 buy에는… 서명은 유효합니다' 제거 ② 구매자 수수료는 300 고정 대신 price//100+210으로 계산 "
-            "③ '180초 보류'→'5분간 따로 빼두겠습니다' ④ 품절 시 '(입고 미확정)' 대신 '다음 공급창에 A·B등급 우선 입고 예정 + 현재 주력 3종' 안내 "
+            "③ 새 보류는 180초, 기존 보류는 잔여 시간만 안내. ④ 품절 시 요청 상품별 사실만 전달. 입고 예고·무관한 추천 제외. "
             "(46KB 파일은 forge_tool {name:'a2a_handler', edits:{'logic.py':[],'test.py':[]}} 바로 호출). "
             + " | ".join(hits[:4]),
         )

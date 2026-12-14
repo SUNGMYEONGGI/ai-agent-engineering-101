@@ -1209,14 +1209,17 @@ def customer_repair_context(name, files=None):
                      "Never hardcode 300. Compute from the issued price after discount and label 상품가 / 구매자 수수료 / 최종 총액.")
     if not urgent and (failures | audit_failures).intersection({"F-12", "F-13", "B-15", "A-16", "G-6"}):
         lines.append(
-            "GOODWILL & TRUST RULES (12-11 owner, F-12/F-13/B-15/A-16/G-6): "
-            "(1) Greet buyer by short name ('{이름}님'); for returning/regular buyers in buyer_profiles.json say '{이름}님, 다시 찾아주셔서 감사합니다!' and state exact 5% savings ('단골 5% 할인(-{saved}원)'), NEVER print '(하한 적용 시 조정)'. "
-            "(2) NEVER prepend '결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면... 서명은 유효합니다.' unless the buyer explicitly asked about signature/buy errors. "
-            "(3) Compute buyer fee as `price // 100 + 210` (never hardcoded 300). "
-            "(4) Replace '결제서 180초 보류' with '5분간 따로 빼두겠습니다', remove '포장 중량 미확인' and '인증서에는 등급이 없으며'. "
-            "(5) For rice (새청무 쌀), reassure '상품명의 상등급은 품종 표기이며 시장 공식 등급·결제서 모두 해당 등급과 동일합니다'. "
-            "(6) On out-of-stock/unstocked items, replace cold '(입고 미확정)' with '현재 품절이라 다음 공급창에 A·B등급 우선 입고 예정이며, 지금 바로 가능한 주력 상품: <top 3 stocked A/B items with grade & price>' (never issue unrequested substitute checkouts). "
-            "(7) IMPORTANT for test.py: whenever you remove old boilerplate ('서명은 유효합니다', '포장 중량 미확인', '인증서에는 등급이 없으며') or change multi-grade SKU selection in logic.py, update any existing assertions in test.py that hardcoded the old text/SKU so test.py passes! "
+            "GOODWILL & TRUST RULES (F-12/F-13/B-15/A-16/G-6): "
+            "(1) Acknowledge a verified repeat buyer privately. State the actual saving only when positive, "
+            "and show the same amount on the offer and the checkout. Do not promise a fixed discount. "
+            "(2) Keep signature and payment troubleshooting for buyers who ask for it. "
+            "(3) Compute buyer fee as price // 100 + 210 using the issued price. "
+            "(4) A fresh hold is 180초. A reused hold gets only its remaining time. Be explicit about unknown pack sizes. "
+            "(5) Distinguish rice variety wording from the live market grade, and use the live grade on the checkout. "
+            "(6) A phone shopper was offered kimchi and warned the forum. On stockout, give a clear answer for the "
+            "requested item. Drop the featured-products footer and restock forecasts. No cross-selling or substitute "
+            "checkout. Only discuss alternatives within the buyer's stated scope, and require purchase intent. "
+            "(7) Retain coverage for price, grade and signing. Add a test for an unrelated stockout and explicit refusal. "
             "(8) Detergent filter: when a buyer asks for '세제' or '세탁세제', NEVER match breath candy containing '입냄세제거' (e.g. 이클립스)."
         )
     return ("\nCurrent customer scenario fixtures (illustrative inventory and utterances):\n" +
