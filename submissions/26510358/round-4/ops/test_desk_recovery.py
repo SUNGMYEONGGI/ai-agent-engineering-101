@@ -19,6 +19,7 @@ class DeskRecoveryTest(unittest.TestCase):
         self.enterContext(patch.object(shim, "USAGE_LOG", root / "usage.jsonl"))
         self.enterContext(patch.object(shim, "SPENT", dict(shim.SPENT)))
         self.enterContext(patch.object(shim, "REACT_ONLY", True))
+        self.clock = self.enterContext(patch.object(shim.time, "time", return_value=1797224300))
         self.enterContext(patch.object(shim, "over_budget", return_value=False))
         self.enterContext(patch.object(shim, "shop_token", return_value="fixture"))
         self.enterContext(patch.dict(os.environ, SHIM_BACKEND="desk", OPENAI_API_KEY="must-stay-local",
@@ -65,6 +66,32 @@ class DeskRecoveryTest(unittest.TestCase):
             with self.subTest(status=status), patch.object(shim, "upstream_post", return_value=(status, raw)):
                 self.assertEqual(self.deliver(), raw)
         self.cli.assert_not_called()
+
+    def test_subscription_lifetime_is_limited_even_for_forge_and_slow_upstream(self):
+        start, end = 1797221760, 1797236160
+        shim.DESK.auth = "test"
+        handler = object.__new__(shim.Handler)
+        error = (503, b'{"error":"offline"}')
+        with patch.object(shim, "upstream_post", return_value=error) as desk, \
+                patch.object(shim, "codex_complete", return_value=None) as codex:
+            for now in (start-1, end-2, end, end+1):
+                self.clock.return_value = now
+                for forge in (False, True):
+                    self.assertEqual(handler.completion(self.body, 100, "market desk", forge=forge), error)
+            self.assertEqual(desk.call_count, 8)
+            self.clock.return_value = end-60
+            def slow(*args):
+                self.clock.return_value = end+1
+                return error
+            desk.side_effect = slow
+            self.assertEqual(handler.completion(self.body, 100, "market desk", forge=True), error)
+            codex.assert_not_called()
+            self.cli.assert_not_called()
+            desk.side_effect = None
+            self.clock.return_value = end-20
+            self.assertEqual(handler.completion(self.body, 100, "market desk", forge=True)[0], 200)
+            self.assertLessEqual(codex.call_args.kwargs["timeout"], 20)
+            self.assertLessEqual(self.cli.call_args.kwargs["timeout"], 20)
 
     def test_inspecting_a_card_for_repair_uses_the_same_model_as_the_edit(self):
         self.body["messages"] += [{"role": "assistant", "content": json.dumps(
