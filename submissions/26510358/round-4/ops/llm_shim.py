@@ -1005,6 +1005,19 @@ def publication_delayed(history, now):
     return bool(last and history.ready <= now and now - last >= 2 * FORUM_GAP_S)
 
 
+def card_review_open(evidence, now):
+    """Report the verdict from both existing checks. The agent still decides whether to repair."""
+    if not CLOSING_REQUEST <= now < SUBSCRIPTION_END or "[S1 card_writer] G-10" not in evidence:
+        return False
+    try:
+        import change_control
+        return (active_reservations(now) == 0
+                and change_control.forge_gate("card_writer", "", now) is None
+                and forge_cooldown_block("card_writer", now) is None)
+    except (ImportError, OSError, TypeError, AttributeError, ValueError, KeyError):
+        return False
+
+
 def price_review_due(body, now):
     """Review one opening status after a missed slot or a short follow-up after an ad."""
     if not REACT_ONLY or not recovery_active(body, now):
@@ -1015,6 +1028,12 @@ def price_review_due(body, now):
         return False
     move = move_of(json.dumps({"choices": [{"message": steps[-1]}]})) or {}
     args = move.get("args")
+    if now >= CLOSING_REQUEST and len(run) <= 2:
+        opening = move_of(json.dumps({"choices": [{"message": run[0]}]})) or {}
+        if (opening.get("action") == "status" and opening.get("args") == {}
+                and (len(run) == 1 or (move.get("action") == "read_tool" and args == {"name": "card_writer"}))
+                and card_review_open(card_replay_context(body, now), now)):
+            return True
     if now >= EXTENSION_START and len(steps) == 1 and move.get("action") == "status" and args == {}:
         return publication_delayed(local_history(ROOT, now), now)
     # On the observed status -> target -> inventory sequence, finish the same review
@@ -1247,6 +1266,13 @@ def recovery_context(body, now):
     recap += recovery_app_context(now)
     if reconciled := reservation_evidence(now):
         recap += "\n" + reconciled
+    if card_review_open(card, now):
+        recap += ("\n현재 card_writer 판정. change_control.forge_gate와 forge_cooldown_block을 다시 조회한 결과 "
+                  "두 검사 모두 허용. 직전 대기 사유에 나온 상한은 현재 S1 G-10 복구에 적용되지 않는다. "
+                  "유효한 도구를 읽고 같은 이유로 두 차례 대기했다. 추가 조회가 필요 없는 경우 이번 실행에서 "
+                  "카드 첫 160자 회귀를 수리·시험할지 결정한다. forge_tool의 첫 요청에 도구명과 수정 목표를 "
+                  "담으면 작성 모델이 현재 코드 전체와 시험을 받아 검토한다. 구매·송금·한도 변경 금지. "
+                  "광고 간격은 공개 게시에만 적용한다. 수리 성공·보류와 별개로 적격 상품의 노출을 유지한다. ")
     if now >= EXTENSION_START and remaining and not urgent and not verified:
         if presentation_review(card) and "[S1 card_writer] G-10" in card:
             recap += ("\n현재 S1은 카드 첫 160자의 인기 A/B 상품 누락이다. 회귀 전 노출을 복구하고 "
