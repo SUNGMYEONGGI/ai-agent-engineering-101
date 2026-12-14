@@ -54,3 +54,26 @@ class RecoveryWindowTest(unittest.TestCase):
                 (self.root / "logs/react.jsonl").write_text(json.dumps(row))
                 self.assertEqual(bool(send("card_writer")), age == 305)
                 self.assertFalse(send("forum_reply", thread=11, text="unverified"))
+
+    def test_replay_counts_reach_both_models_only_until_the_card_changes(self):
+        (self.root / "ops").mkdir()
+        tool = self.root / "tools/card_writer"
+        tool.mkdir(parents=True)
+        record = tool / "forge.json"
+        record.write_text(json.dumps({"version": 97, "forged_at": self.start-600}))
+        rows = [{"id": "G-16", "status": "fail", "tool": "card_writer", "sev": 2,
+                 "metrics": {"tested": 23, "failed": {"hold": ["fixture only"]}}}]
+        (self.root / "ops/scenario_check.json").write_text(
+            json.dumps({"at": "2026-12-14 13:16", "results": rows}))
+        def prompts():
+            with patch.object(shim.time, "time", return_value=self.start + 50):
+                notice = shim.recovery_context(self.body, self.start + 50)["messages"][1]["content"]
+                prompt = shim.build_forge_messages(self.body, {}, "card_writer", {"logic.py": "abc"})[-1]["content"]
+                return notice, prompt
+        for prompt in prompts():
+            self.assertIn("[S2 card_writer] G-16 1/23", prompt)
+            self.assertNotIn("fixture only", prompt)
+        record.write_text(json.dumps({"version": 98, "forged_at": self.start + 30}))
+        for prompt in prompts():
+            self.assertNotIn("[S2 card_writer] G-16 1/23", prompt)
+            self.assertNotIn("v97", prompt)
