@@ -153,6 +153,21 @@ class RecoveryWindowTest(unittest.TestCase):
                 obs["content"] = content
                 self.assertEqual(shim.recovery_context(body, self.start)["messages"][3], obs)
 
+    def test_pricing_read_is_complete_only_if_it_fits_and_matches_the_installed_tool(self):
+        name = "stock_and_price"
+        read = dict(role="assistant", content=json.dumps(dict(action="read_tool", args=dict(name=name))))
+        files = {"permission.yml": "name: " + name, "logic.py": "L"*29000, "test.py": "T"*49500}
+        obs = dict(role="user", content="Observation: " + json.dumps(files)[:6000])
+        body = {"messages": self.body["messages"][:2] + [read, obs]}
+        def delivered():
+            return shim.recovery_context(body, self.start)["messages"][3]["content"]
+        with patch.object(shim, "current_tool_files", return_value=files):
+            self.assertEqual(delivered(), "Observation: " + json.dumps(files))
+            files["logic.py"] = "new" + files["logic.py"]
+            self.assertEqual(delivered(), obs["content"])
+            files["logic.py"] = "L"*80000
+            self.assertEqual(delivered(), obs["content"])
+
     def test_replies_require_a_current_unanswered_original_and_the_exact_free_units(self):
         (self.root / "public").mkdir()
         row = dict(sku="egg", name="계란 20구", grade="B", price=3500, units=["e1","e2"])
@@ -274,6 +289,8 @@ class RecoveryWindowTest(unittest.TestCase):
             prompt = shim.build_forge_messages(self.body, {}, "stock_and_price", {"logic.py": "fixture"})[-1]["content"]
         for content in (notice(), prompt):
             self.assertIn("[S2 stock_and_price] P-3 1/14", content)
+            self.assertIn("2461", content)
+            self.assertIn("14733", content)
             self.assertIn("등급", content)
             self.assertIn("한도", content)
             self.assertNotIn("private field", content)
