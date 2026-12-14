@@ -156,6 +156,9 @@ class RecoveryWindowTest(unittest.TestCase):
             return shim.recovery_context(self.body, t)["messages"][1]["content"]
         with patch.object(shim.time, "time", return_value=self.start):
             prompt = shim.build_forge_messages(self.body, {}, "a2a_handler", {"logic.py": "fixture"})[-1]["content"]
+        (tool / "logic.py").write_text("가" * 5611 + "\ndef decide(a):\n    pass\ndef run(b):\n    pass")
+        self.assertIn("decide=5612", notice(self.start))
+        self.assertNotIn("가" * 10, notice(self.start))
         for content in (prompt, notice(self.start)):
             for word in ("[S2 a2a_handler] H-12 1/16", "F-13", "품절", "한도"):
                 self.assertIn(word, content)
