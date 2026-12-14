@@ -48,6 +48,13 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertFalse(send("warranty_refund"))
         self.assertFalse(send("memory", mode="limits"))
         self.assertTrue(send("memory", mode="patch"))
+        with patch("sales_scenarios.check_file") as replay:
+            for cases in ({}, {"forced_zero": {"errors": ["unsafe"]}}, {"ok": {"errors": []}}):
+                replay.return_value = {"P-3": cases}
+                self.assertEqual(bool(send("stock_and_price", mode="dynamic")), "ok" in cases)
+            replay.side_effect = OSError()
+            self.assertFalse(send("stock_and_price", mode="time_sale"))
+            self.assertTrue(send("forge_tool", name="stock_and_price"))
         for action, result in (("card_writer", {"forum": "posted"}), ("forum_reply", {"data": {"post": 77}})):
             for age in (304, 305):
                 row = dict(ts=now-age, action=action, args=dict(thread=11), observation=json.dumps(dict(result=result)))
