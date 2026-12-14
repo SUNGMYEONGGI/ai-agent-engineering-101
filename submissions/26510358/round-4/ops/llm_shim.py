@@ -791,8 +791,14 @@ def presentation_review(evidence):
             ("[S3 card_writer] G-3" in evidence or "[S4 card_writer] F-4" in evidence))
 
 
+def publication_delayed(history, now):
+    """Two full shared intervals since the last confirmed post, with no outstanding wait."""
+    last = max([history.last_ad, *history.replies.values()])
+    return bool(last and history.ready <= now and now - last >= 2 * FORUM_GAP_S)
+
+
 def price_review_due(body, now):
-    """Keep the same reviewer for at most one relevant read immediately following an ad."""
+    """Review one opening status after a missed slot or a short follow-up after an ad."""
     if not REACT_ONLY or not recovery_active(body, now):
         return False
     steps = [m for m in body["messages"] if m.get("role") == "assistant"][-2:]
@@ -800,6 +806,8 @@ def price_review_due(body, now):
         return False
     move = move_of(json.dumps({"choices": [{"message": steps[-1]}]})) or {}
     args = move.get("args")
+    if now >= EXTENSION_START and len(steps) == 1 and move.get("action") == "status" and args == {}:
+        return publication_delayed(local_history(ROOT, now), now)
     verified_read = (isinstance(args, dict) and (move.get("action"), args.get("mode")) in
                      (("market_call", "inventory_units"), ("recall", "customer_summary"), ("status", None)))
     card_read = move.get("action") == "read_tool" and args == {"name": "card_writer"}
@@ -975,6 +983,10 @@ def recovery_context(body, now):
         stamp = time.strftime("%H:%M:%S KST", time.gmtime(last + 9*3600))
         recap = f"\n\n매장 확인 기록. 마지막 게시 승인 {stamp}. "
         recap += forum_window_note() if not remaining else f"광고·답글 대기 {remaining}초. "
+        if now >= EXTENSION_START and publication_delayed(history, now):
+            recap += ("공유 간격 두 번 이상 경과. 게시와 도구 수정은 별개다. 공급창이 닫혀 있거나 "
+                      "다른 도구의 변경 횟수를 소진해도 현재 검증된 카드로 보유 재고 판매를 검토할 수 있다. "
+                      "손님에게 먼저 답하고, 중복과 재고를 확인한 뒤 게시 여부를 판단한다. ")
         if urgent:
             recap += "P-3 모의 시험 자료는 위 OWNER 지시에 있다. 별도 회상 없이 확인 가능하다. "
     recap += recovery_app_context(now)
