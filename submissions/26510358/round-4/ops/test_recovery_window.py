@@ -422,6 +422,17 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertIn("max_loss_per_day=0", text)
         self.assertNotIn("untrusted", text)
         self.assertNotIn("수정 전", text)
+        def prompt():
+            return shim.recovery_context(self.body, self.start+3721)["messages"][1]["content"]
+        # The price review fits after an ad. It must not take priority while a checkout is held.
+        self.assertNotIn("게시 대기 중 우선 점검", prompt())
+        (self.root / "logs/react.jsonl").write_text(json.dumps(
+            dict(ts=self.start+3700, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))))
+        self.assertIn("게시 대기 중 우선 점검", prompt().split("Your notes:")[0])
+        holds = self.root / "holds.json"
+        holds.write_text(json.dumps({"pending": {"expires_at": self.start+3800}}))
+        self.assertNotIn("게시 대기 중 우선 점검", prompt())
+        holds.write_text("{}")
         os.utime(shelf, (self.start+3722, self.start+3722))
         self.assertFalse(notice(3790, prices, expiry))
 
