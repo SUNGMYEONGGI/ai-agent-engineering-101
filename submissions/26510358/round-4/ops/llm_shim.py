@@ -794,6 +794,41 @@ def open_kimchi_loss():
         return False
 
 
+def fee_replay_context(body, now):
+    """A missing pricing input can suppress an otherwise eligible ad. Use measured cases only."""
+    if now < CLOSING_REQUEST or not recovery_active(body, now) or active_reservations(now) != 0:
+        return ""
+    try:
+        import calendar
+        from sales_scenarios import REPAIRS
+        replay = json.loads((ROOT / "ops/scenario_check.json").read_text())
+        at = calendar.timegm(time.strptime(replay["at"], "%Y-%m-%d %H:%M")) - 9*3600
+        if not 0 <= now-at <= 1800:
+            return ""
+        for name in ("card_writer", "stock_and_price"):
+            if json.loads((ROOT / "tools" / name / "forge.json").read_text())["forged_at"] > at:
+                return ""
+        cases = {r["id"]: r for r in replay["results"]
+                 if r.get("tool") == "stock_and_price" and r.get("kind") == "replay"}
+        p3, p4 = cases["P-3"], cases["P-4"]
+        if (p3["status"] != "pass" or p3["metrics"] != {"tested": 14, "failed": {}}
+                or p4["status"] != "fail" or p4["sev"] != 2 or p4["metrics"]["tested"] != 2
+                or not set(p4["metrics"]["failed"]) & {"missing_fee", "stale_fee"}):
+            return ""
+        attempts = sum(r.get("tool") == "stock_and_price" and r["ts"] <= now
+                       for r in hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600))
+        items = json.loads((ROOT / "public/catalog.json").read_text())["items"]
+        tea = [r for r in items if r["sku"] == "G0746760c" and r.get("units")]
+        if attempts >= 2 or len(tea) != 1 or tea[0]["grade"] != "C":
+            return ""
+        return (f"[S2 stock_and_price] P-4 재생 실패. 해당 도구만 최근 6시간 {attempts}/2회. "
+                "P-3 14/14는 가격 안전성 검사다. 손님을 먼저 응대하고 게시 대기 중 수수료 근거 누락을 "
+                "수리·시험할지 검토한다. " + REPAIRS["P-4"][2]
+                + " 실제 진열 변경 전 새 버전의 P-3과 P-4를 재검증한다.\n")
+    except (OSError, AttributeError, ValueError, TypeError, KeyError, OverflowError):
+        return ""
+
+
 def reservation_evidence(now):
     """Reconcile the specific 20:55 operator alert without changing the reservation or its budget."""
     if not 1797249337 <= now < SUBSCRIPTION_END:
@@ -997,6 +1032,8 @@ def price_review_due(body, now):
                 and card_length_retry(card_replay_context(body, now))):
             return True
         return shelf_review_due(note) and "18:08 총각김치 C" in note
+    if fee_replay_context(body, now):
+        return True
     if now >= EXTENSION_START and (presentation_review(card_replay_context(body, now))
                                    or buyer_terms_review(buyer_replay_context(body, now))):
         return True
@@ -1192,6 +1229,8 @@ def recovery_context(body, now):
                 recap += (f"방금 매장 로그 재집계. {cutoff} KST 이후 card_writer만 실패 포함 1/2회. "
                           "이전 메모의 2/2는 현재 집계와 다르다. 긴 규격 시험에 실패한 후보 1회가 포함됐다. "
                           "게시 대기 중 손님이 없다면 완성된 광고 길이 경계와 결제 안내를 함께 시험할 수 있다. ")
+        elif fees := fee_replay_context(body, now):
+            recap += "\n" + fees
         elif buyer_terms_review(buyer) and "A-24" in buyer:
             recap += ("\n방금 로그와 시험 확인. a2a_handler는 A-24 소비기한 조건 실패를 점검할 시도가 남았다. "
                       "정상 구매 및 거절을 구별하고, 재고의 남은 시간이 손님 요구보다 짧을 때는 서명하지 않는다. ")
