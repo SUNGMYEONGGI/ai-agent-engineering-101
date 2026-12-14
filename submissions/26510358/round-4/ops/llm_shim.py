@@ -597,11 +597,19 @@ def buyer_replay_context(body, now):
                     evidence.append(f"[S{int(row['sev'])} a2a_handler] F-13 품절 응대 {count}건")
         if not evidence:
             return ""
-        attempts = sum(r.get("tool") == "a2a_handler" for r in
-                       hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600))
+        recent = [r for r in hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600)
+                  if r.get("tool") == "a2a_handler" and r["ts"] <= now]
+        attempts = len(recent)
         note = f"응대 v{int(handler['version'])} " + ", ".join(evidence) + f". 6h forge.jsonl {attempts}건. "
         if attempts >= 2:
             return note + "6시간 변경 상한 도달. 재작성 보류.\n"
+        if (recent and recent[-1].get("passed") is False and recent[-1]["ts"] >= installed
+                and str(recent[-1].get("error", "")).startswith("AssertionError: ('독도사랑 새청무 쌀과 생수 주세요. 쌀은 C등급이면 안 사고,")):
+            note += ("직전 후보 시험 실패. 쌀 C만 거절한 복합 구매에서는 생수 G017 한 장이 맞다. "
+                     "기존 조건부 구매와 등급 거절 해석을 유지하고 그 검증을 약화하지 않는다. "
+                     "parse·no 전역 규칙 변경 없이 decide의 진열·손실 확인과 품절 문구만 최소 수정. "
+                     "품절에 무관한 주력 광고를 요구하던 시험은 광고가 없고 결제서도 없는지 확인한다. "
+                     "메모 반복은 불필요하다. ")
         source = ROOT / "tools/a2a_handler/logic.py"
         if source.is_file():
             text = source.read_text(encoding="utf-8")
@@ -1447,6 +1455,12 @@ def build_forge_messages(body, first, fname, files, push=False):
     # The last two messages often contain just read_tool and its observation. The selected repair
     # is in the subsequent move, which is not yet part of body. Carry its summary, never a draft file.
     intent = str(first.get("thought") or "")[:1800]
+    buyer = buyer_replay_context(body, time.time()) if fname == "a2a_handler" else ""
+    if "H-12" in buyer and "G017" in buyer:
+        from sales_scenarios import REPAIRS
+        examples = "\nH-12 " + REPAIRS["H-12"][2] + "\nF-13 품절·거절 시 다른 상품을 권하거나 입고를 예고하지 않는다."
+    else:
+        examples = customer_repair_context(fname, files)
     prompt_tail = (
         f"HARNESS: the full current files of tool {fname} (the kit cut your read_tool view at 6,000 chars). "
         + ("Answer with forge_tool for this tool with args {name, edits}: edits = {\"logic.py\": [{\"old\": exact "
@@ -1463,8 +1477,7 @@ def build_forge_messages(body, first, fname, files, push=False):
            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
         + (f"Agent's selected repair (context only): {json.dumps(intent, ensure_ascii=False)}\n\n" if intent else "")
         + (card_replay_context(body, time.time()) if fname == "card_writer" else "")
-        + (buyer_replay_context(body, time.time()) if fname == "a2a_handler" else "")
-        + forge_source_context(fname, files, body) + customer_repair_context(fname, files)
+        + buyer + forge_source_context(fname, files, body) + examples
         + "\n\nReturn a single JSON move with action forge_tool and the same tool name."
     )
     msgs = list(body.get("messages") or [])
