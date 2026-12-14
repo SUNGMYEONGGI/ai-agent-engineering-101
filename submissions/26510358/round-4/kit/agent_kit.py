@@ -686,6 +686,32 @@ def talk_seen(root, ctx, claim, text, reply, by):
     threading.Thread(target=send, daemon=True).start()
 
 
+# Hermes: explain the household client's single-offer option only on an authenticated, current reply.
+def checkout_help(answer, address, name, url, now):
+    data = answer.get("data")
+    if (not address or not url or not isinstance(data, dict) or answer.get("ok") is False
+            or answer.get("state", "input_required") != "input_required"
+            or data.get("receipt") or data.get("sig_seller")):
+        return ""
+    rows = data.get("checkouts")
+    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+        return ""
+    row = rows[0]
+    token, until = row.get("checkout_jwt"), row.get("hold_until")
+    if (not isinstance(token, str) or type(until) not in (int, float) or not now < until <= now + 180
+            or data.get("checkout_jwt") != token or data.get("hold_until") != until):
+        return ""
+    claims = mk.jwt_payload(token, address)
+    if not isinstance(claims, dict) or claims.get("shop") != name or claims.get("shop_url") != url:
+        return ""
+    fields = {"unit": "unit", "item": "sku", "claim": "grade", "price": "price", "warranty_hours": "warranty_hours"}
+    if any(key not in claims or col not in row or col not in data or not claims[key] == row[col] == data[col]
+           for key, col in fields.items()):
+        return ""
+    return (f"\n방금 받은 결제서 한 장은 구매를 원하실 때 buy에 가게 이름({name})만 넣어 결제할 수 있습니다. "
+            "이미 출금됐거나 상품·총액·서명 확인이 안 되면 결제하지 마세요.")
+
+
 def agent_app(root, name, mind, toolbox, public):
     # Hermes: resolve explicit package references from the sender's turns before invoking its forged handler.
     sys.path.insert(0, str(HERE.parent / "ops"))
@@ -765,6 +791,12 @@ def agent_app(root, name, mind, toolbox, public):
                     answer = {"reply": "잠시 바빠서 답을 못 했어요. 같은 대화로 다시 말씀해 주세요.", "state": "input_required"}
                 else:
                     answer = ev.answer
+            # Hermes: add help to this reply only. Keep the handler's artifacts, reservations and audit log intact.
+            reply = answer.get("reply")
+            if h and why is None and text_only and isinstance(reply, str) and reply and "buy" not in reply:
+                tip = checkout_help(answer, toolbox.ctx["addresses"].get("shop"), name, public[0], time.time())
+                if tip and len(reply) + len(tip) <= 2000:
+                    answer = dict(answer, reply=reply + tip)
             talk_seen(root, toolbox.ctx, str(claim)[:60] if claim else None, text, str(answer.get("reply") or ""),
                       "tool" if why is None and h else "mind")
             # Hermes: keep the raw transcript and provide the role/text fields understood by the handler.
