@@ -62,6 +62,24 @@ class RecoveryWindowTest(unittest.TestCase):
                 self.assertEqual(bool(send("card_writer")), age == 305)
                 self.assertFalse(send("forum_reply", thread=11, text="unverified"))
 
+    def test_tell_the_shop_elapsed_time_from_accepted_publications_instead_of_a_note(self):
+        now = self.start + 800
+        def prompt():
+            return shim.recovery_context(self.body, now)["messages"][1]["content"]
+        self.assertNotIn("마지막 게시 승인 후", prompt())
+        log = self.root / "logs/react.jsonl"
+        ad = dict(ts=now-334, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))
+        skipped = dict(ts=now-15, action="card_writer", args={}, observation=dict(result=dict(forum="skip")))
+        reply = dict(ts=now-31, action="forum_reply", args=dict(thread=27),
+                     observation=dict(result=dict(data=dict(post=34))))
+        log.write_text("\n".join(map(json.dumps, (ad, skipped))))
+        self.assertIn("마지막 게시 승인 후 334초", prompt())
+        self.assertIn("게시 간격 충족", prompt())
+        log.write_text("\n".join(map(json.dumps, (ad, reply, skipped))))
+        self.assertIn("마지막 게시 승인 후 31초", prompt())
+        self.assertIn("포럼 대기 274초", prompt())
+        self.assertNotIn("게시 간격 충족", prompt())
+
     def test_replay_counts_reach_both_models_only_until_the_card_changes(self):
         (self.root / "ops").mkdir()
         tool = self.root / "tools/card_writer"
