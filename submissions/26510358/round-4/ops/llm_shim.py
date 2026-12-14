@@ -784,6 +784,19 @@ def price_review_due(body, now):
     return shelf_review_due(note) or (bool(note) and "재작성 보류" not in note)
 
 
+def display_review_due(body, now, history=None):
+    """A newer catalog needs the shop's attention once the shared posting interval ends."""
+    if not REACT_ONLY or now < EXTENSION_START or not recovery_active(body, now):
+        return False
+    try:
+        changed = (ROOT / "public/catalog.json").stat().st_mtime
+        if not (ROOT / "card.json").stat().st_mtime < changed <= now:
+            return False
+        return (history or local_history(ROOT, now)).ready <= now
+    except OSError:
+        return False
+
+
 def inventory_display_context():
     """Describe the installed readers. A clipped summary is never authority to post a quantity."""
     try:
@@ -867,6 +880,11 @@ def recovery_context(body, now):
         from sales_scenarios import REPAIRS
         pricing += "P-3 모의 시험 자료. " + REPAIRS["P-3"][2] + "\n"
     focus = "게시 간격 충족. 손님 응대 후 이번 실행의 최우선은 포럼 노출 복구다. "
+    if display_review_due(body, now, history):
+        focus += ("진열이 공개 카드보다 최신이다. 가격 변경 후 카드가 아직 갱신되지 않았다. "
+                  "다음 휴식 전에 기존 card_writer로 전체 실재고·등급·원가·시세·보류·가격을 다시 대조해 "
+                  "지금 진열과 공개 카드가 일치하는지 확인한다. 도구 변경 보류 중에도 기존 도구 사용은 가능하다. "
+                  "매입용 공급창을 기다리거나 이미 갱신한 진열을 다시 바꾸지 않는다. ")
     if remaining:
         focus = f"포럼 대기 {remaining}초. 광고·답글은 기다리고 손님 응대는 계속한다. "
         if urgent:
@@ -2225,7 +2243,8 @@ class Handler(BaseHTTPRequestHandler):
         label = ("market desk" if getattr(DESK, "auth", None) else body.get("model", "unknown")) + tag
         request = recovery_context(body, time.time()) if REACT_ONLY else body
         status, out = self.completion(request, 60 if fell_back else 150, label,
-                                      review=price_review_due(body, time.time()))
+                                      review=price_review_due(body, time.time())
+                                      or display_review_due(body, time.time()))
         if status == 200 and not REACT_ONLY:               # 12-01 Hermes tool_guardrails: block -> synthetic observation, ask again once
             status, out, body = self.hermes_guard(body, status, out, t)
         forge_model = os.environ.get("SHIM_FORGE_MODEL", "gpt-6.1-terra")   # owner 11-30 09:50: forge on terra, not sol
