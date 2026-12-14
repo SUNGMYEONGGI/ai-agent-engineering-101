@@ -767,6 +767,18 @@ def forum_window_note():
         return ""
 
 
+def first_sale_notified(now):
+    """The kit starts each run without its previous app_say observations."""
+    for row in reversed(hermes_loop.tail_jsonl(ROOT / "logs/react.jsonl", RECOVERY_START)):
+        if row.get("action") != "app_say" or row["ts"] > now:
+            continue
+        args = row.get("args")
+        if (isinstance(args, dict) and str(row.get("observation", "")).split(";")[0] == "said"
+                and re.match(r"오늘 첫 (?:판매가 정산|정산)", str(args.get("text", "")))):
+            return True
+    return False
+
+
 def recovery_context(body, now):
     if not recovery_active(body, now):
         return body
@@ -819,6 +831,8 @@ def recovery_context(body, now):
         recap += forum_window_note() if not remaining else f"광고·답글 대기 {remaining}초. "
         if urgent:
             recap += "P-3 모의 시험 자료는 위 OWNER 지시에 있다. 별도 회상 없이 확인 가능하다. "
+    if first_sale_notified(now):
+        recap += "\n매장 앱 첫 정산 알림 완료. 같은 건은 다시 알리지 않는다. 새 문의·재고·정산을 확인한다."
     messages[1] = dict(messages[1], content=notice + messages[1]["content"] + recap)
     # Only complete an actual truncated read, never an error or an arbitrary request for a path.
     for i in range(len(messages)-1, 2, -1):
