@@ -351,3 +351,15 @@ def run(a, kit):
             with self.subTest(change=change):
                 result = run(self.writer.replace("body=text", "body=" + change))
                 self.assertIn("matching", result["metrics"]["failed"])
+
+    def test_per_row_unit_and_fee_labels_still_require_all_fields_on_each_product(self):
+        from sales_scenarios import ad_error, EGG, RICE
+        stock = {(EGG, "B"): (7118, 1), (RICE, "B"): (14259, 4)}
+        text = ("[광고] Hermes Shop · 계란 20구 B등급 1개 기준 판매가 7118원 수수료 포함 총액 7399원 재고 1개"
+                " · 새청무 쌀 5kg B등급 1개 기준 판매가 14259원 수수료 포함 총액 14611원 재고 4개")
+        self.assertIsNone(ad_error(text, stock))
+        for old, bad in (("14611원", "14612원"), ("총액 7399원", ""), ("7118원", "14259원"),
+                         ("재고 4개", "재고 3개"), ("계란 20구", "계란 10구"), ("쌀 5kg", "쌀 2kg"),
+                         ("1개 기준", "11개 기준"), ("수수료 포함", "수수료 별도")):
+            with self.subTest(old=old, bad=bad):
+                self.assertIsNotNone(ad_error(text.replace(old, bad, 1), stock))
