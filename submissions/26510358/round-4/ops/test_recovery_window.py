@@ -138,3 +138,38 @@ class RecoveryWindowTest(unittest.TestCase):
         for word in ("G-18", "세제", "사탕", "새청무", "규격"):
             self.assertIn(word, notice)
         self.assertNotIn("after=-6000", notice)
+
+    def test_active_buyer_replay_is_scoped_to_installed_handler_and_not_stale_audits(self):
+        (self.root / "ops").mkdir()
+        tool = self.root / "tools/a2a_handler"
+        tool.mkdir(parents=True)
+        record = tool / "forge.json"
+        record.write_text(json.dumps(dict(version=201, forged_at=self.start-100)))
+        rows = [dict(id="H-12", kind="replay", status="fail", tool="a2a_handler", sev=2,
+                     metrics=dict(tested=16, failed={"wrong_unit": ["private example"]})),
+                dict(id="F-13", kind="audit", status="fail", tool="a2a_handler", sev=2, n=5)]
+        report = self.root / "ops/scenario_check.json"
+        report.write_text(json.dumps(dict(at="2026-12-14 13:16", results=rows)))
+        (self.root / "logs/talk.jsonl").write_text(json.dumps(
+            dict(ts=self.start-5, reply="지금 바로 가능한 주력 private product", text="private buyer")))
+        def notice(t):
+            return shim.recovery_context(self.body, t)["messages"][1]["content"]
+        with patch.object(shim.time, "time", return_value=self.start):
+            prompt = shim.build_forge_messages(self.body, {}, "a2a_handler", {"logic.py": "fixture"})[-1]["content"]
+        for content in (prompt, notice(self.start)):
+            for word in ("[S2 a2a_handler] H-12 1/16", "F-13", "품절", "한도"):
+                self.assertIn(word, content)
+            self.assertNotIn("private", content)
+        self.assertNotIn("H-12", notice(self.start + 1801))
+        record.write_text(json.dumps(dict(version=202, forged_at=self.start+10)))
+        self.assertNotIn("H-12", notice(self.start+100))
+        rows[0]["status"] = "pass"
+        report.write_text(json.dumps(dict(at="2026-12-14 13:17", results=rows)))
+        self.assertNotIn("F-13", notice(self.start+100))
+        with (self.root / "logs/talk.jsonl").open("a") as output:
+            output.write("\n" + json.dumps(dict(ts=self.start+20, reply="우선 입고를 검토")))
+        self.assertIn("F-13", notice(self.start+100))
+        (self.root / "logs/forge.jsonl").write_text("\n".join(
+            json.dumps(dict(ts=self.start+10, tool="a2a_handler", passed=b)) for b in (True, False)))
+        self.assertIn("재작성 보류", notice(self.start+100))
+        self.assertNotIn("F-13", notice(self.end))
