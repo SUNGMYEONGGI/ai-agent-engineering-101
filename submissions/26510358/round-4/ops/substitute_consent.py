@@ -25,11 +25,14 @@ def pack_request(text):
 def order_quantity(text):
     """Read '5kg 1개 살게요' as one 5kg item. Never relax '1개입', '1개짜리' or a multiplier."""
     return re.sub(r"(\d+(?:\.\d+)?\s*(?:kg|ml|g|l|구)(?:\s*[ABC]\s*등급)?\s+)1\s*개"
-                  r"(?=\s+(?:살게|사겠|구매|주문|결제서|주세요|부탁))", r"\1한 개", text, flags=re.I)
+                  r"(?=\s+(?:살게|사겠|구매|주문|결제서|주세요|부탁|수수료\s*(?:포함|까지)|총(?:액|\s*\d)))",
+                  r"\1한 개", text, flags=re.I)
 
 
 def information_only(text):
     """Do not grant signing scope for a question about an item's terms alone."""
+    if re.search(r"(?:결제서|checkout)(?:는|를)?\s*(?:보내|발급하)지\s*마", text, re.I):
+        return True
     if ACCEPT.search(text) or re.search(r"재발급|다시\s*보내|결제서.{0,20}(?:발급|부탁|요청)|"
                                         r"(?:사고|구매하고)\s*싶|(?:개|팩|병|구|kg|등급|쌀|김치)\s*주세요", text, re.I):
         return False
