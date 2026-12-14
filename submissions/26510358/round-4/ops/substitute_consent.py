@@ -128,6 +128,51 @@ def permitted(terms, sku, grade, price, expiry=None, warranty=None):
     return False
 
 
+def quote_minute(match):
+    if match["expiry"] == "표시 없음":
+        return None
+    expiry = datetime.strptime(match["expiry"], "%Y-%m-%d %H:%M KST").replace(tzinfo=timezone(timedelta(hours=9)))
+    return int(expiry.timestamp()) // 60
+
+
+def accepted_quote(text, last, shelf):
+    """Resolve a price-only acceptance of the immediately preceding unsigned, single quote."""
+    data = last.get("data")
+    if (last.get("role") != "assistant" or not isinstance(data, dict) or data.get("checkouts") != []
+            or data.get("checkout_jwt") or data.get("receipt") or last.get("substitute")):
+        return
+    if not isinstance(last.get("text"), str) or not re.search(r"살게요|구매할게요|사겠습니다", text):
+        return
+    quotes = list(QUOTE.finditer(last["text"]))
+    if len(quotes) != 1:
+        return
+    row = quotes[0]
+    if len(row["price"]) > 12 or len(row["warranty"]) > 5:
+        return
+    price = int(row["price"])
+    grade = row["grade"]
+    # Accept the stated item price, optionally with a reiteration of the same grade and price.
+    # Do not consume unparsed conditions, size changes, multiple items, or a withheld decision.
+    amount = rf"(?:{price}|{price:,})\s*(?:원|크레딧|credits?)"
+    label = rf"{grade}\s*등급"
+    # A commercial label may coexist with one official grade. Only allow a description of confusion.
+    descriptor = rf"(?:상등급|특등급|상품명|표기|표시|{label})"
+    clarification = (rf"(?:다만\s*)?(?:{descriptor}[에의과와이가]?\s*){{1,5}}"
+                     r"(?:(?:함께|같이)\s*있어서?\s*)?(?:헷갈립니다|헷갈려요|혼란스럽습니다)[.!]\s*")
+    detail = rf"(?:(?:공식\s*)?등급은\s*{label}\s*[,·]?\s*가격은\s*{amount}(?:이라고|으로)?\s*(?:명확히\s*)?(?:적어서|표시해서)?\s*)?"
+    request = rf"결제서[에를]?\s*{detail}(?:발급해\s*주세요|보내\s*주세요|주세요|부탁드립니다)[.!]?\s*"
+    if not re.fullmatch(rf"\s*(?:그럼|그러면|네)?[,\s]*{amount}(?:으로|에)\s*(?:살게요|구매할게요|사겠습니다)[.!]?\s*"
+                        rf"(?:{clarification})?(?:{request})?(?:확인하고\s*결제하겠습니다[.!]?)?\s*", text, re.I):
+        return
+    skus = {r["sku"] for r in shelf if r.get("sku") and (r.get("name"), r.get("grade")) == (row["name"], grade)}
+    if len(skus) == 1:
+        try:
+            minute = quote_minute(row)
+        except ValueError:
+            return
+        return row["name"], [(skus.pop(), grade, price, minute, int(row["warranty"]))]
+
+
 def smaller_pack(text, last, shelf):
     if not re.search(r"(?:더\s*)?작은\s*(?:포장|규격|팩)|더\s*적은\s*(?:양|용량)", text):
         return None
@@ -233,15 +278,21 @@ def handle(call, args, shelf, forecast):
             sku = by_name.get((name, grade))
             if not sku or word not in name or not allowed(sku, grade, price):
                 continue
-            expiry_minute = None
-            if match["expiry"] != "표시 없음":
-                expiry = datetime.strptime(match["expiry"], "%Y-%m-%d %H:%M KST").replace(tzinfo=timezone(timedelta(hours=9)))
-                expiry_minute = int(expiry.timestamp()) // 60
+            expiry_minute = quote_minute(match)
             offer = dict(word=word, name=name, sku=sku, grade=grade, price=price,
                          expiry_minute=expiry_minute, warranty=int(match["warranty"]))
             return message(f"{intro}보유 등급: {grade}. 대체 상품: {match[0]}\n"
                            "이 상품을 원하시면 선택해 주세요. 선택 전에는 예약하지 않습니다.", offer)
         return None
+
+    if history and args.get("claimed_from") and args.get("context_id") and not quote and cap is None:
+        accepted = accepted_quote(text, history[-1], shelf)
+        if accepted:
+            name, terms = accepted
+            out = invoke(f"{name} {terms[0][1]}등급. {text}", terms)
+            if valid_checkout(out, terms):
+                return out
+            return message("직전 견적의 상품·등급·가격·기한을 다시 확인할 수 없어 결제서를 제공하지 않았습니다.")
 
     smaller = smaller_pack(text, history[-1], shelf) if history else None
     if smaller:
