@@ -316,12 +316,25 @@ class RecoveryWindowTest(unittest.TestCase):
         for key in ("G-3", "F-4", "새청무 쌀 5kg", "동서 둥굴레차 50T 60g", "155자", "1회"):
             self.assertIn(key, note)
         self.assertNotIn("private buyer", note)
+        for key in ("게시 시점", "가장 짧은", "시간", "생략"):
+            self.assertIn(key, note)
+        # Historical values and competing identities must never become canned offers.
+        self.assertNotIn("439", note)
+        self.assertNotIn("kimauve", note)
+        post = dict(ts=1797245992, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))
+        (self.root / "logs/react.jsonl").write_text(json.dumps(post))
+        messages = self.body["messages"] + [dict(role="assistant", content=json.dumps(post))]
+        def after_ad():
+            with patch.object(shim, "REACT_ONLY", True):
+                return shim.price_review_due({"messages": messages}, 1797246000)
+        self.assertTrue(after_ad())
         (self.root / "logs/forge.jsonl").write_text("\n".join(
             json.dumps(dict(ts=1797246000-age, tool="card_writer", passed=age == 120))
             for age in (60, 120)))
         capped = context(checks)
         self.assertIn("상한 도달", capped)
         self.assertNotIn("50T", capped)
+        self.assertFalse(after_ad())
 
     def test_active_buyer_replay_is_scoped_to_installed_handler_and_not_stale_audits(self):
         (self.root / "ops").mkdir()
