@@ -123,6 +123,24 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertNotIn("첫 정산 알림 완료", notice("recall", "said"))
         self.assertIn("첫 정산 알림 완료", notice("app_say", "said; nobody has the app open"))
 
+    def test_signature_audit_corrects_only_the_observed_false_alarm_without_replaying_customer_data(self):
+        alert = dict(ts=1797233354, action="app_say", args={"text": "[알림] 16:03 손님이 가게 지갑 서명 private"},
+                     observation="said; nobody has the app open")
+        def prompt(now, **changes):
+            (self.root / "logs/react.jsonl").write_text(json.dumps(dict(alert, **changes)))
+            text = shim.recovery_context(self.body, now)["messages"][1]["content"]
+            self.assertNotIn("private", text)
+            return text
+        self.assertNotIn("6장 중 4장", prompt(alert["ts"]-1))
+        self.assertNotIn("6장 중 4장", prompt(self.end))
+        for changed in (dict(action="recall"), dict(ts=alert["ts"]+1), dict(observation="error"), dict(args={})):
+            self.assertNotIn("6장 중 4장", prompt(self.end-1, **changed))
+        text = prompt(self.end-1)
+        self.assertIn("6장 중 4장", text)
+        self.assertGreater(text.index("15시 43분"), text.index("Your notes:"))
+        self.assertIn("E-16", text)
+        self.assertIn("새 문의", text)
+
     def test_report_the_actual_last_ten_shop_posts_after_the_old_notes_without_copying_the_feed(self):
         row = dict(ts=self.start, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))
         (self.root / "logs/react.jsonl").write_text(json.dumps(row))
