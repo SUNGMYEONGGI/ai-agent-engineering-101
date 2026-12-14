@@ -711,6 +711,8 @@ def price_correction(targets):
     message = f"목표가와 {label} 다른 상품 {len(lines)}개: " + ", ".join(lines)
     if keep:
         message += ". 게시가 유지: " + ", ".join(keep)
+    if any(t.get("excluded") and t.get("endgame") for t in targets):
+        return message + ". stock_and_price mode=dynamic, max_loss_per_day=0. 활성 예약·견적과 원가 하한을 검토한 뒤 판단"
     return message + ". stock_and_price {mode:dynamic} 실행"
 
 
@@ -993,9 +995,111 @@ def _planned_prices(now, ledger, catalog_items):
     return out
 
 
-def price_targets(now, ledger, catalog_items):
+def closing_rice_target(now, ledger, items, *, stock, restock, market_catalog):
+    """Quote only a proven, stable B shelf when an already excluded costly unit is the entire gap."""
+    from time_sale_bridge import _handler_floor
+    sku = RICE_STAGE2_SKU
+
+    def read(name):
+        return json.loads((R / name).read_text(encoding="utf-8"))
+
+    try:
+        end = datetime.strptime(read("owner_limits.json")["round_end_estimate"], "%Y-%m-%d %H:%M")
+        close = end.replace(tzinfo=KST).timestamp()
+        if not 0 < close-now <= 4*3600 or sku in incoming_skus(restock):
+            return None
+        if (R / "ops/price_targets.json").exists():
+            for old in read("ops/price_targets.json")["targets"]:
+                if (old.get("sku"), old.get("grade")) == (sku, "B") and old.get("target") is None:
+                    return None
+        # The regular whole-lot path continues to reject unlisted or incoming stock.
+        # Independently reconcile the shop's unit history back to the live count.
+        book = read(".kit/desk_ledger.json")
+        if (not ledger or ledger[0]["ts"] > now-43100 or not 0 <= now-ledger[-1]["ts"] <= 300
+                or not ledger[0]["seq"] <= book["seq"] <= ledger[-1]["seq"]
+                or any(b["seq"] != a["seq"]+1 for a, b in zip(ledger, ledger[1:]))):
+            return None
+        if any(e["seq"] > book["seq"] and (e.get("data") or {}).get("shop") in (SHOP_NAME, SHOP_URL)
+               and e["kind"] in ("supply", "settle", "expire") for e in ledger):
+            return None
+        active = set()
+        for ts, kind, data in book["rows"]:
+            if kind == "supply" and data["sku"] == sku:
+                batch = set(data["units"])
+                if len(batch) != data["qty"] or active & batch or ts > now-3600:
+                    return None
+                active.update(batch)
+            elif kind == "settle" and data.get("sku") == sku:
+                if ts > now-3600:
+                    return None
+                active.discard(data["unit"])
+            elif kind == "expire":
+                active.difference_update(data["units"])
+        holds = read("holds.json")
+        if (not active or len(active) != stock.get(sku) or active.intersection(holds.get("_sold", []))
+                or any(k not in ("_sold", "_cursor") for k in holds)):
+            return None
+        shelf = read("ops/shelf_units.json")["units"]
+        hours, = [p["shelf_hours"] for p in market_catalog if p.get("sku") == sku]
+        if type(hours) not in (float, int) or not math.isfinite(hours) or hours <= 0:
+            return None
+        rows = [r for r in items if r.get("sku") == sku]
+        b, = [r for r in rows if r["grade"] == "B"]
+        if (any(r["grade"] not in ("B", "C") or r.get("time_sale") or type(r["price"]) is not int
+                or r.get("active", True) is not True or r.get("sellable", True) is not True
+                or r["price"] <= 0 or not r["units"] or r["stock"] != len(r["units"]) for r in rows)
+                or len(rows) > 2 or not 0 < b["price_changed_at"] <= now-3600):
+            return None
+        listed = [u for r in rows for u in r["units"]]
+        excluded = active.difference(listed)
+        if (not excluded or not set(listed) < active or len(set(listed)) != len(listed)
+                or any(u in active for r in items if r.get("sku") != sku for u in r.get("units", []))):
+            return None
+        current = b["price"]
+        for uid in active:
+            u = shelf[uid]
+            if u["unit"] != uid or u["sku"] != sku or type(u["cost"]) is not int or u["cost"] <= 0:
+                return None
+            ref = b if uid in excluded else next(r for r in rows if uid in r["units"])
+            floor = _handler_floor(u["cost"])
+            if (floor > ref["price"]) != (uid in excluded):
+                return None
+            for at in (now, close):
+                left = (u["expires_at"]-at)/(hours*3600)
+                grade = "B" if .45 <= left < .8 else "C" if 0 < left < .45 else None
+                if grade != ref["grade"]:
+                    return None
+        if any(r["expires_at"] != min(shelf[u]["expires_at"] for u in r["units"]) for r in rows):
+            return None
+        sales = [e for e in public_sales(now, ledger, 43200)
+                 if (e["data"]["sku"], e["data"]["grade"]) == (sku, "B")]
+        recent = [e["data"] for e in sales if now-e["ts"] <= 10800]
+        prices = [e["data"]["amount"] for e in sales]
+        q30 = staple_q30(sku, "B", prices)
+        if not q30 or len(recent) < 5 or len({r.get("shop") for r in recent if r.get("shop")}) < 3:
+            return None
+        med, short = int(statistics.median(prices)), int(statistics.median(r["amount"] for r in recent))
+        floor = math.ceil(max(_handler_floor(shelf[u]["cost"]) for u in b["units"]) * 1.03)
+        lower = max([floor, math.ceil(med*.92)] + [r["price"]+1 for r in rows if r["grade"] == "C"])
+        if lower > current:
+            return None
+        target = max(lower, min(current, q30, short))
+        if (current-target)*100 < 2*current:
+            target = current
+        return dict(sku=sku, grade="B", name=b["name"][:20], price=current, target=target,
+                    floor=floor, loss=0, endgame=True, market_12h=len(prices), median=med, q30=q30,
+                    market_3h=len(recent), median_3h=short, set_at=now, eligible=len(b["units"]),
+                    excluded=len(excluded), warranty_hours=recommended_warranty_hours(b, now),
+                    why="마감 전 쌀 B의 검증된 기존 진열분만 동급 12시간 하위 30%와 3시간 중앙값 비교. 고원가 미진열분 제외")
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError):
+        return None
+
+
+def price_targets(now, ledger, catalog_items, *, closing=None):
     """12시간 동급 실거래와 진열 단위별 원가를 확인해 판매 목표가를 계산한다."""
     out = _planned_prices(now, ledger, catalog_items)
+    if closing and not any(item.get("sku") == closing["sku"] for item in catalog_items or []):
+        out.append(closing)
     doc = {"at": time.strftime("%F %H:%M", time.localtime(now)), "policy_version": PRICE_POLICY_VERSION,
            "rule": price_targets.__doc__.strip().splitlines()[0], "targets": out}
     publish_prices(doc)
@@ -2398,7 +2502,9 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
         listed = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
         verified = price_inventory(listed, shop.get("stock") or {}, out["restock"],
                                    now=now-skew, market_catalog=catalog)
-        pt = price_targets(now - skew, ledger, verified)
+        closing = closing_rice_target(now-skew, ledger, listed, stock=shop.get("stock") or {},
+                                      restock=out["restock"], market_catalog=catalog)
+        pt = price_targets(now - skew, ledger, verified, closing=closing)
         has_dyn = "price_targets" in (R / "tools/stock_and_price/logic.py").read_text(encoding="utf-8")
         # 12-06 15:10 owner: the agent called stock_and_price 75 times in 3 h for targets the tool had already put in
         # targets_below_floor (rice C 12500->12125 for 17 h). Leave out only genuine below-floor rejections (target < low),
