@@ -383,6 +383,41 @@ class RecoveryWindowTest(unittest.TestCase):
         (self.root / "agent.json").write_text('{"goal":"no exception"}')
         self.assertFalse(shim.presentation_review(observe()))
 
+    def test_confirm_both_live_review_gates_after_a_stalled_s1_read(self):
+        now = 1797250740
+        card = "[S1 card_writer] G-10 실측 회귀."
+        def step(action, **args):
+            return dict(role="assistant", content=json.dumps(dict(action=action, args=args)))
+        status = step("status")
+        read = step("read_tool", name="card_writer")
+        def request(*steps):
+            return {"messages": self.body["messages"] + list(steps)}
+        self.enterContext(patch.object(shim, "REACT_ONLY", True))
+        self.enterContext(patch.object(shim, "card_replay_context", return_value=card))
+        self.enterContext(patch.object(shim, "forum_window_note", return_value=""))
+        gate = self.enterContext(patch("change_control.forge_gate", return_value=None))
+        throttle = self.enterContext(patch.object(shim, "forge_cooldown_block", return_value=None))
+        (self.root / "holds.json").write_text("{}")
+        log = self.root / "logs/react.jsonl"
+        ad = dict(ts=now-410, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))
+        log.write_text(json.dumps(ad))
+        self.assertTrue(shim.price_review_due(request(status), now))
+        self.assertTrue(shim.price_review_due(request(status, read), now))
+        self.assertFalse(shim.price_review_due(request(status, read, read), now))
+        self.assertFalse(shim.price_review_due(request(status, step("read_tool", name="a2a_handler")), now))
+        def note():
+            return shim.recovery_context(request(status), now)["messages"][1]["content"].split(self.goal)[1]
+        self.assertIn("두 검사 모두 허용", note())
+        self.assertIn("G-10", note())
+        for check in (gate, throttle):
+            check.return_value = "private reason"
+            self.assertNotIn("두 검사 모두 허용", note())
+            self.assertFalse(shim.price_review_due(request(status, read), now))
+            check.return_value = None
+        (self.root / "holds.json").write_text(json.dumps({"pending": {"expires_at": now+15}}))
+        self.assertNotIn("두 검사 모두 허용", note())
+        self.assertFalse(shim.price_review_due(request(status, read), now))
+
     def test_card_pack_evidence_is_available_only_for_a_current_allowed_card_repair(self):
         (self.root / "ops").mkdir()
         tool = self.root / "tools/card_writer"
