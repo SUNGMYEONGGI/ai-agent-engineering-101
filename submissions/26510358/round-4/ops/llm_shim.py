@@ -662,6 +662,11 @@ def price_replay_context(body, now):
                 f"P-3 {len(metrics['failed'])}/{int(metrics['tested'])} 실패. ")
         if attempts >= 2:
             return note + "재작성 보류. 검증된 재고 판매만 계속한다.\n"
+        if metrics["failed"] == {"forced_none": ["기대가 15434, 실제 14700"]}:
+            note += ("남은 실패는 forced_none 단독. B쌀 목표 행 target=None, 현재가 15434, 거래 중앙값 15434, "
+                     "최근 2% 교정 문구 15434→14700. 기대가 15434, 실제 14700. target_map이 명시적 보류와 "
+                     "목표 행 부재를 구분하는지, 후속 교정 병합에서 보류를 덮어쓰는지 시험한다. "
+                     "앞서 통과한 유효한 목표가, 만료 예외, 원가 하한, 다른 등급 보존. ")
         if "P-2" in failures:
             note += "P-2도 재현. 식품 보증 시간은 남은 소비기한 안으로 줄인다. "
         return (note + "실제 가격 변경은 보류. P-3 실패는 이 도구 수리 근거다. 대기 시간에는 CHANGE CONTROL에 따라 "
