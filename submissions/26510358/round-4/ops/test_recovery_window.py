@@ -92,6 +92,24 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertIn("포럼 대기 274초", prompt())
         self.assertNotIn("게시 간격 충족", prompt())
 
+    def test_count_and_short_unit_list_have_different_meanings_in_market_call_48(self):
+        def install(name, version):
+            dest = self.root / "tools" / name
+            dest.mkdir(parents=True, exist_ok=True)
+            (dest / "forge.json").write_text(json.dumps({"version": version}))
+        def prompt():
+            return shim.recovery_context(self.body, self.start)["messages"][1]["content"]
+        self.assertNotIn("1,750자", prompt())
+        install("market_call", 48)
+        install("card_writer", 99)
+        for term in ("inventory_units", "1,750자", "count", "sku", "전체 재고", "보류"):
+            self.assertIn(term, prompt())
+        self.assertNotIn("36개", prompt())
+        install("card_writer", 100)
+        self.assertNotIn("card_writer v99", prompt())
+        install("market_call", 49)
+        self.assertNotIn("1,750자", prompt())
+
     def test_replay_counts_reach_both_models_only_until_the_card_changes(self):
         (self.root / "ops").mkdir()
         tool = self.root / "tools/card_writer"
