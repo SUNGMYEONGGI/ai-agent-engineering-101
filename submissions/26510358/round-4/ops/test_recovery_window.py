@@ -750,6 +750,41 @@ class RecoveryWindowTest(unittest.TestCase):
             prompt(8987, unit)
             self.assertFalse(shim.price_review_due(after_ad, 1797239400))
 
+    def test_reveal_the_fee_gap_only_after_the_pricing_tool_window_reopens(self):
+        now = 1797250080  # 21:08
+        for directory in ("ops", "public", "tools/stock_and_price", "tools/card_writer"):
+            (self.root / directory).mkdir(parents=True)
+        def put(filename, data):
+            (self.root / filename).write_text(json.dumps(data))
+        put("holds.json", {})
+        tee = dict(sku="G0746760c", grade="C", price=3776, stock=2, units=["a", "b"])
+        put("public/catalog.json", {"items": [tee]})
+        put("tools/stock_and_price/forge.json", dict(version=124, forged_at=now-20000))
+        put("tools/card_writer/forge.json", dict(version=100, forged_at=now-1800))
+        (self.root / "logs/forge.jsonl").write_text("\n".join(
+            json.dumps(dict(tool="stock_and_price", ts=ts)) for ts in (now-21601, now-20000)))
+        p3 = dict(id="P-3", tool="stock_and_price", kind="replay", status="pass",
+                  metrics={"tested": 14, "failed": {}})
+        p4 = dict(id="P-4", tool="stock_and_price", kind="replay", status="fail", sev=2,
+                  metrics={"tested": 2, "failed": {"missing_fee": ["untrusted"], "stale_fee": ["private"]}})
+        put("ops/scenario_check.json", dict(at="2026-12-14 21:03", results=[p3, p4]))
+        def note(at=now):
+            return shim.fee_replay_context(self.body, at)
+        self.assertFalse(note(now-1))
+        self.assertFalse(note(now+1800))
+        for marker in ("P-4", "1/2", "seller_fee", "순수령", "P-3"):
+            self.assertIn(marker, note())
+        self.assertNotIn("private", note())
+        self.assertNotIn("untrusted", note())
+        put("holds.json", {"a": {"expires_at": now+1}})
+        self.assertFalse(note())
+        put("holds.json", {})
+        put("public/catalog.json", {"items": []})
+        self.assertFalse(note())
+        put("public/catalog.json", {"items": [tee]})
+        put("ops/scenario_check.json", dict(at="2026-12-14 21:03", results=[p4]))
+        self.assertFalse(note())
+
     def test_only_reconcile_the_observed_kimchi_reservation_and_verified_refreshes(self):
         now = 1797249450
         for directory in ("ops", "public"):
