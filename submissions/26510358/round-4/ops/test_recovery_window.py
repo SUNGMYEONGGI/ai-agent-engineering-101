@@ -334,6 +334,32 @@ class RecoveryWindowTest(unittest.TestCase):
             files["logic.py"] = "L"*80000
             self.assertEqual(delivered(), obs["content"])
 
+    def test_fee_diagnosis_can_inspect_the_final_write_when_the_test_file_takes_the_rest_of_the_budget(self):
+        now = 1797252520
+        name = "stock_and_price"
+        files = {"permission.yml": "name: " + name, "logic.py": "L"*28471+"END OF WRITE", "test.py": "T"*59060}
+        read = dict(role="assistant", content=json.dumps(dict(action="read_tool", args=dict(name=name))))
+        obs = dict(role="user", content="Observation: " + json.dumps(files)[:6000])
+        body = {"messages": self.body["messages"][:2]+[dict(role="user", content="a"*32000), read, obs]}
+        def delivered():
+            return shim.recovery_context(body, now)["messages"][-1]["content"]
+        with patch.object(shim, "current_tool_files", return_value=files), \
+                patch.object(shim, "fee_replay_context", return_value="P-4 fee evidence") as fee, \
+                patch.object(shim.time, "time", return_value=now):
+            self.assertIn("END OF WRITE", delivered())
+            self.assertIn("test.py", delivered())
+            self.assertNotIn("TTTT", delivered())
+            full = shim.build_forge_messages(body, dict(thought="verify fee"), name, files)[-1]["content"]
+            self.assertIn("P-4 fee evidence", full)
+            self.assertIn(files["test.py"], full)
+            files["logic.py"] = "different"+files["logic.py"]
+            self.assertEqual(delivered(), obs["content"])
+            files["logic.py"] = "L"*100000
+            self.assertEqual(delivered(), obs["content"])
+            files["logic.py"] = "L"*28471
+            fee.return_value = ""
+            self.assertEqual(delivered(), obs["content"])
+
     def test_replies_require_a_current_unanswered_original_and_the_exact_free_units(self):
         (self.root / "public").mkdir()
         row = dict(sku="egg", name="계란 20구", grade="B", price=3500, units=["e1","e2"])
