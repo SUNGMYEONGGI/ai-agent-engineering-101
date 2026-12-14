@@ -154,6 +154,29 @@ class DeskRecoveryTest(unittest.TestCase):
         self.assertIsNone(shim.move_of(result))
         self.assertNotIn(b"quota", result)
 
+    def test_two_recent_cli_failures_switch_the_next_text_request_without_executing_a_move(self):
+        now = self.clock.return_value
+        def record(ts, status):
+            return json.dumps(dict(ts=ts, model="subscription sonnet", status=status))
+        raw = json.dumps({"choices": [{"message": {"content": json.dumps(self.move)}}]}).encode()
+        with patch.object(shim, "upstream_post", return_value=(503, b"{}")), \
+                patch.object(shim, "codex_complete", return_value=(200, raw, {})) as backup:
+            for rows in ([record(now-60, 502)], [record(now-1400, 502), record(now-15, 502)],
+                         [record(now-30, 502), record(now-20, 502), record(now-5, 200)]):
+                shim.USAGE_LOG.write_text("\n".join(rows)+"\n")
+                self.assertEqual(shim.move_of(self.deliver()), self.move)
+                backup.assert_not_called()
+            self.cli.reset_mock()
+            shim.USAGE_LOG.write_text(record(now-30, 502)+"\n"+record(now-15, 502)+"\n")
+            self.assertEqual(shim.move_of(self.deliver()), self.move)
+            backup.assert_called_once()
+            self.cli.assert_not_called()
+            self.assertEqual(json.loads(shim.USAGE_LOG.read_text().splitlines()[-1])["model"], "subscription codex")
+            backup.return_value = (200, b'{"choices":[]}', {})
+            self.cli.return_value = SimpleNamespace(stdout="{}", stderr="", returncode=1)
+            self.assertIsNone(shim.move_of(self.deliver()))
+            self.network.assert_not_called()
+
     def test_card_author_gets_the_agents_selected_fix_even_when_chat_fell_out_of_context(self):
         files = {"logic.py": "L"*9270, "test.py": "T"*2100, "permission.yml": "timeout: 180\n"}
         first = {"thought": "G-16: account for holds indexed by unit id", "action": "forge_tool",
