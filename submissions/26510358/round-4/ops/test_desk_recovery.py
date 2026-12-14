@@ -80,3 +80,19 @@ class DeskRecoveryTest(unittest.TestCase):
         self.assertEqual(self.cli.call_count, 1)
         self.assertIsNone(shim.move_of(result))
         self.assertNotIn(b"quota", result)
+
+    def test_card_author_gets_the_agents_selected_fix_even_when_chat_fell_out_of_context(self):
+        files = {"logic.py": "L"*9270, "test.py": "T"*2100, "permission.yml": "timeout: 180\n"}
+        first = {"thought": "G-16: account for holds indexed by unit id", "action": "forge_tool",
+                 "args": {"name": "card_writer", "logic": "draft-must-not-be-copied"}}
+        self.body["messages"].extend([{"role": "assistant", "content": "read_tool"},
+                                      {"role": "user", "content": "observation"}])
+        msgs = shim.build_forge_messages(self.body, first, "card_writer", files)
+        self.assertEqual(msgs[0], self.body["messages"][0])
+        prompt = msgs[-1]["content"]
+        self.assertIn(first["thought"], prompt)
+        self.assertIn("args {name, edits}", prompt)
+        self.assertNotIn(first["args"]["logic"], prompt)
+        self.assertIn(files["logic.py"], prompt)
+        self.assertIn(files["test.py"], prompt)
+        self.assertNotIn("check status", str(msgs))
