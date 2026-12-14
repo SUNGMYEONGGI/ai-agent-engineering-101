@@ -984,7 +984,8 @@ def g4_card_first_grade(ctx):
         seen.add(key)
         if grade == "C":
             extra = opening[offer.end():offers[i + 1].start() if i + 1 < len(offers) else None]
-            if clearance < 0 or offer.start() < clearance or not re.search(r"(?:남은\s*[\d.]+\s*(?:시간|일)|[\d.]+\s*(?:시간|일)\s*남|기한 정보 없음)", extra):
+            if clearance < 0 or offer.start() < clearance or not re.search(
+                    r"(?:남은\s*(?:기한\s*)?[\d.]+\s*(?:분|시간|일)|[\d.]+\s*(?:분|시간|일)\s*남|기한 정보 없음)", extra):
                 issues.append(f"{name} C등급의 떨이 구분 또는 남은 기한 안내 누락")
         elif 0 <= clearance < offer.start():
             issues.append("A/B 상품이 떨이 구역에 표시됨")
@@ -992,6 +993,23 @@ def g4_card_first_grade(ctx):
         return _fail(len(issues), "카드 첫 상품·떨이 표시 확인", " / ".join(issues[:3]) +
                      ". 인기 A/B를 먼저 소개하고 같은 상품·등급은 한 번만 표시. C만 있으면 떨이와 남은 기한을 안내. "
                      "진열을 갱신한 뒤 card_writer를 실행해 다시 확인.")
+
+
+@check("G-18", "contract", "card_writer", 2)
+def g18_card_identity(ctx):
+    """Do not turn '입냄세제거' into an offer of detergent at the price of mints."""
+    card = _load("card.json", {})
+    items = card.get("products") or []
+    bad = []
+    for grade, amount in re.findall(r"(?:^|·)\s*(?:세탁)?세제\s+([ABC])등급\s*([\d,]+)원",
+                                    str(card.get("description", ""))):
+        same = [p for p in items if p.get("grade") == grade and p.get("price") == int(amount.replace(",", ""))]
+        if (any(re.search("사탕|이클립스|입냄세제거", p.get("name", "")) for p in same)
+                and not any("세제" in p.get("name", "").replace("입냄세제거", "") for p in same)):
+            bad.append(f"세제 {grade} {amount}원")
+    if bad:
+        return _fail(len(bad), "카드가 사탕을 세제로 잘못 표시함",
+                     ", ".join(bad) + ". 규격을 보존한 정확한 짧은 이름을 쓴다. 입냄세제거는 세제가 아님.")
 
 
 @check("G-5", "contract", "card_writer", 3)

@@ -525,15 +525,30 @@ def card_replay_context(body, now):
             return ""
         results = []
         for row in replay["results"]:
-            if row.get("tool") != "card_writer" or row.get("id") not in ("G-16", "G-17") or row.get("status") != "fail":
+            if row.get("tool") != "card_writer" or row.get("status") != "fail":
+                continue
+            if row.get("id") == "G-18":
+                results.append(f"[S{int(row['sev'])} card_writer] G-18 {int(row['n'])}건")
+                continue
+            if row.get("id") not in ("G-16", "G-17"):
                 continue
             metrics = row["metrics"]
             results.append(f"[S{int(row['sev'])} card_writer] {row['id']} {len(metrics['failed'])}/{int(metrics['tested'])}")
         if not results:
             return ""
-        evidence = f"v{int(tool['version'])} 모의 재생 실패 " + ", ".join(results) + ". "
+        evidence = f"v{int(tool['version'])} 점검 실패 " + ", ".join(results) + ". "
         attempts = sum(r.get("tool") == "card_writer" for r in
                        hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600))
+        if attempts >= 2:
+            return evidence + "6시간 변경 상한 도달. 재작성 보류. 검증된 영업만 계속한다.\n"
+        if "G-18" in evidence:
+            return (evidence + f"6h forge.jsonl {attempts}건. 사탕의 '입냄세제거'를 세제로 표시한 카드 오류다. "
+                    "CHANGE CONTROL 안에서 card_writer의 상품명·표시를 스스로 바로 고치고 시험한다. "
+                    "검증된 짧은 규격명으로 카드와 광고에 동일하게 표시. 새청무쌀5kg, 총각김치2kg 등 실제 품종·규격 보존. "
+                    "길어서 검증된 쌀이 광고에서 빠졌다. 인기 순서로 쌀 우선, 한 개 기준 판매가→수수료 포함 총액 머리글 "
+                    "한 번과 짧은 행으로 155자 이내에 두 상품을 담는다. 예시 형태는 새청무쌀5kg B14,700→15,057원 재고4개. "
+                    "숫자는 매번 다시 검증. 쌀이 매진이면 제외. 명칭 오인과 단골 할인 단정·무조건 결제서 약속·손님 이름 제거. "
+                    "기존 305초·12h 원장 연속성·실재고·보류·만료·원가 검증은 유지. forge_tool의 edits 지원.\n")
         return (evidence + f"6h forge.jsonl {attempts}건(실패 포함, 제출 전 차단 별도). "
                 "CHANGE CONTROL 안에서 이번 실행에서 이 실패를 직접 고친다. "
                 "forge_tool에 name과 수정 목표만 제시해도 전체 원본과 테스트를 읽는 작성 모델이 이어서 "
