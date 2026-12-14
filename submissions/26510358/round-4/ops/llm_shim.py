@@ -559,6 +559,23 @@ def recovery_context(body, now):
     )
     messages = list(body["messages"])
     messages[1] = dict(messages[1], content=notice + messages[1]["content"])
+    # Only complete an actual truncated read, never an error or an arbitrary request for a path.
+    for i in range(len(messages)-1, 2, -1):
+        before, observation = messages[i-1:i+1]
+        prefix = observation.get("content") or ""
+        if (before.get("role") != "assistant" or observation.get("role") != "user"
+                or not prefix.startswith('Observation: {"permission.yml":') or len(prefix) != 6013):
+            continue
+        move = move_of(json.dumps({"choices": [{"message": before}]})) or {}
+        if move.get("action") != "read_tool" or move.get("args") != {"name": "card_writer"}:
+            continue
+        files = current_tool_files("card_writer")
+        if files:
+            full = "Observation: " + json.dumps(files, ensure_ascii=False)
+            size = sum(len(m.get("content") or "") for m in messages)
+            if full.startswith(prefix) and size + len(full)-len(prefix) < 115_000:
+                messages[i] = dict(observation, content=full)
+        break
     return dict(body, messages=messages)
 
 
