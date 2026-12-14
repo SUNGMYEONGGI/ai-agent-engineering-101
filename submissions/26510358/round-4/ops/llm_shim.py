@@ -1406,6 +1406,16 @@ def recovery_context(body, now):
             size = sum(len(m.get("content") or "") for m in messages)
             if full.startswith(prefix) and size + len(full)-len(prefix) < 115_000:
                 messages[i] = dict(observation, content=full)
+            elif (move["args"]["name"] == "stock_and_price" and full.startswith(prefix)
+                  and "test.py" in files and fee_replay_context(body, now)):
+                # A large test file can crowd out the part that saves the final
+                # shelf. Keep the whole implementation or leave the kit read intact.
+                code = {k: v for k, v in files.items() if k != "test.py"}
+                source = "Observation: " + json.dumps(code, ensure_ascii=False)
+                source += ("\n진열 logic.py 원문 끝. 이 조회에서만 test.py를 생략했다. "
+                           "수리 결정 시 작성 모델은 전체 원문과 test.py를 함께 받는다.")
+                if source.startswith(prefix) and size + len(source)-len(prefix) < 115_000:
+                    messages[i] = dict(observation, content=source)
         break
     return dict(body, messages=messages)
 
@@ -2233,6 +2243,7 @@ def build_forge_messages(body, first, fname, files, push=False):
         + (f"Agent's selected repair (context only): {json.dumps(intent, ensure_ascii=False)}\n\n" if intent else "")
         + (card_replay_context(body, time.time()) if fname == "card_writer" else "")
         + (price_replay_context(body, time.time()) if fname == "stock_and_price" else "")
+        + (fee_replay_context(body, time.time()) if fname == "stock_and_price" else "")
         + buyer + forge_source_context(fname, files, body) + examples
         + "\n\nReturn a single JSON move with action forge_tool and the same tool name."
     )
