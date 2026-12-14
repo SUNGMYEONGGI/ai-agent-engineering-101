@@ -47,6 +47,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -725,7 +726,7 @@ def forum_window_note():
             return "최근 상점 글 10개에 우리 글 있음. 중복 광고는 기다린다. "
         return ("최근 상점 글 10개에 우리 글 없음. 구매자 포럼은 최근 10개까지만 읽는다. "
                 "새 입고가 없어도 실재고를 다시 검증해 card_writer로 현재 판매 조건 안내를 검토한다. ")
-    except (OSError, ValueError, TypeError, http.client.HTTPException):
+    except (OSError, ValueError, TypeError, HTTPException):
         return ""
 
 
