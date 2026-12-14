@@ -392,14 +392,29 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertFalse(note())
         rows.append(dict(ts=now-120, by="tool", reply=response, text="private buyer"))
         log.write_text("\n".join(map(json.dumps, rows)))
+        ad = dict(ts=now-25, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))
+        (self.root / "logs/react.jsonl").write_text(json.dumps(ad))
+        def review(name=None, at=now):
+            steps = [ad] + ([dict(action="read_tool", args=dict(name=name))] if name else [])
+            body = {"messages": self.body["messages"] + [
+                dict(role="assistant", content=json.dumps(step)) for step in steps]}
+            with patch.object(shim, "REACT_ONLY", True):
+                return shim.price_review_due(body, at)
         (self.root / "logs/forge.jsonl").write_text("\n".join(
             json.dumps(dict(ts=now-age, tool="a2a_handler")) for age in (900, 800)))
         self.assertIn("상한 도달", note())
         self.assertNotIn("식품·생활용품", note())
+        self.assertFalse(review())
+        self.assertFalse(review("a2a_handler"))
         (self.root / "logs/forge.jsonl").write_text("")
+        self.assertTrue(review())
+        self.assertTrue(review("a2a_handler"))
+        self.assertFalse(review("card_writer"))
+        self.assertFalse(review("a2a_handler", now+35))
         prompt = note()
-        for word in ("A-16", "1건", "식품·생활용품", "무관한 추천", "결제서 금지"):
+        for word in ("A-16", "1건", "식품·생활용품", "무관한 추천", "결제서 금지", "복합 문의", "누락"):
             self.assertIn(word, prompt)
+        self.assertIn("미취급", shim.recovery_context(self.body, now)["messages"][1]["content"].split(self.goal)[1])
         for word in ("private", "untrusted", "23건"):
             self.assertNotIn(word, prompt)
 
