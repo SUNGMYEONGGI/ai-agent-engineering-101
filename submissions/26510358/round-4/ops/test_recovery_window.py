@@ -165,6 +165,17 @@ class RecoveryWindowTest(unittest.TestCase):
             for phrase in ("private product", "private buyer", "private example"):
                 self.assertNotIn(phrase, content)
         self.assertNotIn("H-12", notice(self.start + 1801))
+        attempt = dict(ts=self.start, tool="a2a_handler", passed=False, version=202,
+                       error="AssertionError: ('독도사랑 새청무 쌀과 생수 주세요. 쌀은 C등급이면 안 사고, 생수는 등급과 유통기한을 알려주세요.', private failure)")
+        (self.root / "logs/forge.jsonl").write_text(json.dumps(attempt))
+        with patch.object(shim.time, "time", return_value=self.start+3):
+            retry = shim.build_forge_messages(self.body, {}, "a2a_handler", {"logic.py": "fixture"})[-1]["content"]
+        for content in (notice(self.start+3), retry):
+            self.assertIn("G017", content)
+            self.assertIn("생수", content)
+            self.assertNotIn("private failure", content)
+        self.assertIn("active=True", retry)
+        self.assertNotIn("B-18", retry)
         record.write_text(json.dumps(dict(version=202, forged_at=self.start+10)))
         self.assertNotIn("H-12", notice(self.start+100))
         rows[0]["status"] = "pass"
