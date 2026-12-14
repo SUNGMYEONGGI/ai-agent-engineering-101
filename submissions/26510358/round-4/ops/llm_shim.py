@@ -660,6 +660,20 @@ def active_reservations(now):
         return None
 
 
+def open_kimchi_loss():
+    """Match the 18:08 loss entry to the exact shelf unit without disclosing its ID."""
+    try:
+        records = json.loads((ROOT / "loss_reservations.json").read_text())
+        ids = {r["unit"] for r in records if r.get("day") == "2026-12-14" and r.get("active") is True
+               and r.get("sku") == "G02f9f99c" and r.get("loss") == 1829 and r.get("unit")}
+        items = json.loads((ROOT / "public/catalog.json").read_text())["items"]
+        return any(r.get("sku") == "G02f9f99c" and r.get("grade") == "C" and r.get("price") == 7094
+                   and r.get("expires_at", 0) > SUBSCRIPTION_END and ids.intersection(r.get("units", []))
+                   for r in items)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return False
+
+
 def price_replay_context(body, now):
     """Give the price author measured problems without passing through log or market prose."""
     if not recovery_active(body, now):
@@ -678,7 +692,12 @@ def price_replay_context(body, now):
                       and r.get("id") == "P-3" and r.get("status") == "pass" and r.get("kind") == "replay"]
             if len(passes) == 1 and passes[0].get("metrics") == {"tested": 14, "failed": {}}:
                 refreshed = (ROOT / "public/catalog.json").stat().st_mtime
-                if refreshed < tool["forged_at"]:
+                if now >= EXTENSION_START and open_kimchi_loss():
+                    reason = ("18:08 총각김치 C 7,094원은 마감 뒤 만료되는데 일반 손실 1,829가 예약됐다. "
+                              "실현 손실이 아니다. 기존 기록과 한도는 보존한다. 새 문의와 기존 약속 확인 후 "
+                              "예약이 없으면 이번 실행에서 dynamic 모드에 max_loss_per_day=0을 명시해 "
+                              "원가 하한 복구를 검토한다. 누적 reserved_loss 값과 현재 진열가를 구별한다.")
+                elif refreshed < tool["forged_at"]:
                     reason = "진열은 수정 전 상태다."
                 elif (failures.get("P-2", {}).get("kind") == "audit" and refreshed < at
                       and now - refreshed >= 3600):
