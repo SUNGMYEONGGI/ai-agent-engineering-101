@@ -770,7 +770,7 @@ def price_review_due(body, now):
     move = move_of(json.dumps({"choices": [{"message": steps[-1]}]})) or {}
     args = move.get("args")
     verified_read = (isinstance(args, dict) and (move.get("action"), args.get("mode")) in
-                     (("market_call", "inventory_units"), ("recall", "customer_summary")))
+                     (("market_call", "inventory_units"), ("recall", "customer_summary"), ("status", None)))
     if verified_read:
         if len(steps) != 2 or move_action(json.dumps({"choices": [{"message": steps[0]}]})) != "card_writer":
             return False
@@ -2093,7 +2093,10 @@ class Handler(BaseHTTPRequestHandler):
         if (not desk or status not in (429, 500, 502, 503, 504)
                 or now < RECOVERY_START or left < 10 or over_budget()):
             return status, out
-        if forge or (REACT_ONLY and repeated_subscription_errors(now)):
+        # Three consecutive shelf reviews ended after an inventory, history or status read.
+        # Reuse the existing signed-in text transport for this short, verified planning step.
+        extended_review = review and EXTENSION_START <= now < EXTENSION_END
+        if forge or (REACT_ONLY and (extended_review or repeated_subscription_errors(now))):
             began = time.time()
             got = codex_complete(body, timeout=min(115, left-2))
             action = move_action(got[1]) if got and got[0] == 200 else None
