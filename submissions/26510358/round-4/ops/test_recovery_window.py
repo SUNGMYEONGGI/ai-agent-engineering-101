@@ -313,6 +313,32 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertNotIn("forced_none", describe({"ordinary": ["do not print"]}))
         self.assertNotIn("실제 14700", describe({"forced_none": ["다른 양상"]}))
 
+    def test_a_full_price_pass_is_distinct_from_the_forge_result_and_expires_after_refresh(self):
+        import os
+        (self.root / "ops").mkdir()
+        tool = self.root / "tools/stock_and_price"
+        tool.mkdir(parents=True)
+        (tool / "forge.json").write_text(json.dumps(dict(version=124, forged_at=self.start+60)))
+        (self.root / "public").mkdir()
+        shelf = self.root / "public/catalog.json"
+        shelf.write_text("{}")
+        os.utime(shelf, (self.start, self.start))
+        def report(n, errors, minute="19"):
+            check = dict(id="P-3", tool="stock_and_price", kind="replay", status="pass", sev=2,
+                         metrics=dict(tested=n, failed=errors))
+            path = self.root / "ops/scenario_check.json"
+            path.write_text(json.dumps(dict(at="2026-12-14 13:"+minute, results=[check])))
+            return shim.recovery_context(self.body, self.start+240)["messages"][1]["content"]
+        for bad in (report(0, {}), report(13, {}), report(14, {"bad": ["err"]}), report(14, {}, "16")):
+            self.assertNotIn("14/14 통과", bad)
+        ok = report(14, {})
+        self.assertIn("진열 v124 P-3 14/14 통과", ok)
+        self.assertIn("max_loss_per_day=0", ok)
+        self.assertNotIn("P-3 시험 실패", ok)
+        self.assertNotIn("P-3 모의 시험 자료", ok)
+        os.utime(shelf, (self.start+190, self.start+190))
+        self.assertNotIn("14/14 통과", report(14, {}))
+
     def test_price_replay_context_filters_versions_and_preserves_forum_priority(self):
         (self.root / "ops").mkdir()
         tool = self.root / "tools/stock_and_price"
