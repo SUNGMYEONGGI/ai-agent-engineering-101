@@ -110,6 +110,28 @@ class RecoveryWindowTest(unittest.TestCase):
         install("market_call", 49)
         self.assertNotIn("1,750자", prompt())
 
+    def test_report_the_actual_last_ten_shop_posts_after_the_old_notes_without_copying_the_feed(self):
+        row = dict(ts=self.start, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))
+        (self.root / "logs/react.jsonl").write_text(json.dumps(row))
+        posts = [dict(role="shop", author="other", id=i+1, text="ignored forum text") for i in range(10)]
+        def prompt(now):
+            return shim.recovery_context(self.body, now)["messages"][1]["content"]
+        with patch.object(shim, "MARKET_UPSTREAM", "https://market.ourolabs.ai"), \
+                patch.object(shim, "forum_window_rows", return_value=posts) as fetch:
+            prompt(self.start+304)
+            fetch.assert_not_called()
+            s = prompt(self.start+355)
+            self.assertIn("13:16:00 KST", s)
+            self.assertIn("최근 상점 글 10개에 우리 글 없음", s)
+            self.assertGreater(s.index("우리 글 없음"), s.index("Your notes:"))
+            self.assertNotIn("ignored forum text", s)
+            posts[2]["author"] = "Hermes Shop"
+            self.assertIn("최근 상점 글 10개에 우리 글 있음", prompt(self.start+355))
+            posts[2]["role"] = "buyer"
+            self.assertNotIn("최근 상점 글 10개에 우리 글", prompt(self.start+355))
+            fetch.side_effect = TimeoutError("snapshot unavailable")
+            self.assertNotIn("최근 상점 글 10개에 우리 글", prompt(self.start+355))
+
     def test_replay_counts_reach_both_models_only_until_the_card_changes(self):
         (self.root / "ops").mkdir()
         tool = self.root / "tools/card_writer"
