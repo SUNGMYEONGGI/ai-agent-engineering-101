@@ -284,6 +284,16 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertIn("포럼 대기 290초", notice())
         self.assertIn("진열 복구 우선", notice())
         self.assertNotIn("최우선은 포럼", notice())
+        other = [dict(ts=self.start, tool="card_writer", passed=True) for _ in range(2)]
+        for n in range(3):
+            tries = other + [dict(ts=self.start, tool="stock_and_price", passed=False) for _ in range(n)]
+            (self.root / "logs/forge.jsonl").write_text("\n".join(map(json.dumps, tries)))
+            self.assertIn(f"stock_and_price만 최근 6시간 {n}/2회 사용, {2-n}회 남음", notice())
+            if n < 2:
+                self.assertIn("실제 가격 변경은 보류", notice())
+                self.assertIn("도구별", notice())
+            else:
+                self.assertNotIn("진열 복구 우선", notice())
         (self.root / "logs/forge.jsonl").write_text("\n".join(
             json.dumps(dict(ts=self.start, tool="stock_and_price", passed=b)) for b in (False, True)))
         self.assertIn("재작성 보류", notice())
