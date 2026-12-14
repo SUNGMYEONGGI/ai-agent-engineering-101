@@ -22,6 +22,21 @@ def pack_request(text):
     return re.sub(r"\s+한\s*(?:개|팩)(?:으로|을)?(?=\s|[.!?]|$)", "", text)
 
 
+def order_quantity(text):
+    """Read '5kg 1개 살게요' as one 5kg item. Never relax '1개입', '1개짜리' or a multiplier."""
+    return re.sub(r"(\d+(?:\.\d+)?\s*(?:kg|ml|g|l|구)(?:\s*[ABC]\s*등급)?\s+)1\s*개"
+                  r"(?=\s+(?:살게|사겠|구매|주문|결제서|주세요|부탁))", r"\1한 개", text, flags=re.I)
+
+
+def information_only(text):
+    """Do not grant signing scope for a question about an item's terms alone."""
+    if ACCEPT.search(text) or re.search(r"재발급|다시\s*보내|결제서.{0,20}(?:발급|부탁|요청)|"
+                                        r"(?:사고|구매하고)\s*싶|(?:개|팩|병|구|kg|등급|쌀|김치)\s*주세요", text, re.I):
+        return False
+    return bool(re.search(r"얼마|가격|금액|총액|재고|있나요|소비기한|유통기한|남은\s*기한", text)
+                and re.search(r"[?？]|알려|궁금|문의|있나요|인가요|얼마예요|있을까요|확인해", text))
+
+
 def varieties(word, phrase, family):
     tokens = {t for name in family for t in re.findall(r"[가-힣A-Za-z]{2,}", name.lower())}
     labels = {t for t in tokens - GENERIC - {word} if t in phrase.lower() and
@@ -118,13 +133,18 @@ def inquiry(text, names, shelf):
 
 def handle(call, args, shelf, forecast):
     """call() runs the forged handler. All inventory, expiry, pricing and holds stay there."""
-    text = args["text"]
+    text = order_quantity(args["text"])
+    quote = information_only(text)
     history = args.get("history") or []
     prior = history[-1].get("substitute") if history else None
     names = {r["sku"]: r["name"] for r in [*forecast, *shelf] if r.get("sku") and r.get("name")}
     by_name = {(r["name"], r["grade"]): r["sku"] for r in shelf if r.get("name") and r.get("grade")}
 
     def invoke(sentence, terms=None):
+        if quote:
+            terms = []
+            if not sentence.endswith(QUOTE_ONLY):
+                sentence += QUOTE_ONLY
         options = dict(args, text=sentence)
         if terms is not None:
             options["_checkout_terms"] = terms
