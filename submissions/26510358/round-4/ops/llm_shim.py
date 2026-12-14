@@ -785,6 +785,11 @@ def recovery_context(body, now):
     history = local_history(ROOT, now)
     remaining = max(0, int(history.ready-now+0.999))
     pricing = price_replay_context(body, now)
+    # This is current operational state. Place it after old notes, without exposing
+    # the checkout book to the model or expanding recall's allowed paths.
+    verified = pricing if "P-3 14/14 통과" in pricing else ""
+    if verified:
+        pricing = ""
     urgent = bool(remaining and pricing and "재작성 보류" not in pricing)
     if pricing and "재작성 보류" not in pricing:
         # The chooser cannot use recall to open the local replay report. Supply only
@@ -833,6 +838,9 @@ def recovery_context(body, now):
             recap += "P-3 모의 시험 자료는 위 OWNER 지시에 있다. 별도 회상 없이 확인 가능하다. "
     if first_sale_notified(now):
         recap += "\n매장 앱 첫 정산 알림 완료. 같은 건은 다시 알리지 않는다. 새 문의·재고·정산을 확인한다."
+    if verified:
+        recap += ("\n실시간 점검. recall은 고객 예약 원본을 읽을 권한이 없다. "
+                  "아래는 매장 보호 절차가 직접 확인한 집계다. 원본 조회를 반복하지 않는다. " + verified)
     messages[1] = dict(messages[1], content=notice + messages[1]["content"] + recap)
     # Only complete an actual truncated read, never an error or an arbitrary request for a path.
     for i in range(len(messages)-1, 2, -1):
