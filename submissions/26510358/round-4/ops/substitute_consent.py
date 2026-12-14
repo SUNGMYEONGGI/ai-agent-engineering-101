@@ -37,6 +37,63 @@ def information_only(text):
                 and re.search(r"[?？]|알려|궁금|문의|있나요|인가요|얼마예요|있을까요|확인해", text))
 
 
+def standard_total(price):
+    """The ordinary Market buyer fee. A network fee change can alter the final amount."""
+    return price + price // 100 + 210
+
+
+def total_budget(text):
+    """Only a limit explicitly on the total, distinct from a stated shelf price."""
+    if not re.search(r"수수료\s*(?:를\s*)?(?:포함|까지)|총(?:액|합|금액|비용|결제|\s*\d)|"
+                     r"최종\s*(?:금액|결제|가격)|합계", text):
+        return None
+    amounts = re.findall(r"(\d[\d,]*)\s*(?:credits?|크레딧|원)\s*(미만|보다\s*적)?", text, re.I)
+    if not amounts:
+        return None
+    # One checkout cannot enforce a limit on a basket or resolve conflicting prices.
+    if (len(amounts) != 1 or len(item_phrases(text, MISS_WORDS)) > 1
+            or re.search(r"(?:[2-9]|\d{2,}|두|세|네|여러)\s*(?:개|팩|봉|상자|묶음)(?!입)", text)):
+        return 0
+    number, strict = amounts[0]
+    raw = number.replace(",", "")
+    return int(raw) - bool(strict) if len(raw) <= 12 else 0
+
+
+def under_budget(shelf, terms, cap):
+    """Narrow the signer's existing selection to exact prices, preserving prior expiry and warranty."""
+    affordable = {(i["sku"], i["grade"], i["price"]) for i in shelf
+                  if i.get("sku") and i.get("grade") and type(i.get("price")) is int
+                  and 0 < i["price"] and standard_total(i["price"]) <= cap}
+    if terms is None:
+        return sorted(affordable)
+    return [(sku, grade, price, *prior) for sku, grade, price in sorted(affordable)
+            for s, g, p, *prior in terms if (s, g) == (sku, grade) and p in (None, price)]
+
+
+def add_estimate(result, shelf, cap):
+    """Use just one quote confirmed by the handler and catalog. Never change a signed offer."""
+    reply = result.get("reply") or ""
+    data = result.get("data") or {}
+    if (result.get("ok") is False or data.get("checkouts") or data.get("checkout_jwt")
+            or data.get("receipt") or data.get("sig_seller") or re.search(r"총액|수수료|품절", reply)):
+        return
+    quotes = list(QUOTE.finditer(reply))
+    if len(quotes) != 1:
+        return
+    row = quotes[0]
+    if len(row["price"]) > 12:
+        return
+    price = int(row["price"])
+    if not price or not any((i.get("name"), i.get("grade"), i.get("price")) ==
+                            (row["name"], row["grade"], price) for i in shelf):
+        return
+    total = standard_total(price)
+    note = f"1개 일반 결제 기준 상품가 {price} credits / 구매자 수수료 {total-price} credits / 예상 총액 {total} credits."
+    if cap and total > cap:
+        note += " 요청하신 총액을 넘어서 예약하지 않았습니다."
+    result["reply"] = reply + "\n" + note
+
+
 def varieties(word, phrase, family):
     tokens = {t for name in family for t in re.findall(r"[가-힣A-Za-z]{2,}", name.lower())}
     labels = {t for t in tokens - GENERIC - {word} if t in phrase.lower() and
@@ -135,20 +192,31 @@ def handle(call, args, shelf, forecast):
     """call() runs the forged handler. All inventory, expiry, pricing and holds stay there."""
     text = order_quantity(args["text"])
     quote = information_only(text)
+    cap = total_budget(text)
     history = args.get("history") or []
     prior = history[-1].get("substitute") if history else None
     names = {r["sku"]: r["name"] for r in [*forecast, *shelf] if r.get("sku") and r.get("name")}
     by_name = {(r["name"], r["grade"]): r["sku"] for r in shelf if r.get("name") and r.get("grade")}
 
     def invoke(sentence, terms=None):
-        if quote:
+        if cap is not None:
+            terms = under_budget(shelf, terms, cap)
+        if quote or (cap is not None and not terms):
             terms = []
             if not sentence.endswith(QUOTE_ONLY):
                 sentence += QUOTE_ONLY
         options = dict(args, text=sentence)
         if terms is not None:
             options["_checkout_terms"] = terms
-        return call(options)
+        out = call(options)
+        if (cap is not None or quote) and out.get("ok") and isinstance(out.get("result"), dict):
+            result = out["result"]
+            data = result.get("data") or {}
+            if cap is not None and (data.get("checkouts") or data.get("checkout_jwt")):
+                if len(data.get("checkouts") or []) != 1 or not valid_checkout(out, terms):
+                    return message("요청하신 총액 범위를 확인할 수 없어 결제서를 제공하지 않습니다.")
+            add_estimate(result, shelf, cap)
+        return out
 
     def message(reply, offer=None):
         result = {"reply": reply, "data": {"checkouts": []}, "state": "input_required"}
