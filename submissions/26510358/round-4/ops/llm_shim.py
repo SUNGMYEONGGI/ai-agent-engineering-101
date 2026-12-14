@@ -590,7 +590,9 @@ def card_replay_context(body, now):
                     "군산 엄마손 칼국수 3인세트 B(면3팩과 소스)를 첫 160자 안에 정확히 담는지 시험한다. "
                     "미진열·보류·매진·등급 불일치·기한 3시간 이내는 제외. 등록 전 재확인. G-3 결제서 한 장 안내와 "
                     "50T 60g, G-16·17·18, 원장·수수료 검증, 광고 155자와 305초 유지. 카드 노출과 광고 적격은 별개다. "
-                    "광고 대기 중 새 문의가 없을 때만 검토하고 다른 도구 한도에는 적용하지 않는다.\n")
+                    "다른 도구 한도에는 적용하지 않는다. G-10은 카드 안의 순서 문제다. "
+                    "고객 응대와 검증된 기존 광고는 계속할 수 있다. 이 오류로 게시를 보류했다면 "
+                    "다음 휴식 전 직전 A/B 배치를 회복하는 시험부터 검토한다.\n")
         results = []
         for row in replay["results"]:
             if row.get("tool") != "card_writer" or row.get("status") != "fail":
@@ -886,9 +888,18 @@ def closing_quote_context(now):
                 or row["floor"] > row["target"] or row["price"] != item["price"]
                 or (row["price"]-row["target"])*100 < 2*row["price"]):
             return ""
+        quiet = ""
+        try:
+            books = [(ROOT / f).stat() for f in ("customers.jsonl", "logs/talk.jsonl")]
+            if all(b.st_size and 0 < b.st_mtime <= now-3600 for b in books):
+                quiet = "고객 장부와 응대 로그 모두 최근 한 시간 새 기록 없음. 활성 예약 0건. "
+        except OSError:
+            pass
+        net = row["target"] - row["target"]//100 - 210
         return (f"새청무 쌀 5kg B 공개 정산 12시간 {row['market_12h']}건, 3시간 {row['market_3h']}건 "
                 f"중앙값 {row['median_3h']:,}원. 기존 진열 {row['eligible']}개만 {row['price']:,}→{row['target']:,}원 "
-                f"검토. 고원가 미진열 {row['excluded']}개는 계속 제외. 손님 약속과 최신 목표가·원가 하한이 맞으면 "
+                f"검토. 고원가 미진열 {row['excluded']}개는 계속 제외. 진열분 수수료 포함 하한 {row['floor']:,}원, "
+                f"목표 판매가의 순수령 {net:,}원. {quiet}손님 약속과 최신 목표가·원가 하한이 맞으면 "
                 "게시 전에 가격을 검토하고 바뀌면 즉시 공개 카드·광고와 주문 총액을 대조한다. "
                 "reserved_loss는 누적치다. 새 손실 여부는 기록 증분으로 확인한다.")
     except (KeyError, ValueError, TypeError, AttributeError, OSError, OverflowError):
