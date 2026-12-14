@@ -240,8 +240,8 @@ def checkout(handler):
 
 # Only parses the two known synthetic products. Never combine a grade, amount
 # and quantity from separate offers, or accept an unmatched trailing offer.
-OFFER = re.compile(r"((?:새청무)?쌀5kg|계란20구)([ABC])(?:등급)?(?:판매가)?(\d+)원?"
-                   r"(?:→|->|[/·,])?(?:일반)?(?:결제)?(?:총액)?(\d+)원?(?:재고|수량)(\d+)개?", re.I)
+OFFER = re.compile(r"((?:새청무)?쌀5kg|계란20구)([ABC])(?:등급)?(?:(?:1|한)개기준)?(?:판매가)?(\d+)원?"
+                   r"(?:→|->|[/·,])?(?:수수료포함)?(?:일반)?(?:결제)?(?:총액)?(\d+)원?(?:재고|수량)(\d+)개?", re.I)
 
 
 def ad_error(text, available):
