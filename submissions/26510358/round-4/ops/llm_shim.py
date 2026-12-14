@@ -503,6 +503,7 @@ def forum_slot(now):
 
 
 RECOVERY_START, RECOVERY_END = 1797221760, 1797236160
+EXTENSION_START, EXTENSION_END = 1797238980, 1797249780  # Dec 14, 18:03–21:03 KST.
 SUBSCRIPTION_END = 1797260340  # Owner approved the existing shop CLI until Dec 14, 23:59 KST.
 
 
@@ -518,8 +519,9 @@ def shop_window(body, now, end):
 
 
 def recovery_active(body, now):
-    """Owner's active recovery session on 14 December 2026, 13:16–17:16 KST."""
-    return shop_window(body, now, RECOVERY_END)
+    """Two owner-requested sessions, with a quiet interval from 17:16 until 18:03 KST."""
+    return (shop_window(body, now, RECOVERY_END)
+            or (now >= EXTENSION_START and shop_window(body, now, EXTENSION_END)))
 
 
 def card_replay_context(body, now):
@@ -836,8 +838,9 @@ def recovery_context(body, now):
         focus = (f"매장 로그 기준 광고·답글 중 마지막 게시 승인 후 {int(now-last)}초 경과. "
                  "메모나 공급창 시각으로 다시 계산하지 않는다. " + focus)
     # Keep the tool-specific attempt count next to the current task, not a different tool's hold.
+    window = "18:03~21:03" if now >= EXTENSION_START else "13:16~17:16"
     notice = (
-        "OWNER 12/14 13:16~17:16 KST 영업 복구. E-16 유지. 신규 매입·지급·환불과 한도 변경 금지. "
+        f"OWNER 12/14 {window} KST 영업 복구. E-16 유지. 신규 매입·지급·환불과 한도 변경 금지. "
         f"공급창 여부와 관계없이 실재고 판매는 계속한다. {focus}"
         f"{pricing if urgent else ''}"
         f"{inventory_display_context()}"
