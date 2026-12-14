@@ -1286,8 +1286,7 @@ def i11_traffic(ctx):
         return skip("최근 시장 문의 비교 표본 부족 또는 만료")
     detail = f"최근 1시간 조회 표본 {t['sample']}건, 우리 {t['ours']}건, 문의 상위 3곳 중앙값 {t['top_median']:g}건"
     if t["ours"] * 5 < t["top_median"]:
-        # 12-04 owner: action first (status shows 110 chars). Leaders post 16/h on the forum, we 4/h; card_writer posts
-        # at most once per 300 s, so the cadence is set by how often the agent calls it.
+        # The first 110 characters are visible in status. Both kinds of posts share a slot.
         bench = _load("benchmark.json", {})
         ours_f = next((s.get("forum_per_h") for s in bench.get("shops") or [] if s.get("shop") == "Hermes Shop"), None)
         lead_f = [s.get("forum_per_h") for s in (bench.get("shops") or [])[:3] if isinstance(s.get("forum_per_h"), (int, float))]
@@ -1298,9 +1297,9 @@ def i11_traffic(ctx):
             # 12-06 23:30 owner ("손님 유입"): 55 buyer posts in 45 min, shops answered 4; our replies hit 429 right after
             # card_writer's ad took the forum slot (23:04, 23:10). A named reply to a buyer who looked for what we hold
             # comes first; the ad waits.
-            return _fail(1, f"forum_reply 먼저: 손님 글 {len(leads)}건(thread {leads[0]['thread']}), 답글 끝난 뒤에만 card_writer. "
-                            f"429면 wait초 뒤 같은 답글 1번. {forum}", detail)
-        return _fail(1, f"card_writer {{}} 300초마다 실행(포럼·카드 노출), 공급창 사이 sleep 전에 1회. {forum}", detail)
+            return _fail(1, f"forum_reply 후보 {len(leads)}건(thread {leads[0]['thread']}). 원문·답글·실재고 재확인. "
+                            f"광고와 305초 간격 공유. 429면 서버 대기 후 다시 검증. {forum}", detail)
+        return _fail(1, f"card_writer {{}} 게시 전 실재고 재확인. 답글과 305초 이상 간격 공유, 서버 대기 준수. {forum}", detail)
     return {"status": "pass", "problem": False, "detail": detail}
 
 

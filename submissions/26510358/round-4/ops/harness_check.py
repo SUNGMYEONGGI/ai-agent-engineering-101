@@ -426,47 +426,54 @@ def _forum_match(items, now, name, scope, grade, llm):
         return offer
 
 
-def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21:41/21:50 were refused as gone
-    """12-01 15:20 owner ('손님 유입이 너무 부족') + 12-11 Wave-3: fetch /api/forum?role=buyer&limit=80 directly
-    (instead of shop-spam-heavy limit=200), prioritize replies==0 threads (zero competition), support fresh
-    uncached buyer posts via deterministic clause matching, and yield a slot to card_writer after 2 consecutive
-    forum_reply posts so our 155-char main ad is never starved."""
-    def _as_list(f):
-        return f if isinstance(f, list) else next((v for v in (f or {}).values() if isinstance(v, list)), [])
-    try:
-        buyer_posts = _as_list(get("/api/forum?role=buyer&limit=80"))
-    except (OSError, ValueError):
-        buyer_posts = []
-    try:
-        recent_posts = _as_list(get("/api/forum?limit=60"))
-    except (OSError, ValueError):
-        recent_posts = []
-    if not buyer_posts and not recent_posts:
-        return []
-    merged = {}
-    for p in recent_posts + buyer_posts:
-        if isinstance(p, dict) and p.get("id") is not None:
-            merged[p["id"]] = p
-    posts = list(merged.values())
-    # Slot fairness: if our shop's latest 2 posts within 12 min were both thread replies (no main ad), yield to card_writer
-    our_recent = sorted(
-        [p for p in posts if p.get("author") == SHOP_NAME and 0 <= now - float(p.get("ts") or 0) <= 720],
-        key=lambda p: -float(p.get("ts") or 0),
-    )
-    if len(our_recent) >= 2 and all(p.get("thread") for p in our_recent[:2]):
+def forum_leads(now, items, window=1800, *, host_now=None):
+    """Read recent requests on the market clock. Check local post history on the host clock."""
+    from forum_history import local_history, post_id
+    host_now = now if host_now is None else host_now
+    history = local_history(R, host_now)
+
+    def posts(path):
+        try:
+            data = get(path)
+        except (OSError, ValueError):
+            return []
+        if isinstance(data, dict):
+            return next((v for v in data.values() if isinstance(v, list)), [])
+        return data if isinstance(data, list) else []
+
+    buyers = posts("/api/forum?role=buyer&limit=80")
+    recent = posts("/api/forum?limit=100")
+    merged, reply_counts, children, answered = {}, Counter(), defaultdict(set), set()
+    for p in recent + buyers:
+        if not isinstance(p, dict) or not (pid := post_id(p.get("id"))):
+            continue
+        ts = p.get("ts")
+        if type(ts) not in (int, float) or not 0 <= now-ts < 3600:
+            continue
+        parent = post_id(p.get("thread"))
+        if p.get("author") == SHOP_NAME:
+            history.record(host_now - (now-ts), parent)
+        if parent:
+            children[parent].add(pid)
+        if p.get("role") != "buyer" or p.get("thread") is not None or now-ts > window:
+            continue
+        nested = p.get("replies") if isinstance(p.get("replies"), list) else []
+        if any(isinstance(reply, dict) and reply.get("author") == SHOP_NAME for reply in nested):
+            answered.add(pid)
+        reply_counts[pid] = max(reply_counts[pid], post_id(p.get("reply_count")) or 0, len(nested))
+        merged[pid] = p
+    if not merged or not history.can_reply(host_now):
         return []
     from demand_signal import read_cache
     intents = read_cache()
-    answered = {p.get("thread") for p in posts if p.get("author") == SHOP_NAME and p.get("thread")}
-    reply_counts = Counter(p.get("thread") for p in posts if p.get("thread"))
+    answered.update(history.replies)
     out = []
-    for p in posts:
-        if p.get("role") != "buyer" or now - float(p.get("ts") or 0) > window or p.get("id") in answered:
+    for pid, p in merged.items():
+        if pid in answered:
             continue
         t = str(p.get("text") or "")
         if SHOP_NAME in t:
             continue                     # a post about us is answered by talking to that buyer, not by a pitch
-        pid = p.get("id")
         cached = intents.get(pid, intents.get(str(pid)))
         request = _forum_request(t, cached)
         if not request:
@@ -475,7 +482,7 @@ def forum_leads(now, items, window=1800):   # 23:30: 2700 -> 1800, threads of 21
         offer = _forum_match(items, now, name, scope, grade, (cached or {}).get("src") == "llm")
         if not offer:
             continue
-        rc = int(p.get("reply_count") or len(p.get("replies") or []) or reply_counts.get(pid, 0))
+        rc = max(reply_counts[pid], len(children[pid]))
         out.append({"thread": pid, "item": name, "replies": rc, "ts": float(p.get("ts") or 0),
                     "offer": offer, "current_request": current})
     out.sort(key=lambda r: (r["replies"] > 0, -r["ts"]))
@@ -643,6 +650,7 @@ def incoming_skus(restock):
 
 def price_inventory(items, stock, restock):
     """Do not force a price when incoming or unlisted units could be in the tool's batch."""
+    items = [x for x in items if isinstance(x, dict) and isinstance(x.get("sku"), str) and x["sku"]]
     held = Counter()
     for x in items:
         held[x["sku"]] += len(x.get("units") or [])
@@ -2317,13 +2325,15 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
     except (OSError, ValueError, KeyError, TypeError):
         pass
     try:     # 12-01 15:20 owner: customers' forum posts are the inflow; answer the ones we can serve, in their thread
-        leads = forum_leads(now, json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or [])
+        listing = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8"))
+        leads = [p for p in forum_leads(now-skew, listing.get("items") or [], host_now=now)
+                 if p.get("current_request") and p.get("replies") == 0 and not p["offer"].startswith("게시 보류")]
         out["forum_leads"] = leads
         if leads:
             has = any("thread" in (R / "tools" / t / "logic.py").read_text(encoding="utf-8")
                       for t in ("card_writer", "forum_reply") if (R / "tools" / t / "logic.py").exists())
             out["problems"].append(f"포럼 미충족 수요와 현재 재고가 일치하는지 재확인할 글 {len(leads)}건. "
-                                   "진열 참고값이므로 게시 직전 글 전문과 실재고 대조. "
+                                   "진열 참고값이므로 게시 직전 원문·답글과 실재고 대조. "
                                    + " | ".join(f"thread {l['thread']} {l['offer']}" for l in leads[:4])
                                    + ". 아직 찾는 규격·등급만, 판매·보류·만료분 제외. 상호·규격·등급·한 개 가격과 총액·판매 가능 수량을 "
                                    "155자 이내로 확인. 불명확하거나 품절이면 게시 보류. 광고와 305초 간격 공유, 429면 서버 대기 준수. "
