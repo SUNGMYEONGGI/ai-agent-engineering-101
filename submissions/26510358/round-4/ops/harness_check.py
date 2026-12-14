@@ -1161,11 +1161,61 @@ def closing_rice_target(now, ledger, items, *, stock, restock, market_catalog):
         return None
 
 
-def price_targets(now, ledger, catalog_items, *, closing=None):
+def settled_tea_offer(now, ledger, items, *, stock, restock, market_catalog):
+    """Retain the price after a proven two-to-one tea sale, pending a fresh catalog."""
+    from time_sale_bridge import _handler_floor
+    sku = "G0746760c"
+
+    def read(path):
+        return json.loads((R / path).read_text(encoding="utf-8"))
+
+    try:
+        end = datetime.strptime(read("owner_limits.json")["round_end_estimate"], "%Y-%m-%d %H:%M")
+        if (not 0 < end.replace(tzinfo=KST).timestamp()-now <= 5400 or stock.get(sku) != 1
+                or not ledger or ledger[0]["ts"] > now-43100 or not 0 <= now-ledger[-1]["ts"] <= 300
+                or any(b["seq"] != a["seq"]+1 for a, b in zip(ledger, ledger[1:]))):
+            return
+        item, = [i for i in items if i.get("sku") == sku]
+        price = item["price"]
+        if (item["grade"] != "C" or item["stock"] != 2 or len(item["units"]) != 2
+                or item.get("active", True) is not True or item.get("sellable", True) is not True
+                or item.get("time_sale") or type(price) is not int or item["seller_fee"] != price//100+210
+                or item["net_proceeds"] != price-item["seller_fee"]):
+            return
+        sale, = [e for e in public_sales(now, ledger, 3600) if e["data"].get("shop") == SHOP_URL
+                 and e["data"]["sku"] == sku and e["data"].get("unit") in item["units"]]
+        d = sale["data"]
+        if (d["grade"] != "C" or d["expires_at"] != item["expires_at"] or d["amount"] != price
+                or d["shop_fee"] != item["seller_fee"] or item["price_changed_at"] > sale["ts"]):
+            return
+        uid, = set(item["units"]) - {d["unit"]}
+        holds = read("holds.json")
+        if not closing_holds_clear(holds, now) or uid in holds.get("_sold", []):
+            return
+        unit = read("ops/shelf_units.json")["units"][uid]
+        if (unit["unit"] != uid or unit["sku"] != sku or unit["expires_at"] <= now+21600
+                or type(unit["cost"]) is not int or unit["cost"] <= 0):
+            return
+        remaining = dict(item, units=[uid], stock=1, expires_at=unit["expires_at"])
+        verified = price_inventory([remaining if x is item else x for x in items], stock, restock,
+                                   now=now, market_catalog=market_catalog)
+        floor = math.ceil(math.ceil(_handler_floor(unit["cost"])*1.03)*100/95)
+        if remaining not in verified or price < floor:
+            return
+        return dict(sku=sku, grade="C", name=item["name"][:20], price=price, target=price, loss=0,
+                    sale_seq=sale["seq"], eligible=1, floor=floor, endgame=True, set_at=now,
+                    warranty_hours=recommended_warranty_hours(remaining, now),
+                    why="공개 정산으로 빠진 차 1개를 대조해 남은 1개의 기존 판매가 유지")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return
+
+
+def price_targets(now, ledger, catalog_items, *, closing=None, settled=None):
     """12시간 동급 실거래와 진열 단위별 원가를 확인해 판매 목표가를 계산한다."""
     out = _planned_prices(now, ledger, catalog_items)
-    if closing and not any(item.get("sku") == closing["sku"] for item in catalog_items or []):
-        out.append(closing)
+    for extra in (closing, settled):
+        if extra and not any(item.get("sku") == extra["sku"] for item in catalog_items or []):
+            out.append(extra)
     doc = {"at": time.strftime("%F %H:%M", time.localtime(now)), "policy_version": PRICE_POLICY_VERSION,
            "rule": price_targets.__doc__.strip().splitlines()[0], "targets": out}
     publish_prices(doc)
@@ -2570,7 +2620,9 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
                                    now=now-skew, market_catalog=catalog)
         closing = closing_rice_target(now-skew, ledger, listed, stock=shop.get("stock") or {},
                                       restock=out["restock"], market_catalog=catalog)
-        pt = price_targets(now - skew, ledger, verified, closing=closing)
+        settled = settled_tea_offer(now-skew, ledger, listed, stock=shop.get("stock") or {},
+                                    restock=out["restock"], market_catalog=catalog)
+        pt = price_targets(now - skew, ledger, verified, closing=closing, settled=settled)
         has_dyn = "price_targets" in (R / "tools/stock_and_price/logic.py").read_text(encoding="utf-8")
         # 12-06 15:10 owner: the agent called stock_and_price 75 times in 3 h for targets the tool had already put in
         # targets_below_floor (rice C 12500->12125 for 17 h). Leave out only genuine below-floor rejections (target < low),
