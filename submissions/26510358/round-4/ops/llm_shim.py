@@ -869,6 +869,47 @@ def reservation_evidence(now):
         return ""
 
 
+def posted_rice_terms(now):
+    """Reconcile the 21:24 alert with two posted offers. Never relay text or authorize a post."""
+    if not CLOSING_REQUEST <= now < SUBSCRIPTION_END or active_reservations(now) != 0:
+        return ""
+    try:
+        def rice(path, field):
+            row, = [r for r in json.loads((ROOT / path).read_text())[field]
+                    if r["sku"] == "G08f8a849" and r["grade"] == "B"]
+            return row
+        item = rice("public/catalog.json", "items")
+        card = rice("card.json", "products")
+        price, stock = item["price"], item["stock"]
+        sold = json.loads((ROOT / "holds.json").read_text()).get("_sold", [])
+        if (type(price) is not int or type(stock) is not int or min(price, stock) <= 0
+                or not stock == len(item["units"]) == len(set(item["units"]))
+                or set(item["units"]).intersection(sold) or item["expires_at"] <= now+10800
+                or any(item[k] != card[k] for k in ("price", "stock", "expires_at"))):
+            return ""
+        fee = price//100 + 210
+        prefix = "[광고] Hermes Shop · 1개 기준 판매가→수수료 포함 총액 · 새청무 쌀 5kg B"
+        current = f"{prefix}{price:,}→{price+fee:,}원 재고{stock}개"
+        moves = [r for r in hermes_loop.tail_jsonl(ROOT / "logs/react.jsonl", now-3600)
+                 if r.get("action") == "card_writer" and r["ts"] <= now]
+        if not moves or now-moves[-1]["ts"] > 1200:
+            return ""
+        def posted(move, text):
+            data = json.loads(move["observation"])["result"]
+            return (data["ok"] is True and data["card_saved"] is True
+                    and data["forum"] == "posted" and data["text"] == text)
+        if not posted(moves[-1], current):
+            return ""
+        previous = ""
+        if price != 14700 and any(posted(m, prefix+"14,700→15,057원 재고2개") for m in moves[:-1]):
+            previous = "이전 총액 15,057원은 변경 전 판매가 14,700원 기준이다. "
+        return (f"새청무 쌀 5kg B 최근 게시와 진열·카드 대조. 판매가 {price:,}원 + 구매자 수수료 {fee:,}원 "
+                f"= 총액 {price+fee:,}원. 판매자 수령 {price-fee:,}원. {previous}"
+                "총액과 판매가의 차이는 수수료다. 게시 간격·실재고·기존 약속은 매번 별도 확인한다.")
+    except (KeyError, ValueError, TypeError, AttributeError, OSError, OverflowError):
+        return ""
+
+
 def closing_quote_context(now):
     """Read only the desk's numeric evidence for the existing B shelf. Never change a move."""
     if not CLOSING_REQUEST <= now < SUBSCRIPTION_END or active_reservations(now) != 0:
@@ -1266,6 +1307,8 @@ def recovery_context(body, now):
     recap += recovery_app_context(now)
     if reconciled := reservation_evidence(now):
         recap += "\n" + reconciled
+    if terms := posted_rice_terms(now):
+        recap += "\n" + terms
     if card_review_open(card, now):
         recap += ("\n현재 card_writer 판정. change_control.forge_gate와 forge_cooldown_block을 다시 조회한 결과 "
                   "두 검사 모두 허용. 직전 대기 사유에 나온 상한은 현재 S1 G-10 복구에 적용되지 않는다. "
