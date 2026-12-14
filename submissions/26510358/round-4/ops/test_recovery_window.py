@@ -424,14 +424,25 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertNotIn("수정 전", text)
         def prompt():
             return shim.recovery_context(self.body, self.start+3721)["messages"][1]["content"]
+        after_ad = {"messages": self.body["messages"] + [
+            dict(role="assistant", content=json.dumps(dict(action="card_writer", args={}))),
+            dict(role="user", content="Observation: posted")]}
+        def review():
+            with patch.object(shim, "REACT_ONLY", True):
+                return shim.price_review_due(after_ad, self.start+3721)
         # The price review fits after an ad. It must not take priority while a checkout is held.
         self.assertNotIn("게시 대기 중 우선 점검", prompt())
+        self.assertFalse(review())
         (self.root / "logs/react.jsonl").write_text(json.dumps(
             dict(ts=self.start+3700, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))))
         self.assertIn("게시 대기 중 우선 점검", prompt().split("Your notes:")[0])
+        self.assertTrue(review())
+        self.assertFalse(shim.price_review_due(self.body, self.start+3721))
+        self.assertFalse(shim.price_review_due(after_ad, self.start+3761))
         holds = self.root / "holds.json"
         holds.write_text(json.dumps({"pending": {"expires_at": self.start+3800}}))
         self.assertNotIn("게시 대기 중 우선 점검", prompt())
+        self.assertFalse(review())
         holds.write_text("{}")
         os.utime(shelf, (self.start+3722, self.start+3722))
         self.assertFalse(notice(3790, prices, expiry))
