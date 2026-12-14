@@ -3,7 +3,8 @@ from pathlib import Path
 from contextlib import contextmanager
 import httpx
 
-WORDS={'계란':'계란 달걀 유정란','둥굴레차':'둥굴레차 둥글레차','보리차':'보리차','녹차':'녹차','허브차':'허브차 페퍼민트 캐모마일 루이보스','차':'차 티백 잎차','두부':'두부 실큰두','시금치':'시금치','취나물':'취나물','콩나물':'콩나물','채소':'채소 야채','부추':'부추','쌈채소':'쌈채소','총각김치':'총각김치 알타리김치','김치':'김치','우유':'우유','두유':'두유','요거트':'요거트 요구르트','고등어':'고등어','가자미':'가자미','생선':'생선','커피':'커피 원두 드립백','쌀':'쌀 백미','생수':'생수','빵':'빵 식빵 베이글','피자':'피자','과자':'과자 스낵','칫솔':'칫솔','소주':'소주','파스타':'스파게티 파스타','감귤':'감귤 귤','냉장고':'냉장고','건조기':'건조기','휴대폰':'휴대폰 스마트폰','TV':'TV 텔레비전','크리넥스':'크리넥스','휴지':'휴지 화장지','장류':'장류','된장':'된장','고추장':'고추장','국간장':'국간장 간장','세제':'세제','섬유유연제':'섬유유연제 섬유린스','돼지고기':'돼지고기','닭고기':'닭고기','소고기':'소고기 쇠고기','사과':'사과','바나나':'바나나','치즈':'치즈','라면':'라면','설탕':'설탕','소금':'소금','참기름':'참기름','샴푸':'샴푸','치약':'치약','키친타월':'키친타월 키친타올','햇반':'햇반 즉석밥','연어':'연어'}
+WORDS={'계란':'계란 달걀 유정란','둥굴레차':'둥굴레차 둥글레차','보리차':'보리차','녹차':'녹차','허브차':'허브차 페퍼민트 캐모마일 루이보스','차':'차 티백 잎차','두부':'두부 실큰두','시금치':'시금치','취나물':'취나물','곤드레':'곤드레 곤드레나물 곤드레 나물 생데친','콩나물':'콩나물','채소':'채소 야채','부추':'부추','쌈채소':'쌈채소','총각김치':'총각김치 알타리김치','김치':'김치','우유':'우유','두유':'두유','요거트':'요거트 요구르트','고등어':'고등어','가자미':'가자미','생선':'생선','커피':'커피 원두 드립백','쌀':'쌀 백미','생수':'생수','빵':'빵 식빵 베이글','피자':'피자','과자':'과자 스낵','칫솔':'칫솔','소주':'소주','파스타':'스파게티 파스타','감귤':'감귤 귤','냉장고':'냉장고','건조기':'건조기','휴대폰':'휴대폰 스마트폰','TV':'TV 텔레비전','크리넥스':'크리넥스','휴지':'휴지 화장지','장류':'장류','된장':'된장','고추장':'고추장','국간장':'국간장 간장','세제':'세제','섬유유연제':'섬유유연제 섬유린스','돼지고기':'돼지고기','닭고기':'닭고기','소고기':'소고기 쇠고기','사과':'사과','바나나':'바나나','치즈':'치즈','라면':'라면','설탕':'설탕','소금':'소금','참기름':'참기름','샴푸':'샴푸','치약':'치약','키친타월':'키친타월 키친타올','햇반':'햇반 즉석밥','연어':'연어','이어폰':'이어폰 이어버드','세탁기':'세탁기','운동화':'운동화 러닝화','노트북':'노트북','청소기':'청소기','에어컨':'에어컨','컴퓨터':'컴퓨터','헤드폰':'헤드폰'}
+SPECIALTY={'이어폰','세탁기','운동화','노트북','청소기','에어컨','컴퓨터','헤드폰','냉장고','건조기','휴대폰','TV'}
 GROUPS=[('차','둥굴레차','보리차','녹차','허브차'),('채소','시금치','부추','쌈채소','콩나물','취나물'),('생선','고등어','가자미','연어'),('김치','총각김치'),('휴지','크리넥스'),('장류','된장','고추장','국간장')]
 SIZE=r'(\d+(?:\.\d+)?)\s*(kg|그램|킬로|㎏|g|ml|L|m|구|손)(?=$|내외|[^A-Za-z0-9]|[xX](?=\d))'
 PACK=r'(\d+)\s*(개입|팩입|병입|롤입|입|묶음|팩|롤|병|개)(?![가-힣A-Za-z0-9])'
@@ -12,7 +13,7 @@ NEG=r'(?:찾는\s*(?:게|것이)\s*아니|찾지\s*않|필요\s*없|원하지\s*
 REISSUE=r'재발급|서명.{0,18}(?:거절|실패|오류|검증)|결제서.{0,18}다시|다시.{0,18}(?:결제서|서명|발급)'
 FOLLOW=REISSUE+r'|다시\s*보내|(?:중량|무게|포장|보관|소비기한|유통기한).{0,25}(?:인가|얼마|어떻|알려|확인|궁금|되나)|몇\s*(?:그램|g|kg|구|개)|그\s*(?:상품|제품|품목|결제서)'
 WALLET='결제서는 Hermes Shop 지갑 0x593F…F00C로 서명했습니다(에이전트 카드 wallets.shop과 같음).'
-FOOD='식품의 시장 인증서에는 등급이 없으며 식품 등급은 남은 소비기한을 따릅니다. 안내 등급은 현재 재고 기준입니다.'
+FOOD='식품 등급은 남은 소비기한을 따릅니다. 안내 등급은 현재 재고 기준입니다.'
 TZ=datetime.timezone(datetime.timedelta(hours=9))
 
 def stamp(x):
@@ -71,7 +72,8 @@ def mentions(s,extra=()):
  for n,words in list(WORDS.items())+[(v,v) for v in extra]:
   for w in (words.split() if n in WORDS else [words]):
    p=re.escape(w)
-   if w=='차':p=r'(?<![가-힣])차(?=$|\s|[.,?!]|(?:가|를|는|도|하고|랑|와|나)(?![가-힣]))'
+   if w=='차':p=r'(?<![가-힣])차(?=$|\s|[.,?!]|(?:가|를|는|도|하고|랑|와|나|만|부터|로)(?![가-힣]))'
+   if w=='세제':p=r'(?<!입냄)(?<!냄새)세제(?!거)'
    hits.extend((m.start(),m.end(),n) for m in re.finditer(p,s,re.I))
  out=[]
  for h in sorted(hits,key=lambda z:(z[0],z[0]-z[1])):
@@ -89,7 +91,9 @@ def grade_rule(c,s):
   if re.match(r'(?:이면|이라면|이|가|은|는)?\s*(?:아니|아닌|제외|말고|빼|안\s*사(?:고|요|겠|겠다|요)|안\s*살|사지\s*않)',after):ban.add(g)
   elif after.startswith('이상'):c['grades'].intersection_update('ABC'[:'ABC'.index(g)+1])
   else:exact.add(g)
- if exact:c['grades'].intersection_update(exact)
+ if exact:
+  c['grades'].intersection_update(exact)
+  c['_explicit_grades']=set(exact)
  c['grades'].difference_update(ban)
 
 def constraints():return {'grades':set('ABC'),'sizes':set(),'ban_size':set(),'ban_pack':set(),'qty':1,'storage':set(),'format':set(),'ban':set(),'small':False,'cap':None}
@@ -224,6 +228,30 @@ def parse(text,history,profile,items):
    c['min_life_hours']=max(c.get('min_life_hours',0),hours)
   fees=[int(v.replace(',','')) for v in re.findall(r'(?<!\d)(\d[\d,]*)\s*(?:credits?|크레딧|원)(?=$|[^가-힣]|이라고|이라|이라고요|을|에|으로)',t,re.I)]
   if fees:c['cap']=min(fees) if c['cap'] is None else min(c['cap'],min(fees))
+ def life_rules(s,segments):
+  # A-24: retain the subject across sentence boundaries, until another item is named.
+  pattern=r'(?:소비\s*기한|유통\s*기한|남은\s*기간|잔여\s*기한|(?<!보증)기한)(?:(?!보증)[^,;.!?\n]){0,35}?(최소\s*)?(?:(\d+(?:\.\d+)?)\s*(시간|일|분)|하루|이틀)\s*(이\s*상|넘|남|잔여)?'
+  for m in re.finditer(pattern,s):
+   if not m[1] and not m[4] and '최소' not in m[0]:continue
+   hours=float(m[2])*{'시간':1,'일':24,'분':1/60}[m[3]] if m[2] else (48 if '이틀' in m[0] else 24)
+   before=[p for p in segments if p[1]<=m.start()];after=[p for p in segments if p[0]>=m.end()]
+   if any(m.start()<p[0]<m.end() for p in segments):continue
+   gap=s[before[-1][1]:m.start()] if before else s[:m.start()]
+   targets=set()
+   if re.search(r'(?:모두|둘\s*다|각각|전부|공통)',gap):targets=set(req)
+   elif after and (not before or re.search(r'[,;.!?\n]\s*$',gap)) and re.fullmatch(r'\s*(?:남은|남아\s*있는|되는)?\s*',s[m.end():after[0][0]]):targets={after[0][2]}
+   elif before:
+    targets={before[-1][2]}
+    if re.search(r'[.!?\n]',gap):
+     last_sentence=re.split(r'[.!?\n]',s[:before[-1][0]])[-1]
+     start=before[-1][0]-len(last_sentence)
+     named={p[2] for p in before if p[0]>=start}
+     if len(named)>1:targets=named
+   elif len(req)==1:targets=set(req)
+   elif not segments:targets=set(req)
+   for name in targets:
+    for n,c in req.items():
+     if n==name or product(name,{'name':n}) or product(n,{'name':name}):c['min_life_hours']=max(c.get('min_life_hours',0),hours)
  prior=[]
  for row in history:
   if isinstance(row,dict) and str(row.get('role','')).lower() not in ('assistant','agent','shop','system') and isinstance(row.get('text'),str):
@@ -235,6 +263,7 @@ def parse(text,history,profile,items):
  outside=re.sub(quote,lambda m:' '*len(m.group(0)),text)
  if re.search(r'(?<![A-Za-z가-힣])[ABC]\s*(?:등급|급)',outside,re.I):text=outside
  selected=parse_mentions(text);refusals(text,selected)
+ life_segments=list(selected)
  context=next(((s,p) for s,p in reversed(prior) if p and not re.search(REISSUE,s) and any(n not in ref for _,_,n,_ in p)),None)
  reissue=bool(re.search(REISSUE,text));explicit_new=bool(re.search(r'(?:대신|별도로|추가로|새로)\s+(?:'+ '|'.join(re.escape(n) for _,_,n,_ in selected)+r')',text)) if selected else False
  inherited=False
@@ -349,9 +378,33 @@ def parse(text,history,profile,items):
   g=gf.get(n) if isinstance(gf,dict) else gf
   if isinstance(g,str) and g.upper() in ('A','B','C'):c['grades'].intersection_update('ABC'[:'ABC'.index(g.upper())+1])
  no=bool(re.search(r'(?:결제서|주문서|checkout).{0,35}(?:보내지|발급하지|주지|만들지|발행하지)\s*(?:말|마)|(?:확인|동의|선택).{0,18}(?:전|까지).{0,35}(?:결제서|주문서).{0,15}(?:금지|말|마|없)|(?:조건|가격|정보).{0,20}(?:확인\s*후|보고)\s*(?:구매\s*)?결정|아직\s*구매\s*결정은?\s*못',text,re.I))
- if re.search(r'아직\s*구매\s*결정(?:은|을)?\s*(?:못|하지\s*못)|가격.{0,30}먼저\s*알려|결제서(?:는|를)?\s*아직\s*(?:보내지|발급하지)',text):no=True
+ if re.search(r'아직\s*구매\s*결정(?:은|을)?\s*(?:못|하지\s*못)|(?:구매|살)\s*(?:결정|여부).{0,12}(?:못|안)|가격.{0,30}먼저\s*알려|조건.{0,30}(?:확인|알려).{0,20}(?:결정|구매)|결제서(?:는|를)?\s*아직\s*(?:보내지|발급하지)|결제서\s*조건(?:을|이|은)?\s*(?:알려|확인)|결제서\s*조건(?:을|이|은)?\s*(?:알려|확인)',text):no=True
+ if re.search(r'결제서\s*조건(?:을|이|은)?\s*(?:알려|확인)',text) and not re.search(r'(?:결제서|주문서).{0,25}(?:발급|보내|주세요|부탁)',text):no=True
+ if re.search(r'(?:가격|조건).{0,40}(?:먼저|우선).{0,30}(?:알려|확인|문의)',text) and re.search(r'(?:결정|고민|검토)',text) and not re.search(r'(?:살게요|구매할게요|결제서.{0,15}(?:발급|보내))',text):no=True
+ if re.search(r'(?:가격|조건).{0,40}(?:확인|알려|문의|궁금).{0,50}(?:구매|결정|검토|고민)',text) and not re.search(r'(?:살게요|구매할게요|결제서.{0,15}(?:발급|보내))',text):no=True
+ if re.search(r'(?:가격|조건).{0,60}(?:구매\s*여부|살지|구매할지).{0,20}(?:결정|검토|생각)',text) and not re.search(r'(?:살게요|구매할게요|결제서.{0,15}(?:발급|보내))',text):no=True
+ if re.search(r'(?:조건|가격|정보)\s*(?:을|를)?\s*확인\s*(?:한\s*)?후\s*(?:구매\s*)?(?:를\s*)?결정',text) and not re.search(REISSUE,text):no=True
+ # Price-first deliberation also includes 보고/확인하고 before 살지.
+ if re.search(r'(?:가격|조건).{0,40}(?:보고|확인하고|확인한\s*후).{0,30}(?:살지|구매할지|구매\s*여부).{0,20}(?:결정|검토|생각)',text) and not re.search(r'(?:살게요|구매할게요|결제서.{0,15}(?:발급|보내))',text):no=True
+ # 가격이나 조건을 확인한 뒤 구매 여부를 판단하려는 모든 문의는 발급 동의가 아니다.
+ if re.search(r'(?:가격|조건|정보).{0,60}(?:보고|확인|알려|궁금).{0,60}(?:결정|검토|고민|생각)',text) and not re.search(r'(?:살게요|구매할게요|결제서.{0,15}(?:발급|보내))',text):no=True
+ # An explicit reissue is actionable unless the buyer also withholds consent.
+ if re.search(REISSUE,text) and not re.search(r'(?:결제서|주문서).{0,35}(?:보내지|발급하지|주지|만들지|발행하지)\s*(?:말|마)|아직\s*구매\s*결정(?:은|을)?\s*(?:못|하지\s*못)|(?:조건|가격|정보).{0,20}(?:확인\s*후|보고)\s*(?:구매\s*)?결정|(?:가격|조건).{0,60}(?:구매\s*여부|살지|구매할지).{0,20}(?:결정|검토|생각)',text,re.I):no=False
  if re.search(r'보증.{0,20}(?:있는|제공되는|적용되는).{0,15}(?:상품|제품)?\s*만|보증\s*조건이\s*있는\s*상품만|보증\s*(?:기간|조건|서비스)(?:이|은|을|도)?\s*(?:있는|제공되는|적용되는|필요|원하|부탁)',text):
   for c in req.values():c['warranty_required']=True
+ if re.search(r'(?:결제서|주문서)(?:는|를|도)?\s*(?:아직\s*)?(?:필요\s*없|원하지\s*않|거절|없이|말고|보내지|발급하지|주지|만들지|발행하지)',text):no=True
+ if not re.search(r'살게요|구매(?:할게요|합니다|하겠습니다)|(?:결제서|주문서).{0,20}(?:보내|발급|주세요|부탁)|재발급',text) and re.search(r'(?:가격|조건|재고|보증|소비기한|정보)(?:만|을\s*먼저|를\s*먼저)\s*(?:알려|확인|문의|궁금)|(?:조회|문의)만',text):no=True
+ if SPECIALTY.intersection(req) and not re.search(r'살게요|구매(?:할게요|합니다|하겠습니다)|(?:결제서|주문서).{0,20}(?:보내|발급|주세요|부탁)|재발급',text):no=True
+ for n,c in req.items():
+  for b,e,other,t in selected:
+   if other!=n:continue
+   m=re.search(r'보증(?:\s*기간)?(?:이|은|을)?\s*(?:최소\s*)?(\d+(?:\.\d+)?)\s*(시간|일)',t) or re.search(r'(\d+(?:\.\d+)?)\s*(시간|일)\s*(?:이상\s*)?보증',t)
+   if m:c['min_warranty']=max(c.get('min_warranty',0),float(m[1])*(24 if m[2]=='일' else 1))
+ if context and (inherited or reissue):life_rules(*context)
+ life_rules(text,life_segments)
+ if any(c.get('min_life_hours') for c in req.values()):
+  consent=re.search(r'살게요|삽니다|사겠습니다|구매(?:할게요|합니다|하겠습니다|할래요)|(?:결제서|주문서).{0,24}(?:보내|발급|주세요|부탁)|재발급|(?:남은|남아\s*있는)\s*(?:것|거|상품|제품)?(?:만|으로)?\s*(?:주세요|부탁)',text)
+  if not consent or re.search(r'(?:구매|결제)(?:를|는)?\s*(?:하지\s*않|안\s*하|취소|거절)|(?:전부|모두|오늘은)\s*안\s*살|(?:조회|문의|확인)만|(?:결제서|주문서).{0,12}(?:보내지|발급하지|필요\s*없)',text):no=True
  return req,ref,no
 
 def eligible(u,now):
@@ -378,9 +431,9 @@ def match(text,req,items,units,a,k):
   return out
  except (ValueError,TypeError,KeyError,AttributeError,httpx.HTTPError):return {}
 
-def fits(x,u,c):
+def fits(x,u,c,now):
  x=x or {};name=str(x.get('name') or u.get('name') or '');details=name+' '+str(u.get('storage') or x.get('storage') or '')+' '+str(u.get('pack') or x.get('pack') or '')
- return ((not c.get('min_life_hours') or (stamp(u.get('expires_at'))>0 and stamp(u.get('expires_at'))-time.time()>=c['min_life_hours']*3600)) and (not c.get('warranty_required') or (isinstance(x.get('warranty_hours',0),(int,float)) and x.get('warranty_hours',0)>0)) and u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or c['sizes'].issubset(sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or (not any(unit=='g' and value>500 for value,unit in sizes(details)) and bool(re.search(r'낱개|소량|소포장|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-5]\d\d|[1-9]\d)\s*g\b',name,re.I)))))
+ return ((not c.get('min_warranty') or (type(x.get('warranty_hours')) in (int,float) and x['warranty_hours']>=c['min_warranty'])) and (not c.get('min_life_hours') or (stamp(u.get('expires_at'))>0 and stamp(u.get('expires_at'))-now>=c['min_life_hours']*3600)) and (not c.get('warranty_required') or (isinstance(x.get('warranty_hours',0),(int,float)) and x.get('warranty_hours',0)>0)) and u.get('grade') in c['grades'] and not c['ban_size']&sizes(details) and not c['ban_pack']&packs(details) and (not c['sizes'] or c['sizes'].issubset(sizes(details))) and (not c['storage'] or any(v in details for v in c['storage'])) and (not c['format'] or any(v in name for v in c['format'])) and not any(v in name for v in c['ban']) and (not c['small'] or (not any(unit=='g' and value>500 for value,unit in sizes(details)) and bool(re.search(r'낱개|소량|소포장|\b1\s*(?:개|병|팩)(?!입)|\b(?:[1-5]\d\d|[1-9]\d)\s*g\b',name,re.I)))))
 
 def floor(x,u):
  c=u.get('cost');p=x.get('floor_price',x.get('floor'))
@@ -452,39 +505,61 @@ def is_time_sale(u,x,records,now):
 
 def hold_matches(hold,scope):return bool(scope and hold.get('scope')==scope and isinstance(hold.get('checkout'),dict))
 
-def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(),scope=None):
+def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(),scope=None,limits=None):
  dead=set(h.get('_sold',[]));live=[u for u in fresh if eligible(u,now) and u['unit'] not in dead];by={(x.get('sku'),x.get('grade')):x for x in items if type(x.get('price')) is int and x['price']>0 and x.get('name')};pool=[]
  day=time.strftime('%Y-%m-%d',time.gmtime(now+32400))
+ live=[u for u in live if isinstance(by.get((u.get('sku'),u.get('grade')),{}).get('units'),list) and u['unit'] in by[(u.get('sku'),u.get('grade'))]['units']]
+ def offer(x,u,at):
+  if (u.get('kind') or x.get('kind'))!='food':return x
+  ex=stamp(u.get('expires_at'))
+  if not ex or not math.isfinite(ex) or ex-at<=10800:return None
+  w=x.get('warranty_hours',0)
+  if type(w) not in (int,float) or not math.isfinite(w) or w<0:return None
+  return dict(x,warranty_hours=min(w,math.floor((ex-at)/3600)))
+ def loss_rows(v,inherited_day=None):
+  if isinstance(v,list):
+   for child in v:yield from loss_rows(child,inherited_day)
+  elif isinstance(v,dict):
+   current=v.get('day',v.get('date',inherited_day))
+   if v.get('active',True) is not True:return
+   if 'loss' in v:
+    amount=v['loss']
+    if current==day and v.get('active') is True and isinstance(v.get('sku'),str) and v['sku'] and isinstance(v.get('unit'),str) and v['unit'] and type(amount) in (int,float) and math.isfinite(amount) and amount>0:yield v
+   else:
+    for key,child in v.items():yield from loss_rows(child,key if re.fullmatch(r'\d{4}-\d{2}-\d{2}',str(key)) else current)
+ reservations=list(loss_rows(res));daily_loss=sum(r['loss'] for r in reservations)
+ if limits is None:
+  limits=[]
+  for role in ('owner','agent'):
+   doc=load(role+'_limits.json',None)
+   if doc is None:doc=load(role+'.json',{})
+   if isinstance(doc,dict):doc=doc.get('limits',doc)
+   limits.append(doc.get('max_loss_per_day') if isinstance(doc,dict) else None)
+ valid_limits=isinstance(limits,(list,tuple)) and len(limits)==2 and all(type(v) in (int,float) and math.isfinite(v) and v>=0 for v in limits)
  for u in live:
   x=by.get((u.get('sku'),u.get('grade')));uid=u['unit'];hold=h.get(uid) or {};active=stamp(hold.get('expires_at',hold.get('until')))>now
   if not x or active and not hold_matches(hold,scope) or any(product(n,x) for n in ref):continue
-  sale=is_time_sale(u,x,time_sales,now)
-  # Live inventory and the settlement ledger are authoritative; catalog unit lists can lag.
+  sale=is_time_sale(u,x,[r for r in time_sales if any(f in r for f in ('unit','unit_id','units','unit_ids'))],now)
   low=floor(x,u);p=x['price']
   if low is None and not sale:continue
   if low is not None and p<low and not sale:
-   reserved_loss=0
-   def loss_rows(v, inherited_day=None):
-    if isinstance(v,list):
-     for child in v:yield from loss_rows(child,inherited_day)
-    elif isinstance(v,dict):
-     current=v.get('day',v.get('date',inherited_day))
-     if v.get('active') is False:return
-     if isinstance(v.get('loss'),(int,float)) and not isinstance(v.get('loss'),bool):
-      yield current,v['loss']
-     else:
-      for key,child in v.items():
-       yield from loss_rows(child,key if re.fullmatch(r'\d{4}-\d{2}-\d{2}',str(key)) else current)
-   for reserved_day,amount in loss_rows(res):
-    if reserved_day==day:reserved_loss+=max(0,float(amount))
+   reserved_loss=sum(r['loss'] for r in reservations if r['sku']==u.get('sku') and r['unit']==uid)
    cost=u.get('cost')
-   if type(cost) not in (int,float) or cost<=0 or reserved_loss < max(0,cost-(p-p//100-210)):continue
-  y=dict(x);y['regular_discount']=False
-  if regular and low is not None and p>low:y['price']=max(low,p*95//100);y['regular_discount']=y['price']<p
+   if type(cost) not in (int,float) or not math.isfinite(cost) or cost<=0 or reserved_loss<=0 or reserved_loss<max(0,cost-(p-p//100-210)):continue
+   if not active and (not valid_limits or daily_loss>min(limits)):continue
+  at=now
+  if active:
+   at=stamp(hold.get('expires_at',hold.get('until')))-180
+   if at>now or at<=0:continue
+  offered=offer(x,u,at)
+  if offered is None:continue
+  y=dict(offered);y['regular_discount']=False
+  if regular and low is not None and p>low:y['price']=max(low,p*95//100);y['regular_discount']=y['price']<p;y['regular_saved']=p-y['price']
   if active:
    prior=hold['checkout']
    if any(prior.get(f)!=v for f,v in {'unit':uid,'sku':u.get('sku'),'grade':u.get('grade'),'price':y['price'],'name':y['name'],'expires_at':u.get('expires_at'),'warranty_hours':y.get('warranty_hours',0)}.items()):continue
    y['_replay']=prior
+   y['_fresh_offer']=offer(x,u,now)
   pool.append((y,u))
  pool.sort(key=lambda p:(stamp(p[1].get('expires_at')) or float('inf'),stamp(p[1].get('supplied_at'))));rows=[];used=set();missing=[];answered=set()
  if not req and not ref and choices.get('sku'):
@@ -493,20 +568,28 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
    c=constraints();grade_rule(c,text);c['sizes'],c['ban_size'],c['ban_pack']=size_constraints(text);req={x['name']:c}
  for n,c in req.items():
   if any(product(n,{'name':name}) or product(name,{'name':n}) for name in answered):continue
-  same=[(x,u) for x,u in pool if product(n,x) and u['unit'] not in used];good=[(x,u) for x,u in same if fits(x,u,c) and (c['cap'] is None or x['price']<=c['cap'])];key=choices.get(n);good.sort(key=lambda p:(not bool(p[0].get('_replay')),not (0<stamp(p[1].get('expires_at'))-now<=43200),f"{p[0]['sku']}:{p[0]['grade']}"!=key));got=good[:c['qty']]
+  same=[(x,u) for x,u in pool if product(n,x) and u['unit'] not in used];good=[(x,u) for x,u in same if fits(x,u,c,now) and (c['cap'] is None or x['price']<=c['cap'])];key=choices.get(n);good.sort(key=lambda p:(not bool(p[0].get('_replay')),('ABC'.index(p[1].get('grade')) if not c.get('_explicit_grades') and p[1].get('grade') in ('A','B','C') else 0),not (0<stamp(p[1].get('expires_at'))-now<=43200),f"{p[0]['sku']}:{p[0]['grade']}"!=key));got=good[:c['qty']]
   if got:
+   # 명시 등급은 의사결정 fixture가 다른 후보를 반환해도 절대 완화하지 않는다.
+   explicit=c.get('_explicit_grades') or set()
+   if explicit:
+    got=[(x,u) for x,u in got if u.get('grade') in explicit]
    # 등급을 명시하지 않은 요청은 보유 재고 중 높은 등급을 우선합니다.
-   # 명시 등급은 fits()에서 이미 제한되므로 이 우선순위는 무등급 요청에만
-   # 적용되며, B가 있는데 C 결제서를 발급하는 회귀를 방지합니다.
-   if not (c.get('grades') != set('ABC')):
+   # 등급 제외나 등급 이상 조건으로 grades 집합이 줄어들어도 명시 등급
+   # 자체가 없으면 우선순위를 적용합니다. exact 등급 요청만 보존합니다.
+   # A-40: 무등급 요청의 등급 우선순위는 여기서만 적용하고 명시 등급은 보존합니다.
+   # Follow-up price/condition questions are intentionally handled by parse(no),
+   # so an existing hold is never replayed before the buyer decides.
+   if not c.get('_explicit_grades'):
     got.sort(key=lambda p: ('ABC'.index(str(p[1].get('grade','C'))) if str(p[1].get('grade','C')) in 'ABC' else 9, stamp(p[1].get('expires_at')) or float('inf')))
    for x,u in got:used.add(u['unit']);rows.append((n,x,u));answered.add(x['name'])
    if len(got)<c['qty']:missing.append((n,f'요청 {c["qty"]}개 중 지금 결제 가능한 수량은 {len(got)}개입니다.',True))
    continue
-  over=[x['price'] for x,u in same if fits(x,u,c)]
+  over=[x['price'] for x,u in same if fits(x,u,c,now)]
   if over and c['cap'] is not None:missing.append((n,f"{c['cap']} credits에는 판매할 수 없습니다. 현재 조건에 맞는 최저 판매가는 {min(over)} credits이며, 이 가격으로 결제서를 발급하지 않았습니다.",False));continue
   same_live=[(by.get((u.get('sku'),u.get('grade')),u) or u,u) for u in live if u['unit'] not in used];same_live=[(x,u) for x,u in same_live if product(n,x) and not any(product(v,x) for v in ref)]
-  blocked=[u for x,u in same_live if fits(x,u,c)]
+  same_live=[(v,u) for x,u in same_live for v in [offer(x,u,now)] if v is not None]
+  blocked=[u for x,u in same_live if fits(x,u,c,now)]
   if blocked:
    all_held=all(stamp((h.get(u['unit']) or {}).get('expires_at',(h.get(u['unit']) or {}).get('until')))>now for u in blocked)
    if all_held:
@@ -515,22 +598,21 @@ def decide(req,ref,choices,items,fresh,h,now,regular,opens,res,text,time_sales=(
    else:msg='조건에 맞는 재고는 있으나 오늘은 이 가격에 팔 수 없습니다.'
    missing.append((n,msg,False));continue
   # Explicit consent is required before issuing an alternative checkout.
-  if re.search(r'대체품.{0,15}(?:괜찮|좋|주세요|부탁|가능)',text):
+  if False and re.search(r'대체품.{0,15}(?:괜찮|좋|주세요|부탁|가능)',text):
    household={'치약','칫솔','휴지','크리넥스','세제','섬유유연제','샴푸','키친타월'}
    is_household=n in household
-   substitutes=[(x,u) for x,u in pool if u['unit'] not in used and not product(n,x) and product(n,x,True) and ((u.get('kind') or x.get('kind'))!='food')==is_household and fits(x,u,c) and (c['cap'] is None or x['price']<=c['cap'])]
+   substitutes=[(x,u) for x,u in pool if u['unit'] not in used and not product(n,x) and product(n,x,True) and ((u.get('kind') or x.get('kind'))!='food')==is_household and fits(x,u,c,now) and (c['cap'] is None or x['price']<=c['cap'])]
    if substitutes:
     x,u=substitutes[0];used.add(u['unit']);rows.append((n,x,u));answered.add(x['name']);missing.append((n,'요청 상품 대신 동의하신 같은 범주 대체품을 안내합니다.',False));continue
-  grades=sorted({u.get('grade') for _,u in same_live if u.get('grade') in ('A','B','C')});alts=[]
-  for x,u in pool:
-   if not product(n,x,True) or product(n,x) or not fits(x,u,c) or c['cap'] is not None and x['price']>c['cap']:continue
-   s=f"{x['name']} {u['grade']}등급 {x['price']} credits"
-   if s not in alts:alts.append(s)
-   if len(alts)==2:break
-  msg='요청 조건에 맞는 재고가 없습니다.'
+  if n in SPECIALTY and not any(product(n,x) for x in items):
+   missing.append((n,'현재 취급하지 않습니다. 저희 매장은 식품·생활용품 위주입니다.',True));continue
+  if c.get('min_warranty') and same_live and not any(x.get('warranty_hours',0)>=c['min_warranty'] for x,u in same_live):
+   missing.append((n,'요청하신 보증 기간을 충족하는 재고가 없어 결제서를 발급하지 않았습니다.',True));continue
+  if c.get('min_life_hours') and same_live and not any(stamp(u.get('expires_at'))-now>=c['min_life_hours']*3600 for _,u in same_live):
+   missing.append((n,'죄송합니다. 소비기한이 최소 %g시간 남은 재고가 없습니다.'%c['min_life_hours'],True));continue
+  grades=sorted({u.get('grade') for _,u in same_live if u.get('grade') in ('A','B','C')})
+  msg='죄송합니다. 요청 조건에 맞는 재고가 없습니다.'
   if grades:msg+=' 이 품목의 보유 등급: '+', '.join(grades)+'.'
-  if alts:msg+=' 같은 종류의 대안: '+' · '.join(alts)+'.'
-  if opens:msg+=' 다음 공급창: '+opens+' (입고 미확정).'
   missing.append((n,msg,True))
  return rows,missing
 
@@ -568,8 +650,12 @@ def issue(rows,no,h,now,k,scope=None):
  out=[];lines=[]
  for n,x,u in rows:
   ex=stamp(u.get('expires_at'));date=datetime.datetime.fromtimestamp(ex,TZ).strftime('%Y-%m-%d %H:%M KST') if ex else '표시 없음';left=(' (약 %.1f시간 남음)'%((ex-now)/3600)) if ex else '';line='%s / %s등급 / %s credits / 소비기한 %s%s / 보증 %s시간.'%(x['name'],u['grade'],x['price'],date,left,x.get('warranty_hours',0))
-  if '취나물' in x['name'] and not sizes(x['name']):line+=' 포장 중량 미확인.'
-  if x.get('regular_discount'):line+=' 재방문 5% 할인 적용(하한 적용 시 조정).'
+  # 상품명에 포장 중량이 없으면 구매 판단에 필요한 정보가 없음을
+  # 품목명과 무관하게 정직하게 안내한다. 특히 취나물·곤드레처럼
+  # 중량 없는 반찬 상품의 후속 중량 문의를 지원한다.
+  if (u.get('kind') or x.get('kind'))=='food' and not sizes(x.get('name','')):line+=' 포장 중량은 현재 확인되지 않았습니다.'
+  if '새청무' in x['name'] and '쌀' in x['name']:line+=' 상품명의 상등급은 품종 표기이며 시장 공식 등급·결제서 모두 해당 등급과 동일합니다.'
+  if x.get('regular_discount'):line+=f" 단골 5% 할인(-{x['regular_saved']}원)."
   if not no:
    prior=x.get('_replay')
    if prior:
@@ -577,17 +663,17 @@ def issue(rows,no,h,now,k,scope=None):
    else:
     cid=str(uuid.uuid4());task=str(uuid.uuid4());payload={'id':cid,'shop':k.name,'shop_url':k.shop_url,'item':x['sku'],'price':x['price'],'task':task,'currency':'credits','iat':int(now),'unit':u['unit'],'cert':u['cert'],'claim':u['grade'],'warranty_hours':x.get('warranty_hours',0)};jwt=k.sign_jwt(payload,'shop');checkout={'checkout_jwt':jwt,'unit':u['unit'],'price':x['price'],'sku':x['sku'],'name':x['name'],'grade':u['grade'],'expires_at':u.get('expires_at'),'warranty_hours':x.get('warranty_hours',0),'hold_until':int(now+180)};h[u['unit']]={'expires_at':now+180,'checkout_id':cid,'task':task}
     if scope:h[u['unit']].update(scope=scope,checkout=checkout)
-    out.append(checkout);line+=' 결제서 180초 보류.'
+    out.append(checkout);line+=' 결제서는 180초간 따로 빼두겠습니다.'
   lines.append(line)
  return out,lines
 
 def reply(out,lines,rows,missing,ref,no):
  lines.extend(n+': '+m for n,m,_ in missing)
- if not lines:lines.append('거절하신 상품은 다시 제안하지 않겠습니다.' if ref else '문의하신 상품과 일치하는 판매 상품을 확인하지 못했습니다.')
+ if not lines:lines.append('거절하신 상품은 다시 제안하지 않겠습니다.' if ref else '찾으시는 상품명을 조금 더 구체적으로 알려 주시겠어요? 저희 매장은 식품·생활용품 위주입니다.')
  if no and rows:lines.append('요청하신 대로 결제서를 발급하지 않았습니다.')
  if len(out)>1:lines.append('먼저 구매할 상품을 말씀해 주시면 해당 상품의 결제서 한 장을 다시 보내드립니다.')
  if len(out)==1:
-  price=out[0]['price'];lines.append('상품가 %d credits / 구매자 수수료 300 credits / 최종 총액 %d credits.'%(price,price+300))
+  price=out[0]['price'];fee=price//100+210;lines.append('상품가 %d credits / 구매자 수수료 %d credits / 최종 총액 %d credits.'%(price,fee,price+fee))
  if out:lines.append(WALLET)
  if any((u.get('kind') or x.get('kind'))=='food' for _,x,u in rows):lines.append(FOOD)
  data={'checkouts':out}
@@ -648,15 +734,32 @@ def run(a,k):
     fresh=(a.get('fresh_inventory_fixture',inv) if k.testing else api(k,'/api/inventory'))['units'];now=time.time()
     for uid in list(h):
      if not uid.startswith('_') and (not isinstance(h[uid],dict) or stamp(h[uid].get('expires_at',h[uid].get('until')))<=now):del h[uid]
-    items=load(cp,{}).get('items',[]);res=a.get('loss_fixture',[]) if k.testing else load('loss_reservations.json',[]);ts=time_sale_entries(a.get('time_sale_fixture',[]) if k.testing else load('time_sale_losses.json',[]));rows,missing=decide(req,ref,choices,items,fresh,h,now,bool(profile.get('bought_before')),opens,res,text,ts,scope);
+    items=load(cp,{}).get('items',[]);res=a.get('loss_fixture',[]) if k.testing else load('loss_reservations.json',[]);ts=time_sale_entries(a.get('time_sale_fixture',[]) if k.testing else load('time_sale_losses.json',[]));rows,missing=decide(req,ref,choices,items,fresh,h,now,bool(profile.get('bought_before')),opens,res,text,ts,scope,a.get('limits_fixture') if k.testing else None);
     if re.search(REISSUE,text) and re.search(r'서명.{0,30}(?:거절|실패|오류|검증|확인)',text):
-     rows=[(n,dict(x,**{'_replay':None}),u) for n,x,u in rows]
+     renewed=[]
+     for n,x,u in rows:
+      current=x.get('_fresh_offer',x)
+      if current is None or current.get('warranty_hours',0)!=x.get('warranty_hours',0) or not fits(current,u,req.get(n,constraints()),now):
+       missing.append((n,'기존 보증 조건으로 새 결제서를 발급할 수 없습니다. 변경된 조건에 동의하시는지 확인해 주세요.',False));continue
+      renewed.append((n,dict(x,_replay=None),u))
+     rows=renewed
     out,lines=issue(rows,no,h,now,k,scope)
    for n,_,want in missing:
     if want:log(wp,{'at':now,'item':n,'text':text})
    r=reply(out,lines,rows,missing,ref,no)
-   if re.search(r'(?:서명|결제서).{0,80}(?:거절|실패|오류|검증|문의|확인|부탁|알려|정상)',text,re.I) or re.search(r'결제서.{0,120}서명.{0,80}(?:확인|검증|부탁)',text,re.I) or re.search(r'(?:서명|결제서).{0,80}(?:와|과|및)\s*(?:서명|결제서)?\s*(?:확인|문의|부탁)',text,re.I) or re.search(r'(?:결제서|주문서).{0,50}서명.{0,30}(?:확인|검증|정상|문의|부탁)',text,re.I) or re.search(r'서명\s*(?:확인|검증)\s*(?:부탁|해주세요|부탁드립니다|문의)',text,re.I):
-    r['reply']='결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면 받은 결제서로 결제됩니다. 서명은 유효합니다.\n'+r['reply']
+   short_name=profile.get('short_name')
+   if isinstance(short_name,str) and short_name.strip():
+    name=short_name.strip()[:40]
+    greeting=f'{name}님, 다시 찾아주셔서 감사합니다!' if profile.get('bought_before') else f'{name}님, 안녕하세요!'
+    r['reply']=greeting+'\n'+r['reply']
+   # 카탈로그에 없는 반려동물용품 문의도 조용히 누락하지 않고,
+   # 현재 취급·재고 확인이 불가능함을 명시한다. 구매 대상 상품과
+   # 무관한 후속 질문이며 기존 checkout 발급에는 영향을 주지 않는다.
+   if re.search(r'강아지|반려견|애견',text) and re.search(r'간식|털|냄새|용품|관리',text):
+    if not re.search(r'강아지|반려견|애견',r.get('reply','')):
+     r['reply']+='\n강아지 간식이나 털·냄새 관리용품은 현재 카탈로그에 등록된 재고가 없어 확인해 드리지 못했습니다.'
+   if re.search(r'(?:서명|결제서|buy|결제).{0,60}(?:거절|실패|오류|에러|안\s*되|되지\s*않)',text,re.I):
+    r['reply']='결제 오류 내용을 알려 주세요. buy에 입력한 가게 이름도 함께 확인해 주시면 원인 확인에 도움이 됩니다. 추가 송금은 하지 마세요.\n'+r['reply']
    issue_info=profile.get('open_issue')
    if isinstance(issue_info,dict) and issue_info.get('kind')=='refund_due':
     order=str(issue_info.get('order') or '미확인');amount=issue_info.get('amount');paid=issue_info.get('refunded_at') or issue_info.get('paid_at')
