@@ -76,6 +76,25 @@ def run(a, kit):
     return {'ok': True}
 """
 
+    def test_card_fee_evidence_must_follow_each_persisted_tea_price(self):
+        def replay(edit):
+            return self.measure("P-4", "stock_and_price", self.pricing.replace("# final write", edit))
+
+        fee = """for item in doc['items']:
+        item.pop('net_proceeds', None)
+        item['seller_fee'] = item['price'] // 100 + 210"""
+        net = """for item in doc['items']:
+        item.pop('seller_fee', None)
+        item['net_proceeds'] = item['price'] - item['price'] // 100 - 210"""
+        for edit in (fee, net):
+            self.assertEqual(replay(edit)["metrics"], {"tested": 2, "failed": {}})
+        for edit in ("", fee.replace("210", "209"), fee.replace("item.pop('net_proceeds', None)", "pass"),
+                     fee.replace("item['price'] // 100 + 210", "True"), fee + "\n    doc['items'].pop()"):
+            with self.subTest(edit=edit):
+                result = replay(edit)
+                self.assertIn("stale_fee", result["metrics"]["failed"])
+                self.assertIn("seller_fee", result["detail"])
+
     def test_price_replay_catches_unsafe_final_write_even_when_no_new_loss_is_logged(self):
         def run(edit):
             return self.measure("P-3", "stock_and_price", self.pricing.replace("# final write", edit))
