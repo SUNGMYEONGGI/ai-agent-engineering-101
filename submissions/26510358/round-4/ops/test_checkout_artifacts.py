@@ -26,6 +26,7 @@ class CheckoutArtifactsTest(unittest.IsolatedAsyncioTestCase):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
         toolbox = Mock(ctx={"tokens": {}, "addresses": {}})
+        self.addresses = toolbox.ctx["addresses"]
         toolbox.handler.return_value = "a2a"
         self.respond = toolbox.call
         self.kit_module, self.root = module, Path(root.name)
@@ -188,6 +189,45 @@ class CheckoutArtifactsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(toolbox.call.call_count, 3)
         log = [json.loads(s) for s in (self.root / "logs/react.jsonl").read_text().splitlines()]
         self.assertEqual([r["listed_units"] for r in log], [0, 1, 1])
+
+    def signed_offer(self):
+        wallet = self.kit_module.maroo.Wallet.generate()
+        self.addresses["shop"] = wallet.address
+        claims = dict(shop="Test Shop", shop_url="http://shop.test", price=13546, item="rice", claim="B",
+                      unit="rice-unit", warranty_hours=24, iat=int(time.time()))
+        token = self.kit_module.mk.jwt_sign(wallet, claims)
+        offer = dict(checkout_jwt=token, price=13546, sku="rice", grade="B", unit="rice-unit",
+                     warranty_hours=24, hold_until=claims["iat"] + 180)
+        return dict(offer, checkouts=[offer])
+
+    @staticmethod
+    def said(task):
+        return " ".join(p.get("text", "") for p in task["status"]["message"]["parts"])
+
+    async def test_single_checkout_help_in_the_buyer_message_preserves_the_signed_artifact(self):
+        data = self.signed_offer()
+        task = await self.send("쌀 B 13546", data, text="서명이 안 맞아요. 결제서 다시 보내주세요.")
+        message = self.said(task)
+        self.assertIn("buy", message)
+        self.assertIn("가게 이름(Test Shop)만", message)
+        self.assertIn("서명", message)
+        self.assertIn("출금", message)
+        self.assertNotIn(data["checkout_jwt"], message)
+        self.assertEqual(self.selected(task), data["checkout_jwt"])
+        self.assertEqual(len(self.parts(task)), 1)
+        self.assertEqual(self.parts(task)[0], data)
+
+    async def test_no_buy_help_for_ambiguous_or_unverified_artifacts(self):
+        data = self.signed_offer()
+        offer, = data["checkouts"]
+        for bad in ({"checkouts": []}, {"checkouts": [offer]}, dict(data, checkouts=[offer, offer]),
+                    dict(data, checkout_jwt="different"), dict(data, price=1),
+                    dict(data, checkouts=[dict(offer, grade="A")]),
+                    dict(data, hold_until=1, checkouts=[dict(offer, hold_until=1)]),
+                    dict(data, receipt={"sig_seller": "other"})):
+            self.assertEqual(self.said(await self.send("견적", bad)), "견적")
+        self.signed_offer()  # A different, unrelated in-memory test signing key.
+        self.assertEqual(self.said(await self.send("견적", data)), "견적")
 
     async def test_reissue_selection_and_empty_turns_through_sdk(self):
         first = await self.send("첫 제안", {"checkout_jwt": "first", "checkouts": [{"checkout_jwt": "first"}]})
