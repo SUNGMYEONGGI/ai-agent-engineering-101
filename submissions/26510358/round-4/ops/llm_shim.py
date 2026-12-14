@@ -521,11 +521,19 @@ def card_replay_context(body, now):
         tool = json.loads((ROOT / "tools/card_writer/forge.json").read_text())
         replay = json.loads((ROOT / "ops/scenario_check.json").read_text())
         at = calendar.timegm(time.strptime(replay["at"], "%Y-%m-%d %H:%M")) - 9*3600
+        attempts = sum(r.get("tool") == "card_writer" for r in
+                       hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600))
+        cap = ("card_writer 6시간 변경 상한 도달. 재작성 보류. 카드·광고 검증과 구매 응대는 계속한다.\n"
+               if attempts >= 2 else "")
         if not 0 <= now-at <= 1800 or tool["forged_at"] > at:
-            return ""
+            return cap
         results = []
         for row in replay["results"]:
             if row.get("tool") != "card_writer" or row.get("status") != "fail":
+                continue
+            if row.get("id") == "G-3" and row.get("kind") == "contract" and int(row["sev"]) == 3:
+                results.append("[S3 card_writer] G-3 결제 방법 안내 누락. 이전 상품명 오표시로의 복귀는 피하고 "
+                               "다음 허용 수정 때 결제서 한 장을 막 받은 경우에만 buy에 가게 이름만 쓸 수 있음을 복원")
                 continue
             if row.get("id") == "G-18":
                 results.append(f"[S{int(row['sev'])} card_writer] G-18 {int(row['n'])}건")
@@ -535,12 +543,12 @@ def card_replay_context(body, now):
             metrics = row["metrics"]
             results.append(f"[S{int(row['sev'])} card_writer] {row['id']} {len(metrics['failed'])}/{int(metrics['tested'])}")
         if not results:
-            return ""
+            return cap
         evidence = f"v{int(tool['version'])} 점검 실패 " + ", ".join(results) + ". "
-        attempts = sum(r.get("tool") == "card_writer" for r in
-                       hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600))
-        if attempts >= 2:
-            return evidence + "6시간 변경 상한 도달. 재작성 보류. 검증된 영업만 계속한다.\n"
+        if cap:
+            return evidence + cap
+        if not any(test in evidence for test in ("G-16", "G-17", "G-18")):
+            return evidence + "\n"
         if "G-18" in evidence:
             return (evidence + f"6h forge.jsonl {attempts}건. 사탕의 '입냄세제거'를 세제로 표시한 카드 오류다. "
                     "CHANGE CONTROL 안에서 card_writer의 상품명·표시를 스스로 바로 고치고 시험한다. "
@@ -594,7 +602,8 @@ def buyer_replay_context(body, now):
         note = f"응대 v{int(handler['version'])} " + ", ".join(evidence) + f". 6h forge.jsonl {attempts}건. "
         if attempts >= 2:
             return note + "6시간 변경 상한 도달. 재작성 보류.\n"
-        return (note + "광고 점검 뒤 대기 동안 이 두 결함부터 CHANGE CONTROL에 따라 직접 재현·수정·시험한다. "
+        return (note + "이번 실행에서 광고 확인 후 곧장 쉬면 다음 손님도 같은 결함을 겪는다. 대기 중 최우선은 "
+                "a2a_handler의 위 결함을 CHANGE CONTROL에 따라 직접 재현·수정·시험하는 것이다. "
                 "미진열 단위 및 다른 상품이나 다른 단위의 손실 예약을 근거로 서명·보류 금지. 한도는 변경하지 않는다. "
                 "품절은 묻는 상품과 조건에만 짧게 답하고, 무관한 추천·입고 예고 제거. 거절·단순 조회에 결제서 금지. "
                 "정상 구매 동의·재발급은 보존한다. forge_tool의 edits로 작은 변경과 시험만 제안한다.\n")
