@@ -1158,6 +1158,9 @@ def build_forge_messages(body, first, fname, files, push=False):
     two turns (trimming any oversized run-start user prompt >4,000 chars to its tail so test errors stay
     intact) plus the full raw tool files; combined with UTF-8 ensure_ascii=False in upstream_post, a2a_handler
     stays ~142 KB on the wire (safely below market desk's 413 limit, with zero 403s)."""
+    # The last two messages often contain just read_tool and its observation. The selected repair
+    # is in the subsequent move, which is not yet part of body. Carry its summary, never a draft file.
+    intent = str(first.get("thought") or "")[:1800]
     prompt_tail = (
         f"HARNESS: the full current files of tool {fname} (the kit cut your read_tool view at 6,000 chars). "
         + ("Answer with forge_tool for this tool with args {name, edits}: edits = {\"logic.py\": [{\"old\": exact "
@@ -1166,13 +1169,15 @@ def build_forge_messages(body, first, fname, files, push=False):
            "\"test.py\": [...]}. Do NOT send whole files (they are too long to write within the time limit): "
            "the harness applies edits in order, in memory, then submits the complete files. The file blocks "
            "below are literal source. Encode backslashes, quotes and newlines only once to produce the JSON response. "
-           if fname == "pay_guard" or len(files.get("logic.py", "")) > EDIT_OVER else
+           if fname in ("pay_guard", "card_writer") or len(files.get("logic.py", "")) > EDIT_OVER else
            "Answer with forge_tool for this tool whose logic and test are COMPLETE files: start from this code, ")
         + "keep every behavior that works (signing, 180 s holds, settle forwarding, ledger checks), and change "
         "only what your draft's thought and the harness_check problems ask for. Add a test case for each fix."
         + (" You asked to read this tool because harness_check has asked for its re-forge for over an hour: "
            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
+        + (f"Agent's selected repair (context only): {json.dumps(intent, ensure_ascii=False)}\n\n" if intent else "")
         + forge_source_context(fname, files, body) + customer_repair_context(fname, files)
+        + "\n\nReturn a single JSON move with action forge_tool and the same tool name."
     )
     msgs = list(body.get("messages") or [])
     sys_head = [m for m in msgs[:1] if m.get("role") == "system"]
