@@ -32,6 +32,26 @@ class SubstituteConsentTest(unittest.TestCase):
                 self.assertFalse(self.replay(["rice2"], [(text, [], [])]))
         self.assertEqual(self.replay(["namedRice"], [("쌀 한 개 결제서 주세요.", ["namedRice"], [])]), {"u-namedRice"})
 
+    def test_advertised_single_quantity_is_not_a_second_package_size(self):
+        for text in ("새청무쌀 5kg B등급 1개 살게요. 결제서 주세요.",
+                     "새청무쌀5kg B등급 1개 구매할게요.",
+                     "계란 20구 1개 결제서 주세요."):
+            key = "eggB" if "계란" in text else "namedRice"
+            with self.subTest(text=text):
+                self.assertEqual(self.replay([key], [(text, [key], [])]), {"u-" + key})
+        for text in ("새청무 쌀 2kg 1개 결제서 주세요. 없으면 없다고 해주세요.",
+                     "새청무 쌀 5kg 1개입만 살게요. 대체품은 필요 없어요."):
+            self.assertFalse(self.replay(["namedRice"], [(text, [], [])]))
+
+    def test_a_stock_or_price_question_never_reserves_before_selection(self):
+        for text in ("새청무쌀 5kg 가격이 얼마인가요?", "새청무쌀5kg 재고 있나요?",
+                     "쌀 가격 알려주세요.", "새청무쌀 5kg B등급 소비기한이 언제까지인가요?"):
+            with self.subTest(text=text):
+                self.assertFalse(self.replay(["namedRice"], [(text, [], [])]))
+        steps = [("새청무쌀 5kg 가격이 얼마인가요?", [], []),
+                 ("새청무쌀 5kg B등급 살게요. 결제서 주세요.", ["namedRice"], [])]
+        self.assertEqual(self.replay(["namedRice"], steps), {"u-namedRice"})
+
     def test_followup_conditions_new_order_and_a_specific_acceptance(self):
         first = scenarios.CASES["F-11"][2][0]
         for followup, expected in [
