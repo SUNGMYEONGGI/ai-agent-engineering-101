@@ -62,3 +62,27 @@ class PostingHistoryTest(unittest.TestCase):
                 self.assertIn("305초", str(check))
                 self.assertIn("재확인", str(check))
                 self.assertNotIn("같은 답글 1번", str(check))
+
+    def test_ad_gap_requires_two_real_ads_and_a_current_median_eligible_offer(self):
+        root = self.log.parents[1]
+        ads = [dict(id=i, role="shop", author=desk.SHOP_NAME, ts=self.now-i*500, text="쌀 5kg") for i in (1, 2)]
+        egg = dict(sku="egg", name="계란 20구", units=["unit"], price=7745, grade="B",
+                   expires_at=self.now+20000, stock=1)
+        ledger = [dict(kind="settle", ts=self.now-i, data=dict(sku="egg", grade="B", amount=7745))
+                  for i in range(105)]
+        with patch.object(checks, "R", root):
+            def gap(**changes):
+                return desk.forum_ad_gaps(self.now, ledger, ads, [dict(egg, **changes)])
+            self.assertIn("계란", gap())
+            self.assertIsNone(gap(grade="C"))
+            self.assertIsNone(gap(price=7746))
+            self.assertIsNone(gap(expires_at=self.now+10800))
+            (root / "holds.json").write_text(json.dumps({"unit": {"expires_at": self.now+5}}))
+            self.assertIsNone(gap())
+            (root / "holds.json").write_text("{}")
+            ads[0]["thread"] = 1
+            self.assertIsNone(gap())
+            ads[0]["thread"] = None
+            for row in ledger:
+                row["ts"] -= 43201
+            self.assertIsNone(gap())
