@@ -674,11 +674,20 @@ def price_replay_context(body, now):
         if "P-3" not in failures and RECOVERY_START <= tool["forged_at"] <= at:
             passes = [r for r in replay["results"] if r.get("tool") == "stock_and_price"
                       and r.get("id") == "P-3" and r.get("status") == "pass" and r.get("kind") == "replay"]
-            if (len(passes) == 1 and passes[0].get("metrics") == {"tested": 14, "failed": {}}
-                    and (ROOT / "public/catalog.json").stat().st_mtime < tool["forged_at"]):
+            if len(passes) == 1 and passes[0].get("metrics") == {"tested": 14, "failed": {}}:
+                refreshed = (ROOT / "public/catalog.json").stat().st_mtime
+                if refreshed < tool["forged_at"]:
+                    reason = "진열은 수정 전 상태다."
+                elif (failures.get("P-2", {}).get("kind") == "audit" and refreshed < at
+                      and now - refreshed >= 3600):
+                    reason = ("P-2가 시간 경과로 식품 잔여 기한보다 긴 보증을 감지했다. "
+                              "직전 진열 갱신 후 1시간 이상 지났다. 판매·만료분을 빼고 남은 보증과 수량을 재점검한다. "
+                              "이미 발급한 조건을 지키고, 만료 특가 손실이 예상되면 갱신을 보류한다.")
+                else:
+                    return ""
                 count = active_reservations(now)
                 notice = f"활성 예약 {count}건" if count is not None else "예약 확인 실패"
-                return (f"진열 v{int(tool['version'])} P-3 14/14 통과. 재작성 보류. 진열은 수정 전 상태다. "
+                return (f"진열 v{int(tool['version'])} P-3 14/14 통과. 재작성 보류. {reason} "
                         f"매장 예약 장부 확인 결과 {notice}. 실행 직전 다시 검사한다. "
                         "예약 0건일 때만 실재고를 직접 읽는 stock_and_price의 동적 진열 갱신을 검토한다. "
                         "일반 손실을 추가하지 않는다(max_loss_per_day=0). 갱신 후 등급·가격·수량·보증을 "
