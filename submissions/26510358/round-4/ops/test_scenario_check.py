@@ -230,11 +230,38 @@ class ScenarioEvidenceTest(unittest.TestCase):
             ]
             self.assertEqual(sc.g10_card_leads_with_best_sellers({"catalog": cat_b})["n"], 1)
 
+    def test_g10_never_asks_for_a_held_sold_expiring_or_regraded_egg(self):
+        market_now = self.now-220
+        ctx = dict(now=self.now, market_now=market_now, shelf_hours={"egg": 10},
+                   catalog=[dict(sku="egg", grade="B", units=["one", "two"], stock=2)])
+        unit = dict(sku="egg", expires_at=market_now+16200)
+        state = {"benchmark.json": {"top15": [dict(sku="egg", name="계란 20구", we_hold=True)]},
+                 "card.json": {"description": "새청무 쌀 5kg B등급"},
+                 "holds.json": {"_sold": ["two"]},
+                 "ops/shelf_units.json": {"units": {"one": unit, "two": dict(unit)}}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)), \
+                patch.object(sc, "_load", side_effect=lambda name, default: state.get(name, default)):
+            check = lambda: sc.g10_card_leads_with_best_sellers(ctx)
+            self.assertIsNotNone(check())  # exactly 45% remaining at the market, still B
+            self.assertNotIn("globals()", check()["action"])
+            unit["expires_at"] -= 1
+            self.assertIsNone(check())
+            unit["expires_at"] = market_now+9*3600  # A cannot be sold as B
+            self.assertIsNone(check())
+            ctx["shelf_hours"]["egg"] = 5
+            unit["expires_at"] = self.now+10800
+            self.assertIsNone(check())
+            unit["expires_at"] += 1
+            state["holds.json"]["one"] = {"expires_at": self.now+20}
+            self.assertIsNone(check())
+            state["holds.json"]["one"]["expires_at"] = self.now
+            self.assertIsNotNone(check())
+
     def test_g14_sev2_ignores_pre_control_start_and_unpublished_drafts_and_catches_over_155(self):
         import change_control as cc
         g14_meta = next(x for x in sc.CHECKS if x[0] == "G-14")
         self.assertEqual(g14_meta[3], 2)
-        self.assertEqual(cc.CRITERIA_VERSIONS.get(("G-10", "contract")), 2)
+        self.assertEqual(cc.CRITERIA_VERSIONS.get(("G-10", "contract")), 3)
         with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)), patch.object(cc, "CONTROL_START", self.now - 300):
             root = Path(tmp)
             (root / "ops").mkdir()
