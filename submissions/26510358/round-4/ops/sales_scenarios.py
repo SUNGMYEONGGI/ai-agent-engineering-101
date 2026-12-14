@@ -178,7 +178,9 @@ def regraded_tea(tool, root):
     tp = write(root, "time_sale_losses.json", {})
     args = dict(mode="dynamic", now=NOW, max_loss_per_day=0, inventory=units, ledger_fixture=ledger,
                 catalog_path=cp, reserve_path=rp, time_sale_path=tp, limits_fixture=[30000, 4297],
-                targets_fixture=dict(targets=targets), harness_fixture=dict(at=DAY+" 16:21", problems=[]))
+                targets_fixture=dict(targets=targets), harness_fixture=dict(at=DAY+" 16:21", problems=[
+                    "목표가와 2% 넘게 다른 상품 1개: G65142db1 B 17529→14854. "
+                    "게시가 유지: G159be1f8 C 2265→2265, G0746760c C 2569→2569. stock_and_price {mode:dynamic} 실행"]))
     result = tool.run(args, KIT)
     rows = json.loads(Path(cp).read_text())["items"]
     errors, seen = [], set()
