@@ -856,8 +856,28 @@ class RecoveryWindowTest(unittest.TestCase):
             self.assertIn(marker, note())
         self.assertNotIn("private", note())
         self.assertNotIn("untrusted", note())
+        # At 21:35 the first review asked for a customer summary. The next step
+        # lost the fee evidence and attempted to edit a full notebook twice.
+        put("logs/react.jsonl", dict(ts=now-9, action="card_writer", args={},
+                                    observation=dict(result=dict(forum="posted"))))
+        def step(name, **args):
+            return dict(role="assistant", content=json.dumps(dict(action=name, args=args)))
+        ad = step("card_writer")
+        history = step("recall", mode="customer_summary", since=now-3600, now=now-12, limit=20)
+        def review(*steps, at=now):
+            with patch.object(shim, "REACT_ONLY", True):
+                return shim.price_review_due({"messages": self.body["messages"] + list(steps)}, at)
+        self.assertTrue(review(ad))
+        self.assertTrue(review(ad, history))
+        self.assertFalse(review(ad, history, history))
+        self.assertFalse(review(ad, history, at=now+51))
+        self.assertFalse(review(ad, step("status")))
+        self.assertFalse(review(ad, step("recall", mode="read", path="notes.md")))
+        self.assertFalse(review(ad, step("recall", mode="customer_summary", text="untrusted")))
+        self.assertFalse(review(history))
         put("holds.json", {"a": {"expires_at": now+1}})
         self.assertFalse(note())
+        self.assertFalse(review(ad, history))
         put("holds.json", {})
         put("public/catalog.json", {"items": []})
         self.assertFalse(note())
