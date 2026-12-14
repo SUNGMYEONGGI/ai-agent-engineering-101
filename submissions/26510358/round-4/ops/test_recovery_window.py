@@ -77,3 +77,17 @@ class RecoveryWindowTest(unittest.TestCase):
         for prompt in prompts():
             self.assertNotIn("[S2 card_writer] G-16 1/23", prompt)
             self.assertNotIn("v97", prompt)
+
+    def test_restore_only_the_truncated_read_from_the_same_card_files(self):
+        files = {"permission.yml": "name: card_writer", "logic.py": "L"*9100, "test.py": "last assertion"}
+        read = dict(role="assistant", content=json.dumps(dict(action="read_tool", args=dict(name="card_writer"))))
+        obs = dict(role="user", content="Observation: " + json.dumps(files)[:6000])
+        body = {"messages": self.body["messages"][:2] + [read, obs] + self.body["messages"][2:]}
+        with patch.object(shim, "current_tool_files", return_value=files):
+            supplied = shim.recovery_context(body, self.start)["messages"]
+            self.assertIn("last assertion", supplied[3]["content"])
+            self.assertNotIn("last assertion", obs["content"])
+            self.assertEqual(supplied[-1], body["messages"][-1])
+            for content in ("Observation: error", "Observation: " + "X"*6000):
+                obs["content"] = content
+                self.assertEqual(shim.recovery_context(body, self.start)["messages"][3], obs)
