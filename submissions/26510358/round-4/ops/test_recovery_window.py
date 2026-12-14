@@ -432,6 +432,32 @@ class RecoveryWindowTest(unittest.TestCase):
         os.utime(shelf, (self.start+190, self.start+190))
         self.assertNotIn("14/14 통과", report(14, {}))
 
+    def test_reconcile_the_specific_open_kimchi_loss_without_touching_the_log(self):
+        for directory in ("ops", "tools/stock_and_price", "public"):
+            (self.root / directory).mkdir(parents=True)
+        (self.root / "tools/stock_and_price/forge.json").write_text(json.dumps(
+            dict(version=124, forged_at=self.start+60)))
+        check = dict(id="P-3", tool="stock_and_price", kind="replay", status="pass",
+                     metrics=dict(tested=14, failed={}))
+        (self.root / "ops/scenario_check.json").write_text(json.dumps(
+            dict(at="2026-12-14 18:09", results=[check])))
+        (self.root / "holds.json").write_text("{}")
+        unit = "sensitive"
+        path = self.root / "loss_reservations.json"
+        entry = dict(day="2026-12-14", sku="G02f9f99c", unit=unit, loss=1829, active=True)
+        path.write_text(json.dumps([entry]))
+        def prompt(price, key):
+            row = dict(sku=entry["sku"], grade="C", price=price, units=[key], expires_at=1797361567)
+            (self.root / "public/catalog.json").write_text(json.dumps({"items": [row]}))
+            return shim.recovery_context(self.body, 1797239400)["messages"][1]["content"]
+        for text in (prompt(8987, unit), prompt(7094, "other")):
+            self.assertNotIn("1,829", text)
+        note = prompt(7094, unit)
+        self.assertIn("1,829", note)
+        self.assertIn("활성 예약 0건", note)
+        self.assertNotIn(unit, note)
+        self.assertEqual(json.loads(path.read_text()), [entry])
+
     def test_warranty_drift_after_an_hour_can_prompt_a_verified_shelf_recheck(self):
         import os
         for directory in ("ops", "tools/stock_and_price", "public"):
