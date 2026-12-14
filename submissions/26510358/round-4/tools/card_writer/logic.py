@@ -35,6 +35,10 @@ def display_name(n):
   if m:return re.sub(r'\s*쌀$',' 쌀',m.group(1))+' '+m.group(2)
   if re.fullmatch(r'쌀\s*\d+(?:\.\d+)?\s*(?:kg|g)',n,re.I):return n
  return noun(n)
+def card_name(n):
+ n=' '.join(n.split())
+ if '칼국수' in n:return n
+ return display_name(n)
 def leads(c):
  r=c.get('forum_leads',[]) if isinstance(c,dict) else []
  if isinstance(r,dict):r=list(r.values())
@@ -137,25 +141,25 @@ def run(a,kit):
   for r in ledger:
    d=r.get('data') or {};p=d.get('amount',d.get('price'))
    if r.get('kind')=='settle' and d.get('sku') and d.get('grade') and type(p) in (int,float) and math.isfinite(p) and p>0 and now-43200<=stamp(r.get('ts'))<=now+5:sales[d['sku'],d['grade']].append(p)
-  if now-last>=COOLDOWN:
-   if kit.testing:
-    inv=a.get('inventory_refresh_fixture',inv);holds=a.get('holds_refresh_fixture',holds)
-   else:
-    inv=get('/api/inventory');now=time.time()
-    try:holds=json.loads(hp.read_text())
-    except FileNotFoundError:holds={}
-   items=json.loads(cp.read_text())['items']
+  if kit.testing:
+   inv=a.get('inventory_refresh_fixture',inv);holds=a.get('holds_refresh_fixture',holds)
+  else:
+   inv=get('/api/inventory');now=time.time()
+   try:holds=json.loads(hp.read_text())
+   except FileNotFoundError:holds={}
+  items=json.loads(cp.read_text())['items']
   blocked=booked(holds,now);live={};seen_ids=set()
   for u in inv.get('units',[]):
    if not isinstance(u,dict):continue
    i=uid(u)
    if not i or i in seen_ids:continue
    seen_ids.add(i)
-   if i in blocked or any(u.get(k) for k in ('sold','sold_at','held','expired','_sold')) or str(u.get('status','')).lower() in ('sold','held','expired','settled') or ('expires_at' in u and u['expires_at'] is not None and not stamp(u['expires_at'])>now+10800):continue
+   if i in blocked or u.get('active') is False or u.get('sellable') is False or any(u.get(k) for k in ('sold','sold_at','held','expired','_sold')) or str(u.get('status','')).lower() in ('sold','held','expired','settled') or ('expires_at' in u and u['expires_at'] is not None and not stamp(u['expires_at'])>now+10800):continue
    live[i]=u
   products=[];used=set();verified={}
   for x in items:
    if not isinstance(x,dict) or not x.get('sku') or not x.get('grade') or not isinstance(x.get('name'),str) or type(x.get('price')) is not int or x['price']<=0 or not isinstance(x.get('units'),list):continue
+   if x.get('active') is False or x.get('sellable') is False or x.get('listed') is False or x.get('stock')==0:continue
    us=[]
    for entry in x['units']:
     i=uid(entry);u=live.get(i)
@@ -170,26 +174,33 @@ def run(a,kit):
    verified[id(p)]=(us,exp if complete else None,x)
   rank={sku:i for i,sku in enumerate(tops)}
   products.sort(key=lambda p:(p['sku'] not in topset,rank.get(p['sku'],len(tops)),p['grade'] not in ('A','B'),p['price']));headline=[];seen=set()
-  featured=sorted(products,key=lambda p:0 if '쌀' in p['name'] else 1 if '둥굴레차' in p['name'] else 2)
+  def card_rank(p):
+   name=card_name(p['name'])
+   if p['sku'] in topset and p['grade'] in ('A','B'):
+    if name=='새청무 쌀 5kg':return 0
+    if '군산' in name and '엄마손' in name and '칼국수' in name:return 1
+   return 2 if '쌀' in p['name'] else 3 if '둥굴레차' in p['name'] else 4 if p['sku'] in topset else 5
+  featured=sorted(products,key=card_rank)
   guide='결제서 한 장을 막 받은 경우에만 buy에 가게 이름만 쓸 수 있습니다.'
   headline.append(guide)
   for p in featured:
    key=(p['sku'],p['grade'])
-   if p['grade'] in ('A','B') and key not in seen and len(seen)<5:headline.append(f"{display_name(p['name'])} {p['grade']}등급 {p['price']}원 재고 {p['stock']}개");seen.add(key)
+   if p['grade'] in ('A','B') and key not in seen and len(seen)<5:headline.append(f"{card_name(p['name'])} {p['grade']}등급 {p['price']}원 재고 {p['stock']}개");seen.add(key)
+  priority_at=1+min(2,len(seen))
   headline.append('상품명과 수량을 알려주시면 구매 가능 여부를 확인합니다')
   held=[p for p in products if p['sku'] in topset]
-  if held:headline.append('인기15 보유: '+'·'.join(dict.fromkeys(display_name(p['name']) for p in held)))
+  if held:headline.append('인기15 보유: '+'·'.join(dict.fromkeys(card_name(p['name']) for p in held)))
   c=[];priority=[]
   for p in featured:
    key=(p['sku'],p['grade'])
    if p['grade']=='C' and key not in seen:
     expiry=verified[id(p)][1]
     remaining=('남은 기한 '+str(max(0,math.floor((expiry-now)/60)))+'분') if expiry is not None else '기한 미확인'
-    line=f"{display_name(p['name'])} C등급 {p['price']}원 재고 {p['stock']}개 {remaining}"
+    line=f"{card_name(p['name'])} C등급 {p['price']}원 재고 {p['stock']}개 {remaining}"
     if '둥굴레차' in p['name'] or '쌀' in p['name']:priority.append('떨이 · '+line)
     else:c.append(line)
     seen.add(key)
-  headline[1+sum(1 for v in headline[1:] if ('쌀' in v or '둥굴레차' in v) and '등급' in v):1+sum(1 for v in headline[1:] if ('쌀' in v or '둥굴레차' in v) and '등급' in v)]=priority
+  headline[priority_at:priority_at]=priority
   if c:headline.append('떨이 · '+' · '.join(c[:3]))
   desc=' · '.join(headline)+'. 등급·남은 기한·가격과 결제서 발급 가능 여부를 안내합니다.'
   if out.exists():

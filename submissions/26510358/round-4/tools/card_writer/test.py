@@ -92,5 +92,27 @@ def test(run,kit):
  r=replay(inventory_fixture={'units':units+ct},benchmark_fixture={'top15':['rice','tea']},ledger_fixture=a['ledger_fixture']+badsales+[badsales[0]])
  assert '새청무 쌀 5kg B등급 14700원' in r['description'][:200] and '동서 둥굴레차 50T 60g C등급 3776원' in r['description'][:200] and guide in r['description'][:200]
  assert '새청무 쌀 5kg B14,700' in r['text'] and '동서 둥굴레차 50T 60g C등급' in r['text'] and len(r['text'])<=155
+ noodle={'sku':'noodle','name':'군산 엄마손 칼국수 3인세트 (면3팩과 소스)','grade':'B','price':5756,'units':['n1']}
+ nu={'unit':'n1','sku':'noodle','grade':'B','expires_at':130000,'cost':5000}
+ rb=dict(longrice,price=13546,units=['r1','r2']);rc=dict(rb,grade='C',price=12958,units=['rc'])
+ mixed=[dict(tea,grade='C'),rc,egg,noodle,rb]
+ live=units+ct+[dict(units[0],unit='rc',grade='C'),nu]
+ opts={'inventory_fixture':{'units':live},'benchmark_fixture':{'top15':['tea','egg','rice','noodle']},'ledger_fixture':[a['ledger_fixture'][0]]}
+ write('catalog',{'items':mixed});r=replay(**opts);desc=r['description'];front=desc[:160]
+ rice_line='새청무 쌀 5kg B등급 13546원 재고 2개';noodle_line=noodle['name']+' B등급 5756원 재고 1개'
+ assert front.startswith(guide) and rice_line in front and noodle_line in front
+ assert desc.index(rice_line)<desc.index(noodle_line)<desc.index('새청무 쌀 5kg C등급') and desc.index(noodle_line)<desc.index('동서 둥굴레차 50T 60g C등급')
+ assert '칼국수3팩' not in desc and '면3팩과 소스' in front and '남은 기한' in desc
+ assert r['forum']=='posted' and '새청무 쌀 5kg B13,546→13,891원 재고2개' in r['text'] and '칼국수' not in r['text'] and '둥굴레차' not in r['text'] and len(r['text'])<=155
+ assert json.loads((p/'card').read_text())['description']==desc
+ for change in ({'inventory_refresh_fixture':{'units':live[:-1]}},{'holds_refresh_fixture':{'n1':{'until':100180}}},{'holds_refresh_fixture':{'_sold':['n1']}},{'inventory_refresh_fixture':{'units':live[:-1]+[dict(nu,grade='A')]}},{'inventory_refresh_fixture':{'units':live[:-1]+[dict(nu,expires_at=110800)]}},{'inventory_refresh_fixture':{'units':live[:-1]+[dict(nu,sold=True)]}},{'inventory_refresh_fixture':{'units':live[:-1]+[dict(nu,sellable=False)]}}):
+  r=replay(**dict(opts,**change));assert r['card_saved'] and '칼국수' not in r['description'] and rice_line in r['description'][:160] and r['forum']=='posted'
+  assert all(x['sku']!='noodle' for x in json.loads((p/'card').read_text())['products'])
+ for change in ({'active':False},{'listed':False},{'sellable':False},{'stock':0},{'units':[]}):
+  write('catalog',{'items':[rb,dict(noodle,**change)]});r=replay(**opts);assert '칼국수' not in r['description'] and rice_line in r['description'][:160]
+ write('catalog',{'items':[rb]});assert '칼국수' not in replay(**opts)['description']
+ write('catalog',{'items':mixed});r=replay(**dict(opts,ledger_fixture=[]));assert noodle_line in r['description'][:160] and r['forum']=='skipped: no verified median'
+ write('state',{'ts':99999});r=run(dict(a,**opts,holds_refresh_fixture={'n1':{'until':100180}}),kit);assert r['forum']=='skipped: cooldown' and '칼국수' not in r['description'] and rice_line in r['description'][:160]
+ r=replay(**dict(opts,inventory_refresh_fixture={'units':live[:-1]+[dict(nu,expires_at=110801)]}));assert noodle_line in r['description'][:160]
  (p/'card').write_text('not json');r=run(dict(a,now=102135),kit);assert not r['ok'] and not r['card_saved'] and (p/'card').read_text()=='not json'
  return True
