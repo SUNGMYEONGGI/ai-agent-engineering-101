@@ -671,6 +671,22 @@ def price_replay_context(body, now):
         return ""
 
 
+def inventory_display_context():
+    """Describe the installed readers. A clipped summary is never authority to post a quantity."""
+    try:
+        if json.loads((ROOT / "tools/market_call/forge.json").read_text())["version"] != 48:
+            return ""
+        note = ("market_call v48의 count는 전체 수량. inventory는 항상 units=[]이고 inventory_units는 "
+                "1,750자 이내로 끝을 자른다. sku 필터도 목록에만 적용한다. 목록 길이와 count의 차이만으로 "
+                "재고 오류나 판매 가능 수량을 판단하지 않는다. ")
+        if json.loads((ROOT / "tools/card_writer/forge.json").read_text())["version"] == 99:
+            note += ("card_writer v99는 요약 목록과 별개로 /api/inventory 전체 재고를 직접 다시 읽고 "
+                     "진열·등급·기한·보류를 확인해 검증된 품목만 게시한다. 실제 불일치 시 보류한다. ")
+        return note
+    except (KeyError, OSError, ValueError, TypeError):
+        return ""
+
+
 def recovery_context(body, now):
     if not recovery_active(body, now):
         return body
@@ -691,6 +707,7 @@ def recovery_context(body, now):
     notice = (
         "OWNER 12/14 13:16~17:16 KST 영업 복구. E-16 유지. 신규 매입·지급·환불과 한도 변경 금지. "
         f"공급창 여부와 관계없이 실재고 판매는 계속한다. {focus}"
+        f"{inventory_display_context()}"
         "card_writer의 G-16·G-17 재생 결과와 설치 버전을 구분한다. "
         f"{card_replay_context(body, now)}"
         f"{buyer_replay_context(body, now)}"
