@@ -327,10 +327,17 @@ class RecoveryWindowTest(unittest.TestCase):
         post = dict(ts=1797245992, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))
         (self.root / "logs/react.jsonl").write_text(json.dumps(post))
         messages = self.body["messages"] + [dict(role="assistant", content=json.dumps(post))]
-        def after_ad():
+        def after_ad(*steps, at=1797246000):
             with patch.object(shim, "REACT_ONLY", True):
-                return shim.price_review_due({"messages": messages}, 1797246000)
+                return shim.price_review_due({"messages": messages + list(steps)}, at)
         self.assertTrue(after_ad())
+        read_card = dict(role="assistant", content=json.dumps(dict(action="read_tool", args=dict(name="card_writer"))))
+        self.assertTrue(after_ad(read_card))
+        self.assertIn("forge_tool", note)
+        self.assertFalse(after_ad(read_card, at=post["ts"] + 60))
+        self.assertFalse(after_ad(read_card, read_card))
+        self.assertFalse(after_ad(dict(role="assistant", content=json.dumps(
+            dict(action="read_tool", args=dict(name="stock_and_price"))))))
         (self.root / "logs/forge.jsonl").write_text("\n".join(
             json.dumps(dict(ts=1797246000-age, tool="card_writer", passed=age == 120))
             for age in (60, 120)))
@@ -338,6 +345,7 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertIn("상한 도달", capped)
         self.assertNotIn("50T", capped)
         self.assertFalse(after_ad())
+        self.assertFalse(after_ad(read_card))
 
     def test_unmatched_queries_only_inform_the_current_handlers_stockout_review(self):
         now = 1797247200
