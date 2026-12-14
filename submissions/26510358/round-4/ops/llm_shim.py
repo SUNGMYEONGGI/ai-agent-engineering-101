@@ -503,8 +503,10 @@ def forum_slot(now):
 
 
 RECOVERY_START, RECOVERY_END = 1797221760, 1797236160
-EXTENSION_START, EXTENSION_END = 1797238980, 1797249780  # Dec 14, 18:03–21:03 KST.
+EXTENSION_START = 1797238980  # Dec 14, 18:03 KST.
+CLOSING_REQUEST = 1797248082  # At 20:34:42 the owner extended direct recovery to market close.
 SUBSCRIPTION_END = 1797260340  # Owner approved the existing shop CLI until Dec 14, 23:59 KST.
+EXTENSION_END = SUBSCRIPTION_END
 
 
 def shop_window(body, now, end):
@@ -1035,8 +1037,16 @@ def recovery_context(body, now):
                  "메모나 공급창 시각으로 다시 계산하지 않는다. " + focus)
     # Keep the tool-specific attempt count next to the current task, not a different tool's hold.
     window = "18:03~21:03" if now >= EXTENSION_START else "13:16~17:16"
+    closing = ""
+    if now >= CLOSING_REQUEST:
+        window = "18:03~23:59"
+        closing = ("주인 연장 요청. 마감까지 공개 순위 10위 이내가 목표다. 순위와 학생 순위는 구분한다. "
+                   "새 문의와 기존 견적을 우선한다. 정산 원장, 최근 구매자 요청과 상위 매장의 같은 등급 "
+                   "실거래를 확인하고 원가와 수수료를 지키며 보유 재고의 판매를 늘린다. "
+                   "경쟁점이나 소비자에게 미확인 내용을 알리지 않는다. ")
     notice = (
         f"OWNER 12/14 {window} KST 영업 복구. E-16 유지. 신규 매입·지급·환불과 한도 변경 금지. "
+        f"{closing}"
         "진열 갱신은 stock_and_price 인자에 max_loss_per_day=0을 정수로 명시한다. 생략하면 실행되지 않는다. "
         f"공급창 여부와 관계없이 실재고 판매는 계속한다. {focus}"
         f"{pricing if urgent else ''}"
