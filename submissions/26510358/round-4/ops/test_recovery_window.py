@@ -316,7 +316,7 @@ class RecoveryWindowTest(unittest.TestCase):
         for key in ("G-3", "F-4", "새청무 쌀 5kg", "동서 둥굴레차 50T 60g", "155자", "1회"):
             self.assertIn(key, note)
         self.assertNotIn("private buyer", note)
-        for key in ("게시 시점", "가장 짧은", "시간", "생략"):
+        for key in ("게시 시점", "가장 짧은", "시간", "생략", "식료품"):
             self.assertIn(key, note)
         # Historical values and competing identities must never become canned offers.
         self.assertNotIn("439", note)
@@ -335,6 +335,37 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertIn("상한 도달", capped)
         self.assertNotIn("50T", capped)
         self.assertFalse(after_ad())
+
+    def test_unmatched_queries_only_inform_the_current_handlers_stockout_review(self):
+        now = 1797247200
+        (self.root / "ops").mkdir()
+        tool = self.root / "tools/a2a_handler"
+        tool.mkdir(parents=True)
+        (tool / "forge.json").write_text(json.dumps(dict(version=202, forged_at=now-7200)))
+        check = dict(id="A-16", tool="a2a_handler", kind="audit", status="fail", sev=3,
+                     detail="untrusted buyer", n=23)
+        (self.root / "ops/scenario_check.json").write_text(json.dumps(
+            dict(at="2026-12-14 20:19", results=[check])))
+        def note():
+            return shim.buyer_replay_context(self.body, now)
+        response = "문의하신 상품과 일치하는 판매 상품을 확인하지 못했습니다. private"
+        log = self.root / "logs/talk.jsonl"
+        rows = [dict(ts=now-7201, by="tool", reply=response), dict(ts=now-180, by="mind", reply=response),
+                dict(ts=now-30, by="tool", reply=response), dict(ts=now+1, by="tool", reply=response)]
+        log.write_text("\n".join(map(json.dumps, rows)))
+        self.assertFalse(note())
+        rows.append(dict(ts=now-120, by="tool", reply=response, text="private buyer"))
+        log.write_text("\n".join(map(json.dumps, rows)))
+        (self.root / "logs/forge.jsonl").write_text("\n".join(
+            json.dumps(dict(ts=now-age, tool="a2a_handler")) for age in (900, 800)))
+        self.assertIn("상한 도달", note())
+        self.assertNotIn("식품·생활용품", note())
+        (self.root / "logs/forge.jsonl").write_text("")
+        prompt = note()
+        for word in ("A-16", "1건", "식품·생활용품", "무관한 추천", "결제서 금지"):
+            self.assertIn(word, prompt)
+        for word in ("private", "untrusted", "23건"):
+            self.assertNotIn(word, prompt)
 
     def test_active_buyer_replay_is_scoped_to_installed_handler_and_not_stale_audits(self):
         (self.root / "ops").mkdir()
