@@ -813,6 +813,23 @@ def staple_q30(sku, grade, prices):
         return sorted(prices)[3 * (len(prices) - 1) // 10]
 
 
+def closing_holds_clear(holds, now):
+    """The desk clock runs behind the register. Require both expiry records to have passed."""
+    if not isinstance(holds, dict):
+        return False
+    for uid, row in holds.items():
+        if uid in ("_sold", "_cursor"):
+            continue
+        if not isinstance(row, dict) or not isinstance(row.get("checkout"), dict):
+            return False
+        expiry, checkout = row.get("expires_at"), row["checkout"]
+        if (type(expiry) not in (int, float) or not math.isfinite(expiry) or not 0 < expiry <= now
+                or checkout.get("unit") != uid or type(checkout.get("hold_until")) is not int
+                or checkout["hold_until"] != int(expiry)):
+            return False
+    return True
+
+
 def closing_tea_price(now, ledger, recent, item, batch, floor):
     """For the verified C tea lot, use B only to check for a price inversion."""
     sku = item["sku"]
@@ -829,7 +846,7 @@ def closing_tea_price(now, ledger, recent, item, batch, floor):
                 or any(b["seq"] != a["seq"]+1 for a, b in zip(ledger, ledger[1:]))):
             return
         holds = json.loads((R / "holds.json").read_text())
-        if set(holds) - {"_sold", "_cursor"} or set(item["units"]).intersection(holds.get("_sold", [])):
+        if not closing_holds_clear(holds, now) or set(item["units"]).intersection(holds.get("_sold", [])):
             return
         c, b = recent.get((sku, "C"), []), recent.get((sku, "B"), [])
         for sales, minimum in ((c, 5), (b, 12)):
@@ -1086,7 +1103,7 @@ def closing_rice_target(now, ledger, items, *, stock, restock, market_catalog):
                 active.difference_update(data["units"])
         holds = read("holds.json")
         if (not active or len(active) != stock.get(sku) or active.intersection(holds.get("_sold", []))
-                or any(k not in ("_sold", "_cursor") for k in holds)):
+                or not closing_holds_clear(holds, now)):
             return None
         shelf = read("ops/shelf_units.json")["units"]
         hours, = [p["shelf_hours"] for p in market_catalog if p.get("sku") == sku]
