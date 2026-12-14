@@ -394,7 +394,7 @@ class ScenarioEvidenceTest(unittest.TestCase):
                      "reply": "양영호님, 다시 찾아주셔서 감사합니다! 단골 5% 할인(-395원) 적용해 7,505원에 드립니다.", "co": [{"price": 7505}]}]
             self.assertIsNone(sc.f12_regular_goodwill_greeting({"now": self.now, "cust": lambda h: warm}))
 
-    def test_f13_catches_unsolicited_sig_boilerplate_fee_mismatch_and_cold_oos(self):
+    def test_f13_catches_unsolicited_signature_fee_mismatch_and_unrelated_stockout_ad(self):
         # 1) Unsolicited signature boilerplate
         unsol = [{"at": self.now - 60, "buyer": "양영호-2bb9", "text": "계란 20구 있나요?",
                   "reply": "결제할 때 buy에는 가게 이름(Hermes Shop)만 넣으면 받은 결제서로 결제됩니다. 서명은 유효합니다. 한계란 6875원", "co": [{"price": 6875}]}]
@@ -403,16 +403,22 @@ class ScenarioEvidenceTest(unittest.TestCase):
         bad_fee = [{"at": self.now - 60, "buyer": "양영호-2bb9", "text": "계란 얼마예요?",
                     "reply": "양영호님, 상품가 6875 credits / 구매자 수수료 300 credits / 최종 총액 7175 credits.", "co": [{"price": 6875}]}]
         self.assertGreaterEqual(sc.f13_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: bad_fee})["n"], 1)
-        # 3) Cold OOS with "(입고 미확정)" and no helpful alternative/next-restock promise
-        cold_oos = [{"at": self.now - 60, "buyer": "이은미-c888", "text": "돼지고기 있나요?",
-                     "reply": "돼지고기: 요청 조건에 맞는 재고가 없습니다. 다음 공급창: 13:06 KST (입고 미확정).", "co": []}]
-        self.assertGreaterEqual(sc.f13_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: cold_oos})["n"], 1)
-        # 4) Clean accurate reply + warm OOS -> pass
+        # A stockout should not double as an ad or a promise. A three-minute hold must not become five.
+        for reply in ("요청 조건에 맞는 재고가 없습니다. 별도 안내 — 지금 바로 가능한 주력 상품: 총각김치",
+                      "품절이라 다음 공급창에 A·B등급 우선 입고 예정입니다.",
+                      "결제서를 5분간 따로 빼두겠습니다."):
+            with self.subTest(reply=reply):
+                rows = [dict(text="휴대폰 있나요? 다른 상품 추천은 하지 마세요.", reply=reply, co=[])]
+                check = sc.f13_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: rows})
+                self.assertGreaterEqual(check["n"], 1)
+                self.assertNotIn("5분간 따로 빼두겠습니다", check["detail"])
+                self.assertIn("180초", check["detail"])
         good = [
             {"at": self.now - 60, "buyer": "양영호-2bb9", "text": "계란 얼마예요?",
-             "reply": "양영호님, 상품가 6875 credits / 구매자 수수료 278 credits / 최종 총액 7153 credits. 5분간 따로 빼두겠습니다.", "co": [{"price": 6875}]},
+             "reply": "양영호님, 상품가 6875 credits / 구매자 수수료 278 credits / 최종 총액 7153 credits. 180초간 따로 빼두겠습니다.", "co": [{"price": 6875}]},
             {"at": self.now - 50, "buyer": "이은미-c888", "text": "돼지고기 있나요?",
-             "reply": "이은미님, 돼지고기는 현재 품절이라 다음 공급창에 A·B등급 우선 입고 예정입니다. 지금 바로 가능한 주력: 새청무 쌀 5kg B등급 14,259원.", "co": []},
+             "reply": "돼지고기는 요청 조건에 맞는 재고가 없습니다. (입고 미확정)", "co": []},
+            {"text": "5kg 쌀 없으면 2kg도 괜찮습니다.", "reply": "5kg은 품절입니다. 2kg B등급은 있습니다."},
         ]
         self.assertIsNone(sc.f13_trust_fee_and_kind_oos({"now": self.now, "cust": lambda h: good}))
 
@@ -476,6 +482,9 @@ class ScenarioEvidenceTest(unittest.TestCase):
             rep = llm_shim.customer_repair_context("a2a_handler", files)
             self.assertIn("GOODWILL & TRUST RULES", rep)
             self.assertIn("price // 100 + 210", rep)
+            self.assertNotIn("5분간 따로", rep)
+            self.assertNotIn("우선 입고 예정", rep)
+            self.assertIn("180초", rep)
 
     def test_p2_dynamic_expiring_warranty_flags_over_insured_near_expiry_food(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
