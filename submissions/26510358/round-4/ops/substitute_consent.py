@@ -366,6 +366,18 @@ def handle(call, args, shelf, forecast):
     if not request:
         return invoke(text)
     word, wanted, terms = request
+    # A grade preference and a price preference can conflict. The signer
+    # cannot establish which of two grades is cheapest after individual discounts.
+    if (len({s for s, _, _ in terms}) == 1 and len({g for _, g, _ in terms}) > 1
+            and not GRADE.search(text) and not NO_ALTERNATIVE.search(text)
+            and re.search(r"최저가|(?:가장|제일)\s*(?:싼|저렴|값싼)", text)):
+        prices = sorted((i["price"], i["grade"]) for i in shelf
+                        if (i.get("sku"), i.get("grade"), None) in terms
+                        and type(i.get("price")) is int and i["price"] > 0)
+        labels = " / ".join(f"{g}등급 {p:,}원(총액 {standard_total(p):,}원)" for p, g in prices)
+        intro = f"{word} 1개 일반 진열가 기준 {labels}. " if len(prices) == len(terms) else ""
+        return message(intro + "등급에 따라 남은 기한이 다릅니다. 원하는 등급을 선택해 주시면 "
+                       "실제 재고와 적용 가격을 확인하겠습니다. 아직 예약하거나 결제서를 발급하지 않았습니다.")
     no_alternative = NO_ALTERNATIVE.search(text)
     sentence = text
     if not terms and not no_alternative:

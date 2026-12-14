@@ -90,7 +90,8 @@ class SubstituteConsentTest(unittest.TestCase):
         with patch.dict(scenarios.GOODS, riceC=rice, riceB=other):
             request = "새청무 쌀 5kg 가장 저렴한 걸로 하나 구매합니다."
             goods = ["riceB", "riceC"]
-            self.assertFalse(self.replay(goods, [(request, [], ["등급", "선택"])]))
+            self.assertFalse(self.replay(goods, [(request, [], ["C등급 12,958원", "총액 13,297원",
+                                                                "B등급 13,546원", "총액 13,891원", "선택"])]))
             for key, grade in (("riceB", "B"), ("riceC", "C")):
                 order = f"새청무 쌀 5kg {grade}등급 한 개 결제서 보내 주세요."
                 self.assertEqual(self.replay(goods, [(request, [], []), (order, [key], [])]), {"u-"+key})
