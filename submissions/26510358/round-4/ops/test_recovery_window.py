@@ -1,4 +1,4 @@
-"""The owner's four-hour sales focus is scoped to the running shop. It never selects a move."""
+"""The owner's sales sessions are scoped to the running shop. They never select a move."""
 import json
 import tempfile
 import unittest
@@ -35,9 +35,23 @@ class RecoveryWindowTest(unittest.TestCase):
         self.body["messages"][1]["content"] = "Other shop"
         self.assertEqual(shim.recovery_context(self.body, self.start), self.body)
 
+    def test_extension_is_separate_from_the_first_window_and_ends_after_three_hours(self):
+        start, end = 1797238980, 1797249780
+        self.assertEqual(end - start, 3 * 3600)
+        for now in (self.end, start - 1, end, end + 1):
+            self.assertEqual(shim.recovery_context(self.body, now), self.body)
+        for now in (start, end - 1):
+            text = shim.recovery_context(self.body, now)["messages"][1]["content"]
+            for phrase in ("18:03~21:03 KST", "E-16", "305초", "실재고", self.goal):
+                self.assertIn(phrase, text)
+            self.assertNotIn("13:16~17:16 KST", text)
+        other = {"messages": self.body["messages"][:1] + [dict(role="user", content="Other shop")]}
+        self.assertFalse(shim.recovery_active(other, start))
+        self.assertEqual(shim.SUBSCRIPTION_END, 1797260340)
+
     def test_post_session_market_requests_keep_the_owner_veto_until_close(self):
         log = self.root / "logs/react.jsonl"
-        for now in (self.end, 1797260339):
+        for now in (self.end, 1797249780, 1797260339):
             log.write_text(json.dumps(dict(ts=now-200, action="card_writer", args={},
                                           observation=dict(result=dict(forum="posted")))))
             self.assertEqual(shim.recovery_context(self.body, now), self.body)
