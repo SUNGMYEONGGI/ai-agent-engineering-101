@@ -191,6 +191,8 @@ class ScenarioEvidenceTest(unittest.TestCase):
                 "import json\nfrom pathlib import Path\n"
                 "def run(a, kit):\n"
                 "    url = kit.shop_url\n"
+                "    assert Path(a['holds_path']).parent == Path('tmp/test')\n"
+                "    assert json.loads(Path(a['holds_path']).read_text()) == {}\n"
                 "    items = json.loads(Path(a['catalog_path']).read_text())['items']\n"
                 "    p = items[0]['price']\n"
                 "    card = {'url': url, 'description': f'둥굴레차 B등급 {p}원', 'products': [{'sku': 'tea', 'grade': 'B', 'price': p}]}\n"
