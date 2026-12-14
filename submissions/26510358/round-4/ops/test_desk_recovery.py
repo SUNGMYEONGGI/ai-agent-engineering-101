@@ -106,3 +106,44 @@ class DeskRecoveryTest(unittest.TestCase):
         self.assertIn(files["logic.py"], prompt)
         self.assertIn(files["test.py"], prompt)
         self.assertNotIn("check status", str(msgs))
+
+    def test_forge_transport_accepts_only_a_signed_in_tool_free_chatgpt_turn(self):
+        message = dict(action="forge_tool", args={"name": "card_writer", "edits": {}})
+        stream = [{"type": "item.completed", "item": {"type": "agent_message", "text": json.dumps(message)}},
+                  {"type": "turn.completed", "usage": {"input_tokens": 321, "cached_input_tokens": 100,
+                                                        "output_tokens": 43}}]
+        def reply(events):
+            return SimpleNamespace(stdout="\n".join(map(json.dumps, events)), returncode=0, stderr="")
+        auth = SimpleNamespace(stdout="", stderr="Logged in using ChatGPT\n", returncode=0)
+        self.cli.side_effect = [auth, reply(stream)]
+        with patch("shutil.which", return_value="/bin/codex"):
+            status, out, usage = shim.codex_complete(self.body, timeout=50)
+        self.assertEqual(status, 200)
+        self.assertEqual(usage["total_tokens"], 364)
+        self.assertEqual(shim.move_of(out), message)
+        cmd, env = self.cli.call_args.args[0], self.cli.call_args.kwargs["env"]
+        self.assertIn("read-only", cmd)
+        self.assertIn("--ignore-user-config", cmd)
+        self.assertIn("--ephemeral", cmd)
+        for target in ("shell_tool", "unified_exec", "hooks", "apps", "plugins", "multi_agent"):
+            self.assertEqual(cmd[cmd.index(target)-1], "--disable")
+        for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "MARKET_OWNER", "ANTHROPIC_API_KEY"):
+            self.assertNotIn(key, env)
+        with patch("shutil.which", return_value="/bin/codex"):
+            self.cli.side_effect = [auth, reply([{"type": "item.started", "item": {"type": "command_execution"}}]+stream)]
+            self.assertIsNone(shim.codex_complete(self.body, timeout=50))
+            self.cli.reset_mock()
+            self.cli.side_effect = [SimpleNamespace(stdout="", stderr="Logged in using an API key", returncode=0)]
+            self.assertIsNone(shim.codex_complete(self.body, timeout=50))
+            self.assertEqual(self.cli.call_count, 1)
+
+    def test_unavailable_forge_uses_the_subscription_without_replaying_the_main_move(self):
+        shim.DESK.auth = "test"
+        move = dict(action="forge_tool", args={"name": "card_writer"})
+        raw = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()
+        with patch.object(shim, "upstream_post", return_value=(503, b"{}")), \
+                patch.object(shim, "codex_complete", return_value=(200, raw, {})) as cli:
+            result = object.__new__(shim.Handler).completion(self.body, 90, "market desk", forge=True)
+        cli.assert_called_once()
+        self.assertEqual(result, (200, raw))
+        self.cli.assert_not_called()
