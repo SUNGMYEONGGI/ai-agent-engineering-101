@@ -1126,6 +1126,28 @@ def price_review_due(body, now):
     return shelf_review_due(note) or (bool(note) and "재작성 보류" not in note)
 
 
+def pending_card_context(now):
+    """An installed card writer and the last saved card can belong to different versions."""
+    if not CLOSING_REQUEST <= now < SUBSCRIPTION_END:
+        return ""
+    try:
+        tool = json.loads((ROOT / "tools/card_writer/forge.json").read_text())
+        version, at = tool["version"], tool["forged_at"]
+        if (type(version) is not int or version <= 0 or not 0 <= now-at <= 1800
+                or (ROOT / "card.json").stat().st_mtime >= at):
+            return ""
+        if any(r.get("tool") == "card_writer" and r.get("version") == version
+               and r["ts"] == at and r.get("passed") is True
+               for r in hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", at)):
+            return (f"card_writer v{version} 설치 후 카드 저장 전. G-10은 저장된 카드 첫 160자를 검사한다. "
+                    "설치 전 카드의 결과는 새 버전의 실행 결과를 보여주지 않는다. 추가 작성은 보류한다. "
+                    "기존 도구 실행은 변경 시도 횟수에 포함되지 않는다. 새 문의와 게시 간격을 확인한 뒤 "
+                    "실재고를 검증하는 설치본으로 카드 갱신을 검토한다. 카드와 포럼 결과는 따로 확인한다.")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        pass
+    return ""
+
+
 def display_review_due(body, now, history=None):
     """A newer catalog needs the shop's attention once the shared posting interval ends."""
     if not REACT_ONLY or now < EXTENSION_START or not recovery_active(body, now):
@@ -1309,6 +1331,8 @@ def recovery_context(body, now):
         recap += "\n" + reconciled
     if terms := posted_rice_terms(now):
         recap += "\n" + terms
+    if pending := pending_card_context(now):
+        recap += "\n" + pending
     if card_review_open(card, now):
         recap += ("\n현재 card_writer 판정. change_control.forge_gate와 forge_cooldown_block을 다시 조회한 결과 "
                   "두 검사 모두 허용. 직전 대기 사유에 나온 상한은 현재 S1 G-10 복구에 적용되지 않는다. "
