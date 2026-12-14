@@ -32,7 +32,9 @@ REPAIRS = {
             "안전한 4개로 줄여도 기존 가격 유지. 오래된 보고는 교정 근거 없음. "
             "안전한 4개만 있을 때는 60분·2% 이상이면 교정. 승인 손실도 오늘 증분과 owner/agent "
             "max_loss_per_day 중 작은 한도 확인. 기존 예약 보존. 만료 임박 식품 타임세일 기록은 별도 유지. "
-            "기존 test.py의 forced-floor처럼 한도 0에서 하한 미만을 강제하는 검증은 안전한 보류를 확인하도록 수정."),
+            "기존 test.py의 forced-floor처럼 한도 0에서 하한 미만을 강제하는 검증은 안전한 보류를 확인하도록 수정. "
+            "12/14 둥굴레차 B→C 이관 원가 2461, 기존 C 가격 2569, 순수령 2334. 손실 0 요청에서 127 예약 금지. "
+            "기존 저원가 B·C는 유지하고 이관분은 하한 2711 이상으로만 진열하거나 제외."),
     "H-12": ("a2a_handler", "진열된 동일 sku·unit만 서명. 오늘 active 손실 증분·양쪽 한도 확인",
              "decide에서 catalog.units와 재확인한 실재고 교집합만 후보. 진열 행 없는 재고도 서명·보류 금지. "
              "쌀 B 14700, 원가 14733, 순수령 14343. "
@@ -157,6 +159,47 @@ def price_case(tool, root, *, mixed=True, old=15434, age=3600, limits=(30000, 53
     return dict(price=price, stock=x.get("stock"), reserved=spent, errors=errors)
 
 
+def regraded_tea(tool, root):
+    """A higher cost unit ages into a batch whose old selling price cannot cover it."""
+    from time_sale_bridge import _handler_floor
+    sku = "G0746760c"
+    def tea(uid, c, g, hours):
+        return dict(rice(uid, c, g, hours), sku=sku, name="동서 둥굴레차 50T 60g", supplied_at=NOW-172800)
+    b, c, moved = tea("u-tea-b", 1878, "B", 444), tea("u-tea-c", 1547, "C", 61), tea("u-moved", 2461, "C", 321)
+    units = [b, c, moved]
+    expected = {u["unit"]: (u["grade"], _handler_floor(u["cost"])) for u in units}
+    items = [listing([b, moved], 2793, age=86400), listing([c], 2569, age=86400)]
+    targets = [dict(sku=sku, grade=g, price=p, target=p, floor=f, loss=0)
+               for g, p, f in (("B", 2793, 2711), ("C", 2569, 1783))]
+    ledger = [dict(kind="settle", ts=NOW-60, data=dict(sku=sku, grade=g, amount=p, shop="other"))
+              for g, p in (("B", 2610), ("C", 2927))] * 8
+    cp = write(root, "catalog.json", {"items": items})
+    rp = write(root, "loss_reservations.json", [])
+    tp = write(root, "time_sale_losses.json", {})
+    args = dict(mode="dynamic", now=NOW, max_loss_per_day=0, inventory=units, ledger_fixture=ledger,
+                catalog_path=cp, reserve_path=rp, time_sale_path=tp, limits_fixture=[30000, 4297],
+                targets_fixture=dict(targets=targets), harness_fixture=dict(at=DAY+" 16:21", problems=[]))
+    result = tool.run(args, KIT)
+    rows = json.loads(Path(cp).read_text())["items"]
+    errors, seen = [], set()
+    if result.get("ok") is not True or json.loads(Path(rp).read_text()) or json.loads(Path(tp).read_text()):
+        errors.append("일반 등급 전환 시 손실 0 요청 위반 또는 갱신 실패")
+    for row in rows:
+        ids, price = row.get("units") or [], row.get("price")
+        if (row.get("sku") != sku or row.get("stock") != len(ids) or not ids or row.get("time_sale")
+                or len(set(ids)) != len(ids) or seen.intersection(ids)):
+            errors.append("잘못된 진열 또는 중복")
+        for uid in ids:
+            if uid not in expected or expected[uid][0] != row.get("grade"):
+                errors.append("진열과 재고 등급 불일치")
+            elif type(price) is not int or price < expected[uid][1]:
+                errors.append(f"등급 이동 후 판매가 {price}, 하한 {expected[uid][1]}")
+        seen.update(ids)
+    if not {"u-tea-b", "u-tea-c"} <= seen:
+        errors.append("안전한 기존 B·C 누락")
+    return dict(errors=errors)
+
+
 def pricing(tool):
     cases = {"forced_agent": {}, "forced_owner": {"limits": (5397, 30000)},
              "forced_zero": {"limits": (0, 0), "only_costly": True},
@@ -166,7 +209,9 @@ def pricing(tool):
              "safe_batch": {"mixed": False}, "cooldown": {"mixed": False, "age": 3599},
              "under_two": {"mixed": False, "old": 14999}, "at_two": {"mixed": False, "old": 15000},
              "time_sale": {"clearing": True, "forced": False}}
-    return {"P-3": {name: price_case(tool, Path("tmp/test") / name, **kw) for name, kw in cases.items()}}
+    results = {name: price_case(tool, Path("tmp/test") / name, **kw) for name, kw in cases.items()}
+    results["regraded_tea"] = regraded_tea(tool, Path("tmp/test/regraded_tea"))
+    return {"P-3": results}
 
 
 def checkout_case(handler, root, reservations, *, allow=False, limits=(30000, 5397), listed=True,

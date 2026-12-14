@@ -50,7 +50,7 @@ CRITERIA_VERSIONS = {
     ("H-6", "contract"): 2,
     ("I-3", "loop"): 2,
     ("P-1", "contract"): 2,
-    ("P-3", "replay"): 2,
+    ("P-3", "replay"): 3,
     ("E-8", "contract"): 2,
     ("E-13", "audit"): 2,
     ("G-10", "contract"): 3,
