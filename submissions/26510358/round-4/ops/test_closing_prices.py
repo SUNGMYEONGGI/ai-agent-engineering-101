@@ -49,6 +49,7 @@ class ClosingPriceTest(unittest.TestCase):
         self.assertTrue(11904 < row["floor"] <= row["target"] < 14733)
         self.assertEqual(row["loss"], 0)
         self.assertIn("G08f8a849 B 14700→13546", desk.price_correction([row]))
+        self.assertIn("max_loss_per_day=0", desk.price_correction([row]))
         self.assertNotIn("high", json.dumps(row))
         rows = desk.price_targets(self.now, self.ledger, [], closing=row)
         self.assertEqual(rows, [row])
@@ -114,3 +115,23 @@ class ClosingPriceTest(unittest.TestCase):
         self.assertIsNone(self.quote())
         self.save("owner_limits.json", {"round_end_estimate": "2026-12-15 23:59"})
         self.assertIsNone(self.quote())
+
+    def test_limit_markdown_and_preserve_the_cheaper_grade(self):
+        for sale in self.ledger[-6:]:
+            sale["data"]["amount"] = 9000
+        self.assertEqual(self.quote()["target"], 13524)
+        self.listed[1]["price"] = 13650
+        self.assertGreater(self.quote()["target"], 13650)
+        self.listed[1]["price"] = 16000
+        self.assertIsNone(self.quote())
+
+    def test_do_not_recommend_on_changes_since_desk_sync(self):
+        self.ledger.append(dict(seq=120, ts=self.now-1, kind="settle",
+                                data={"shop": desk.SHOP_URL, "sku": self.sku, "unit": "low"}))
+        self.assertIsNone(self.quote())
+
+    def test_discard_an_inconsistent_or_inactive_row(self):
+        for bad in ({"sellable": False}, {"active": False}, {"stock": 3}, {"time_sale": True},
+                    {"price_changed_at": None}, {"expires_at": self.now+10}):
+            with self.subTest(bad=bad), patch.dict(self.listed[0], bad):
+                self.assertIsNone(self.quote())
