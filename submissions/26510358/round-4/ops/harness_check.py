@@ -813,6 +813,47 @@ def staple_q30(sku, grade, prices):
         return sorted(prices)[3 * (len(prices) - 1) // 10]
 
 
+def closing_tea_price(now, ledger, recent, item, batch, floor):
+    """For the verified C tea lot, use B only to check for a price inversion."""
+    sku = item["sku"]
+    try:
+        price = item["price"]
+        if (not 0 < item["price_changed_at"] <= now-3600 or item.get("active", True) is not True
+                or item.get("sellable", True) is not True or item["stock"] != len(batch)
+                or item["seller_fee"] != price//100+210 or item["net_proceeds"] != price-item["seller_fee"]
+                or item["expires_at"] != min(u["expires_at"] for u in batch)
+                or item["expires_at"] <= now+21600
+                or any(u["sku"] != sku or u["unit"] != uid for u, uid in zip(batch, item["units"]))):
+            return
+        if (not ledger or ledger[0]["ts"] > now-43100 or not 0 <= now-ledger[-1]["ts"] <= 300
+                or any(b["seq"] != a["seq"]+1 for a, b in zip(ledger, ledger[1:]))):
+            return
+        holds = json.loads((R / "holds.json").read_text())
+        if set(holds) - {"_sold", "_cursor"} or set(item["units"]).intersection(holds.get("_sold", [])):
+            return
+        c, b = recent.get((sku, "C"), []), recent.get((sku, "B"), [])
+        for sales, minimum in ((c, 5), (b, 12)):
+            if (len(sales) < minimum
+                    or len({e["data"]["shop"] for e in sales if e["data"].get("shop")}) < 3):
+                return
+        med_b = int(statistics.median(e["data"]["amount"] for e in b))
+        last = [e["data"]["amount"] for e in c if now-e["ts"] <= 3600]
+        if not last or price*100 < med_b*120 or any(e["data"]["shop"] in (SHOP_URL, SHOP_NAME) for e in c):
+            return
+        # Even a returning buyer's 5% discount must leave the full 3% cost buffer.
+        safe = math.ceil(floor*100/95)
+        recent_c = int(statistics.median(last))
+        reference = min(recent_c, int(statistics.median(e["data"]["amount"] for e in c)))
+        target = max(safe, reference*97//100)
+        if safe <= reference and price*75 <= target*100 <= price*98:
+            return dict(target=target, floor=safe, median_b=med_b, market_b=len(b),
+                        median_1h=recent_c, market_1h=len(last), eligible=len(batch),
+                        endgame=True, slow=True, clearance=False, loss=0,
+                        why="마감 전 둥굴레차 C의 최근 1시간·12시간 동급 정산가 대조. 단골 5% 할인 후에도 원가 완충 유지")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return
+
+
 def _planned_prices(now, ledger, catalog_items):
     """Compute buffered targets without publishing another document during the hero audit."""
     try:
@@ -879,6 +920,14 @@ def _planned_prices(now, ledger, catalog_items):
         if q30 := staple_q30(sku, grade, amounts):
             row.update(q30=q30, q30_eligible_units=sum(math.ceil(_handler_floor(c) * 1.03) <= q30 for c in costs))
         if hours_left is not None and 0 < hours_left <= ENDGAME_H:
+            if (key == ("G0746760c", "C") and hours_left <= 1.5
+                    and not any(t.get("sku") == sku and t.get("grade") != grade for t in catalog_items)
+                    and not any(t.get("sku") == sku and t.get("grade") == grade and t.get("target") is None
+                                for t in prev_doc.get("targets", []))):
+                tea = closing_tea_price(now, ledger, recent, x, batch, floor)
+                if tea:
+                    out.append(dict(row, **tea))
+                    continue
             # Apply the endgame turnover policy without assuming any score for unsold inventory.
             fh = _handler_floor(max(costs))
             m6 = [e["data"]["amount"] for e in recent[key] if now - e["ts"] <= 21600]
