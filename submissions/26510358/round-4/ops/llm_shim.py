@@ -524,6 +524,29 @@ def recovery_active(body, now):
             or (now >= EXTENSION_START and shop_window(body, now, EXTENSION_END)))
 
 
+def card_length_failure(recent, installed):
+    """Recognize the failed synthetic tea-length case without replaying any log text."""
+    if len(recent) != 1 or recent[0].get("passed") is not False or recent[0]["ts"] < installed:
+        return False
+    stamp = recent[0]["ts"]
+    for step in hermes_loop.tail_jsonl(ROOT / "logs/react.jsonl", stamp - 1):
+        if (step.get("ts") != stamp or step.get("action") != "forge_tool"
+                or (step.get("args") or {}).get("name") != "card_writer"):
+            continue
+        evidence = step.get("observation")
+        if isinstance(evidence, str):
+            try:
+                evidence = json.loads(evidence)
+            except ValueError:
+                continue
+        if not isinstance(evidence, dict) or evidence.get("test") != "failed":
+            continue
+        return (str(evidence.get("error", "")).startswith("AssertionError:")
+                and all(term in str(evidence.get("trace", "")) for term in
+                        ("longtea=dict(tea,name=", "len(r['text'])<=155", "'남은 기한' not in r['text']")))
+    return False
+
+
 def card_replay_context(body, now):
     """Only numeric evidence from a recent replay of the currently installed version."""
     if not recovery_active(body, now):
@@ -533,8 +556,9 @@ def card_replay_context(body, now):
         tool = json.loads((ROOT / "tools/card_writer/forge.json").read_text())
         replay = json.loads((ROOT / "ops/scenario_check.json").read_text())
         at = calendar.timegm(time.strptime(replay["at"], "%Y-%m-%d %H:%M")) - 9*3600
-        attempts = sum(r.get("tool") == "card_writer" for r in
-                       hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600))
+        recent = [r for r in hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600)
+                  if r.get("tool") == "card_writer" and r["ts"] <= now]
+        attempts = len(recent)
         cap = ("card_writer 6시간 변경 상한 도달. 재작성 보류. 카드·광고 검증과 구매 응대는 계속한다.\n"
                if attempts >= 2 else "")
         if not 0 <= now-at <= 1800 or tool["forged_at"] > at:
@@ -565,6 +589,13 @@ def card_replay_context(body, now):
             return evidence + cap
         if not any(test in evidence for test in ("G-16", "G-17", "G-18")):
             if now >= EXTENSION_START:
+                if card_length_failure(recent, tool["forged_at"]):
+                    evidence += ("직전 후보는 긴 차 이름 시험에서 실패해 설치되지 않았다. 같은 숫자 규격을 "
+                                 "여섯 번 반복해도 규격명 추출 뒤 길이는 달라진다. 완성 문구 기준으로 "
+                                 "시간 포함 155자와 156자 경계를 각각 시험한다. 먼저 정상 재고와 규격을 "
+                                 "확인한다. 시간만 생략할 수 있는 경우와 C라서 행 전체를 빼야 하는 경우를 "
+                                 "구분한다. 정상 50T, 기한 부족, 보류, 가격, 시세 시험은 유지한다. "
+                                 "메모의 상한은 작성 당시 집계다. 지금 로그에서 다시 센 시도 횟수를 쓴다. ")
                 return (evidence + f"최근 6시간 card_writer 시도 {attempts}/2. CHANGE CONTROL 안에서 손님을 "
                         "응대하고 게시 대기 중 카드 설명과 규격 표시를 1회 함께 수리·시험할지 검토한다. "
                         "forge_tool에 이름과 수정 목표를 제시하면 작성 모델이 현재 전체 원본과 test.py를 받아 "
