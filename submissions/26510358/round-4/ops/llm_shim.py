@@ -655,6 +655,10 @@ def buyer_replay_context(body, now):
             if row.get("id") == "H-12" and row.get("kind") == "replay":
                 m = row["metrics"]
                 evidence.append(f"[S{int(row['sev'])} a2a_handler] H-12 {len(m['failed'])}/{int(m['tested'])}")
+            if (now >= EXTENSION_START and handler["version"] == 203 and row.get("id") == "A-24"
+                    and row.get("kind") == "conversation" and row.get("criteria_version") == 2
+                    and row.get("sev") == 3):
+                evidence.append("[S3 a2a_handler] A-24 최소 잔여 소비기한 조건 누락")
             if (now >= EXTENSION_START and row.get("id") == "A-16" and row.get("kind") == "audit"
                     and row.get("sev") == 3):
                 # Do not pass a buyer's words or the twelve-hour count for an older handler.
@@ -680,6 +684,13 @@ def buyer_replay_context(body, now):
         note = f"응대 v{int(handler['version'])} " + ", ".join(evidence) + f". 6h forge.jsonl {attempts}건. "
         if attempts >= 2:
             return note + "6시간 변경 상한 도달. 재작성 보류.\n"
+        if any("A-24" in item for item in evidence):
+            note += ("실제 결제와 구분한 v203 모의 재현. 차·취나물·김치·계란 각각 구매 요청 다음 문장에 "
+                     "소비기한이 최소 48시간 남은 것만 산다고 했는데 47시간 59분에도 한 장이 발급됐다. "
+                     "최소보다 짧으면 발급·서명·새 보류 0건, 정확히 48시간과 그 이상은 다른 조건이 "
+                     "맞으면 한 장이다. 여러 품목이면 각 조건의 적용 대상을 구분한다. "
+                     "소비기한과 보증 기간은 별개다. 단순 조회·거절·모호한 요청에는 발급하지 않는다. "
+                     "보증 축소, 3시간 제외, 미취급 상품 응대와 정상 결제는 보존한다. ")
         if any("A-16" in item for item in evidence):
             note += ("일치하는 상품이 없을 때만 요청한 품목을 짧게 짚고 매장은 식품·생활용품 위주임을 밝힌다. "
                      "의미가 불명확하면 재고를 단정하지 않는다. 손님 원문 인용과 무관한 추천·판촉은 피한다. "
@@ -839,9 +850,10 @@ def card_length_retry(evidence):
             and "card_writer 시도 1/2" in evidence)
 
 
-def stockout_review(evidence):
-    """A current generic response observed in this shift, within the handler's own limit."""
-    return "상한 도달" not in evidence and "[S3 a2a_handler] A-16" in evidence
+def buyer_terms_review(evidence):
+    """Only the current reproducible buyer failures, within the handler's own limit."""
+    return "상한 도달" not in evidence and any(
+        f"[S3 a2a_handler] {case}" in evidence for case in ("A-16", "A-24"))
 
 
 def publication_delayed(history, now):
@@ -878,10 +890,10 @@ def price_review_due(body, now):
     if card_read:
         return now >= EXTENSION_START and presentation_review(card_replay_context(body, now))
     if handler_read:
-        return now >= EXTENSION_START and stockout_review(buyer_replay_context(body, now))
+        return now >= EXTENSION_START and buyer_terms_review(buyer_replay_context(body, now))
     if report_read:
         return now >= EXTENSION_START and (presentation_review(card_replay_context(body, now))
-                                           or stockout_review(buyer_replay_context(body, now)))
+                                           or buyer_terms_review(buyer_replay_context(body, now)))
     note = price_replay_context(body, now)
     if verified_read:
         if (now >= EXTENSION_START and move.get("action") == "market_call"
@@ -889,7 +901,7 @@ def price_review_due(body, now):
             return True
         return shelf_review_due(note) and "18:08 총각김치 C" in note
     if now >= EXTENSION_START and (presentation_review(card_replay_context(body, now))
-                                   or stockout_review(buyer_replay_context(body, now))):
+                                   or buyer_terms_review(buyer_replay_context(body, now))):
         return True
     return shelf_review_due(note) or (bool(note) and "재작성 보류" not in note)
 
@@ -1067,7 +1079,10 @@ def recovery_context(body, now):
                 recap += (f"방금 매장 로그 재집계. {cutoff} KST 이후 card_writer만 실패 포함 1/2회. "
                           "이전 메모의 2/2는 현재 집계와 다르다. 긴 규격 시험에 실패한 후보 1회가 포함됐다. "
                           "게시 대기 중 손님이 없다면 완성된 광고 길이 경계와 결제 안내를 함께 시험할 수 있다. ")
-        elif stockout_review(buyer):
+        elif buyer_terms_review(buyer) and "A-24" in buyer:
+            recap += ("\n방금 로그와 시험 확인. a2a_handler는 A-24 소비기한 조건 실패를 점검할 시도가 남았다. "
+                      "정상 구매 및 거절을 구별하고, 재고의 남은 시간이 손님 요구보다 짧을 때는 서명하지 않는다. ")
+        elif buyer_terms_review(buyer):
             recap += ("\n도구별 6시간 기록 확인. a2a_handler는 A-16 미취급 응답을 점검할 시도가 남아 있다. "
                       "광고 대기 중 문의가 없으면 품목별 답변 누락과 정상 구매 동의를 함께 재현하고 "
                       "수정 여부를 판단한다. 결제·보류·가격 검증은 유지한다. ")
