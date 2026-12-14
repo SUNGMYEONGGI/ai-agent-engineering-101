@@ -709,6 +709,11 @@ def recovery_context(body, now):
     remaining = max(0, int(history.ready-now+0.999))
     pricing = price_replay_context(body, now)
     urgent = bool(remaining and pricing and "재작성 보류" not in pricing)
+    if pricing and "재작성 보류" not in pricing:
+        # The chooser cannot use recall to open the local replay report. Supply only
+        # our static reproduction, never error text or a buyer's words from that report.
+        from sales_scenarios import REPAIRS
+        pricing += "P-3 모의 시험 자료. " + REPAIRS["P-3"][2] + "\n"
     focus = "게시 간격 충족. 손님 응대 후 이번 실행의 최우선은 포럼 노출 복구다. "
     if remaining:
         focus = f"포럼 대기 {remaining}초. 광고·답글은 기다리고 손님 응대는 계속한다. "
@@ -751,9 +756,10 @@ def recovery_context(body, now):
                 or not prefix.startswith('Observation: {"permission.yml":') or len(prefix) != 6013):
             continue
         move = move_of(json.dumps({"choices": [{"message": before}]})) or {}
-        if move.get("action") != "read_tool" or move.get("args") != {"name": "card_writer"}:
+        if move.get("action") != "read_tool" or move.get("args") not in (
+                {"name": "card_writer"}, {"name": "stock_and_price"}):
             continue
-        files = current_tool_files("card_writer")
+        files = current_tool_files(move["args"]["name"])
         if files:
             full = "Observation: " + json.dumps(files, ensure_ascii=False)
             size = sum(len(m.get("content") or "") for m in messages)
