@@ -174,3 +174,19 @@ class RecoveryWindowTest(unittest.TestCase):
             json.dumps(dict(ts=self.start+10, tool="a2a_handler", passed=b)) for b in (True, False)))
         self.assertIn("재작성 보류", notice(self.start+100))
         self.assertNotIn("F-13", notice(self.end))
+
+    def test_do_not_roll_back_to_wrong_merchandise_to_restore_a_missing_buy_tip(self):
+        (self.root / "ops").mkdir()
+        tool = self.root / "tools/card_writer"
+        tool.mkdir(parents=True)
+        (tool / "forge.json").write_text(json.dumps(dict(version=99, forged_at=self.start+20)))
+        rows = [dict(id="G-3", kind="contract", status="fail", tool="card_writer", sev=3, n=1)]
+        (self.root / "ops/scenario_check.json").write_text(json.dumps(dict(at="2026-12-14 13:17", results=rows)))
+        (self.root / "logs/forge.jsonl").write_text("\n".join(
+            json.dumps(dict(ts=self.start+t, tool="card_writer", passed=True)) for t in (-800, 20)))
+        for t in (self.start+50, self.start+100):
+            note = shim.card_replay_context(self.body, t)
+            self.assertIn("재작성 보류", note)
+            self.assertNotIn("6시간 변경 상한 도달", shim.card_replay_context(self.body, self.end))
+        self.assertIn("G-3", shim.card_replay_context(self.body, self.start+100))
+        self.assertNotIn("G-3", shim.card_replay_context(self.body, self.start+50))
