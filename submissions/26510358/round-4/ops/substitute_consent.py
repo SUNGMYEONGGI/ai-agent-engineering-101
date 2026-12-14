@@ -87,15 +87,19 @@ def add_estimate(result, shelf, cap):
     if len(row["price"]) > 12:
         return
     price = int(row["price"])
-    listed = {i["price"] for i in shelf if (i.get("name"), i.get("grade")) == (row["name"], row["grade"])
-              and type(i.get("price")) is int and i["price"] > 0}
+    listed = [i for i in shelf if (i.get("name"), i.get("grade")) == (row["name"], row["grade"])
+              and type(i.get("price")) is int and i["price"] > 0]
     if not price or len(listed) != 1:
         return
-    regular = listed.pop()
+    regular = listed[0]["price"]
     if price != regular:
         # The handler may cap a returning buyer's saving at the cost floor. Verify its exact amount.
         saving = re.findall(r"단골 5% 할인\(-(\d{1,12})원\)", row[0])
-        if not (regular * 95 // 100 <= price < regular and saving == [str(regular - price)]):
+        # Older receipts name the cap without printing a saving. Require the exact published floor.
+        floor = listed[0].get("floor_price")
+        capped = ("재방문 5% 할인 적용(하한 적용 시 조정)." in row[0] and not saving
+                  and type(floor) is int and price == max(floor, regular * 95 // 100))
+        if not (regular * 95 // 100 <= price < regular and (saving == [str(regular - price)] or capped)):
             return
     total = standard_total(price)
     note = f"1개 일반 결제 기준 상품가 {price} credits / 구매자 수수료 {total-price} credits / 예상 총액 {total} credits."
