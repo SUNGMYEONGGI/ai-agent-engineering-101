@@ -17,7 +17,9 @@ agent.json point llm.base anywhere, so this shim sits on 127.0.0.1 and:
     gpt-6.1-terra since 11-30 09:50 (was gpt-6.2-sol), reasoning SHIM_FORGE_EFFORT, default medium) and that answer is returned instead. The kit gives up on
     a socket silent for 60 s, so the shim answers 200 at once and sends a space every 15 s while it waits (11-28); the second call gets what is left of SHIM_FORGE_DEADLINE (165 s, under the kit's own 180 s cap); if it fails or runs
     out, the first answer stands. SHIM_FORGE_MODEL= (empty) turns this off.
-  - DECISIONS (11-27): POST /v1/decisions is passed to OpenAI's Decisions API with the key added here, so a forged
+  - In desk mode a transient outage can use the signed-in subscription CLI. Personal API calls, including
+    /decisions, are disabled in that mode. The kit retains control of actions, tools, signatures and settlement.
+  - DECISIONS (11-27): In own-key mode POST /v1/decisions is passed to OpenAI's Decisions API with the key added here, so a forged
     tool can ask typed questions (choice/predicate/score) on 127.0.0.1:18790 without ever holding the key. The model
     defaults to SHIM_DECISIONS_MODEL (gpt-6-luna). Usage is logged like the rest and counts toward the daily cap.
 
@@ -680,42 +682,45 @@ def bend_sleep(out):
     return json.dumps(body).encode()
 
 
-CLAUDE_CWD = Path(tempfile.gettempdir()) / "round4-claude-shim"   # empty: no CLAUDE.md or project settings
 LAST_CLAUDE_ERROR = {"why": ""}                                       # logged with the fallback answer
 
 
-def claude_complete(body):
-    """(status, OpenAI-shaped bytes, usage) from one `claude -p` call, or None to fall back to OpenAI."""
+def claude_complete(body, *, timeout=None, model=None):
+    """(status, OpenAI-shaped bytes, usage) from the signed-in CLI. Never inherit wallet or API credentials."""
     exe = os.environ.get("CLAUDE_BIN") or shutil.which("claude") or str(Path.home() / ".local/bin/claude")
     system = "\n\n".join(m.get("content") or "" for m in body.get("messages", []) if m.get("role") == "system")
     turns = [m for m in body.get("messages", []) if m.get("role") != "system"]
     prompt = "\n\n".join(f'<turn role="{m.get("role")}">\n{m.get("content") or ""}\n</turn>' for m in turns)
     prompt += "\n\nWrite the next assistant turn only (no <turn> tag)."
-    CLAUDE_CWD.mkdir(exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", suffix=".txt", dir=CLAUDE_CWD, delete=False, encoding="utf-8") as f:
+    work = ROOT / "tmp" / "subscription"
+    work.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", dir=work, delete=False, encoding="utf-8") as f:
         f.write(system or "You are a helpful agent.")
         sysfile = f.name
-    cmd = [exe, "-p", "--model", os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"),
+    cmd = [exe, "-p", "--model", model or os.environ.get("CLAUDE_MODEL", "claude-opus-5-5"),
            "--effort", os.environ.get("CLAUDE_EFFORT", "medium"), "--output-format", "json",
            "--no-session-persistence", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
            "--disable-slash-commands", "--system-prompt-file", sysfile]
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_", "ANTHROPIC_"))}
+    env = {k: os.environ[k] for k in ("HOME", "USER", "PATH", "LANG", "LC_ALL", "TZ", "XDG_RUNTIME_DIR")
+           if k in os.environ}
+    env["TMPDIR"] = str(work)
     try:
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=CLAUDE_CWD, env=env,
-                           timeout=float(os.environ.get("CLAUDE_TIMEOUT", "110")))
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=work, env=env,
+                           timeout=timeout or float(os.environ.get("CLAUDE_TIMEOUT", "110")))
         d = json.loads(r.stdout)
     except (subprocess.TimeoutExpired, ValueError, OSError) as e:
         LAST_CLAUDE_ERROR["why"] = (f"{type(e).__name__}: {e}"[:120] + " | " + (locals().get("r") and r.stderr or "")[-200:]).strip()
         return None
     finally:
         os.unlink(sysfile)
-    if d.get("is_error") or not d.get("result"):
-        LAST_CLAUDE_ERROR["why"] = f"is_error {d.get('subtype', '')}: {str(d.get('result', ''))[:200]}"
+    if r.returncode or not isinstance(d, dict) or d.get("is_error") or not isinstance(d.get("result"), str):
+        LAST_CLAUDE_ERROR["why"] = "subscription CLI did not return an answer"
         return None
     u = d.get("usage") or {}
     usage = {"prompt_tokens": (u.get("input_tokens") or 0) + (u.get("cache_read_input_tokens") or 0)
              + (u.get("cache_creation_input_tokens") or 0), "completion_tokens": u.get("output_tokens") or 0,
              "cache_read": u.get("cache_read_input_tokens") or 0, "cost_usd": d.get("total_cost_usd")}
+    usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
     out = {"object": "chat.completion", "model": cmd[3], "usage": usage,
            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": d["result"]}}]}
     return 200, json.dumps(out).encode(), usage
@@ -768,6 +773,8 @@ def budget_sleep():
 
 def openai_post(path, body, timeout):
     """(status, bytes) from OPENAI_BASE_URL + path with the key; never raises."""
+    if os.environ.get("SHIM_BACKEND") == "desk":
+        return 403, b'{"error":{"message":"personal API disabled in desk mode"}}'
     base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
     req = urllib.request.Request(base + path, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
                                  headers={"authorization": "Bearer " + os.environ["OPENAI_API_KEY"],
@@ -1467,6 +1474,24 @@ def usage_of(status, out):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def completion(self, body, timeout, label, *, forge=False):
+        """One model move. An unavailable market may fall back to a tool-free subscription, never a paid API."""
+        started = time.time()
+        desk = os.environ.get("SHIM_BACKEND") == "desk" and getattr(DESK, "auth", None)
+        status, out = upstream_post("/chat/completions", body, timeout)
+        self.log_usage(label, status, started, usage_of(status, out))
+        left = timeout - (time.time() - started)
+        if not desk or status not in (429, 500, 502, 503, 504) or left < 10 or over_budget():
+            return status, out
+        model = "sonnet" if forge else "haiku"
+        began = time.time()
+        got = claude_complete(body, timeout=min(110, left), model=model)
+        if got and got[0] == 200 and move_of(got[1]):
+            self.log_usage(f"subscription {model}", 200, began, got[2])
+            return got[:2]
+        self.log_usage(f"subscription {model}", 502, began, got[2] if got else None)
+        return status, out
+
     # MARKET RELAY (12-01 owner): with the market's model desk (the professor's API) the kit called
     # <market>/llm/v1 directly, so nothing of this shim ran: answers capped at the kit's 4,000 tokens, no edit-forge
     # expansion and no stub guard (13:09 a2a_handler became a 2-line 'defer' stub), no goal patch, no clock note. The
@@ -1559,9 +1584,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(status, out)
         fell_back = os.environ.get("SHIM_BACKEND") == "claude" and not getattr(DESK, "auth", None)
         beat = self.keepalive()
-        status, out = upstream_post("/chat/completions", body, 60 if fell_back else 150)
         tag = f" (claude fallback: {LAST_CLAUDE_ERROR['why']})" if fell_back else ""
-        self.log_usage(("market desk" if getattr(DESK, "auth", None) else body.get("model")) + tag, status, t, usage_of(status, out))
+        label = ("market desk" if getattr(DESK, "auth", None) else body.get("model", "unknown")) + tag
+        status, out = self.completion(body, 60 if fell_back else 150, label)
         if status == 200 and not REACT_ONLY:               # 12-01 Hermes tool_guardrails: block -> synthetic observation, ask again once
             status, out, body = self.hermes_guard(body, status, out, t)
         forge_model = os.environ.get("SHIM_FORGE_MODEL", "gpt-6.1-terra")   # owner 11-30 09:50: forge on terra, not sol
@@ -1589,19 +1614,17 @@ class Handler(BaseHTTPRequestHandler):
         if status == 200 and forge_model and (move_action(out) == "forge_tool" or push):
             left = float(os.environ.get("SHIM_FORGE_DEADLINE", "165")) - (time.time() - t)
             if left > 8:
-                t2 = time.time()
                 b2 = dict(body, model=forge_model, reasoning_effort=os.environ.get("SHIM_FORGE_EFFORT", "medium"))
                 fname = forge_target(first)
                 files = current_tool_files(fname)
                 if files:
                     b2["messages"] = build_forge_messages(body, first, fname, files, push=push)
                 b2_bytes = len(json.dumps(desk_body(b2), ensure_ascii=False).encode("utf-8"))
-                s2, o2 = upstream_post("/chat/completions", b2, left)
+                s2, o2 = self.completion(b2, left, label + " (forge)", forge=True)
                 proposal = move_of(o2) if s2 == 200 else None
                 ok = bool(proposal and proposal.get("action") == "forge_tool"
                           and forge_target(proposal) == fname
                           and (REACT_ONLY or not hermes_loop.guard(body, proposal, ROOT)))
-                self.log_usage(f"{forge_model} (forge{'' if ok else ' failed, first answer kept'})", s2, t2, usage_of(s2, o2))
                 try:
                     with (ROOT / "logs/hermes-loop.jsonl").open("a", encoding="utf-8") as fh:
                         fh.write(json.dumps({
