@@ -243,6 +243,31 @@ class RecoveryWindowTest(unittest.TestCase):
                 obs["content"] = content
                 self.assertEqual(shim.recovery_context(body, self.start)["messages"][3], obs)
 
+    def test_revisit_a_missed_public_slot_once_after_status_without_issuing_an_action(self):
+        now = 1797246000
+        log = self.root / "logs/react.jsonl"
+        status = dict(role="assistant", content=json.dumps(dict(action="status", args={})))
+        body = {"messages": self.body["messages"] + [status]}
+        ad = dict(ts=now-610, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))
+        log.write_text(json.dumps(ad))
+        with patch.object(shim, "REACT_ONLY", True), patch.object(shim, "forum_window_note", return_value=""):
+            self.assertFalse(shim.price_review_due(self.body, now))
+            self.assertFalse(shim.price_review_due(body, now-1))
+            self.assertTrue(shim.price_review_due(body, now))
+            self.assertFalse(shim.price_review_due({"messages": body["messages"] + [status]}, now))
+            self.assertFalse(shim.price_review_due(body, shim.EXTENSION_END))
+            review = shim.recovery_context(body, now)["messages"]
+            self.assertEqual(review[-1], status)
+            self.assertIn("게시와 도구 수정은 별개", review[1]["content"].split(self.goal)[1])
+            for step in (dict(ts=now-20, action="forum_reply", args=dict(thread=1),
+                              observation=dict(result=dict(data=dict(post=99)))),
+                         dict(ts=now-10, action="card_writer", args={}, observation=dict(result=dict(status=429)))):
+                log.write_text(json.dumps(ad) + "\n" + json.dumps(step))
+                self.assertFalse(shim.price_review_due(body, now))
+        log.write_text("")
+        with patch.object(shim, "REACT_ONLY", True):
+            self.assertFalse(shim.price_review_due(body, now))
+
     def test_pricing_read_is_complete_only_if_it_fits_and_matches_the_installed_tool(self):
         name = "stock_and_price"
         read = dict(role="assistant", content=json.dumps(dict(action="read_tool", args=dict(name=name))))
