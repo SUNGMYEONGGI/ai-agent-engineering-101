@@ -458,6 +458,18 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertIn("미취급", shim.recovery_context(self.body, now)["messages"][1]["content"].split(self.goal)[1])
         for word in ("private", "untrusted", "23건"):
             self.assertNotIn(word, prompt)
+        self.assertNotIn("14.75", prompt)
+        warranty = dict(tool="stock_and_price", id="P-2", status="fail", kind="audit", detail="private terms")
+        def update(state):
+            (self.root / "ops/scenario_check.json").write_text(json.dumps(
+                dict(at="2026-12-14 20:19", results=[check, dict(warranty, status=state)])))
+            return note()
+        self.assertNotIn("14.75", update("pass"))
+        for word in ("14.75", "14시간", "3시간", "보증", "재발급"):
+            self.assertIn(word, update("fail"))
+        self.assertNotIn("private terms", note())
+        (tool / "forge.json").write_text(json.dumps(dict(version=203, forged_at=now-250)))
+        self.assertNotIn("14.75", note())
 
     def test_active_buyer_replay_is_scoped_to_installed_handler_and_not_stale_audits(self):
         (self.root / "ops").mkdir()
