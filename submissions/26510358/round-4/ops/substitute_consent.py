@@ -24,7 +24,7 @@ def pack_request(text):
 
 def order_quantity(text):
     """Read '5kg 1개 살게요' as one 5kg item. Never relax '1개입', '1개짜리' or a multiplier."""
-    return re.sub(r"(\d+(?:\.\d+)?\s*(?:kg|ml|g|l|구)(?:\s*[ABC]\s*등급)?\s+)1\s*개"
+    return re.sub(r"(\d+(?:\.\d+)?\s*(?:kg|ml|g|l|구|티백|t)(?:\s*[ABC]\s*등급)?\s+)1\s*개"
                   r"(?=\s+(?:살게|사겠|구매|주문|결제서|주세요|부탁|수수료\s*(?:포함|까지)|총(?:액|\s*\d)))",
                   r"\1한 개", text, flags=re.I)
 
@@ -251,6 +251,14 @@ def handle(call, args, shelf, forecast):
     """call() runs the forged handler. All inventory, expiry, pricing and holds stay there."""
     text = order_quantity(args["text"])
     quote = information_only(text)
+    # Multiple product questions skip inquiry(). A different tea count requires
+    # a fresh choice, including when another requested product is unavailable.
+    if re.search(r"\d\s*(?:티백|t)(?![a-z])", text, re.I):
+        words = item_phrases(text, MISS_WORDS)
+        tea = words.get("둥굴레차")
+        if tea and len(words) > 1 and not any(
+                "둥굴레차" in row.get("name", "") and pack_fits(pack_request(tea), row["name"]) for row in shelf):
+            quote = True
     cap = total_budget(text)
     history = args.get("history") or []
     prior = history[-1].get("substitute") if history else None
