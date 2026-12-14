@@ -84,6 +84,17 @@ class SubstituteConsentTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self.replay(["namedRice"], [(text, ["namedRice"], [])]), {"u-namedRice"})
 
+    def test_lowest_price_request_does_not_authorize_the_more_expensive_grade(self):
+        rice = ("G08f8a849", "새청무 쌀 5kg", "C", 12958, 194, 24)
+        other = ("G08f8a849", "새청무 쌀 5kg", "B", 13546, 366, 24)
+        with patch.dict(scenarios.GOODS, riceC=rice, riceB=other):
+            request = "새청무 쌀 5kg 가장 저렴한 걸로 하나 구매합니다."
+            goods = ["riceB", "riceC"]
+            self.assertFalse(self.replay(goods, [(request, [], ["등급", "선택"])]))
+            for key, grade in (("riceB", "B"), ("riceC", "C")):
+                order = f"새청무 쌀 5kg {grade}등급 한 개 결제서 보내 주세요."
+                self.assertEqual(self.replay(goods, [(request, [], []), (order, [key], [])]), {"u-"+key})
+
     def test_total_budget_includes_the_buyer_fee_before_reserving(self):
         # At 12,130 the buyer pays 121 + 210 in standard fees.
         for text in ("새청무쌀 5kg 결제서 주세요. 총 12,460원 이내로요.",
