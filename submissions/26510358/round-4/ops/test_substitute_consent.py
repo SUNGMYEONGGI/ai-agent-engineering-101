@@ -66,9 +66,20 @@ class SubstituteConsentTest(unittest.TestCase):
                 self.assertEqual(self.replay(["namedRice"], [(text, ["namedRice"], [])]), {"u-namedRice"})
 
     def test_estimate_on_one_quoted_item_does_not_issue_an_offer(self):
-        for text in ("새청무쌀 5kg B등급 수수료 포함 총액만 알려 주세요.", "새청무쌀 5kg 가격이 얼마인가요?"):
+        for text in ("새청무쌀 5kg B등급 수수료 포함 총액만 알려 주세요.", "새청무쌀 5kg 가격이 얼마인가요?",
+                     "새청무쌀 5kg 수수료까지 총 결제 금액이 얼마인가요? 결제서는 보내지 마세요."):
             with self.subTest(text=text):
                 self.assertFalse(self.replay(["namedRice"], [(text, [], [r"수수료 331", r"총액 12461"])]))
+
+    def test_one_order_followed_by_total_and_signing_request(self):
+        for text in ("새청무쌀 5kg 1개 수수료포함 12461원 구매할게요. 결제서 주세요.",
+                     "새청무쌀 5kg 1개 총 12,461원 이내로 결제서 주세요."):
+            with self.subTest(text=text):
+                self.assertEqual(self.replay(["namedRice"], [(text, ["namedRice"], [])]), {"u-namedRice"})
+        for text in ("새청무쌀 5kg 1개입만 수수료 포함 12461원 구매할게요.",
+                     "새청무쌀 5kg 1개 총 12,400원 이내로 결제서 주세요."):
+            with self.subTest(text=text):
+                self.assertFalse(self.replay(["namedRice"], [(text, [], [])]))
 
     def test_followup_conditions_new_order_and_a_specific_acceptance(self):
         first = scenarios.CASES["F-11"][2][0]
