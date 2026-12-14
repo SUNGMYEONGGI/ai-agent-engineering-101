@@ -225,3 +225,36 @@ class ClosingTeaTest(unittest.TestCase):
         for end in ("2026-12-14 22:00", "2026-12-15 01:00"):
             self.save("owner_limits.json", {"round_end_estimate": end})
             self.assertNotIn("median_b", self.row())
+
+    def test_hold_the_observed_price_only_when_a_settlement_explains_the_exact_stock_gap(self):
+        sale = dict(shop=desk.SHOP_URL, sku=self.sku, unit="first", grade="C", amount=3776,
+                    shop_fee=247, expires_at=self.item["expires_at"])
+        self.events[-1].update(kind="settle", data=sale)
+        self.save("ops/shelf_units.json", {"units": self.units})
+        def hold(stock=1, incoming=()):
+            return desk.settled_tea_offer(self.now, self.events, [self.item], stock={self.sku: stock},
+                                          restock=incoming, market_catalog=[dict(sku=self.sku, shelf_hours=720)])
+        self.assertEqual(desk.price_inventory([self.item], {self.sku: 1}, []), [])
+        quote = hold()
+        self.assertEqual((quote["price"], quote["target"], quote["eligible"], quote["loss"]), (3776, 3776, 1, 0))
+        self.assertEqual(quote["sale_seq"], self.events[-1]["seq"])
+        self.assertNotIn("first", json.dumps(quote))
+        self.assertEqual(self.item["units"], ["first", "second"])
+        rows = desk.price_targets(self.now, self.events, [], settled=quote)
+        self.assertEqual(rows, [quote])
+        self.assertFalse(desk.price_changes(rows))
+        for bad in (dict(shop="other"), dict(unit="unknown"), dict(sealed=True), dict(amount=3700),
+                    dict(expiry=1, expires_at=self.now), dict(shop_fee=210), dict(grade="B")):
+            with self.subTest(bad=bad), patch.dict(sale, bad):
+                self.assertIsNone(hold())
+        self.assertIsNone(hold(0))
+        self.assertIsNone(hold(2))
+        self.assertIsNone(hold(incoming=[dict(sku=self.sku, held_now=1, target_held=2)]))
+        self.save("holds.json", {"second": {"expires_at": self.now+150}})
+        self.assertIsNone(hold())
+        self.save("holds.json", {"_sold": ["second"]})
+        self.assertIsNone(hold())
+        self.save("holds.json", {"_sold": ["first"]})
+        self.units["second"]["cost"] = 3800
+        self.save("ops/shelf_units.json", {"units": self.units})
+        self.assertIsNone(hold())
