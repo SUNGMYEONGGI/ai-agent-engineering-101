@@ -35,26 +35,32 @@ class RecoveryWindowTest(unittest.TestCase):
         self.body["messages"][1]["content"] = "Other shop"
         self.assertEqual(shim.recovery_context(self.body, self.start), self.body)
 
-    def test_extension_is_separate_from_the_first_window_and_ends_after_three_hours(self):
-        start, end = 1797238980, 1797249780
-        self.assertEqual(end - start, 3 * 3600)
+    def test_extension_stays_separate_and_the_new_top_ten_goal_runs_only_to_close(self):
+        start, request, checkpoint, end = 1797238980, 1797248082, 1797249780, 1797260340
+        self.assertEqual(checkpoint - start, 3 * 3600)
         for now in (self.end, start - 1, end, end + 1):
             self.assertEqual(shim.recovery_context(self.body, now), self.body)
-        for now in (start, end - 1):
+        for now in (start, request - 1):
             text = shim.recovery_context(self.body, now)["messages"][1]["content"]
             for phrase in ("18:03~21:03 KST", "E-16", "305초", "실재고", self.goal):
                 self.assertIn(phrase, text)
             self.assertNotIn("13:16~17:16 KST", text)
+        for now in (request, checkpoint, end - 1):
+            text = shim.recovery_context(self.body, now)["messages"][1]["content"]
+            for phrase in ("23:59 KST", "10위", "E-16", "305초", "실재고", "신규 매입", self.goal):
+                self.assertIn(phrase, text)
+            self.assertNotIn("21:03 KST", text)
         other = {"messages": self.body["messages"][:1] + [dict(role="user", content="Other shop")]}
         self.assertFalse(shim.recovery_active(other, start))
+        self.assertFalse(shim.recovery_active(other, end-1))
         self.assertEqual(shim.SUBSCRIPTION_END, 1797260340)
 
-    def test_post_session_market_requests_keep_the_owner_veto_until_close(self):
+    def test_between_sessions_and_through_close_keep_the_owner_veto(self):
         log = self.root / "logs/react.jsonl"
         for now in (self.end, 1797249780, 1797260339):
             log.write_text(json.dumps(dict(ts=now-200, action="card_writer", args={},
                                           observation=dict(result=dict(forum="posted")))))
-            self.assertEqual(shim.recovery_context(self.body, now), self.body)
+            self.assertEqual(shim.recovery_context(self.body, now) == self.body, now == self.end)
             for action in ("pay_guard", "warranty_refund", "card_writer", "forum_reply", "memory", "status"):
                 move = dict(action=action, args=dict(mode="limits"))
                 raw = json.dumps({"choices": [{"message": {"content": json.dumps(move)}}]}).encode()

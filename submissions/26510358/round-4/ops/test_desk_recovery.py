@@ -148,9 +148,13 @@ class DeskRecoveryTest(unittest.TestCase):
                 next_model("card_writer", 1)
                 alternate.assert_called_once()
                 self.cli.assert_not_called()
-                self.clock.return_value = shim.EXTENSION_END
-                self.assertEqual(next_model("card_writer", 1), "haiku")
-                alternate.assert_called_once()
+                self.clock.return_value = 1797249780  # The former three-hour checkpoint.
+                self.assertEqual(next_model("card_writer", 1), "alternate")
+                self.assertEqual(alternate.call_count, 2)
+                self.clock.return_value = 1797260340
+                self.assertEqual(self.deliver(), b"{}")
+                self.assertEqual(alternate.call_count, 2)
+                self.cli.assert_not_called()
             self.clock.return_value = 1797236160
             self.assertEqual(next_model("card_writer", 1), "haiku")
 
