@@ -629,6 +629,40 @@ def buyer_replay_context(body, now):
         return ""
 
 
+def price_replay_context(body, now):
+    """Give the price author measured problems without passing through log or market prose."""
+    if not recovery_active(body, now):
+        return ""
+    try:
+        import calendar
+        tool = json.loads((ROOT / "tools/stock_and_price/forge.json").read_text())
+        replay = json.loads((ROOT / "ops/scenario_check.json").read_text())
+        at = calendar.timegm(time.strptime(replay["at"], "%Y-%m-%d %H:%M")) - 9*3600
+        if not 0 <= now-at <= 1800 or tool["forged_at"] > at:
+            return ""
+        failures = {r["id"]: r for r in replay["results"] if r.get("status") == "fail"
+                    and r.get("tool") == "stock_and_price" and r.get("id") in ("P-3", "P-2")}
+        if "P-3" not in failures or failures["P-3"].get("kind") != "replay":
+            return ""
+        metrics = failures["P-3"]["metrics"]
+        attempts = sum(r.get("tool") == "stock_and_price" and r["ts"] <= now for r in
+                       hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600))
+        note = (f"진열 v{int(tool['version'])} [S{int(failures['P-3']['sev'])} stock_and_price] "
+                f"P-3 {len(metrics['failed'])}/{int(metrics['tested'])} 실패. 6h forge.jsonl {attempts}건. ")
+        if attempts >= 2:
+            return note + "재작성 보류. 검증된 재고 판매만 계속한다.\n"
+        if "P-2" in failures:
+            note += "P-2도 재현. 식품 보증 시간은 남은 소비기한 안으로 줄인다. "
+        return (note + "포럼 게시 가능 시 먼저 실재고 광고 확인. 대기 시간에는 CHANGE CONTROL에 따라 "
+                "stock_and_price의 등급 변경·최종 저장 손실 오류를 시험하고 수정한다. "
+                "동일 가격 유지 지시도 모든 단위가 원가 하한을 충족해야 한다. 정상가에 신규 손실 예약 금지. "
+                "한도 변경 금지. 기존 만료 임박 식품 예외는 단위별로만 별도 확인. "
+                "forge_tool에 이름과 수정 목표를 제시하면 전체 원본과 시험을 받은 작성 모델이 edits를 제안한다. "
+                "키트가 승인한 도구로 재생 성공 후에만 재고를 새 등급으로 갱신하고 수량·가격 확인.\n")
+    except (KeyError, OSError, ValueError, TypeError, AttributeError):
+        return ""
+
+
 def recovery_context(body, now):
     if not recovery_active(body, now):
         return body
@@ -640,6 +674,7 @@ def recovery_context(body, now):
         "card_writer의 G-16·G-17 재생 결과와 설치 버전을 구분한다. "
         f"{card_replay_context(body, now)}"
         f"{buyer_replay_context(body, now)}"
+        f"{price_replay_context(body, now)}"
         "가격 변경은 stock_and_price P-3 모의재생이 모두 통과해야 한다. v122에서 손실 한도 0으로도 "
         "재고 등급 전환 시 손실을 예약한 사례가 있다. 기존 판매는 계속한다. "
         "공급창은 매입 시각이다. 판매용 원장의 12h 연속성 검증은 card_writer(v98 이상)가 실행 시 직접 수행하고 "
@@ -1488,6 +1523,7 @@ def build_forge_messages(body, first, fname, files, push=False):
            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
         + (f"Agent's selected repair (context only): {json.dumps(intent, ensure_ascii=False)}\n\n" if intent else "")
         + (card_replay_context(body, time.time()) if fname == "card_writer" else "")
+        + (price_replay_context(body, time.time()) if fname == "stock_and_price" else "")
         + buyer + forge_source_context(fname, files, body) + examples
         + "\n\nReturn a single JSON move with action forge_tool and the same tool name."
     )
