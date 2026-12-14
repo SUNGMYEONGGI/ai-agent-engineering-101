@@ -126,3 +126,15 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertFalse(allowed(posts=[dict(post, text="계란 이미 샀어요.")]))
         self.assertFalse(allowed(posts=[post, dict(id=14, thread=13)]))
         self.assertFalse(allowed(posts=[dict(post, ts=self.start-2020)]))
+
+    def test_repair_context_uses_the_active_failure_and_drops_old_ledger_diagnosis(self):
+        (self.root / "ops").mkdir()
+        tool = self.root / "tools/card_writer"
+        tool.mkdir(parents=True)
+        (tool / "forge.json").write_text(json.dumps(dict(version=98, forged_at=self.start-99)))
+        rows = [dict(id="G-18", status="fail", tool="card_writer", sev=2, n=1)]
+        (self.root / "ops/scenario_check.json").write_text(json.dumps(dict(at="2026-12-14 13:16", results=rows)))
+        notice = shim.card_replay_context(self.body, self.start)
+        for word in ("G-18", "세제", "사탕", "새청무", "규격"):
+            self.assertIn(word, notice)
+        self.assertNotIn("after=-6000", notice)

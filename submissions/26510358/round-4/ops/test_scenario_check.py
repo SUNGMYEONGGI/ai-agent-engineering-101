@@ -11,6 +11,25 @@ import scenario_check as sc
 class ScenarioEvidenceTest(unittest.TestCase):
     now = 1_800_000_000
 
+    def test_card_cannot_turn_mint_candy_into_laundry_detergent(self):
+        candy = dict(name="이클립스 사탕 입냄세제거", grade="B", price=3553)
+        real = dict(name="세탁세제", grade="B", price=3553)
+        def check(desc, *products):
+            with patch.object(sc, "_load", return_value=dict(description=desc, products=products)):
+                return sc.g18_card_identity({})
+        self.assertTrue(check("세제 B등급 3553원 재고 1개", candy))
+        self.assertTrue(check("세제 B등급 3,553원 재고 1개", candy, dict(real, price=3990)))
+        self.assertIsNone(check("이클립스 사탕 B등급 3553원 재고 1개", candy))
+        self.assertIsNone(check("세제 B등급 3553원 재고 1개", candy, real))
+        self.assertIsNone(check("세제 B등급 3553원 재고 1개", real))
+
+    def test_clearance_with_a_remaining_lifetime_in_minutes_is_explicit(self):
+        for ending, bad in (("남은 기한 1322분", False), ("할인 1322원", True)):
+            card = dict(description="쌀 B등급 14700원 · 떨이 · 취나물 C등급 2265원 재고 2개 " + ending,
+                        products=[dict(grade="B"), dict(grade="C")])
+            with patch.object(sc, "_load", return_value=card):
+                self.assertEqual(bool(sc.g4_card_first_grade({})), bad)
+
     def test_only_current_refusals_supply_exact_quote_costs(self):
         now = self.now
         with tempfile.TemporaryDirectory() as tmp, patch.object(sc, "R", Path(tmp)):
