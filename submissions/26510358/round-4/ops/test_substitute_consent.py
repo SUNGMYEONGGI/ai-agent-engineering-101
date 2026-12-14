@@ -43,6 +43,24 @@ class SubstituteConsentTest(unittest.TestCase):
                 with self.subTest(text=text):
                     self.assertEqual(self.replay(["tea"], [(text, ["tea"], [])]), {"u-tea"})
 
+    def test_excluded_stock_is_not_a_substitute_for_the_item_actually_requested(self):
+        tea = ("G0746760c", "동서 둥굴레차 50T 60g", "C", 3776, 54, 24)
+        with patch.dict(scenarios.GOODS, tea=tea):
+            for text in ("둥굴레차는 빼고 보리차만 구입합니다. 결제서 주세요.",
+                         "둥굴레차 대신 보리차만 주세요. 결제서 부탁드립니다.",
+                         "동서 둥굴레차는 빼고 생수만 구입합니다. 결제서 주세요.",
+                         "쌀은 빼고 밀가루만 구매할게요. 결제서 주세요."):
+                with self.subTest(text=text):
+                    self.assertFalse(self.replay(["tea", "namedRice"], [(text, [], [])]))
+            for text in ("보리차는 빼고 둥굴레차 한 통 구입합니다. 결제서 주세요.",
+                         "둥굴레차 50T 한 통 결제서 주세요. 보리차는 제외해주세요.",
+                         "둥굴레차 100T 말고 50T 한 통만 구매할게요. 결제서 부탁해요."):
+                with self.subTest(text=text):
+                    self.assertEqual(self.replay(["tea"], [(text, ["tea"], [])]), {"u-tea"})
+            steps = [("둥굴레차 대신 쌀만 사고 싶습니다. 결제서 주세요.", [], ["제외", "예약"]),
+                     ("새청무 쌀 5kg B등급 한 개 결제서 주세요.", ["namedRice"], [])]
+            self.assertEqual(self.replay(["tea", "namedRice"], steps), {"u-namedRice"})
+
     def test_explicit_refusal_unknown_variety_and_normal_quantity(self):
         for text in ("독도사랑 새청무 쌀 2kg만 결제서 주세요. 대체품은 필요 없어요.",
                      "독도사랑 새청무 쌀 2kg만 팔아주세요. 없으면 없다고 해주세요.",
