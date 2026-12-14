@@ -135,3 +135,80 @@ class ClosingPriceTest(unittest.TestCase):
                     {"price_changed_at": None}, {"expires_at": self.now+10}):
             with self.subTest(bad=bad), patch.dict(self.listed[0], bad):
                 self.assertIsNone(self.quote())
+
+
+class ClosingTeaTest(unittest.TestCase):
+    now, sku = 1797255600, "G0746760c"
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(desk, "R", self.root))
+        (self.root / "ops").mkdir()
+        self.save("owner_limits.json", {"round_end_estimate": "2026-12-14 23:59"})
+        self.save("holds.json", {"_sold": []})
+        self.units = {uid: dict(unit=uid, sku=self.sku, cost=cost, expires_at=self.now+hours*3600)
+                      for uid, cost, hours in (("first", 1547, 53), ("second", 2461, 312))}
+        self.item = dict(sku=self.sku, name="동서 둥굴레차 50T 60g", grade="C", price=3776,
+                         price_changed_at=self.now-9000, stock=2, units=list(self.units), warranty_hours=24,
+                         expires_at=self.units["first"]["expires_at"], seller_fee=247, net_proceeds=3529)
+        self.events = [dict(kind="expire", ts=self.now-43200, data={})]
+        for i in range(15):
+            self.sale("B", 2673, f"b{i%4}", 20000-i)
+        for i, p in enumerate((2392, 3100, 4580, 4580, 4580, 4580, 3052)):
+            self.sale("C", p, f"c{min(i,2)}", 7200-i if i<6 else 1400)
+        self.events.append(dict(kind="expire", ts=self.now-10, data={}))
+        for seq, event in enumerate(self.events):
+            event["seq"] = 100+seq
+
+    def save(self, filename, obj):
+        (self.root / filename).write_text(json.dumps(obj))
+
+    def sale(self, grade, price, shop, age):
+        self.events.append(dict(kind="settle", ts=self.now-age, data=dict(
+            sku=self.sku, grade=grade, amount=price, shop=shop)))
+
+    def row(self):
+        self.save("ops/shelf_units.json", {"units": self.units})
+        verified = desk.price_inventory([self.item], {self.sku: 2}, [], now=self.now,
+                                        market_catalog=[dict(sku=self.sku, shelf_hours=720)])
+        rows = desk.price_targets(self.now, self.events, verified)
+        return (rows or [{}])[0]
+
+    def test_recent_public_c_tea_sale_and_wider_b_comparison_protect_both_units(self):
+        row = self.row()
+        self.assertEqual(row["target"], 2960)
+        self.assertEqual((row["floor"], row["loss"], row["market_12h"], row["median_b"]), (2940, 0, 7, 2673))
+        regular = row["target"]*95//100
+        self.assertGreaterEqual(regular-regular//100-210-2461, 113)
+        self.assertIn("G0746760c C 3776→2960", desk.price_correction([row]))
+        # A single fire sale cannot pull the correction below a buffered cost.
+        self.events[-2]["data"]["amount"] = 1200
+        self.assertGreaterEqual(self.row()["target"], 2940)
+
+    def test_stale_sealed_concentrated_or_missing_evidence_cannot_trigger_the_new_rule(self):
+        for event, changes in ((self.events[-2], {"ts": self.now-4000}),
+                               (self.events[-2]["data"], {"sealed": True}),
+                               (self.events[-2]["data"], {"shop": desk.SHOP_URL}),
+                               (self.events[-7]["data"], {"shop": "c2"}),
+                               (self.events[5], {"seq": 500}),
+                               (self.events[-1], {"ts": self.now-320})):
+            with self.subTest(changes=changes), patch.dict(event, changes):
+                self.assertNotIn("median_b", self.row())
+        for event in self.events[1:16]:
+            event["data"]["amount"] = 4100
+        self.assertNotIn("median_b", self.row())
+
+    def test_no_tea_campaign_on_new_prices_holds_unsafe_cost_or_after_close(self):
+        for change in ({"price_changed_at": self.now-3599}, {"net_proceeds": 3450}, {"stock": 3},
+                       {"time_sale": True}, {"active": False}, {"sellable": False}):
+            with self.subTest(change=change), patch.dict(self.item, change):
+                self.assertNotIn("median_b", self.row())
+        for holds in ({"first": {"expires_at": self.now+3}}, {"_sold": ["second"]}):
+            self.save("holds.json", holds)
+            self.assertNotIn("median_b", self.row())
+        self.save("holds.json", {})
+        with patch.dict(self.units["second"], cost=3900):
+            self.assertNotIn("median_b", self.row())
+        for end in ("2026-12-14 22:00", "2026-12-15 01:00"):
+            self.save("owner_limits.json", {"round_end_estimate": end})
+            self.assertNotIn("median_b", self.row())
