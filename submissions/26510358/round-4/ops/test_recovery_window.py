@@ -111,6 +111,18 @@ class RecoveryWindowTest(unittest.TestCase):
         install("market_call", 49)
         self.assertNotIn("1,750자", prompt())
 
+    def test_remember_an_internal_first_sale_update_without_copying_its_content(self):
+        message = "오늘 첫 판매가 정산됐습니다. private detail"
+        def notice(action, observation):
+            rec = dict(ts=self.start+20, action=action, args=dict(text=message), observation=observation)
+            (self.root / "logs/react.jsonl").write_text(json.dumps(rec))
+            body = shim.recovery_context(self.body, self.start+100)
+            self.assertNotIn("private detail", body["messages"][1]["content"])
+            return body["messages"][1]["content"]
+        self.assertNotIn("첫 정산 알림 완료", notice("app_say", "error"))
+        self.assertNotIn("첫 정산 알림 완료", notice("recall", "said"))
+        self.assertIn("첫 정산 알림 완료", notice("app_say", "said; nobody has the app open"))
+
     def test_report_the_actual_last_ten_shop_posts_after_the_old_notes_without_copying_the_feed(self):
         row = dict(ts=self.start, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))
         (self.root / "logs/react.jsonl").write_text(json.dumps(row))
