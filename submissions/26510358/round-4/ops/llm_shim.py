@@ -686,6 +686,16 @@ def buyer_replay_context(body, now):
                      "이어폰·세탁기 미취급 문의로 시험하고 정상 결제와 복수 품목 응대는 유지한다. "
                      "복합 문의에서 명시적으로 물어본 미취급 품목도 누락하지 않는다. 운동화와 차를 함께 묻고 "
                      "결제서를 거절한 경우, 이어서 차만 구입하는 경우를 분리해 시험한다. ")
+            # Synthetic quotes and checkouts reproduced the same expired warranty in v202.
+            if handler["version"] == 202 and any(
+                    r.get("tool") == "stock_and_price" and r.get("id") == "P-2"
+                    and r.get("kind") == "audit" and r.get("status") == "fail" for r in replay["results"]):
+                note += ("P-2와 함께 v202 모의 응대의 문제도 재현했다. 식품 기한이 14.75시간 남고 "
+                         "진열 보증이 15시간이면 신규 견적과 모의 결제서도 15시간이었다. 실제 남은 "
+                         "온전한 시간 이내인 14시간 이하로 표시하고 서명 조건도 일치해야 한다. "
+                         "남은 기한이 3시간 이내인 식품은 매장 서명도 허용되지 않으니 후보에서 제외한다. "
+                         "비식품·일반 기한·더 짧은 보증·기존 보류의 정확한 재발급은 보존하고 "
+                         "보증이 부족하면 손님 동의 없이 조건을 바꾸지 않는다. ")
         if (recent and recent[-1].get("passed") is False and recent[-1]["ts"] >= installed
                 and str(recent[-1].get("error", "")).startswith("AssertionError: ('독도사랑 새청무 쌀과 생수 주세요. 쌀은 C등급이면 안 사고,")):
             note += ("직전 후보 시험 실패. 쌀 C만 거절한 복합 구매에서는 생수 G017 한 장이 맞다. "
