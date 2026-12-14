@@ -500,9 +500,13 @@ def forum_slot(now):
     return history.ready, history.last_ad
 
 
+RECOVERY_START, RECOVERY_END = 1797221760, 1797236160
+SUBSCRIPTION_END = RECOVERY_END
+
+
 def recovery_active(body, now):
     """Owner's requested session on 14 December 2026, 13:16–17:16 KST."""
-    if not 1797221760 <= now < 1797236160:
+    if not RECOVERY_START <= now < RECOVERY_END:
         return False
     messages = body.get("messages") or []
     if len(messages) < 2 or messages[1].get("role") != "user":
@@ -1845,8 +1849,13 @@ class Handler(BaseHTTPRequestHandler):
         desk = os.environ.get("SHIM_BACKEND") == "desk" and getattr(DESK, "auth", None)
         status, out = upstream_post("/chat/completions", body, timeout)
         self.log_usage(label, status, started, usage_of(status, out))
-        left = timeout - (time.time() - started)
-        if not desk or status not in (429, 500, 502, 503, 504) or left < 10 or over_budget():
+        # Keep the regular Market request available. Cap both fallback CLIs, including
+        # a second attempt after an unsuccessful forge, by the owner's approved window.
+        now = time.time()
+        deadline = min(started + timeout, SUBSCRIPTION_END - 1)
+        left = deadline - now
+        if (not desk or status not in (429, 500, 502, 503, 504)
+                or now < RECOVERY_START or left < 10 or over_budget()):
             return status, out
         if forge:
             began = time.time()
@@ -1855,7 +1864,7 @@ class Handler(BaseHTTPRequestHandler):
             self.log_usage("subscription codex", 200 if ok else 502, began, got[2] if got else None)
             if ok:
                 return got[:2]
-            left -= time.time() - began
+            left = deadline - time.time()
             if left < 10 or over_budget():
                 return status, out
         # A coding decision begins when the agent asks to inspect a tool. A buyer's message
