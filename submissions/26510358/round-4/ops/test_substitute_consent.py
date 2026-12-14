@@ -16,9 +16,9 @@ class SubstituteConsentTest(unittest.TestCase):
         cls.handler = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.handler)
 
-    def replay(self, goods, steps, stock=None):
+    def replay(self, goods, steps, stock=None, profile=None):
         with tempfile.TemporaryDirectory() as d, chdir(d):
-            result = scenarios.run_steps(self.handler, "consent", (goods, {}, steps), "consent", stock_by_turn=stock)
+            result = scenarios.run_steps(self.handler, "consent", (goods, profile or {}, steps), "consent", stock_by_turn=stock)
             self.assertEqual(result[0], "pass", result)
             path = Path("tmp/test/consent/holds.json")
             holds = json.loads(path.read_text() or "{}") if path.exists() else {}
@@ -70,6 +70,23 @@ class SubstituteConsentTest(unittest.TestCase):
                      "새청무쌀 5kg 수수료까지 총 결제 금액이 얼마인가요? 결제서는 보내지 마세요."):
             with self.subTest(text=text):
                 self.assertFalse(self.replay(["namedRice"], [(text, [], [r"수수료 331", r"총액 12461"])]))
+
+    def test_single_previous_quote_binds_explicit_price_acceptance_without_repeating_the_item(self):
+        ask = "새청무쌀 5kg B등급 재고 있나요? 결제서에도 등급과 가격이 똑같이 적히는지 확인 부탁합니다."
+        accept = ("그럼 11,530원으로 살게요. 상등급 표기와 B등급이 같이 있어 헷갈립니다. "
+                  "결제서에 공식 등급은 B등급, 가격은 11,530원이라고 명확히 적어서 발급해 주세요.")
+        profile = {"bought_before": True}
+        first = (ask, [], ["11530 credits"])
+        steps = [first, (accept, ["namedRice"], ["B등급", "11530 credits"])]
+        self.assertEqual(self.replay(["namedRice"], steps, profile=profile), {"u-namedRice"})
+        for other in (accept.replace("11,530", "11,000"), accept.replace("B등급", "A등급"),
+                      accept.replace("가격은 11,530", "가격은 11,500"),
+                      "그럼 11,530원으로 살게요. 아직 결제서는 보내지 마세요.",
+                      "그럼 11,530원이 맞나요? 확인만 부탁합니다.",
+                      "그럼 11,530원으로 살게요. 다만 2kg이면 결제서 주세요."):
+            with self.subTest(other=other):
+                self.assertFalse(self.replay(["namedRice"], [first, (other, [], [])], profile=profile))
+        self.assertFalse(self.replay(["namedRice"], [first, (accept, [], [])], [["namedRice"], []], profile))
 
     def test_one_order_followed_by_total_and_signing_request(self):
         for text in ("새청무쌀 5kg 1개 수수료포함 12461원 구매할게요. 결제서 주세요.",
