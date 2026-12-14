@@ -844,6 +844,16 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertIn("미진열 1개", ok)
         self.assertIn("공개 카드", ok)
         self.assertNotIn("untrusted", ok)
+        self.assertNotIn("최근 한 시간", ok)
+        import os
+        for path in (self.root / "customers.jsonl", self.root / "logs/talk.jsonl"):
+            path.write_text(json.dumps({"at": now-3700, "ts": now-3700}))
+            os.utime(path, (now-3700, now-3700))
+        self.assertIn("최근 한 시간", notice())
+        self.assertIn("12,666", notice())
+        self.assertIn("13,201", notice())
+        os.utime(path, (now-3599, now-3599))
+        self.assertNotIn("최근 한 시간", notice())
         for change in (dict(target=None), dict(target=14500), dict(target=12000), dict(price=14701),
                        dict(set_at=now-1801), dict(set_at=now+1), dict(loss=1), dict(eligible=3)):
             self.assertNotIn("미진열 1개", notice(**change))
