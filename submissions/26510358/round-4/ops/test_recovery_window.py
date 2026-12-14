@@ -860,8 +860,8 @@ class RecoveryWindowTest(unittest.TestCase):
         # lost the fee evidence and attempted to edit a full notebook twice.
         put("logs/react.jsonl", dict(ts=now-9, action="card_writer", args={},
                                     observation=dict(result=dict(forum="posted"))))
-        def step(name, **args):
-            return dict(role="assistant", content=json.dumps(dict(action=name, args=args)))
+        def step(action, **args):
+            return dict(role="assistant", content=json.dumps(dict(action=action, args=args)))
         ad = step("card_writer")
         history = step("recall", mode="customer_summary", since=now-3600, now=now-12, limit=20)
         def review(*steps, at=now):
