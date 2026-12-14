@@ -865,7 +865,10 @@ def price_review_due(body, now):
                      (("market_call", "inventory_units"), ("recall", "customer_summary"), ("status", None)))
     card_read = move.get("action") == "read_tool" and args == {"name": "card_writer"}
     handler_read = move.get("action") == "read_tool" and args == {"name": "a2a_handler"}
-    if verified_read or card_read or handler_read:
+    report_read = (move.get("action") == "recall" and isinstance(args, dict)
+                   and args.get("mode") == "read" and args.get("path") == "harness_check.json"
+                   and args.get("offset", 0) == 0 and set(args) <= {"mode", "path", "limit", "offset"})
+    if verified_read or card_read or handler_read or report_read:
         if len(steps) != 2 or move_action(json.dumps({"choices": [{"message": steps[0]}]})) != "card_writer":
             return False
     elif move.get("action") != "card_writer":
@@ -876,6 +879,9 @@ def price_review_due(body, now):
         return now >= EXTENSION_START and presentation_review(card_replay_context(body, now))
     if handler_read:
         return now >= EXTENSION_START and stockout_review(buyer_replay_context(body, now))
+    if report_read:
+        return now >= EXTENSION_START and (presentation_review(card_replay_context(body, now))
+                                           or stockout_review(buyer_replay_context(body, now)))
     note = price_replay_context(body, now)
     if verified_read:
         if (now >= EXTENSION_START and move.get("action") == "market_call"
