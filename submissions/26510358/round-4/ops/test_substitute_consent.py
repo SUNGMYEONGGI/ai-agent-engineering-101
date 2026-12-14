@@ -88,6 +88,19 @@ class SubstituteConsentTest(unittest.TestCase):
                 self.assertFalse(self.replay(["namedRice"], [first, (other, [], [])], profile=profile))
         self.assertFalse(self.replay(["namedRice"], [first, (accept, [], [])], [["namedRice"], []], profile))
 
+    def test_discount_quote_total_requires_the_exact_saving_against_the_named_shelf(self):
+        from substitute_consent import add_estimate
+        question = "새청무쌀 5kg B등급 지금 가격이 얼마인가요?"
+        step = (question, [], ["11530 credits", "수수료 325", "총액 11855"])
+        self.assertFalse(self.replay(["namedRice"], [step], profile={"bought_before": True}))
+        name = scenarios.GOODS["namedRice"][1]
+        shelf = [dict(name=name, grade="B", price=12130)]
+        for price, note in ((11530, ""), (11530, "단골 5% 할인(-500원)."), (10000, "단골 5% 할인(-2130원).")):
+            reply = f"{name} / B등급 / {price} credits / 소비기한 표시 없음 / 보증 24시간. {note}"
+            result = {"reply": reply, "data": {"checkouts": []}}
+            add_estimate(result, shelf, None)
+            self.assertEqual(result["reply"], reply)
+
     def test_one_order_followed_by_total_and_signing_request(self):
         for text in ("새청무쌀 5kg 1개 수수료포함 12461원 구매할게요. 결제서 주세요.",
                      "새청무쌀 5kg 1개 총 12,461원 이내로 결제서 주세요."):
