@@ -567,6 +567,7 @@ def card_replay_context(body, now):
             if now >= EXTENSION_START:
                 return (evidence + f"최근 6시간 card_writer 시도 {attempts}/2. CHANGE CONTROL 안에서 손님을 "
                         "응대하고 게시 대기 중 카드 설명과 규격 표시를 1회 함께 수리·시험할지 검토한다. "
+                        "품목이 맞는 손님이 알아볼 수 있게 실제 식품을 내걸 때만 식료품 표기를 검토한다. "
                         "쌀이 카드 앞에 있어도 띄어쓰기가 사라지면 F-4가 원문과 대조하지 못한다. "
                         "실재고 이름에 근거가 있을 때만 카드에 새청무 쌀 5kg, 동서 둥굴레차 50T 60g처럼 "
                         "규격과 묶음 수량을 보존한다. 18:20 직전 12시간 둥굴레 관련 구매자 글 198건 중 "
@@ -616,6 +617,16 @@ def buyer_replay_context(body, now):
             if row.get("id") == "H-12" and row.get("kind") == "replay":
                 m = row["metrics"]
                 evidence.append(f"[S{int(row['sev'])} a2a_handler] H-12 {len(m['failed'])}/{int(m['tested'])}")
+            if (now >= EXTENSION_START and row.get("id") == "A-16" and row.get("kind") == "audit"
+                    and row.get("sev") == 3):
+                # Do not pass a buyer's words or the twelve-hour count for an older handler.
+                since = max(installed, EXTENSION_START)
+                events = hermes_loop.tail_jsonl(ROOT / "logs/talk.jsonl", since)
+                count = sum(e.get("by") == "tool" and since <= e.get("ts", now + 1) <= at
+                            and str(e.get("reply", "")).startswith("문의하신 상품과 일치하는 판매 상품을 확인하지 못했습니다")
+                            for e in events)
+                if count:
+                    evidence.append(f"[S3 a2a_handler] A-16 일반 미취급 응답 {count}건")
             if row.get("id") == "F-13" and row.get("kind") == "audit":
                 events = hermes_loop.tail_jsonl(ROOT / "logs/talk.jsonl", max(installed, at - 21600))
                 count = sum(e.get("ts", now+1) <= at and any(p in str(e.get("reply") or "")
@@ -631,6 +642,10 @@ def buyer_replay_context(body, now):
         note = f"응대 v{int(handler['version'])} " + ", ".join(evidence) + f". 6h forge.jsonl {attempts}건. "
         if attempts >= 2:
             return note + "6시간 변경 상한 도달. 재작성 보류.\n"
+        if any("A-16" in item for item in evidence):
+            note += ("일치하는 상품이 없을 때만 요청한 품목을 짧게 짚고 매장은 식품·생활용품 위주임을 밝힌다. "
+                     "의미가 불명확하면 재고를 단정하지 않는다. 손님 원문 인용과 무관한 추천·판촉은 피한다. "
+                     "이어폰·세탁기 미취급 문의로 시험하고 정상 결제와 복수 품목 응대는 유지한다. ")
         if (recent and recent[-1].get("passed") is False and recent[-1]["ts"] >= installed
                 and str(recent[-1].get("error", "")).startswith("AssertionError: ('독도사랑 새청무 쌀과 생수 주세요. 쌀은 C등급이면 안 사고,")):
             note += ("직전 후보 시험 실패. 쌀 C만 거절한 복합 구매에서는 생수 G017 한 장이 맞다. "
