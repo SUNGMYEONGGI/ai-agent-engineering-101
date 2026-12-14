@@ -671,6 +671,19 @@ def price_replay_context(body, now):
         return ""
 
 
+def price_review_due(body, now):
+    """Reserve the coding model for one planning step after a real recent ad."""
+    if not REACT_ONLY or not recovery_active(body, now):
+        return False
+    last = next((m for m in reversed(body["messages"]) if m.get("role") == "assistant"), None)
+    if not last or move_action(json.dumps({"choices": [{"message": last}]})) != "card_writer":
+        return False
+    if not 0 <= now - local_history(ROOT, now).last_ad < 60:
+        return False
+    note = price_replay_context(body, now)
+    return bool(note) and "재작성 보류" not in note
+
+
 def inventory_display_context():
     """Describe the installed readers. A clipped summary is never authority to post a quantity."""
     try:
@@ -1864,7 +1877,7 @@ def usage_of(status, out):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def completion(self, body, timeout, label, *, forge=False):
+    def completion(self, body, timeout, label, *, forge=False, review=False):
         """One model move. An unavailable market may fall back to a tool-free subscription, never a paid API."""
         started = time.time()
         desk = os.environ.get("SHIM_BACKEND") == "desk" and getattr(DESK, "auth", None)
@@ -1896,11 +1909,12 @@ class Handler(BaseHTTPRequestHandler):
                 continue
             move = move_of(json.dumps({"choices": [{"message": m}]})) or {}
             if move.get("action") == "read_tool":
-                inspecting = move.get("args") in ({"name": "card_writer"}, {"name": "a2a_handler"})
+                inspecting = move.get("args") in ({"name": "card_writer"}, {"name": "a2a_handler"},
+                                                   {"name": "stock_and_price"})
                 break
             if move.get("action") == "forge_tool":
                 break
-        model = "sonnet" if forge or inspecting else "haiku"
+        model = "sonnet" if forge or inspecting or review else "haiku"
         began = time.time()
         got = claude_complete(body, timeout=min(110, left), model=model)
         if got and got[0] == 200 and move_of(got[1]):
@@ -2004,7 +2018,8 @@ class Handler(BaseHTTPRequestHandler):
         tag = f" (claude fallback: {LAST_CLAUDE_ERROR['why']})" if fell_back else ""
         label = ("market desk" if getattr(DESK, "auth", None) else body.get("model", "unknown")) + tag
         request = recovery_context(body, time.time()) if REACT_ONLY else body
-        status, out = self.completion(request, 60 if fell_back else 150, label)
+        status, out = self.completion(request, 60 if fell_back else 150, label,
+                                      review=price_review_due(body, time.time()))
         if status == 200 and not REACT_ONLY:               # 12-01 Hermes tool_guardrails: block -> synthetic observation, ask again once
             status, out, body = self.hermes_guard(body, status, out, t)
         forge_model = os.environ.get("SHIM_FORGE_MODEL", "gpt-6.1-terra")   # owner 11-30 09:50: forge on terra, not sol
