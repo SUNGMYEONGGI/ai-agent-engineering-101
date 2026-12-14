@@ -1066,7 +1066,7 @@ def claude_complete(body, *, timeout=None, model=None):
 
 
 def codex_complete(body, *, timeout):
-    """Text-only ChatGPT subscription transport for a forge already selected by the kit."""
+    """Text-only ChatGPT subscription transport for a kit turn. No agent tools are available here."""
     exe = shutil.which("codex")
     if not exe or timeout < 10:
         return None
@@ -1881,6 +1881,14 @@ def usage_of(status, out):
         return None
 
 
+def repeated_subscription_errors(now):
+    """Briefly prefer the other signed-in provider after two failures. Recheck the desk every time."""
+    recent = hermes_loop.tail_jsonl(USAGE_LOG, now - 900, 65_536)
+    codes = [r.get("status") for r in recent if r["ts"] <= now
+             and r.get("model") in ("subscription haiku", "subscription sonnet")]
+    return codes[-2:] == [502, 502]
+
+
 class Handler(BaseHTTPRequestHandler):
     def completion(self, body, timeout, label, *, forge=False, review=False):
         """One model move. An unavailable market may fall back to a tool-free subscription, never a paid API."""
@@ -1896,10 +1904,11 @@ class Handler(BaseHTTPRequestHandler):
         if (not desk or status not in (429, 500, 502, 503, 504)
                 or now < RECOVERY_START or left < 10 or over_budget()):
             return status, out
-        if forge:
+        if forge or (REACT_ONLY and repeated_subscription_errors(now)):
             began = time.time()
             got = codex_complete(body, timeout=min(115, left-2))
-            ok = bool(got and got[0] == 200 and move_action(got[1]) == "forge_tool")
+            action = move_action(got[1]) if got and got[0] == 200 else None
+            ok = isinstance(action, str) and bool(action) and (not forge or action == "forge_tool")
             self.log_usage("subscription codex", 200 if ok else 502, began, got[2] if got else None)
             if ok:
                 return got[:2]
