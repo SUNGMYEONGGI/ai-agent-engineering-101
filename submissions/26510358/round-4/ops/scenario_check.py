@@ -1083,7 +1083,9 @@ def _card_price_probe(logic):
     items = [{"sku": "tea", "name": "동서 둥굴레차 50T", "grade": "B", "units": ["u-tea"], "price": 2503}]
     inv = [{"unit": "u-" + x["sku"], "sku": x["sku"], "grade": "B", "kind": "food", "expires_at": 188000}
            for x in items]
-    args = {"now": 100000, "catalog_path": str(catalog), "card_path": str(output),
+    holds = base / "holds.json"
+    holds.write_text("{}")
+    args = {"now": 100000, "catalog_path": str(catalog), "card_path": str(output), "holds_path": str(holds),
             "forum_state_path": str(base / "forum.json"), "forum_fixture": [],
             "ledger_fixture": [{"ts": 99999, "kind": "settle", "data": {"sku": "tea", "grade": "B", "amount": 2600}}],
             "inventory_fixture": {"units": inv}}
