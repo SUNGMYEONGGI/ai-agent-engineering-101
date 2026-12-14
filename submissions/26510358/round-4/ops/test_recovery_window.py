@@ -211,3 +211,27 @@ class RecoveryWindowTest(unittest.TestCase):
             self.assertNotIn("6시간 변경 상한 도달", shim.card_replay_context(self.body, self.end))
         self.assertIn("G-3", shim.card_replay_context(self.body, self.start+100))
         self.assertNotIn("G-3", shim.card_replay_context(self.body, self.start+50))
+
+    def test_price_replay_context_filters_versions_and_preserves_forum_priority(self):
+        (self.root / "ops").mkdir()
+        tool = self.root / "tools/stock_and_price"
+        tool.mkdir(parents=True)
+        (tool / "forge.json").write_text(json.dumps(dict(version=122, forged_at=self.start-300)))
+        rows = [dict(id="P-3", tool="stock_and_price", kind="replay", status="fail", sev=2,
+                     metrics=dict(tested=14, failed={"regraded_tea": ["private field"]}))]
+        (self.root / "ops/scenario_check.json").write_text(json.dumps(dict(at="2026-12-14 13:16", results=rows)))
+        def notice():
+            return shim.recovery_context(self.body, self.start)["messages"][1]["content"]
+        with patch.object(shim.time, "time", return_value=self.start):
+            prompt = shim.build_forge_messages(self.body, {}, "stock_and_price", {"logic.py": "fixture"})[-1]["content"]
+        for content in (notice(), prompt):
+            self.assertIn("[S2 stock_and_price] P-3 1/14", content)
+            self.assertIn("등급", content)
+            self.assertIn("한도", content)
+            self.assertNotIn("private field", content)
+        self.assertLess(notice().index("포럼"), notice().index("P-3"))
+        (self.root / "logs/forge.jsonl").write_text("\n".join(
+            json.dumps(dict(ts=self.start, tool="stock_and_price", passed=b)) for b in (False, True)))
+        self.assertIn("재작성 보류", notice())
+        (tool / "forge.json").write_text(json.dumps(dict(version=123, forged_at=self.start+5)))
+        self.assertNotIn("P-3 1/14", notice())
