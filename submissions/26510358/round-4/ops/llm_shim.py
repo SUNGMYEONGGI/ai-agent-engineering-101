@@ -640,6 +640,8 @@ def recovery_context(body, now):
         "card_writer의 G-16·G-17 재생 결과와 설치 버전을 구분한다. "
         f"{card_replay_context(body, now)}"
         f"{buyer_replay_context(body, now)}"
+        "가격 변경은 stock_and_price P-3 모의재생이 모두 통과해야 한다. v122에서 손실 한도 0으로도 "
+        "재고 등급 전환 시 손실을 예약한 사례가 있다. 기존 판매는 계속한다. "
         "공급창은 매입 시각이다. 판매용 원장의 12h 연속성 검증은 card_writer(v98 이상)가 실행 시 직접 수행하고 "
         "검증 실패 시 게시를 보류한다. 도구를 실행하기 전 수동 원장 조회나 공급창 개장을 기다릴 필요가 없다. "
         "광고는 원장 최신 seq 고정과 12시간 연속성 확인 후 직전 실재고·진열·보류를 대조하고 3시간 이내 만료분 제외. "
@@ -736,6 +738,15 @@ def recovery_preflight(out, body, now):
     why = ""
     if action in ("pay_guard", "warranty_refund") or (action == "memory" and args.get("mode") == "limits"):
         why = "E-16 payment hold and spending limits remain unchanged"
+    if action == "stock_and_price":
+        # Check this exact candidate under the kit's isolated guard, not a ten-minute-old desk report.
+        import sales_scenarios
+        try:
+            checks = sales_scenarios.check_file(action, ROOT / "tools/stock_and_price/logic.py")["P-3"]
+            if not checks or any(row.get("errors") != [] for row in checks.values()):
+                why = "P-3 pricing replay failed. Keep current listings and repair the loss checks first"
+        except (OSError, AttributeError, TypeError, ValueError, KeyError, subprocess.SubprocessError):
+            why = "P-3 pricing replay unavailable. Keep current listings"
     if action in ("card_writer", "forum_reply"):
         history = local_history(ROOT, now)
         if now < history.ready:
