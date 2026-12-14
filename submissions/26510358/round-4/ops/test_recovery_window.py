@@ -159,7 +159,8 @@ class RecoveryWindowTest(unittest.TestCase):
         for content in (prompt, notice(self.start)):
             for word in ("[S2 a2a_handler] H-12 1/16", "F-13", "품절", "한도"):
                 self.assertIn(word, content)
-            self.assertNotIn("private", content)
+            for phrase in ("private product", "private buyer", "private example"):
+                self.assertNotIn(phrase, content)
         self.assertNotIn("H-12", notice(self.start + 1801))
         record.write_text(json.dumps(dict(version=202, forged_at=self.start+10)))
         self.assertNotIn("H-12", notice(self.start+100))

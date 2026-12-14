@@ -561,6 +561,47 @@ def card_replay_context(body, now):
         return ""
 
 
+def buyer_replay_context(body, now):
+    """Pair the installed checkout replay with stockout evidence from that version only."""
+    if not recovery_active(body, now):
+        return ""
+    try:
+        import calendar
+        handler = json.loads((ROOT / "tools/a2a_handler/forge.json").read_text())
+        replay = json.loads((ROOT / "ops/scenario_check.json").read_text())
+        at = calendar.timegm(time.strptime(replay["at"], "%Y-%m-%d %H:%M")) - 9*3600
+        installed = handler["forged_at"]
+        if not 0 <= now-at <= 1800 or installed > at:
+            return ""
+        evidence = []
+        for row in replay["results"]:
+            if row.get("tool") != "a2a_handler" or row.get("status") != "fail":
+                continue
+            if row.get("id") == "H-12" and row.get("kind") == "replay":
+                m = row["metrics"]
+                evidence.append(f"[S{int(row['sev'])} a2a_handler] H-12 {len(m['failed'])}/{int(m['tested'])}")
+            if row.get("id") == "F-13" and row.get("kind") == "audit":
+                events = hermes_loop.tail_jsonl(ROOT / "logs/talk.jsonl", max(installed, at - 21600))
+                count = sum(e.get("ts", now+1) <= at and any(p in str(e.get("reply") or "")
+                            for p in ("지금 바로 가능한 주력", "우선 입고 예정", "우선 입고를 검토"))
+                            for e in events)
+                if count:
+                    evidence.append(f"[S{int(row['sev'])} a2a_handler] F-13 품절 응대 {count}건")
+        if not evidence:
+            return ""
+        attempts = sum(r.get("tool") == "a2a_handler" for r in
+                       hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600))
+        note = f"응대 v{int(handler['version'])} " + ", ".join(evidence) + f". 6h forge.jsonl {attempts}건. "
+        if attempts >= 2:
+            return note + "6시간 변경 상한 도달. 재작성 보류.\n"
+        return (note + "광고 점검 뒤 대기 동안 이 두 결함부터 CHANGE CONTROL에 따라 직접 재현·수정·시험한다. "
+                "미진열 단위 및 다른 상품이나 다른 단위의 손실 예약을 근거로 서명·보류 금지. 한도는 변경하지 않는다. "
+                "품절은 묻는 상품과 조건에만 짧게 답하고, 무관한 추천·입고 예고 제거. 거절·단순 조회에 결제서 금지. "
+                "정상 구매 동의·재발급은 보존한다. forge_tool의 edits로 작은 변경과 시험만 제안한다.\n")
+    except (KeyError, OSError, ValueError, TypeError, AttributeError):
+        return ""
+
+
 def recovery_context(body, now):
     if not recovery_active(body, now):
         return body
@@ -571,6 +612,9 @@ def recovery_context(body, now):
         "공급창 여부와 관계없이 실재고 판매는 계속한다. 손님 응대 후 이번 실행의 최우선은 포럼 노출 복구다. "
         "card_writer의 G-16·G-17 재생 결과와 설치 버전을 구분한다. "
         f"{card_replay_context(body, now)}"
+        f"{buyer_replay_context(body, now)}"
+        "공급창은 매입 시각이다. 판매용 원장의 12h 연속성 검증은 card_writer(v98 이상)가 실행 시 직접 수행하고 "
+        "검증 실패 시 게시를 보류한다. 도구를 실행하기 전 수동 원장 조회나 공급창 개장을 기다릴 필요가 없다. "
         "광고는 원장 최신 seq 고정과 12시간 연속성 확인 후 직전 실재고·진열·보류를 대조하고 3시간 이내 만료분 제외. "
         "155자 이내 상호, 1개 기준 규격·등급·판매가→수수료 포함 총액, 정확한 수량만. 손님 이름·할인 약속 제외. "
         "카드 저장과 forum=posted를 구분한다. 원문·재고 재검증 없이 답글 금지. "
@@ -1400,6 +1444,7 @@ def build_forge_messages(body, first, fname, files, push=False):
            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
         + (f"Agent's selected repair (context only): {json.dumps(intent, ensure_ascii=False)}\n\n" if intent else "")
         + (card_replay_context(body, time.time()) if fname == "card_writer" else "")
+        + (buyer_replay_context(body, time.time()) if fname == "a2a_handler" else "")
         + forge_source_context(fname, files, body) + customer_repair_context(fname, files)
         + "\n\nReturn a single JSON move with action forge_tool and the same tool name."
     )
