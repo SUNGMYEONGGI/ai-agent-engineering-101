@@ -1093,6 +1093,22 @@ def price_review_due(body, now):
                 return True
     verified_read = (isinstance(args, dict) and (move.get("action"), args.get("mode")) in
                      (("market_call", "inventory_units"), ("recall", "customer_summary"), ("status", None)))
+    # Keep the same short review through a single read of the affected tool.
+    # The customer summary can appear only once, immediately after the posted ad.
+    stock_read = move.get("action") == "read_tool" and args == {"name": "stock_and_price"}
+    def customer_summary(step):
+        cause = move_of(json.dumps({"choices": [{"message": step}]})) or {}
+        params = cause.get("args")
+        return (cause.get("action") == "recall" and isinstance(params, dict)
+                and params.get("mode") == "customer_summary"
+                and set(params) <= {"mode", "since", "now", "limit"})
+    if stock_read:
+        prior = run[:-1]
+        if prior and customer_summary(prior[-1]):
+            prior = prior[:-1]
+        if not prior or move_action(json.dumps({"choices": [{"message": prior[-1]}]})) != "card_writer":
+            return False
+        return (0 <= now - local_history(ROOT, now).last_ad < 60 and bool(fee_replay_context(body, now)))
     card_read = move.get("action") == "read_tool" and args == {"name": "card_writer"}
     handler_read = move.get("action") == "read_tool" and args == {"name": "a2a_handler"}
     report_read = (move.get("action") == "recall" and isinstance(args, dict)
@@ -1116,9 +1132,7 @@ def price_review_due(body, now):
     if verified_read:
         # One recent customer lookup can complete the review that requested it.
         # Only the installed tools and their replay decide if a fee issue exists.
-        if (move.get("action") == "recall" and args.get("mode") == "customer_summary"
-                and set(args) <= {"mode", "since", "now", "limit"}
-                and fee_replay_context(body, now)):
+        if customer_summary(steps[-1]) and fee_replay_context(body, now):
             return True
         if (now >= EXTENSION_START and move.get("action") == "market_call"
                 and card_length_retry(card_replay_context(body, now))):
