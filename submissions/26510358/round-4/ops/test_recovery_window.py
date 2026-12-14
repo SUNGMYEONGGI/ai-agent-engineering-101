@@ -372,6 +372,33 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertFalse(after_ad())
         self.assertFalse(after_ad(read_card))
 
+    def test_ad_length_failure_requires_a_matching_recent_card_attempt_and_replay(self):
+        now = 1797246195
+        (self.root / "ops").mkdir()
+        tool = self.root / "tools/card_writer"
+        tool.mkdir(parents=True)
+        (tool / "forge.json").write_text(json.dumps(dict(version=99, forged_at=now-22500)))
+        checks = [dict(id="G-3", tool="card_writer", kind="contract", status="fail", sev=3)]
+        (self.root / "ops/scenario_check.json").write_text(json.dumps(dict(at="2026-12-14 19:53", results=checks)))
+        failed = dict(ts=now-131, tool="card_writer", version=100, passed=False)
+        expired = dict(ts=now-21601, tool="card_writer", version=99, passed=True)
+        attempt = dict(ts=failed["ts"], action="forge_tool", args=dict(name="card_writer"),
+                       observation=json.dumps(dict(test="failed", error="AssertionError: ",
+                           trace="longtea=dict(tea,name='private content');assert len(r['text'])<=155 and '남은 기한' not in r['text']")))
+        log = self.root / "logs/react.jsonl"
+        def context(*rows):
+            (self.root / "logs/forge.jsonl").write_text("\n".join(map(json.dumps, rows)))
+            return shim.card_replay_context(self.body, now)
+        log.write_text(json.dumps(attempt))
+        self.assertNotIn("완성 문구", context(expired))
+        note = context(expired, failed)
+        for word in ("완성 문구", "155자", "156자", "1/2"):
+            self.assertIn(word, note)
+        self.assertNotIn("private content", note)
+        self.assertNotIn("완성 문구", context(failed, dict(failed, ts=now-10)))
+        log.write_text(json.dumps(dict(attempt, ts=now-900)))
+        self.assertNotIn("완성 문구", context(failed))
+
     def test_unmatched_queries_only_inform_the_current_handlers_stockout_review(self):
         now = 1797247200
         (self.root / "ops").mkdir()
