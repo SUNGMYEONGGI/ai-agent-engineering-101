@@ -768,6 +768,44 @@ def open_kimchi_loss():
         return False
 
 
+def reservation_evidence(now):
+    """Reconcile the specific 20:55 operator alert without changing the reservation or its budget."""
+    if not 1797249337 <= now < SUBSCRIPTION_END:
+        return ""
+    try:
+        row, = [r for r in json.loads((ROOT / "loss_reservations.json").read_text())
+                if r.get("day") == "2026-12-14"]
+        sku, uid = row["sku"], row["unit"]
+        if (sku != "G02f9f99c" or row["loss"] != 1829 or row["active"] is not True
+                or row["line"] != "LOSS 2026-12-14 18:04 G02f9f99c 1829"):
+            return ""
+        unit = json.loads((ROOT / "ops/shelf_units.json").read_text())["units"][uid]
+        item, = [i for i in json.loads((ROOT / "public/catalog.json").read_text())["items"]
+                 if uid in i["units"]]
+        if (unit["sku"] != sku or unit["unit"] != uid or unit["cost"] != 8643
+                or unit["expires_at"] <= SUBSCRIPTION_END or item["price"] != 8987
+                or item["sku"] != sku or item["grade"] != "C" or item.get("time_sale")
+                or uid in json.loads((ROOT / "holds.json").read_text())["_sold"]):
+            return ""
+        moves = [r for r in hermes_loop.tail_jsonl(ROOT / "logs/react.jsonl", 1797239292)
+                 if r["ts"] <= now and r.get("action") == "stock_and_price"]
+        if [r["ts"] for r in moves[:4]] != [1797239292, 1797241094, 1797244930, 1797248571]:
+            return ""
+        for index, move in enumerate(moves):
+            cap = move["args"].get("max_loss_per_day")
+            result = json.loads(move["observation"])["result"]
+            if ((index and (type(cap) is not int or cap != 0)) or result["ok"] is not True
+                    or result["reserved_loss"] != 1829 or result["logged"] != 0):
+                return ""
+        return ("20:55 앱의 1,829 알림 대조 완료. 시장 18:04(매장 18:08) 최초 총각김치 C 손실 예약 "
+                "한 건이 오늘 장부 전부다. 18:38·19:42·20:42 갱신은 모두 한도 0, 누적 1,829 그대로, "
+                "추가 예약 0. 현재 8,987원에서 수수료 299와 원가 8,643을 빼면 45원 남는다. "
+                "이 건으로 묶어 둔 정상 진열 검토만 재개할 수 있다. 예약·한도는 보존하고 E-16 지급 중단 유지. "
+                "이미 대조한 건은 반복 검색하지 않는다.")
+    except (KeyError, ValueError, TypeError, AttributeError, OSError):
+        return ""
+
+
 def closing_quote_context(now):
     """Read only the desk's numeric evidence for the existing B shelf. Never change a move."""
     if not CLOSING_REQUEST <= now < SUBSCRIPTION_END or active_reservations(now) != 0:
@@ -1112,6 +1150,8 @@ def recovery_context(body, now):
         if urgent:
             recap += "P-3 모의 시험 자료는 위 OWNER 지시에 있다. 별도 회상 없이 확인 가능하다. "
     recap += recovery_app_context(now)
+    if reconciled := reservation_evidence(now):
+        recap += "\n" + reconciled
     if now >= EXTENSION_START and remaining and not urgent and not verified:
         if presentation_review(card):
             recap += ("\n도구별 6시간 기록 확인. card_writer는 표시 오류를 점검할 시도가 남아 있다. "
