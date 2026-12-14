@@ -349,6 +349,20 @@ class RecoveryWindowTest(unittest.TestCase):
             self.assertIn("END OF WRITE", delivered())
             self.assertIn("test.py", delivered())
             self.assertNotIn("TTTT", delivered())
+            # The Market transport cannot fit this file. The approved text
+            # subscription uses stdin and can review both files in one turn.
+            request = shim.recovery_context(body, now)
+            expanded = shim.subscription_pricing_read(request, now)
+            self.assertEqual(expanded["messages"][:-1], request["messages"][:-1])
+            self.assertEqual(expanded["messages"][-1]["content"], "Observation: " + json.dumps(files))
+            self.assertNotIn("TTTT", request["messages"][-1]["content"])
+            self.assertIs(shim.subscription_pricing_read(request, shim.SUBSCRIPTION_END), request)
+            for changed in ("Observation: error", delivered() + "changed"):
+                different = dict(messages=request["messages"][:-1] + [dict(role="user", content=changed)])
+                self.assertIs(shim.subscription_pricing_read(different, now), different)
+            other = dict(role="assistant", content=json.dumps(dict(action="read_tool", args=dict(name="pay_guard"))))
+            different = dict(messages=request["messages"][:-2] + [other, request["messages"][-1]])
+            self.assertIs(shim.subscription_pricing_read(different, now), different)
             full = shim.build_forge_messages(body, dict(thought="verify fee"), name, files)[-1]["content"]
             self.assertIn("P-4 fee evidence", full)
             self.assertIn(files["test.py"], full)
