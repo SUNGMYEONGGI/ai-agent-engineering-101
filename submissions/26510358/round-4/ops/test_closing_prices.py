@@ -92,6 +92,19 @@ class ClosingPriceTest(unittest.TestCase):
         self.save("ops/price_targets.json", {"targets": [dict(sku=self.sku, grade="B", target=None)]})
         self.assertIsNone(self.quote())
 
+    def test_an_expired_reservation_on_a_different_product_cannot_block_the_rice_review(self):
+        check = dict(unit="tea", hold_until=self.now-1)
+        row = dict(expires_at=self.now-.1, checkout=check)
+        self.save("holds.json", {"tea": row})
+        self.assertIsNotNone(self.quote())
+        self.assertEqual(json.loads((self.root / "holds.json").read_text()), {"tea": row})
+        for bad in (dict(row, expires_at=self.now+.1), dict(row, expires_at=float("nan")),
+                    dict(row, checkout=dict(check, unit="other")), dict(row, checkout={}),
+                    dict(row, checkout=dict(check, hold_until=self.now+2)), {}, None):
+            with self.subTest(bad=bad):
+                self.save("holds.json", {"tea": bad})
+                self.assertIsNone(self.quote())
+
     def test_insufficient_or_sealed_evidence_cannot_set_a_price(self):
         for event in self.ledger[-6:]:
             event["data"]["sealed"] = True
