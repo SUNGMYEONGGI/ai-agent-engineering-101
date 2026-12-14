@@ -547,6 +547,10 @@ def card_replay_context(body, now):
                 results.append("[S3 card_writer] G-3 결제 방법 안내 누락. 이전 상품명 오표시로의 복귀는 피하고 "
                                "다음 허용 수정 때 결제서 한 장을 막 받은 경우에만 buy에 가게 이름만 쓸 수 있음을 복원")
                 continue
+            if (now >= EXTENSION_START and row.get("id") == "F-4" and row.get("kind") == "contract"
+                    and row.get("sev") == 4):
+                results.append("[S4 card_writer] F-4 단골 수요의 규격·등급·현재가 대조 실패")
+                continue
             if row.get("id") == "G-18":
                 results.append(f"[S{int(row['sev'])} card_writer] G-18 {int(row['n'])}건")
                 continue
@@ -560,6 +564,15 @@ def card_replay_context(body, now):
         if cap:
             return evidence + cap
         if not any(test in evidence for test in ("G-16", "G-17", "G-18")):
+            if now >= EXTENSION_START:
+                return (evidence + f"최근 6시간 card_writer 시도 {attempts}/2. CHANGE CONTROL 안에서 손님을 "
+                        "응대하고 게시 대기 중 카드 설명과 규격 표시를 1회 함께 수리·시험할지 검토한다. "
+                        "쌀이 카드 앞에 있어도 띄어쓰기가 사라지면 F-4가 원문과 대조하지 못한다. "
+                        "실재고 이름에 근거가 있을 때만 카드에 새청무 쌀 5kg, 동서 둥굴레차 50T 60g처럼 "
+                        "규격과 묶음 수량을 보존한다. 18:20 직전 12시간 둥굴레 관련 구매자 글 198건 중 "
+                        "50T 언급 116건, 60g 언급 8건이었다. 광고도 차의 실제 50T를 빠뜨리지 않는다. "
+                        "이 예시는 재고 근거가 아니다. 155자와 305초, G-16·17·18, 원가·시세·기한 검증을 "
+                        "지키고 판매가는 다시 읽는다. 결제 방법은 카드 첫 200자 안에서 한 장 수령 직후만 안내한다.\n")
             return evidence + "\n"
         if "G-18" in evidence:
             return (evidence + f"6h forge.jsonl {attempts}건. 사탕의 '입냄세제거'를 세제로 표시한 카드 오류다. "
