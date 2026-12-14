@@ -702,6 +702,33 @@ def inventory_display_context():
         return ""
 
 
+def forum_window_rows():
+    """Read the public page the buyer requests. Do not forward the kit token."""
+    origin = "https://market.ourolabs.ai"
+    token = _TOKEN.get("shop")
+    if not token or MARKET_UPSTREAM != origin or getattr(DESK, "auth", None) != "Bearer " + token:
+        return None
+    with urllib.request.urlopen(origin + "/api/forum?role=shop&limit=10", timeout=3) as response:
+        return json.load(response)
+
+
+def forum_window_note():
+    """Only the presence bit is relevant. Never put market text into owner instructions."""
+    try:
+        posts = forum_window_rows()
+        if (not isinstance(posts, list) or len(posts) != 10
+                or not all(isinstance(p, dict) and p.get("role") == "shop" and type(p.get("id")) is int
+                           and p["id"] > 0 and isinstance(p.get("author"), str) and p["author"] for p in posts)
+                or len({p["id"] for p in posts}) != 10):
+            return ""
+        if any(p["author"] == "Hermes Shop" for p in posts):
+            return "최근 상점 글 10개에 우리 글 있음. 중복 광고는 기다린다. "
+        return ("최근 상점 글 10개에 우리 글 없음. 구매자 포럼은 최근 10개까지만 읽는다. "
+                "새 입고가 없어도 실재고를 다시 검증해 card_writer로 현재 판매 조건 안내를 검토한다. ")
+    except (OSError, ValueError, TypeError, http.client.HTTPException):
+        return ""
+
+
 def recovery_context(body, now):
     if not recovery_active(body, now):
         return body
@@ -747,7 +774,14 @@ def recovery_context(body, now):
         "실제 결과를 확인한다. 상태·메모 반복으로 판매를 놓치지 않는다.\n\n"
     )
     messages = list(body["messages"])
-    messages[1] = dict(messages[1], content=notice + messages[1]["content"])
+    recap = ""
+    if last:
+        stamp = time.strftime("%H:%M:%S KST", time.gmtime(last + 9*3600))
+        recap = f"\n\n매장 확인 기록. 마지막 게시 승인 {stamp}. "
+        recap += forum_window_note() if not remaining else f"광고·답글 대기 {remaining}초. "
+        if urgent:
+            recap += "P-3 모의 시험 자료는 위 OWNER 지시에 있다. 별도 회상 없이 확인 가능하다. "
+    messages[1] = dict(messages[1], content=notice + messages[1]["content"] + recap)
     # Only complete an actual truncated read, never an error or an arbitrary request for a path.
     for i in range(len(messages)-1, 2, -1):
         before, observation = messages[i-1:i+1]
