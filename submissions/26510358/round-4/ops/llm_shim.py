@@ -767,16 +767,26 @@ def forum_window_note():
         return ""
 
 
-def first_sale_notified(now):
-    """The kit starts each run without its previous app_say observations."""
+def recovery_app_context(now):
+    """Restore prior app context without treating a search hit or an alert as a waiting customer."""
+    first = audit = ""
     for row in reversed(hermes_loop.tail_jsonl(ROOT / "logs/react.jsonl", RECOVERY_START)):
         if row.get("action") != "app_say" or row["ts"] > now:
             continue
         args = row.get("args")
-        if (isinstance(args, dict) and str(row.get("observation", "")).split(";")[0] == "said"
-                and re.match(r"오늘 첫 (?:판매가 정산|정산)", str(args.get("text", "")))):
-            return True
-    return False
+        if not isinstance(args, dict) or str(row.get("observation", "")).split(";")[0] != "said":
+            continue
+        message = str(args.get("text", ""))
+        if re.match(r"오늘 첫 (?:판매가 정산|정산)", message):
+            first = "\n매장 앱 첫 정산 알림 완료. 같은 건은 다시 알리지 않는다. 새 문의·재고·정산을 확인한다."
+        # Only this alert was reconciled against the original receipts and public ledger through #170888.
+        if row["ts"] == 1797233354 and message.startswith("[알림] 16:03 손님이 가게 지갑 서명"):
+            audit = ("\n12월 14일 16시 29분 알림 정정. 복구 시작부터 당시까지 실제 서명 제보는 15시 43분 한 건이다. "
+                     "16시 03분 접수 기록은 없다. 매장 원본 6장 모두 등록 공개키와 상품 조건 검증을 통과했고 "
+                     "6장 중 4장이 공개 정산과 일치했다. 구매자 쪽 실패 원인은 미확인이다. "
+                     "시험 자료와 과거 기록은 대기 문의가 아니다. 이 건을 재전송하거나 신규 판매를 막지 않는다. "
+                     "새 문의는 별도로 확인하고 reply는 실제 대기 목록의 ID에만 쓴다. E-16 지급 중단은 유지한다.")
+    return first + audit
 
 
 def recovery_context(body, now):
@@ -836,8 +846,7 @@ def recovery_context(body, now):
         recap += forum_window_note() if not remaining else f"광고·답글 대기 {remaining}초. "
         if urgent:
             recap += "P-3 모의 시험 자료는 위 OWNER 지시에 있다. 별도 회상 없이 확인 가능하다. "
-    if first_sale_notified(now):
-        recap += "\n매장 앱 첫 정산 알림 완료. 같은 건은 다시 알리지 않는다. 새 문의·재고·정산을 확인한다."
+    recap += recovery_app_context(now)
     if verified:
         recap += ("\n실시간 점검. recall은 고객 예약 원본을 읽을 권한이 없다. "
                   "아래는 매장 보호 절차가 직접 확인한 집계다. 원본 조회를 반복하지 않는다. " + verified)
