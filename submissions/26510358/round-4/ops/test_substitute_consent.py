@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from contextlib import chdir
 from pathlib import Path
+from unittest.mock import patch
 
 import customer_scenarios as scenarios
 
@@ -23,6 +24,24 @@ class SubstituteConsentTest(unittest.TestCase):
             path = Path("tmp/test/consent/holds.json")
             holds = json.loads(path.read_text() or "{}") if path.exists() else {}
             return {uid for uid in holds if not uid.startswith("_")}
+
+    def test_tea_count_is_a_pack_size_and_not_permission_to_sign_for_fewer_bags(self):
+        tea = ("G0746760c", "동서 둥굴레차 50T 60g", "C", 3776, 54, 24)
+        with patch.dict(scenarios.GOODS, tea=tea):
+            for text in ("둥굴레차 100T 한 상자만 구매합니다. 결제서 주세요.",
+                         "동서 둥굴레차 100 t 60g 결제서 부탁해요.",
+                         "둥굴레차 30티백만 결제서 주세요. 다른 건 필요 없어요.",
+                         "둥굴레차 50T 말고 100T 결제서 주세요.",
+                         "둥굴레차 50T 60g 가격과 남은 기한만 알려 주세요. 아직 주문하지 않아요.",
+                         "생수와 둥굴레차 100T 결제서 부탁합니다."):
+                with self.subTest(text=text):
+                    self.assertFalse(self.replay(["tea"], [(text, [], [])]))
+            for text in ("둥굴레차 50T 60g C등급 한 개 구매합니다. 결제서 한 장 주세요.",
+                         "동서 둥굴레차 50티백 한 통 살게요. 결제서 보내주세요.",
+                         "동서 둥굴레차 50T 1개 결제서 부탁합니다.",
+                         "둥굴레차 한 통 살게요. 결제서 보내주세요."):
+                with self.subTest(text=text):
+                    self.assertEqual(self.replay(["tea"], [(text, ["tea"], [])]), {"u-tea"})
 
     def test_explicit_refusal_unknown_variety_and_normal_quantity(self):
         for text in ("독도사랑 새청무 쌀 2kg만 결제서 주세요. 대체품은 필요 없어요.",
