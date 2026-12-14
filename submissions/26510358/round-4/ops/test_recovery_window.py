@@ -356,6 +356,13 @@ class RecoveryWindowTest(unittest.TestCase):
             with patch.object(shim, "REACT_ONLY", True):
                 return shim.price_review_due({"messages": messages + list(steps)}, at)
         self.assertTrue(after_ad())
+        def inspect_report(path="harness_check.json", offset=0):
+            return dict(role="assistant", content=json.dumps(dict(
+                action="recall", args=dict(mode="read", path=path, offset=offset, limit=5000))))
+        self.assertTrue(after_ad(inspect_report()))
+        self.assertFalse(after_ad(inspect_report("notes.md")))
+        self.assertFalse(after_ad(inspect_report(offset=5000)))
+        self.assertFalse(after_ad(inspect_report(), inspect_report()))
         read_card = dict(role="assistant", content=json.dumps(dict(action="read_tool", args=dict(name="card_writer"))))
         self.assertTrue(after_ad(read_card))
         self.assertIn("forge_tool", note)
@@ -371,6 +378,7 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertNotIn("50T", capped)
         self.assertFalse(after_ad())
         self.assertFalse(after_ad(read_card))
+        self.assertFalse(after_ad(inspect_report()))
 
     def test_ad_length_failure_requires_a_matching_recent_card_attempt_and_replay(self):
         now = 1797246195
