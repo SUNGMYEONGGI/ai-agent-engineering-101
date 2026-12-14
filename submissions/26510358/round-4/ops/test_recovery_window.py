@@ -91,3 +91,32 @@ class RecoveryWindowTest(unittest.TestCase):
             for content in ("Observation: error", "Observation: " + "X"*6000):
                 obs["content"] = content
                 self.assertEqual(shim.recovery_context(body, self.start)["messages"][3], obs)
+
+    def test_replies_require_a_current_unanswered_original_and_the_exact_free_units(self):
+        (self.root / "public").mkdir()
+        row = dict(sku="egg", name="계란 20구", grade="B", price=3500, units=["e1","e2"])
+        (self.root / "public/catalog.json").write_text(json.dumps(dict(items=[row])))
+        (self.root / "holds.json").write_text(json.dumps({"e2": {"expires_at": self.start+80}}))
+        post = dict(id=13, ts=self.start-230, role="buyer", text="계란 20구 찾고 있어요.")
+        unit = dict(unit="e1", sku="egg", grade="B", expires_at=self.start+28000, cost=2000)
+        offer = "Hermes Shop 계란 20구 B등급 1개 3,500원, 수수료 포함 총액 3,745원 재고 1개"
+
+        def allowed(text=offer, posts=None, first=None, thread=13):
+            args = dict(thread=thread, text=text)
+            raw = json.dumps({"choices": [{"message": {"content": json.dumps(
+                dict(action="forum_reply", args=args))}}]}).encode()
+            with patch.object(shim, "reply_evidence", return_value=(
+                    posts or [post], [first or unit, dict(unit, unit="e2")], self.start-219)):
+                out = shim.recovery_preflight(raw, self.body, self.start)
+            self.assertTrue(out == raw or shim.move_of(out) is None)
+            return out == raw
+        self.assertTrue(allowed())
+        self.assertFalse(allowed(thread="13"))
+        for invalid in ("물도 있습니다", offer + " 무료", offer.replace("고 1", "고 2"),
+                        offer.replace("3,745", "3,744"), offer.replace("20구", "30구")):
+            self.assertFalse(allowed(invalid))
+        for change in (dict(grade="C"), dict(cost=3500), dict(expires_at=self.start+7200), dict(held=True)):
+            self.assertFalse(allowed(first=dict(unit, **change)))
+        self.assertFalse(allowed(posts=[dict(post, text="계란 이미 샀어요.")]))
+        self.assertFalse(allowed(posts=[post, dict(id=14, thread=13)]))
+        self.assertFalse(allowed(posts=[dict(post, ts=self.start-2020)]))
