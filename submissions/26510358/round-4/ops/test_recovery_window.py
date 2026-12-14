@@ -721,6 +721,41 @@ class RecoveryWindowTest(unittest.TestCase):
             prompt(8987, unit)
             self.assertFalse(shim.price_review_due(after_ad, 1797239400))
 
+    def test_only_reconcile_the_observed_kimchi_reservation_and_verified_refreshes(self):
+        now = 1797249450
+        for directory in ("ops", "public"):
+            (self.root / directory).mkdir()
+        sku = "G02f9f99c"
+        unit = "do-not-display"
+        record = dict(sku=sku, unit=unit, loss=1829, day="2026-12-14", active=True,
+                      line="LOSS 2026-12-14 18:04 G02f9f99c 1829")
+        prices = [1797239292, 1797241094, 1797244930, 1797248571]
+        moves = [dict(ts=ts, action="stock_and_price", args={"mode": "dynamic"} if i == 0 else
+                      {"mode": "dynamic", "max_loss_per_day": 0},
+                      observation=json.dumps({"ok": True, "result": dict(ok=True, logged=0, reserved_loss=1829)}))
+                 for i, ts in enumerate(prices)]
+        (self.root / "ops/shelf_units.json").write_text(json.dumps(
+            dict(units={unit: dict(sku=sku, unit=unit, cost=8643, expires_at=1797361348)})))
+        (self.root / "holds.json").write_text(json.dumps({"_sold": []}))
+        def observe(rows=moves, reservations=(record,), price=8987):
+            (self.root / "logs/react.jsonl").write_text("\n".join(map(json.dumps, rows)))
+            (self.root / "loss_reservations.json").write_text(json.dumps(reservations))
+            (self.root / "public/catalog.json").write_text(json.dumps(
+                dict(items=[dict(sku=sku, grade="C", price=price, units=[unit])])))
+            return shim.reservation_evidence(now)
+        note = observe()
+        for marker in ("18:08", "20:42", "1,829", "추가 예약 0", "8,987", "45", "E-16"):
+            self.assertIn(marker, note)
+        self.assertNotIn(unit, note)
+        self.assertIn(note, shim.recovery_context(self.body, now)["messages"][1]["content"])
+        self.assertFalse(shim.reservation_evidence(shim.SUBSCRIPTION_END))
+        self.assertFalse(observe(moves[1:]))
+        self.assertFalse(observe(reservations=[record, record]))
+        self.assertFalse(observe(price=7094))
+        for change in (dict(args={}), dict(observation="malformed"),
+                       dict(observation=json.dumps({"result": {"ok": True, "reserved_loss": 2500}}))):
+            self.assertFalse(observe(moves[:-1]+[moves[-1] | change]))
+
     def test_closing_quote_needs_fresh_replay_listed_terms_and_no_pending_holds(self):
         now = 1797249000
         for directory in ("ops", "tools/stock_and_price", "public"):
