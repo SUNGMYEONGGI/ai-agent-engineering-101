@@ -768,6 +768,34 @@ def open_kimchi_loss():
         return False
 
 
+def closing_quote_context(now):
+    """Read only the desk's numeric evidence for the existing B shelf. Never change a move."""
+    if not CLOSING_REQUEST <= now < SUBSCRIPTION_END or active_reservations(now) != 0:
+        return ""
+    try:
+        def rice(path, field):
+            row, = [r for r in json.loads((ROOT / path).read_text())[field]
+                    if r.get("sku") == "G08f8a849" and r.get("grade") == "B"]
+            return row
+        row = rice("ops/price_targets.json", "targets")
+        item = rice("public/catalog.json", "items")
+        if (not 0 <= now-row["set_at"] <= 1100 or now-item["price_changed_at"] < 3600
+                or any(type(row[k]) is not int or row[k] <= 0 for k in
+                       ("market_12h", "market_3h", "median_3h", "eligible", "excluded", "floor", "price", "target"))
+                or row["loss"] != 0 or row["market_12h"] < 12 or row["market_3h"] < 5
+                or not row["eligible"] == item["stock"] == len(set(item["units"])) == len(item["units"])
+                or row["floor"] > row["target"] or row["price"] != item["price"]
+                or (row["price"]-row["target"])*100 < 2*row["price"]):
+            return ""
+        return (f"새청무 쌀 5kg B 공개 정산 12시간 {row['market_12h']}건, 3시간 {row['market_3h']}건 "
+                f"중앙값 {row['median_3h']:,}원. 기존 진열 {row['eligible']}개만 {row['price']:,}→{row['target']:,}원 "
+                f"검토. 고원가 미진열 {row['excluded']}개는 계속 제외. 손님 약속과 최신 목표가·원가 하한이 맞으면 "
+                "게시 전에 가격을 검토하고 바뀌면 즉시 공개 카드·광고와 주문 총액을 대조한다. "
+                "reserved_loss는 누적치다. 새 손실 여부는 기록 증분으로 확인한다.")
+    except (KeyError, ValueError, TypeError, AttributeError, OSError, OverflowError):
+        return ""
+
+
 def price_replay_context(body, now):
     """Give the price author measured problems without passing through log or market prose."""
     if not recovery_active(body, now):
@@ -791,6 +819,8 @@ def price_replay_context(body, now):
                               "실현 손실이 아니다. 기존 기록과 한도는 보존한다. 새 문의와 기존 약속 확인 후 "
                               "예약이 없으면 이번 실행에서 dynamic 모드에 max_loss_per_day=0을 명시해 "
                               "원가 하한 복구를 검토한다. 누적 reserved_loss 값과 현재 진열가를 구별한다.")
+                elif quote := closing_quote_context(now):
+                    reason = quote
                 elif refreshed < tool["forged_at"]:
                     reason = "진열은 수정 전 상태다."
                 elif (failures.get("P-2", {}).get("kind") == "audit" and refreshed < at
@@ -1006,6 +1036,9 @@ def recovery_context(body, now):
         from sales_scenarios import REPAIRS
         pricing += "P-3 모의 시험 자료. " + REPAIRS["P-3"][2] + "\n"
     focus = "게시 간격 충족. 손님 응대 후 이번 실행의 최우선은 포럼 노출 복구다. "
+    if "새청무 쌀 5kg B 공개 정산" in verified:
+        focus = ("게시 간격 충족. 새 문의와 약속을 먼저 확인하고 이번 광고 전에 쌀 B의 목표가를 검토한다. "
+                 "갱신했다면 카드에 이전 가격이 남지 않도록 같은 실행에서 다시 대조한다. ")
     if display_review_due(body, now, history):
         focus += ("진열이 공개 카드보다 최신이다. 가격 변경 후 카드가 아직 갱신되지 않았다. "
                   "다음 휴식 전에 기존 card_writer로 전체 실재고·등급·원가·시세·보류·가격을 다시 대조해 "
