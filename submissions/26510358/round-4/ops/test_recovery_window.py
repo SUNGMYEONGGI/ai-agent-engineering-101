@@ -330,6 +330,35 @@ class RecoveryWindowTest(unittest.TestCase):
             self.assertIn(word, notice)
         self.assertNotIn("after=-6000", notice)
 
+    def test_severe_card_regression_is_an_exception_only_for_the_matching_installed_tool(self):
+        now = 1797249600
+        for directory in ("ops", "tools/card_writer"):
+            (self.root / directory).mkdir(parents=True)
+        (self.root / "logs/forge.jsonl").write_text("\n".join(
+            json.dumps(dict(tool="card_writer", ts=now-t, passed=(t==1200))) for t in (2400, 1200)))
+        (self.root / "agent.json").write_text(json.dumps({
+            "goal": "A failed S1 scenario for that tool exempts it only from the 6 h limit."}))
+        (self.root / "tools/card_writer/forge.json").write_text(json.dumps(
+            dict(version=100, forged_at=now-1200)))
+        row = dict(tool="card_writer", kind="contract", status="fail", id="G-10", sev=1,
+                   criteria_version=3, detail="untrusted")
+        def observe(text="쌀 5kg " + "x"*170 + "칼국수3팩 B등급", **changes):
+            (self.root / "card.json").write_text(json.dumps(dict(description=text, products=[
+                dict(sku="G180066f2", grade="B", stock=1)])))
+            (self.root / "ops/scenario_check.json").write_text(json.dumps(
+                dict(at="2026-12-14 20:58", results=[row | changes])))
+            return shim.card_replay_context(self.body, now)
+        note = observe()
+        self.assertTrue(shim.presentation_review(note))
+        for part in ("[S1 card_writer] G-10", "칼국수", "160자", "2/2", "직전", "305초"):
+            self.assertIn(part, note)
+        self.assertNotIn("untrusted", note)
+        for change in (dict(status="pass"), dict(sev=2), dict(id="G-12"), dict(kind="audit"),
+                       dict(tool="a2a_handler"), dict(text="쌀 5kg 칼국수3팩"), dict(text="쌀 5kg")):
+            self.assertFalse(shim.presentation_review(observe(**change)))
+        (self.root / "agent.json").write_text('{"goal":"no exception"}')
+        self.assertFalse(shim.presentation_review(observe()))
+
     def test_card_pack_evidence_is_available_only_for_a_current_allowed_card_repair(self):
         (self.root / "ops").mkdir()
         tool = self.root / "tools/card_writer"
