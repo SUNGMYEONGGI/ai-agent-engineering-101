@@ -457,6 +457,19 @@ class RecoveryWindowTest(unittest.TestCase):
         self.assertIn("활성 예약 0건", note)
         self.assertNotIn(unit, note)
         self.assertEqual(json.loads(path.read_text()), [entry])
+        # At 18:14 the shop went to sleep after an ad because only P-2 qualified for review.
+        (self.root / "logs/react.jsonl").write_text(json.dumps(
+            dict(ts=1797239399, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))))
+        after_ad = {"messages": self.body["messages"] + [
+            dict(role="assistant", content=json.dumps(dict(action="card_writer", args={})))]}
+        with patch.object(shim, "REACT_ONLY", True):
+            self.assertTrue(shim.price_review_due(after_ad, 1797239400))
+            self.assertIn("원가 하한", prompt(7094, unit).split("Your notes:")[0])
+            (self.root / "holds.json").write_text(json.dumps({"held": {"expires_at": 1797239500}}))
+            self.assertFalse(shim.price_review_due(after_ad, 1797239400))
+            (self.root / "holds.json").write_text("{}")
+            prompt(8987, unit)
+            self.assertFalse(shim.price_review_due(after_ad, 1797239400))
 
     def test_warranty_drift_after_an_hour_can_prompt_a_verified_shelf_recheck(self):
         import os
