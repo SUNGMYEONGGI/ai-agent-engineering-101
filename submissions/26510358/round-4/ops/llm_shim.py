@@ -1114,6 +1114,12 @@ def price_review_due(body, now):
                                            or buyer_terms_review(buyer_replay_context(body, now)))
     note = price_replay_context(body, now)
     if verified_read:
+        # One recent customer lookup can complete the review that requested it.
+        # Only the installed tools and their replay decide if a fee issue exists.
+        if (move.get("action") == "recall" and args.get("mode") == "customer_summary"
+                and set(args) <= {"mode", "since", "now", "limit"}
+                and fee_replay_context(body, now)):
+            return True
         if (now >= EXTENSION_START and move.get("action") == "market_call"
                 and card_length_retry(card_replay_context(body, now))):
             return True
@@ -1354,7 +1360,10 @@ def recovery_context(body, now):
                           "이전 메모의 2/2는 현재 집계와 다르다. 긴 규격 시험에 실패한 후보 1회가 포함됐다. "
                           "게시 대기 중 손님이 없다면 완성된 광고 길이 경계와 결제 안내를 함께 시험할 수 있다. ")
         elif fees := fee_replay_context(body, now):
-            recap += "\n" + fees
+            recap += ("\n" + fees + " 21:35에는 문의 내역 확인 후 메모 용량 초과로 두 번 저장에 실패했다. "
+                      "수수료 검토는 메모 저장과 무관하다. 새 문의·약속이 없다면 이번 게시 대기 중 "
+                      "진열 도구의 수수료 검증 문제와 모의 시험을 먼저 검토한다. 카드 도구의 변경 한도는 "
+                      "진열 도구에 적용되지 않는다. 판매가 변경이나 지급을 요청하는 검사가 아니다. ")
         elif buyer_terms_review(buyer) and "A-24" in buyer:
             recap += ("\n방금 로그와 시험 확인. a2a_handler는 A-24 소비기한 조건 실패를 점검할 시도가 남았다. "
                       "정상 구매 및 거절을 구별하고, 재고의 남은 시간이 손님 요구보다 짧을 때는 서명하지 않는다. ")
