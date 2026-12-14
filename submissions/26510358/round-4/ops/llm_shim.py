@@ -821,6 +821,10 @@ def recovery_context(body, now):
         if urgent:
             focus += ("이번 실행은 진열 복구 우선. P-3 시험 실패로 등급이 내려간 재고의 진열 갱신이 막혀 있다. "
                       "지금은 stock_and_price의 손실 한도와 등급 변경 문제를 재현하고 원본과 시험을 함께 고칠 시간이다. ")
+        elif "P-2" in verified and "활성 예약 0건" in verified:
+            focus += ("게시 대기 중 우선 점검. 새 문의가 없으면 이번 휴식 전 식품 보증 시간과 판매·만료분을 "
+                      "기존 stock_and_price의 dynamic 모드로 갱신할지 판단한다. P-3 14/14 통과, 예약 0건, "
+                      "max_loss_per_day=0. 가격 약속이나 손실 위험이 있으면 보류한다. ")
     # Status and the public feed can use a different clock from the local action log.
     last = max([history.last_ad, *history.replies.values()])
     if last:
