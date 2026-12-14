@@ -977,6 +977,12 @@ def price_replay_context(body, now):
                     reason = quote
                 elif refreshed < tool["forged_at"]:
                     reason = "진열은 수정 전 상태다."
+                    fees = [r for r in replay["results"] if r.get("id") == "P-4"
+                            and r.get("tool") == "stock_and_price" and r.get("kind") == "replay"]
+                    if (now >= CLOSING_REQUEST and len(fees) == 1 and fees[0]["status"] == "pass"
+                            and fees[0].get("metrics") == {"tested": 2, "failed": {}}):
+                        reason += (" P-4 2/2 통과. 수수료 누락과 이전 값 갱신 시험이다. "
+                                   "수정 뒤 첫 진열 전에는 검증된 수수료가 없어 차가 광고에서 제외될 수 있다.")
                 elif (failures.get("P-2", {}).get("kind") == "audit" and refreshed < at
                       and now - refreshed >= 3600):
                     reason = ("P-2가 시간 경과로 식품 잔여 기한보다 긴 보증을 감지했다. "
@@ -1316,6 +1322,10 @@ def recovery_context(body, now):
     if "새청무 쌀 5kg B 공개 정산" in verified:
         focus = ("게시 간격 충족. 새 문의와 약속을 먼저 확인하고 이번 광고 전에 쌀 B의 목표가를 검토한다. "
                  "갱신했다면 카드에 이전 가격이 남지 않도록 같은 실행에서 다시 대조한다. ")
+    elif "P-4 2/2 통과" in verified and "활성 예약 0건" in verified:
+        focus = ("게시 간격 충족. 손님과 약속을 먼저 확인하고 이번 광고 전에 수수료가 반영된 진열 갱신을 "
+                 "검토한다. 시험 통과와 실제 저장을 구별한다. 메모 정리는 갱신의 전제 조건이 아니다. "
+                 "변경 후 카드와 게시액을 함께 확인한다. 적격 여부는 도구가 원장과 실재고로 다시 판정한다. ")
     elif now >= CLOSING_REQUEST and shelf_review_due(verified) and "P-2" in verified:
         focus = ("게시 간격 충족. 손님과 가격 약속을 먼저 확인하고 게시 전 보증 시간과 진열을 검토한다. "
                  "보증 갱신으로 다른 가격도 바뀔 수 있다. 바뀌면 같은 실행에서 카드와 실제 게시액을 확인한다. ")
