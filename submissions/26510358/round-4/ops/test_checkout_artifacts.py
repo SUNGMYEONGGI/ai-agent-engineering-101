@@ -148,7 +148,19 @@ class CheckoutArtifactsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.respond.call_args.args[1]["text"], ask)
         self.assertEqual(self.respond.call_args.args[1]["history"], [])
 
+    async def test_react_only_does_not_invoke_pricing_on_its_own(self):
+        toolbox = Mock(tools={"stock_and_price": {}})
+        mind = self.kit_module.Mind(self.root, {}, None, toolbox, {}, ["shop"])
+        (self.root / "pay_log.json").write_text(json.dumps([
+            {"ts": time.time(), "state": "confirmed", "units": [{"unit": "rice"}]}]))
+        with patch.object(self.kit_module, "REACT_ONLY", True):
+            mind.list_received_stock()
+        toolbox.call.assert_not_called()
+        self.assertFalse((self.root / "public/catalog.json").exists())
+
     async def test_confirmed_units_reach_the_shelf_and_pricing_failures_retry(self):
+        # The receipt-driven retry path belongs only to the legacy mode.
+        self.enterContext(patch.object(self.kit_module, "REACT_ONLY", False))
         toolbox = Mock(tools={"stock_and_price": {}})
         mind = self.kit_module.Mind(self.root, {}, None, toolbox, {}, ["shop"])
         (self.root / "public").mkdir()
