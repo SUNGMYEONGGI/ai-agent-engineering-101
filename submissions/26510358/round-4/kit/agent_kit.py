@@ -239,16 +239,22 @@ class Signer:
         if op == "sign":
             return base64.b64encode(key.sign(mk.canon(req["obj"]))).decode()
         if op == "sign_jwt":
-            # Hermes: check before signing, while the forged handler has not yet created a hold.
+            # Hermes: use the card's three-hour food cutoff at signing, before any new hold.
+            # The market certificate carries expiry. Never trust a checkout's proposed issue time.
+            payload = req["payload"]
             terms = c.get("checkout_terms")
-            if terms is not None and role == "shop":
-                from substitute_consent import permitted
-                payload = req["payload"]
+            if role == "shop" and (c["tool"] == "a2a_handler" or terms is not None):
                 cert = (payload.get("cert") or {}).get("cert") or {}
-                if not permitted(terms, payload.get("item"), payload.get("claim"), payload.get("price"),
-                                 cert.get("expires_at"), payload.get("warranty_hours")):
-                    raise PermissionError("checkout outside buyer selection")
-            return mk.jwt_sign(key, req["payload"])
+                if c["tool"] == "a2a_handler" and cert.get("kind") == "food":
+                    expiry = cert.get("expires_at")
+                    if type(expiry) not in (int, float) or not time.time() + 10800 < expiry < float("inf"):
+                        raise PermissionError("food expiry does not meet the three-hour sales window")
+                if terms is not None:
+                    from substitute_consent import permitted
+                    if not permitted(terms, payload.get("item"), payload.get("claim"), payload.get("price"),
+                                     cert.get("expires_at"), payload.get("warranty_hours")):
+                        raise PermissionError("checkout outside buyer selection")
+            return mk.jwt_sign(key, payload)
         if op == "pay":
             wei, limit = int(req["wei"]), c["pay_limit"] * maroo.CREDIT_WEI
             if wei < 0 or wei > limit:
