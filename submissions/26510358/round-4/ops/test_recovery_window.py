@@ -777,6 +777,47 @@ class RecoveryWindowTest(unittest.TestCase):
         text = shim.recovery_context(self.body, 1797239293)["messages"][1]["content"]
         self.assertIn("max_loss_per_day=0", text)
 
+    def test_dynamic_prices_wait_until_the_posted_offer_can_be_replaced(self):
+        now = 1797253852  # 22:10:52, 19 seconds after an accepted ad
+        (self.root / "holds.json").write_text("{}")
+        log = self.root / "logs/react.jsonl"
+        def publish(age, outcome="posted"):
+            log.write_text(json.dumps(dict(ts=now-age, action="card_writer",
+                observation=dict(result=dict(ok=True, forum=outcome)))))
+        def accepted(action, **args):
+            raw = json.dumps({"choices": [{"message": {"content": json.dumps(
+                dict(action=action, args=args))}}]}).encode()
+            out = shim.recovery_preflight(raw, self.body, now)
+            self.assertTrue(out == raw or shim.move_of(out) is None)
+            return out == raw
+        def refresh():
+            return accepted("stock_and_price", mode="dynamic", max_loss_per_day=0)
+        cases = {str(i): {"errors": []} for i in range(14)}
+        with patch("sales_scenarios.check_file", return_value={"P-3": cases}):
+            publish(19)
+            self.assertFalse(refresh())
+            self.assertTrue(accepted("forge_tool", name="stock_and_price"))
+            self.assertTrue(accepted("status"))
+            publish(304)
+            self.assertFalse(refresh())
+            publish(305)
+            self.assertTrue(refresh())
+            publish(19, "skipped: no verified median")
+            self.assertTrue(refresh())
+
+    def test_closing_warranty_check_precedes_an_ad_instead_of_repricing_right_after_it(self):
+        now = 1797253852
+        note = "진열 v124 P-3 14/14 통과. P-2 잔여 기한 확인. 활성 예약 0건."
+        with patch.object(shim, "price_replay_context", return_value=note):
+            def summary():
+                return shim.recovery_context(self.body, now)["messages"][1]["content"]
+            self.assertIn("게시 전 보증", summary())
+            (self.root / "logs/react.jsonl").write_text(json.dumps(dict(ts=now-19,
+                action="card_writer", observation=dict(result=dict(forum="posted")))))
+            after = summary()
+            self.assertIn("다음 게시 직전", after)
+            self.assertNotIn("이번 휴식 전 식품 보증", after)
+
     def test_price_refresh_rechecks_reservations_before_execution_without_exposing_checkouts(self):
         now = self.start + 300
         raw = json.dumps({"choices": [{"message": {"content": json.dumps(
