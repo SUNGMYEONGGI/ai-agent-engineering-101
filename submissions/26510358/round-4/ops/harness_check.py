@@ -658,14 +658,43 @@ def incoming_skus(restock):
             if (r.get("target_held") or 0) > (r.get("held_now") or 0)}
 
 
-def price_inventory(items, stock, restock):
+def price_inventory(items, stock, restock, *, now=None, market_catalog=()):
     """Do not force a price when incoming or unlisted units could be in the tool's batch."""
     items = [x for x in items if isinstance(x, dict) and isinstance(x.get("sku"), str) and x["sku"]]
     held = Counter()
+    hours = {p["sku"]: p["shelf_hours"] for p in market_catalog or ()
+             if isinstance(p, dict) and p.get("sku") and type(p.get("shelf_hours")) in (int, float)
+             and p["shelf_hours"] > 0}
+    shelf = {}
+    if hours and now is not None:
+        try:
+            shelf = json.loads((R / "ops/shelf_units.json").read_text(encoding="utf-8")).get("units") or {}
+        except (OSError, ValueError):
+            pass
+    seen, changed = {}, set()
     for x in items:
-        held[x["sku"]] += len(x.get("units") or [])
+        sku = x["sku"]
+        for uid in x.get("units") or []:
+            if not isinstance(uid, str) or not uid:
+                changed.add(sku)
+                continue
+            if uid in seen:
+                changed.update((sku, seen[uid]))
+            seen[uid] = sku
+            held[sku] += 1
+            if sku not in hours or now is None:
+                continue
+            unit = shelf.get(uid) or {}
+            expiry = unit.get("expires_at")
+            if unit.get("sku") != sku or type(expiry) not in (int, float) or not expiry > now:
+                changed.add(sku)
+                continue
+            share = (expiry - now) / (hours[sku] * 3600)
+            if x.get("grade") != ("A" if share >= .8 else "B" if share >= .45 else "C"):
+                # Both source and destination batches have changed cost composition.
+                changed.add(sku)
     incoming = incoming_skus(restock)
-    return [x for x in items if x["sku"] not in incoming and held[x["sku"]] == stock.get(x["sku"])]
+    return [x for x in items if x["sku"] not in incoming | changed and held[x["sku"]] == stock.get(x["sku"])]
 
 
 def price_correction(targets):
@@ -2367,7 +2396,8 @@ def run(now=None, ledger=None, catalog=None, stock_cache=None):
     off = []
     try:
         listed = json.loads((R / "public" / "catalog.json").read_text(encoding="utf-8")).get("items") or []
-        verified = price_inventory(listed, shop.get("stock") or {}, out["restock"])
+        verified = price_inventory(listed, shop.get("stock") or {}, out["restock"],
+                                   now=now-skew, market_catalog=catalog)
         pt = price_targets(now - skew, ledger, verified)
         has_dyn = "price_targets" in (R / "tools/stock_and_price/logic.py").read_text(encoding="utf-8")
         # 12-06 15:10 owner: the agent called stock_and_price 75 times in 3 h for targets the tool had already put in
