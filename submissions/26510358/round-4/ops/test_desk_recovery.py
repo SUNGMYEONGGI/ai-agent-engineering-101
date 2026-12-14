@@ -112,6 +112,33 @@ class DeskRecoveryTest(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--model")+1], "sonnet")
         self.assertEqual(self.cli.call_count, 1)
 
+    def test_one_price_review_after_verified_ad_only_when_authorized_repair_is_pending(self):
+        self.body["messages"][1]["content"] = (
+            "You are Hermes Shop, one agent with these market roles: {}.\n\n"
+            "Market: https://market.ourolabs.ai.\n\nYour goal: owner hold")
+        self.body["messages"] += [dict(role="assistant", content="{}"),
+                                  dict(role="user", content="Observation: stock_and_price P-3 card_writer")]
+        (shim.ROOT / "logs").mkdir()
+        def next_model(action, ad_age):
+            log = dict(ts=self.clock.return_value-ad_age, action="card_writer", args={},
+                       observation=dict(result=dict(forum="posted")))
+            (shim.ROOT / "logs/react.jsonl").write_text(json.dumps(log))
+            self.body["messages"][2]["content"] = json.dumps(dict(action=action, args={}))
+            self.assertEqual(shim.move_of(self.deliver()), self.move)
+            cmd = self.cli.call_args.args[0]
+            return cmd[cmd.index("--model")+1]
+        with patch.object(shim, "upstream_post", return_value=(503, b"{}")), \
+                patch.object(shim, "price_replay_context", return_value="") as price:
+            self.assertEqual(next_model("card_writer", 1), "haiku")
+            price.return_value = "[S2 stock_and_price] P-3 8/14 실패. 재작성 보류."
+            self.assertEqual(next_model("card_writer", 1), "haiku")
+            price.return_value = "[S2 stock_and_price] P-3 8/14 실패."
+            self.assertEqual(next_model("card_writer", 1), "sonnet")
+            self.assertEqual(next_model("card_writer", 310), "haiku")
+            self.assertEqual(next_model("status", 5), "haiku")
+            self.clock.return_value = 1797236160
+            self.assertEqual(next_model("card_writer", 1), "haiku")
+
     def test_no_billable_decisions_or_chat_in_desk_mode_even_without_token(self):
         raw = self.deliver("/v1/decisions", {"input": "rice", "questions": []})
         self.assertIn("error", json.loads(raw))
