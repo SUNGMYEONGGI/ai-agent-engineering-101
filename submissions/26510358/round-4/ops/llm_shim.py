@@ -579,6 +579,60 @@ def recovery_context(body, now):
     return dict(body, messages=messages)
 
 
+def reply_evidence():
+    """Read-only consent check. Reuse the authenticated desk session, never join or sign here."""
+    from email.utils import parsedate_to_datetime
+    origin = "https://market.ourolabs.ai"
+    token = _TOKEN.get("shop")
+    if not token or MARKET_UPSTREAM != origin or getattr(DESK, "auth", None) != "Bearer " + token:
+        raise ValueError("no shop session")
+    with urllib.request.urlopen(origin + "/api/forum?limit=100", timeout=5) as response:
+        posts = json.load(response)
+    req = urllib.request.Request(origin + "/api/inventory")
+    req.add_unredirected_header("Authorization", DESK.auth)
+    with urllib.request.urlopen(req, timeout=5) as response:
+        units = json.load(response)["units"]
+        now = parsedate_to_datetime(response.headers["date"]).timestamp()
+    return posts, units, now
+
+
+def verified_reply(args, history, now):
+    """Only veto. Never construct a new move or send a post."""
+    import harness_check as desk
+    import village_radar as radar
+    thread, text = args.get("thread"), args.get("text")
+    if (type(thread) is not int or thread <= 0 or thread in history.replies or not history.can_reply(now)
+            or not isinstance(text, str) or not text.startswith("Hermes Shop ") or len(text) > 155):
+        return False
+    try:
+        posts, units, market = reply_evidence()
+        post, = [p for p in posts if p.get("id") == thread]
+        if (post.get("role") != "buyer" or post.get("thread") is not None or post.get("reply_count")
+                or post.get("replies") or not 0 <= market-post["ts"] <= 1800
+                or any(p.get("thread") == thread or (p.get("author") == desk.SHOP_NAME
+                       and market-p["ts"] < FORUM_GAP_S) for p in posts)):
+            return False
+        request = desk._forum_request(post["text"], None)
+        if not request or not request[-1]:
+            return False
+        shelf = {u["unit"]: u for u in units if u.get("grade") in ("A", "B", "C")}
+        if len(shelf) != len(units):
+            return False
+        catalog = json.loads((ROOT / "public/catalog.json").read_text())["items"]
+        holds = json.loads((ROOT / "holds.json").read_text())
+        # A hold is written on the host clock. Using the earlier clock for it is conservative.
+        items = radar._verified_items(catalog, shelf, holds, min(now, market))
+        for item in items:
+            if item["expires_at"] <= max(now, market)+10800:
+                continue
+            offer = desk._forum_match([item], max(now, market), *request[:3], False)
+            if offer and text == f"{offer} 재고 {len(item['units'])}개":
+                return True
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, OverflowError):
+        return False
+    return False
+
+
 def recovery_preflight(out, body, now):
     """Enforce the user's narrower consent. No replacement action, payment, or message generation."""
     if not recovery_active(body, now):
@@ -594,9 +648,8 @@ def recovery_preflight(out, body, now):
         history = local_history(ROOT, now)
         if now < history.ready:
             why = "shared posting interval or server wait still active"
-        elif action == "forum_reply":
-            # Installed forum_reply forwards free text without rereading the inventory or thread.
-            why = "this sender cannot verify the original request and exact inventory at publication"
+        elif action == "forum_reply" and not verified_reply(args, history, now):
+            why = "unable to verify original request and exact available stock at publication"
     if not why:
         return out
     answer = json.loads(out)
