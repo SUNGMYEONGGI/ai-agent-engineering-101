@@ -66,6 +66,16 @@ class DeskRecoveryTest(unittest.TestCase):
                 self.assertEqual(self.deliver(), raw)
         self.cli.assert_not_called()
 
+    def test_inspecting_a_card_for_repair_uses_the_same_model_as_the_edit(self):
+        self.body["messages"] += [{"role": "assistant", "content": json.dumps(
+            dict(action="read_tool", args=dict(name="card_writer")))},
+            {"role": "user", "content": 'Observation: {"permission.yml": "name: card_writer"}'}]
+        with patch.object(shim, "upstream_post", return_value=(503, b"{}")):
+            self.assertEqual(shim.move_of(self.deliver()), self.move)
+        cmd = self.cli.call_args.args[0]
+        self.assertEqual(cmd[cmd.index("--model")+1], "sonnet")
+        self.assertEqual(self.cli.call_count, 1)
+
     def test_no_billable_decisions_or_chat_in_desk_mode_even_without_token(self):
         raw = self.deliver("/v1/decisions", {"input": "rice", "questions": []})
         self.assertIn("error", json.loads(raw))

@@ -72,7 +72,13 @@ class RecoveryWindowTest(unittest.TestCase):
                 return notice, prompt
         for prompt in prompts():
             self.assertIn("[S2 card_writer] G-16 1/23", prompt)
+            self.assertIn("6h forge.jsonl 0", prompt)
+            self.assertIn("edits", prompt)
             self.assertNotIn("fixture only", prompt)
+        (self.root / "logs/forge.jsonl").write_text("\n".join(
+            json.dumps(dict(ts=self.start, tool=name, passed=ok))
+            for name, ok in (("card_writer", False), ("a2a_handler", True))))
+        self.assertIn("6h forge.jsonl 1", prompts()[0])
         record.write_text(json.dumps({"version": 98, "forged_at": self.start + 30}))
         for prompt in prompts():
             self.assertNotIn("[S2 card_writer] G-16 1/23", prompt)
