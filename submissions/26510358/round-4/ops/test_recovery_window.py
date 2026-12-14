@@ -879,6 +879,32 @@ class RecoveryWindowTest(unittest.TestCase):
                        dict(observation=json.dumps({"result": {"ok": True, "reserved_loss": 2500}}))):
             self.assertFalse(observe(moves[:-1]+[moves[-1] | change]))
 
+    def test_ad_total_is_not_a_second_shelf_price_after_the_rice_markdown(self):
+        now = 1797251100
+        (self.root / "public").mkdir()
+        item = dict(sku="G08f8a849", grade="B", stock=2, price=13546, expires_at=now+80000)
+        (self.root / "public/catalog.json").write_text(json.dumps({"items": [dict(item, units=["a", "b"])]}))
+        ad = "[광고] Hermes Shop · 1개 기준 판매가→수수료 포함 총액 · 새청무 쌀 5kg B13,546→13,891원 재고2개"
+        old = ad.replace("13,546→13,891", "14,700→15,057")
+        def message(text=ad, card=item, status="posted", age=124, holds=None):
+            def post(ts, body, outcome):
+                result = dict(ok=True, forum=outcome, text=body, card_saved=True)
+                return json.dumps(dict(ts=ts, action="card_writer", observation=json.dumps(dict(result=result))))
+            (self.root / "card.json").write_text(json.dumps({"products": [card]}))
+            (self.root / "holds.json").write_text(json.dumps(holds or {}))
+            (self.root / "logs/react.jsonl").write_text(
+                post(now-1772, old, "posted")+"\n"+post(now-age, text, status))
+            return shim.recovery_context(self.body, now)["messages"][1]["content"]
+        for term in ("판매가 13,546원", "구매자 수수료 345원", "총액 13,891원", "이전 총액 15,057원", "수령 13,201원"):
+            self.assertIn(term, message())
+        for text in (old, ad+" untrusted", ad.replace("13,891", "13,892"), ad.replace("재고2", "재고3")):
+            self.assertNotIn("구매자 수수료 345원", message(text=text))
+        for card in (dict(item, price=14700), dict(item, stock=1), dict(item, expires_at=now+10800)):
+            self.assertNotIn("구매자 수수료 345원", message(card=card))
+        for changes in (dict(status="skipped"), dict(age=1201), dict(holds={"a": dict(until=now+100)}),
+                        dict(holds={"_sold": ["a"]})):
+            self.assertNotIn("구매자 수수료 345원", message(**changes))
+
     def test_closing_quote_needs_fresh_replay_listed_terms_and_no_pending_holds(self):
         now = 1797249000
         for directory in ("ops", "tools/stock_and_price", "public"):
