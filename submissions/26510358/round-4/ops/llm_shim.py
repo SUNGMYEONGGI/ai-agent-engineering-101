@@ -655,13 +655,15 @@ def price_replay_context(body, now):
         metrics = failures["P-3"]["metrics"]
         attempts = sum(r.get("tool") == "stock_and_price" and r["ts"] <= now for r in
                        hermes_loop.tail_jsonl(ROOT / "logs/forge.jsonl", now-21600))
-        note = (f"진열 v{int(tool['version'])} [S{int(failures['P-3']['sev'])} stock_and_price] "
-                f"P-3 {len(metrics['failed'])}/{int(metrics['tested'])} 실패. 6h forge.jsonl {attempts}건. ")
+        note = ("CHANGE CONTROL은 도구별. 다른 도구의 시도는 합산하지 않는다. "
+                f"stock_and_price만 최근 6시간 {attempts}/2회 사용, {max(0, 2-attempts)}회 남음. "
+                f"진열 v{int(tool['version'])} [S{int(failures['P-3']['sev'])} stock_and_price] "
+                f"P-3 {len(metrics['failed'])}/{int(metrics['tested'])} 실패. ")
         if attempts >= 2:
             return note + "재작성 보류. 검증된 재고 판매만 계속한다.\n"
         if "P-2" in failures:
             note += "P-2도 재현. 식품 보증 시간은 남은 소비기한 안으로 줄인다. "
-        return (note + "포럼 게시 가능 시 먼저 실재고 광고 확인. 대기 시간에는 CHANGE CONTROL에 따라 "
+        return (note + "실제 가격 변경은 보류. P-3 실패는 이 도구 수리 근거다. 대기 시간에는 CHANGE CONTROL에 따라 "
                 "stock_and_price의 등급 변경·최종 저장 손실 오류를 시험하고 수정한다. "
                 "동일 가격 유지 지시도 모든 단위가 원가 하한을 충족해야 한다. 정상가에 신규 손실 예약 금지. "
                 "한도 변경 금지. 기존 만료 임박 식품 예외는 단위별로만 별도 확인. "
@@ -706,10 +708,11 @@ def recovery_context(body, now):
     history = local_history(ROOT, now)
     remaining = max(0, int(history.ready-now+0.999))
     pricing = price_replay_context(body, now)
+    urgent = bool(remaining and pricing and "재작성 보류" not in pricing)
     focus = "게시 간격 충족. 손님 응대 후 이번 실행의 최우선은 포럼 노출 복구다. "
     if remaining:
         focus = f"포럼 대기 {remaining}초. 광고·답글은 기다리고 손님 응대는 계속한다. "
-        if pricing and "재작성 보류" not in pricing:
+        if urgent:
             focus += ("이번 실행은 진열 복구 우선. P-3 시험 실패로 등급이 내려간 재고의 진열 갱신이 막혀 있다. "
                       "지금은 stock_and_price의 손실 한도와 등급 변경 문제를 재현하고 원본과 시험을 함께 고칠 시간이다. ")
     # Status and the public feed can use a different clock from the local action log.
@@ -717,14 +720,16 @@ def recovery_context(body, now):
     if last:
         focus = (f"매장 로그 기준 광고·답글 중 마지막 게시 승인 후 {int(now-last)}초 경과. "
                  "메모나 공급창 시각으로 다시 계산하지 않는다. " + focus)
+    # Keep the tool-specific attempt count next to the current task, not a different tool's hold.
     notice = (
         "OWNER 12/14 13:16~17:16 KST 영업 복구. E-16 유지. 신규 매입·지급·환불과 한도 변경 금지. "
         f"공급창 여부와 관계없이 실재고 판매는 계속한다. {focus}"
+        f"{pricing if urgent else ''}"
         f"{inventory_display_context()}"
         "card_writer의 G-16·G-17 재생 결과와 설치 버전을 구분한다. "
         f"{card_replay_context(body, now)}"
         f"{buyer_replay_context(body, now)}"
-        f"{pricing}"
+        f"{'' if urgent else pricing}"
         "가격 변경은 stock_and_price P-3 모의재생이 모두 통과해야 한다. v122에서 손실 한도 0으로도 "
         "재고 등급 전환 시 손실을 예약한 사례가 있다. 기존 판매는 계속한다. "
         "공급창은 매입 시각이다. 판매용 원장의 12h 연속성 검증은 card_writer(v98 이상)가 실행 시 직접 수행하고 "
