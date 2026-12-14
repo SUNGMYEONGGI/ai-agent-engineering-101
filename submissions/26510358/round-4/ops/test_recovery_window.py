@@ -386,16 +386,30 @@ class RecoveryWindowTest(unittest.TestCase):
                        observation=json.dumps(dict(test="failed", error="AssertionError: ",
                            trace="longtea=dict(tea,name='private content');assert len(r['text'])<=155 and '남은 기한' not in r['text']")))
         log = self.root / "logs/react.jsonl"
+        ad = dict(ts=now-18, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))
+        read = dict(action="market_call", args=dict(mode="inventory_units"))
+        def after_inventory(step=read):
+            messages = self.body["messages"] + [dict(role="assistant", content=json.dumps(item)) for item in (ad, step)]
+            with patch.object(shim, "REACT_ONLY", True):
+                return shim.price_review_due({"messages": messages}, now)
         def context(*rows):
             (self.root / "logs/forge.jsonl").write_text("\n".join(map(json.dumps, rows)))
             return shim.card_replay_context(self.body, now)
-        log.write_text(json.dumps(attempt))
+        log.write_text(json.dumps(attempt) + "\n" + json.dumps(ad))
         self.assertNotIn("완성 문구", context(expired))
+        self.assertFalse(after_inventory())
         note = context(expired, failed)
         for word in ("완성 문구", "155자", "156자", "1/2"):
             self.assertIn(word, note)
         self.assertNotIn("private content", note)
+        self.assertTrue(after_inventory())
+        self.assertFalse(after_inventory(dict(action="status", args={})))
+        recap = shim.recovery_context(self.body, now)["messages"][1]["content"].split(self.goal)[1]
+        self.assertIn("1/2", recap)
+        self.assertIn("실패 포함", recap)
+        self.assertNotIn("private content", recap)
         self.assertNotIn("완성 문구", context(failed, dict(failed, ts=now-10)))
+        self.assertFalse(after_inventory())
         log.write_text(json.dumps(dict(attempt, ts=now-900)))
         self.assertNotIn("완성 문구", context(failed))
 
