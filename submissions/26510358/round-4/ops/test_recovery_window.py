@@ -357,6 +357,16 @@ class RecoveryWindowTest(unittest.TestCase):
             self.assertEqual(expanded["messages"][-1]["content"], "Observation: " + json.dumps(files))
             self.assertNotIn("TTTT", request["messages"][-1]["content"])
             self.assertIs(shim.subscription_pricing_read(request, shim.SUBSCRIPTION_END), request)
+            # A read-only lookup after this step used to drop the same source
+            # and replace it with the Market-sized copy.
+            lookup = dict(role="assistant", content=json.dumps(dict(
+                action="recall", args=dict(mode="search", word="P-4"))))
+            after = dict(messages=request["messages"] + [lookup, dict(role="user", content="Observation: logs")])
+            retained = shim.subscription_pricing_read(after, now)
+            self.assertEqual(retained["messages"][:-2], expanded["messages"])
+            self.assertEqual(retained["messages"][-2:], after["messages"][-2:])
+            too_large = dict(messages=after["messages"] + [dict(role="user",content="Z"*80000)])
+            self.assertIs(shim.subscription_pricing_read(too_large, now), too_large)
             for changed in ("Observation: error", delivered() + "changed"):
                 different = dict(messages=request["messages"][:-1] + [dict(role="user", content=changed)])
                 self.assertIs(shim.subscription_pricing_read(different, now), different)
@@ -892,7 +902,7 @@ class RecoveryWindowTest(unittest.TestCase):
             return shim.fee_replay_context(self.body, at)
         self.assertFalse(note(now-1))
         self.assertFalse(note(now+1800))
-        for marker in ("P-4", "1/2", "seller_fee", "순수령", "P-3"):
+        for marker in ("P-4", "1/2", "seller_fee", "순수령", "P-3", "3571", "245", "3326"):
             self.assertIn(marker, note())
         self.assertNotIn("private", note())
         self.assertNotIn("untrusted", note())
