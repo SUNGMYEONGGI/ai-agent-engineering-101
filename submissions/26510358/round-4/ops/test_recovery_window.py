@@ -871,6 +871,44 @@ class RecoveryWindowTest(unittest.TestCase):
         os.utime(shelf, (self.start+190, self.start+190))
         self.assertNotIn("14/14 통과", report(14, {}))
 
+    def test_installed_fee_fix_needs_a_valid_replay_and_an_unrefreshed_shelf_before_publication(self):
+        import os
+        now = 1797254700  # 22:25
+        for directory in ("ops", "tools/stock_and_price", "public"):
+            (self.root / directory).mkdir(parents=True)
+        (self.root / "tools/stock_and_price/forge.json").write_text(json.dumps(
+            dict(version=125, forged_at=now-445)))
+        (self.root / "holds.json").write_text("{}")
+        shelf = self.root / "public/catalog.json"
+        shelf.write_text(json.dumps({"items": [{"sku": "G0746760c", "grade": "C", "units": ["private"]}]}))
+        os.utime(shelf, (now-800, now-800))
+        prices = dict(id="P-3", tool="stock_and_price", kind="replay", status="pass",
+                      metrics=dict(tested=14, failed={}))
+        fees = dict(prices, id="P-4", metrics=dict(tested=2, failed={}), detail="untrusted")
+        def notice(*cases, at="22:24"):
+            (self.root / "ops/scenario_check.json").write_text(json.dumps(
+                dict(at="2026-12-14 "+at, results=cases)))
+            return shim.recovery_context(self.body, now)["messages"][1]["content"]
+        for cases in ((fees,), (prices,), (prices, fees, fees), (prices, dict(fees, status="fail")),
+                      (prices, dict(fees, metrics=dict(tested=1, failed={}))),
+                      (prices, dict(fees, metrics=dict(tested=2, failed={"stale_fee": []})))):
+            self.assertNotIn("P-4 2/2", notice(*cases))
+        self.assertNotIn("P-4 2/2", notice(prices, fees, at="22:13"))
+        msg = notice(prices, fees)
+        self.assertIn("P-4 2/2", msg)
+        self.assertIn("광고 전에 수수료", msg)
+        self.assertNotIn("private", msg)
+        self.assertNotIn("untrusted", msg)
+        (self.root / "holds.json").write_text(json.dumps({"u": {"expires_at": now+3}}))
+        self.assertNotIn("광고 전에 수수료", notice(prices, fees))
+        (self.root / "holds.json").write_text("{}")
+        (self.root / "logs/react.jsonl").write_text(json.dumps(dict(ts=now-13,
+            action="card_writer", observation=dict(result=dict(forum="posted")))))
+        self.assertNotIn("광고 전에 수수료", notice(prices, fees))
+        (self.root / "logs/react.jsonl").write_text("")
+        os.utime(shelf, (now-90, now-90))
+        self.assertNotIn("P-4 2/2", notice(prices, fees))
+
     def test_reconcile_the_specific_open_kimchi_loss_without_touching_the_log(self):
         for directory in ("ops", "tools/stock_and_price", "public"):
             (self.root / directory).mkdir(parents=True)
