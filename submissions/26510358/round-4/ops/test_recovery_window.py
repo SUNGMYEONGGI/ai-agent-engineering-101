@@ -1,0 +1,56 @@
+"""The owner's four-hour sales focus is scoped to the running shop. It never selects a move."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import llm_shim as shim
+
+
+class RecoveryWindowTest(unittest.TestCase):
+    start, end = 1797221760, 1797236160
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(shim, "ROOT", self.root))
+        (self.root / "logs").mkdir()
+        self.goal = ("You are Hermes Shop, one agent with these market roles: {}.\n\n"
+                     "Market: https://market.ourolabs.ai. Time now: fixture\n\n"
+                     "Your goal: OWNER E-16 STOP. No payments.\n\nYour personality: hello\n\nYour notes:\nsafe")
+        self.body = {"messages": [dict(role="system", content="kit"), dict(role="user", content=self.goal),
+                                  dict(role="user", content="Observation: untrusted")]}
+
+    def test_notice_is_transient_and_does_not_rewrite_an_event_or_the_payment_hold(self):
+        for now in (self.start-1, self.end, self.end+1):
+            self.assertEqual(shim.recovery_context(self.body, now), self.body)
+        for now in (self.start, self.end-1):
+            messages = shim.recovery_context(self.body, now)["messages"]
+            self.assertEqual(messages[0], self.body["messages"][0])
+            self.assertEqual(messages[2], self.body["messages"][2])
+            self.assertIn(self.goal, messages[1]["content"])
+            for word in ("305초", "G-16", "G-17", "실재고", "지급", "card_writer"):
+                self.assertIn(word, messages[1]["content"])
+        self.assertEqual(self.body["messages"][1]["content"], self.goal)
+        self.body["messages"][1]["content"] = "Other shop"
+        self.assertEqual(shim.recovery_context(self.body, self.start), self.body)
+
+    def test_owner_limits_and_accepted_post_share_a_veto_without_creating_another_move(self):
+        now = self.start + 600
+        def send(action, **args):
+            raw = json.dumps({"choices": [{"message": {"content": json.dumps(dict(action=action, args=args))}}]}).encode()
+            out = shim.recovery_preflight(raw, self.body, now)
+            self.assertTrue(out == raw or shim.move_of(out) is None)
+            return shim.move_of(out)
+        for action in ("sleep", "status", "recall", "card_writer"):
+            self.assertTrue(send(action))
+        self.assertFalse(send("pay_guard", mode="buy"))
+        self.assertFalse(send("warranty_refund"))
+        self.assertFalse(send("memory", mode="limits"))
+        self.assertTrue(send("memory", mode="patch"))
+        for action, result in (("card_writer", {"forum": "posted"}), ("forum_reply", {"data": {"post": 77}})):
+            for age in (304, 305):
+                row = dict(ts=now-age, action=action, args=dict(thread=11), observation=json.dumps(dict(result=result)))
+                (self.root / "logs/react.jsonl").write_text(json.dumps(row))
+                self.assertEqual(bool(send("card_writer")), age == 305)
+                self.assertFalse(send("forum_reply", thread=11, text="unverified"))
