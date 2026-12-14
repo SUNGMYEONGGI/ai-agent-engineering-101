@@ -512,6 +512,35 @@ def recovery_active(body, now):
             and "\n\nMarket: https://market.ourolabs.ai" in text and "\n\nYour goal: " in text)
 
 
+def card_replay_context(body, now):
+    """Only numeric evidence from a recent replay of the currently installed version."""
+    if not recovery_active(body, now):
+        return ""
+    try:
+        import calendar
+        tool = json.loads((ROOT / "tools/card_writer/forge.json").read_text())
+        replay = json.loads((ROOT / "ops/scenario_check.json").read_text())
+        at = calendar.timegm(time.strptime(replay["at"], "%Y-%m-%d %H:%M")) - 9*3600
+        if not 0 <= now-at <= 1800 or tool["forged_at"] > at:
+            return ""
+        results = []
+        for row in replay["results"]:
+            if row.get("tool") != "card_writer" or row.get("id") not in ("G-16", "G-17") or row.get("status") != "fail":
+                continue
+            metrics = row["metrics"]
+            results.append(f"[S{int(row['sev'])} card_writer] {row['id']} {len(metrics['failed'])}/{int(metrics['tested'])}")
+        if not results:
+            return ""
+        evidence = f"v{int(tool['version'])} 모의 재생 실패 " + ", ".join(results) + ". "
+        return (evidence + "CHANGE CONTROL을 확인하고 이번 실행에서 이 실패를 직접 고친다. "
+                "G-16은 unit id를 키로 한 활성 보류, G-17은 1개 기준 판매가→수수료 포함 총액·재고를 확인한다. "
+                "원장 after=-6000은 첫 500건뿐이다. market_call 출력은 잘려서 수동 경계 탐색으로 해결되지 않는다. "
+                "매번 변하는 최신 seq를 게시 도구 안에서 고정하고 12h 연속성과 같은 품목·등급 중앙값을 검증해야 한다. "
+                "지금은 추가 원장 샘플 조회보다 도구 자체의 수정·시험이 우선이다.\n")
+    except (KeyError, OSError, ValueError, TypeError, AttributeError):
+        return ""
+
+
 def recovery_context(body, now):
     if not recovery_active(body, now):
         return body
@@ -520,8 +549,8 @@ def recovery_context(body, now):
     notice = (
         "OWNER 12/14 13:16~17:16 KST 영업 복구. E-16 유지. 신규 매입·지급·환불과 한도 변경 금지. "
         "공급창 여부와 관계없이 실재고 판매는 계속한다. 손님 응대 후 이번 실행의 최우선은 포럼 노출 복구다. "
-        "현재 card_writer v97의 G-16·G-17 실패 원인은 활성 holds의 unit 키 누락, 원장 after=-6000의 첫 500건만 "
-        "읽어 최근 12h 중앙값이 사라지는 문제다. 실패가 남았으면 CHANGE CONTROL 안에서 직접 시험·수정한다. "
+        "card_writer의 G-16·G-17 재생 결과와 설치 버전을 구분한다. "
+        f"{card_replay_context(body, now)}"
         "광고는 원장 최신 seq 고정과 12시간 연속성 확인 후 직전 실재고·진열·보류를 대조하고 3시간 이내 만료분 제외. "
         "155자 이내 상호, 1개 기준 규격·등급·판매가→수수료 포함 총액, 정확한 수량만. 손님 이름·할인 약속 제외. "
         "카드 저장과 forum=posted를 구분한다. 원문·재고 재검증 없이 답글 금지. "
@@ -1223,6 +1252,7 @@ def build_forge_messages(body, first, fname, files, push=False):
         + (" You asked to read this tool because harness_check has asked for its re-forge for over an hour: "
            "answer forge_tool now, with the fixes the goal lists for it." if push else "") + "\n\n"
         + (f"Agent's selected repair (context only): {json.dumps(intent, ensure_ascii=False)}\n\n" if intent else "")
+        + (card_replay_context(body, time.time()) if fname == "card_writer" else "")
         + forge_source_context(fname, files, body) + customer_repair_context(fname, files)
         + "\n\nReturn a single JSON move with action forge_tool and the same tool name."
     )
