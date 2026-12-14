@@ -321,6 +321,9 @@ class RecoveryWindowTest(unittest.TestCase):
         # Historical values and competing identities must never become canned offers.
         self.assertNotIn("439", note)
         self.assertNotIn("kimauve", note)
+        for key in ("C등급 차", "같은 등급", "6시간 이상", "순수령액", "원가", "3건"):
+            self.assertIn(key, note)
+        self.assertNotIn("2,430", note)
         post = dict(ts=1797245992, action="card_writer", args={}, observation=dict(result=dict(forum="posted")))
         (self.root / "logs/react.jsonl").write_text(json.dumps(post))
         messages = self.body["messages"] + [dict(role="assistant", content=json.dumps(post))]
