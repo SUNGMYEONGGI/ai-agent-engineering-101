@@ -276,6 +276,30 @@ class RecoveryWindowTest(unittest.TestCase):
             self.assertIn(word, notice)
         self.assertNotIn("after=-6000", notice)
 
+    def test_card_pack_evidence_is_available_only_for_a_current_allowed_card_repair(self):
+        (self.root / "ops").mkdir()
+        tool = self.root / "tools/card_writer"
+        tool.mkdir(parents=True)
+        (tool / "forge.json").write_text(json.dumps(dict(version=99, forged_at=self.start+3600)))
+        checks = [dict(id=key, tool="card_writer", kind="contract", status="fail", sev=sev,
+                       detail="private buyer") for key, sev in (("G-3", 3), ("F-4", 4))]
+        def context(rows, now=1797246000):
+            (self.root / "ops/scenario_check.json").write_text(json.dumps(
+                dict(at="2026-12-14 19:59", results=rows)))
+            return shim.card_replay_context(self.body, now)
+        self.assertFalse(context([]))
+        self.assertFalse(context(checks, 1797245900))
+        note = context(checks)
+        for key in ("G-3", "F-4", "새청무 쌀 5kg", "동서 둥굴레차 50T 60g", "155자", "1회"):
+            self.assertIn(key, note)
+        self.assertNotIn("private buyer", note)
+        (self.root / "logs/forge.jsonl").write_text("\n".join(
+            json.dumps(dict(ts=1797246000-age, tool="card_writer", passed=age == 120))
+            for age in (60, 120)))
+        capped = context(checks)
+        self.assertIn("상한 도달", capped)
+        self.assertNotIn("50T", capped)
+
     def test_active_buyer_replay_is_scoped_to_installed_handler_and_not_stale_audits(self):
         (self.root / "ops").mkdir()
         tool = self.root / "tools/a2a_handler"
